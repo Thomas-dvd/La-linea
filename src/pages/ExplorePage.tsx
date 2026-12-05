@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
+import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, FileDown, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { useWide } from "../lib/useWide";
 import MapView from "../components/MapView";
@@ -14,7 +14,8 @@ import { CROPS, CROP_BY_ID, cropFromRpgCode, landEquivalentRatio } from "../lib/
 import { evaluateOption, type OptionEval, type ParcelContext } from "../lib/engine/economics";
 import { assessCrop } from "../lib/engine/suitability";
 import { DEFAULT_CONSTRAINTS, parcelOptions, standardStressScenarios } from "../lib/engine/optimizer";
-import { ASSOCIATIONS } from "../lib/engine/associations";
+import { ASSOCIATIONS, rankAssociations } from "../lib/engine/associations";
+import { profileForParcel, profileFromDiagnostic, recommendCatchCrops, recommendCrops } from "../lib/engine/programme2";
 import { buildContext } from "../lib/planning";
 import { fetchForecast, type ForecastDay } from "../../Soildata/climate";
 import { newId, useStore } from "../lib/store";
@@ -422,6 +423,48 @@ function PlantingCards({ choices, provisional }: { choices: PlantingChoices; pro
   );
 }
 
+/** Rapport PDF de la parcelle (2 pages) : profil sol/climat/relief et recommandations du Programme 2. */
+function ReportButton({ diag, geometry, irrigable, parcel, previousCropId }: ParcelAnalysisProps & { diag: SiteDiagnostic }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  if (!diag.soil || !diag.climate) return null;
+  const download = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      const prevCode = previousCropId ? CROP_BY_ID[previousCropId]?.rpgCodes[0] : undefined;
+      const profile = parcel
+        ? profileForParcel(parcel, diag)
+        : profileFromDiagnostic(diag, { id: "apercu", areaHa: areaHa(geometry), centroid: centroidOf(geometry) }, prevCode ? [{ year: new Date().getFullYear() - 1, code: prevCode }] : []);
+      const crops = recommendCrops(profile, { irrigable, limit: 6 });
+      const { downloadReportPdf } = await import("../lib/report/reportPdf");
+      await downloadReportPdf({
+        name: parcel?.name ?? "Parcelle",
+        profile,
+        crops,
+        associations: rankAssociations(diag, irrigable, "grandes cultures").filter((a) => !a.blockers.length),
+        catchCrops: recommendCatchCrops(profile, crops[0]?.cropId),
+        irrigable,
+        geometry,
+      });
+    } catch (e) {
+      console.error("Rapport PDF", e);
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="farm-next" aria-label="Rapport de la parcelle">
+      <button className="farm-next-link" onClick={download} disabled={busy}>
+        <FileDown size={17} aria-hidden="true" />
+        <span><strong>{busy ? "Préparation du rapport…" : "Télécharger le rapport PDF"}</strong><small>{error ? "Le rapport n’a pas pu être créé. Réessayez." : "Sol, climat, cultures conseillées, associations et calendrier, en 2 pages."}</small></span>
+        <ChevronRight size={15} aria-hidden="true" />
+      </button>
+    </section>
+  );
+}
+
 function FarmNext({ saved, onSave }: { saved: boolean; onSave?: () => void }) {
   if (!saved && !onSave) return null;
   return (
@@ -510,6 +553,7 @@ function ParcelAnalysis(props: ParcelAnalysisProps) {
           {!soil && !climate && !relief && !loading && props.onRefresh && <button className="btn" onClick={props.onRefresh}>Réessayer</button>}
         </div>}
         <FarmNext saved={!!props.parcel} onSave={props.onSaveField} />
+        <ReportButton {...props} diag={diag} />
       </section>
       <details className="parcel-details">
         <summary>Données et sources du champ</summary>
