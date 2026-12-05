@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
+  FileDown,
   Info,
   Landmark,
   Loader2,
@@ -98,6 +99,7 @@ export default function App() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [pendingSources, setPendingSources] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [activePanel, setActivePanel] = useState<LeftPanel>("info");
 
@@ -338,6 +340,24 @@ export default function App() {
     }
   }
 
+  async function handleExportPdf() {
+    if (!activeParcel) return;
+    setExportingPdf(true);
+    try {
+      const activeProfile =
+        isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+      const recs = recommendation ?? recommendCrops(activeProfile);
+      if (!recommendation) setRecommendation(recs);
+      downloadReportPdf({
+        profile: activeProfile,
+        recommendations: recs,
+        geometry: activeParcel.geometry,
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  }
+
   function handleSaveCurrent() {
     if (!activeParcel) return;
     const item = toSavedParcel(activeParcel);
@@ -534,6 +554,20 @@ export default function App() {
                   >
                     <Landmark size={16} />
                     <span>Aides</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="rail-btn rail-btn-export"
+                    onClick={() => void handleExportPdf()}
+                    disabled={!activeParcel || exportingPdf}
+                  >
+                    {exportingPdf ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <FileDown size={16} />
+                    )}
+                    <span>{exportingPdf ? "Exportation…" : "Exportation sous format PDF"}</span>
                   </button>
                 </aside>
 
