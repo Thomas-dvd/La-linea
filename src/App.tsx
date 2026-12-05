@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Calculator, Loader2, Map as MapIcon, MapPin, Search, X } from "lucide-react";
+import { Calculator, Landmark, Loader2, Map as MapIcon, MapPin, Search, X } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { downloadReportPdf } from "../ReportPdf";
@@ -9,6 +9,7 @@ import type { RpgFeature } from "./lib/data/rpg";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
+import SubsidiesCard from "./components/SubsidiesCard";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -27,10 +28,12 @@ export default function App() {
   const [pendingSources, setPendingSources] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
+  const [subsidiesOpen, setSubsidiesOpen] = useState(false);
 
   const searchStageRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const recoRef = useRef<HTMLDivElement | null>(null);
+  const subsidiesRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
@@ -151,11 +154,24 @@ export default function App() {
     });
   }
 
+  function handleToggleSubsidies() {
+    setSubsidiesOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        window.requestAnimationFrame(() => {
+          subsidiesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+      return next;
+    });
+  }
+
   function handleSelectParcel(parcel: RpgFeature) {
     setSelectedParcel(parcel);
     setProfile(null);
     setCalculating(false);
     setRecommendation(null);
+    setSubsidiesOpen(false);
     profilePromiseRef.current = null;
     void ensureProfile(parcel);
   }
@@ -326,8 +342,35 @@ export default function App() {
               )}
               <span>{calculating ? "Calcul…" : "Faire le calcul"}</span>
             </button>
+            <button
+              type="button"
+              className={`btn-secondary${subsidiesOpen ? " is-active" : ""}`}
+              onClick={handleToggleSubsidies}
+              aria-expanded={subsidiesOpen}
+            >
+              <Landmark size={15} aria-hidden="true" />
+              <span>Consulter les aides</span>
+            </button>
           </div>
         )}
+
+        {selectedParcel && subsidiesOpen && (() => {
+          const [lon, lat] = centroidOf(selectedParcel.geometry);
+          const ha =
+            selectedParcel.properties.surf_parc > 0
+              ? selectedParcel.properties.surf_parc
+              : areaHa(selectedParcel.geometry);
+          return (
+            <div ref={subsidiesRef} className="reco-anchor">
+              <SubsidiesCard
+                lat={lat}
+                lon={lon}
+                surfaceHa={ha}
+                onClose={() => setSubsidiesOpen(false)}
+              />
+            </div>
+          );
+        })()}
 
         {recommendation && (
           <div ref={recoRef} className="reco-anchor">

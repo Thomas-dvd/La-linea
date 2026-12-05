@@ -500,7 +500,9 @@ body {
 .calculate-row {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 10px;
   animation: blockReveal 220ms ease both;
 }
 
@@ -1284,10 +1286,274 @@ body {
   color: var(--muted);
 }
 
+.gain-details {
+  margin: 2px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.gain-more-btn {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gain-more-btn:hover {
+  text-decoration: underline;
+}
+
 .reco-footer {
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
   display: flex;
   justify-content: center;
+}
+
+/* --- Bloc Aides à la culture mixte --- */
+.subsidies-card {
+  width: 100%;
+}
+
+.subsidies-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.subsidies-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.subsidies-title {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.subsidies-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.subsidies-close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.subsidies-toolbar {
+  margin-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.subsidies-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.subsidies-tab {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.subsidies-tab:hover {
+  color: var(--ink);
+  border-color: rgba(20, 23, 21, 0.25);
+}
+
+.subsidies-tab.is-active {
+  background: var(--accent-soft);
+  border-color: rgba(31, 122, 85, 0.35);
+  color: var(--accent);
+}
+
+.subsidies-region-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.subsidies-loc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.subsidies-region-select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.subsidies-list {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.subsidy-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.subsidy-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.subsidy-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.subsidy-badge.scope-europe {
+  background: #e6eefc;
+  color: #1d4ed8;
+}
+
+.subsidy-badge.scope-france {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.subsidy-badge.scope-region {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.subsidy-operator {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.subsidy-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.subsidy-amount-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.subsidy-amount {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.subsidy-estimate {
+  font-size: 12px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.subsidy-desc,
+.subsidy-cond {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.subsidy-cond strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.subsidy-link {
+  margin-top: auto;
+  padding-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.subsidy-link:hover {
+  text-decoration: underline;
+}
+
+.subsidies-footnote {
+  margin: 14px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
 }

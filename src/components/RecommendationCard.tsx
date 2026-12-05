@@ -49,6 +49,7 @@ interface GainCard {
   score: number;
   tone: "high" | "mid" | "low";
   summary: string;
+  details: string;
   icon: typeof TrendingUp;
 }
 
@@ -124,6 +125,10 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
         minPct > 0
           ? `Rendement combiné supérieur à la monoculture (LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}) grâce à une meilleure capture de la lumière et des ressources.`
           : `Occupation optimisée de la parcelle avec un LER estimé de ${assoc.estimated_ler.min} à ${assoc.estimated_ler.max}.`,
+      details:
+        `Le LER (Land Equivalent Ratio) mesure la surface de monoculture nécessaire pour obtenir la même production qu'un hectare en association. ` +
+        `Avec un LER entre ${assoc.estimated_ler.min} et ${assoc.estimated_ler.max}, ce mélange valorise mieux le rayonnement solaire, l'eau et les nutriments disponibles sur différents étages végétatifs. ` +
+        `En pratique, cela permet de produire davantage de biomasse ou de grains sur la même parcelle sans augmenter la surface cultivée.`,
     },
     {
       id: "nitrogen",
@@ -136,6 +141,11 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
         fixers.length > 0
           ? `${fixers.join(" et ")} fixent l'azote atmosphérique et réduisent le besoin en engrais minéraux pour le reste du mélange.`
           : `Pas de légumineuse fixatrice directe : le gain repose sur une exploration racinaire complémentaire des reliquats d'azote.`,
+      details:
+        fixers.length > 0
+          ? `${fixers.join(" et ")} vivent en symbiose avec des bactéries du sol (Rhizobium) capables de capter l'azote de l'air (N₂) pour le transformer en azote assimilable. ` +
+            `Une partie de cet azote est directement utilisée par la plante compagne durant le cycle ou restituée via les résidus de culture, ce qui réduit les apports d'engrais azotés de synthèse et les pertes par lessivage.`
+          : `Même sans légumineuse fixatrice dans ce mélange, l'association de systèmes racinaires décalés dans le temps et en profondeur permet de mieux intercepter l'azote minéral présent dans le sol avant qu'il ne soit lessivé en profondeur.`,
     },
     {
       id: "biodiversity",
@@ -148,6 +158,9 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
         families.length > 1
           ? `Associe ${families.length} familles botaniques (${families.join(", ")}) et ${rootDepths.length} horizon${rootDepths.length > 1 ? "s" : ""} racinaire${rootDepths.length > 1 ? "s" : ""}, favorisant auxiliaires, pollinisateurs et vie microbienne.`
           : `Diversifie le couvert végétal sur la parcelle et stimule l'activité biologique du sol.`,
+      details:
+        `Multiplier les familles botaniques (${families.join(", ")}) crée des micro-habitats variés pour les insectes auxiliaires (carabes, syrphes, coccinelles) et offre des ressources florales étalées aux pollinisateurs. ` +
+        `Sous terre, des exsudats racinaires différents nourrissent une communauté microbienne et mycorhizienne plus riche, renforçant le fonctionnement biologique global de la parcelle.`,
     },
     {
       id: "pest",
@@ -161,6 +174,9 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
           ? `Effet barrière physique et répulsif (${pushPull.join(", ")}) qui dilue les ravageurs, freine les maladies foliaires et étouffe les adventices.`
           : assoc.reasons[2] ??
             `L'effet barrière du mélange ralentit la propagation des maladies et limite la pression des adventices grâce à la couverture rapide.`,
+      details:
+        `En monoculture, un pathogène ou un ravageur passe facilement d'une plante hôte à sa voisine. ` +
+        `Ici, la présence d'espèces non-hôtes joue un rôle d'écran physique et olfactif qui freine la dispersion des spores et perturbe le repérage des ravageurs, tout en occupant rapidement l'espace au sol pour concurrencer les mauvaises herbes.`,
     },
     {
       id: "resilience",
@@ -173,6 +189,9 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
         droughtTolerant.length > 0
           ? `Sécurise la récolte face aux aléas secs grâce à la robustesse de ${droughtTolerant.join(" et ")} et à la compensation entre espèces.`
           : `Répartit le risque climatique entre plusieurs cycles : si une espèce peine, l'autre compense en partie le rendement.`,
+      details:
+        `Les espèces associées n'ont pas exactement les mêmes stades critiques vis-à-vis du gel, des coups de chaud ou du manque d'eau. ` +
+        `Si un épisode climatique pénalise une des composantes, la compagne profite de l'espace et de l'eau libérés pour compenser, ce qui stabilise le revenu et la production d'une année sur l'autre.`,
     },
     {
       id: "soil",
@@ -185,6 +204,9 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
         rootTypes.length > 1
           ? `Systèmes racinaires complémentaires (${rootTypes.join(" + ")}) qui décompactent le profil, protègent contre l'érosion et enrichissent le sol.`
           : `Maintient une couverture racinaire continue qui limite le lessivage et préserve la structure de surface.`,
+      details:
+        `L'association combine des architectures racinaires complémentaires (${rootTypes.join(", ")}) qui travaillent le sol biologiquement : les racines pivotantes fissurent les horizons profonds tandis que les racines fasciculées agrègent la couche de surface. ` +
+        `Le couvert dense amortit aussi l'impact des pluies battantes et limite le ruissellement.`,
     },
   ];
 }
@@ -192,10 +214,20 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
 export default function RecommendationCard({ result, onDownloadPdf }: RecommendationCardProps) {
   const top3 = result.top_associations.slice(0, 3);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setSelectedIdx(0);
+    setExpandedGains({});
   }, [result]);
+
+  useEffect(() => {
+    setExpandedGains({});
+  }, [selectedIdx]);
+
+  function toggleGain(id: string) {
+    setExpandedGains((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
 
   const selected = top3[selectedIdx] ?? top3[0];
   const gains = selected ? buildGainCards(selected) : [];
@@ -303,6 +335,7 @@ export default function RecommendationCard({ result, onDownloadPdf }: Recommenda
             <div className="gains-grid">
               {gains.map((gain) => {
                 const Icon = gain.icon;
+                const isOpen = Boolean(expandedGains[gain.id]);
                 return (
                   <article key={gain.id} className="gain-card">
                     <div className="gain-card-head">
@@ -319,6 +352,15 @@ export default function RecommendationCard({ result, onDownloadPdf }: Recommenda
                       />
                     </div>
                     <p className="gain-summary">{gain.summary}</p>
+                    {isOpen && <p className="gain-details">{gain.details}</p>}
+                    <button
+                      type="button"
+                      className="gain-more-btn"
+                      onClick={() => toggleGain(gain.id)}
+                      aria-expanded={isOpen}
+                    >
+                      {isOpen ? "Réduire" : "En savoir plus"}
+                    </button>
                   </article>
                 );
               })}
