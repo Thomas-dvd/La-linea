@@ -23,6 +23,8 @@ import { campaignMarginPerHa, newId, useStore } from "../lib/store";
 import type { Parcel, ParcelGeometry, SiteDiagnostic } from "../lib/types";
 import SoilAnalysisForm from "../components/SoilAnalysisForm";
 import { effectiveDiagnostic } from "../lib/soilAnalysis";
+import { useProjectModel } from "../lib/useProjectModel";
+import { optimizePlan, simulatePlan } from "../lib/engine/projet";
 
 type Selection =
   | { kind: "rpg"; feature: RpgFeature }
@@ -466,8 +468,15 @@ function DashboardField({ field }: { field: Parcel }) {
   const { diag: live, loading } = useDiagnostic(field.id, field.geometry, cached, d => setDiagnostic(field.id, d));
   const stored = live?.soil || live?.climate ? live : cached ?? live;
   const diag = useMemo(() => stored ? effectiveDiagnostic(field, stored) : null, [field, stored]);
-  const choices = usePlantingChoices({ parcel: field, geometry: field.geometry, irrigable: field.irrigable, diag });
-  const best = choices?.best;
+  const { model, firstHarvestYear, weather, loadingWeather } = useProjectModel(field, stored ?? null);
+  // Mêmes réglages par défaut que la page Projet : la campagne affichée ici est la première ligne de son plan.
+  const next = useMemo(() => {
+    if (!model) return null;
+    const plan = optimizePlan(model, { horizon: 6, firstHarvestYear, prudence: 0.5, includeMixes: true, includeNiche: false, includeIndustrial: false, includeForage: false });
+    return plan.length ? simulatePlan(model, plan.slice(0, 1), firstHarvestYear).campaigns[0] ?? null : null;
+  }, [model, firstHarvestYear]);
+  const pending = loading || loadingWeather;
+  const provisional = !diag?.soil || !diag?.climate || !!weather?.synthetic;
   const total = parcels.reduce((sum, parcel) => sum + parcel.areaHa, 0);
   return <div className="page farm-dashboard"><div className="page-narrow">
     <header className="page-head"><div><p>{farm?.name}</p><h1>Tableau de bord</h1></div>
@@ -477,28 +486,28 @@ function DashboardField({ field }: { field: Parcel }) {
         {parcels.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></div>
     <div className="dashboard-grid">
-      <section className="dashboard-outlook"><h2>Prévision de marge</h2>
-        {best ? <><p className="dashboard-estimate">{eur(best.result.marginPerHa * field.areaHa)}</p>
-          <p>de marge brute estimée sur {fmt(field.areaHa, 1)} ha en année type.</p>
-          <p><strong>{plantingName(best.crop)}</strong> arrive en tête des cultures comparées. Les charges de culture et d’irrigation sont déduites.</p>
-          {(!diag?.soil || !diag?.climate) && <small>Estimation provisoire · données incomplètes</small>}</>
-          : <p role="status">{loading ? "Analyse du sol et du climat en cours…" : "Les données disponibles ne suffisent pas encore à estimer la marge."}</p>}
-        <Link className="btn" to="/carte?fiche=1" onClick={() => select(field.id)}>{best ? "Examiner la comparaison" : "Ouvrir le diagnostic"} <ChevronRight size={16}/></Link>
+      <section className="dashboard-outlook"><h2>Prévision de marge · récolte {firstHarvestYear}</h2>
+        {next ? <><p className="dashboard-estimate">{eur(next.margin.p50 * field.areaHa)}</p>
+          <p>de marge brute prévue sur {fmt(field.areaHa, 1)} ha en année médiane, entre {eur(next.margin.p10 * field.areaHa)} et {eur(next.margin.p90 * field.areaHa)} selon la météo.</p>
+          <p><strong>{next.label}</strong> est le meilleur choix pour la prochaine campagne{next.option.kind === "mix" ? " (culture associée)" : ""}. Les charges de culture et d’irrigation sont déduites.</p>
+          {provisional && <small>Estimation provisoire · données incomplètes</small>}</>
+          : <p role="status">{pending ? "Analyse du sol, du climat et de la météo passée en cours…" : "Les données disponibles ne suffisent pas encore à estimer la marge."}</p>}
+        <Link className="btn" to="/projet" onClick={() => select(field.id)}>{next ? "Voir le plan sur plusieurs années" : "Ouvrir le projet"} <ChevronRight size={16}/></Link>
       </section>
       <section className="dashboard-field"><h2>{field.name}</h2><Link to="/carte?fiche=1" onClick={() => select(field.id)} aria-label={`Situer ${field.name} sur la carte`}><ParcelAerial geometry={field.geometry}/></Link>
         <p>{fmt(field.areaHa, 1)} ha · {CROP_BY_ID[field.currentCropId ?? ""]?.label ?? "Culture non renseignée"}</p></section>
     </div>
     <div className="pilot-grid">
       <section className="pilot-panel"><h2>Récolte prévisionnelle</h2>
-        {best ? <><p className="pilot-caption">{plantingName(best.crop)} · scénario en année type</p>
+        {next ? <><p className="pilot-caption">{next.label} · récolte {next.harvestYear}, année médiane</p>
           <table className="pilot-table"><thead><tr><th>Produit</th><th>Rendement</th><th>Sur {fmt(field.areaHa, 1)} ha</th></tr></thead><tbody>
-            {best.result.products.map(p => <tr key={p.cropId}><th>{CROP_BY_ID[p.cropId]?.label ?? p.cropId}</th><td>{fmt(p.yieldTPerHa, 1)} t/ha</td><td>{fmt(p.yieldTPerHa * field.areaHa, 1)} t</td></tr>)}
+            {next.products.map(p => <tr key={p.cropId}><th>{p.label}</th><td>{fmt(p.yield.p50, 1)} t/ha</td><td>{fmt(p.yield.p50 * field.areaHa, 1)} t</td></tr>)}
           </tbody></table>
-          <dl className="pilot-ledger"><div><dt>Ventes estimées</dt><dd>{eur(best.result.revenuePerHa)}/ha</dd></div>
-          <div><dt>Marge brute estimée</dt><dd>{eur(best.result.marginPerHa)}/ha</dd></div>
-          {best.dryMargin != null && <div><dt>Marge en cas de forte sécheresse</dt><dd>{eur(best.dryMargin / field.areaHa)}/ha</dd></div>}</dl>
-          {(!diag?.soil || !diag?.climate) && <small>Estimation provisoire · données incomplètes</small>}</>
-          : <p>{loading ? "Calcul du rendement en cours…" : "Données insuffisantes pour prévoir la récolte."}</p>}
+          <dl className="pilot-ledger"><div><dt>Marge brute, année médiane</dt><dd>{eur(next.margin.p50)}/ha</dd></div>
+          <div><dt>Mauvaise année (1 sur 10)</dt><dd>{eur(next.margin.p10)}/ha</dd></div>
+          <div><dt>Risque d’année à perte</dt><dd>{fmt(next.lossProbability * 100)} %</dd></div></dl>
+          {provisional && <small>Estimation provisoire · données incomplètes</small>}</>
+          : <p>{pending ? "Calcul du rendement en cours…" : "Données insuffisantes pour prévoir la récolte."}</p>}
       </section>
       <section className="pilot-panel"><h2>Météo de la parcelle</h2><FieldWeather geometry={field.geometry} dashboard /></section>
       <section className="pilot-panel pilot-history"><div className="pilot-heading"><h2>Récoltes enregistrées</h2>
