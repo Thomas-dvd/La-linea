@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { Layers, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { Box, Loader2, Map as MapIcon, Maximize2, Minimize2, Orbit, Pause, Satellite } from "lucide-react";
 import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
@@ -43,12 +43,85 @@ const BASE_STYLE: StyleSpecification = {
       maxzoom: 18,
       attribution: "© IGN — Plan IGN",
     },
+    bdtopo: {
+      type: "vector",
+      tiles: ["https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf"],
+      minzoom: 15,
+      maxzoom: 19,
+      attribution: "Bâtiments © IGN BD TOPO",
+    },
+    dem: {
+      type: "raster-dem",
+      tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+      encoding: "terrarium",
+      tileSize: 256,
+      maxzoom: 14,
+      attribution: "Relief : Mapzen Terrain Tiles (SRTM, Copernicus…)",
+    },
   },
   layers: [
     { id: "plan", type: "raster", source: "plan", layout: { visibility: "none" } },
     { id: "ortho", type: "raster", source: "ortho" },
+    {
+      id: "hillshade",
+      type: "hillshade",
+      source: "dem",
+      paint: { "hillshade-exaggeration": 0.25, "hillshade-shadow-color": "#19170F" },
+    },
+    {
+      id: "buildings-3d",
+      type: "fill-extrusion",
+      source: "bdtopo",
+      "source-layer": "batiment",
+      minzoom: 14.5,
+      layout: { visibility: "none" },
+      paint: {
+        "fill-extrusion-color": [
+          "match",
+          ["get", "nature"],
+          ["Bâtiment agricole", "Silo", "Serre"],
+          "#d9cdb4",
+          "#ebe6dc",
+        ],
+        "fill-extrusion-height": ["coalesce", ["get", "hauteur"], 6],
+        "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 0.92],
+        "fill-extrusion-vertical-gradient": true,
+      },
+    },
   ],
 };
+
+type ViewMode = "plan" | "satellite" | "3d";
+const VIEW_LABELS: Record<ViewMode, string> = { plan: "Plan", satellite: "Satellite", "3d": "3D" };
+const VIEW_ICONS = { plan: MapIcon, satellite: Satellite, "3d": Box } as const;
+const PITCH_3D = 62;
+const SKY = {
+  "sky-color": "#a9c8e8",
+  "horizon-color": "#eef3f6",
+  "fog-color": "#f3efe6",
+  "sky-horizon-blend": 0.6,
+  "horizon-fog-blend": 0.7,
+  "fog-ground-blend": 0.35,
+  "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 16, 0.2],
+};
+
+/** Applique un type de vue : fond, relief, bâtiments et ciel. */
+function applyMode(m: maplibregl.Map, mode: ViewMode) {
+  m.setLayoutProperty("plan", "visibility", mode === "plan" ? "visible" : "none");
+  m.setLayoutProperty("ortho", "visibility", mode === "plan" ? "none" : "visible");
+  m.setLayoutProperty("hillshade", "visibility", mode === "plan" ? "none" : "visible");
+  m.setLayoutProperty("buildings-3d", "visibility", mode === "3d" ? "visible" : "none");
+  if (mode === "3d") {
+    m.setTerrain({ source: "dem", exaggeration: 1.3 });
+    try {
+      m.setSky(SKY as never);
+    } catch {
+      /* ciel non pris en charge : sans incidence */
+    }
+  } else {
+    m.setTerrain(null);
+  }
+}
 
 const CELL = 0.02;
 const MIN_RPG_ZOOM = 13.6;
@@ -61,8 +134,6 @@ export interface MapTarget {
   zoom?: number;
   hideMarker?: boolean;
 }
-
-type Basemap = "ortho" | "plan";
 
 interface SearchMapProps {
   target: MapTarget;
@@ -82,7 +153,11 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
   const onSelectRef = useRef(onSelectParcel);
   onSelectRef.current = onSelectParcel;
 
-  const [basemap, setBasemap] = useState<Basemap>("ortho");
+  const [mode, setMode] = useState<ViewMode>("3d");
+  const modeRef = useRef<ViewMode>("3d");
+  modeRef.current = mode;
+  const [touring, setTouring] = useState(false);
+  const tourRef = useRef<number | null>(null);
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(target.zoom ?? 14.5);
   const [loadingRpg, setLoadingRpg] = useState(0);
@@ -100,10 +175,19 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
       style: BASE_STYLE,
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
+      pitch: target.zoom && target.zoom < 10 ? 0 : PITCH_3D,
+      maxPitch: 75,
       attributionControl: { compact: true },
     });
 
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    m.addControl(
+      new maplibregl.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true },
+        fitBoundsOptions: { maxZoom: 16 },
+      }),
+      "top-right",
+    );
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
 
     const marker = new maplibregl.Marker({ color: "#1f7a55" })
@@ -117,6 +201,8 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
     markerRef.current = marker;
 
     m.on("load", () => {
+      applyMode(m, modeRef.current);
+
       // 1. Parcelles hors PAC en ligne (tuiles vectorielles PMTiles INRAE 2023)
       m.addSource("rpgc", {
         type: "vector",
@@ -255,12 +341,22 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
     const onMove = () => setZoom(m.getZoom());
     m.on("move", onMove);
 
+    const stopTour = () => {
+      if (tourRef.current != null) cancelAnimationFrame(tourRef.current);
+      tourRef.current = null;
+      setTouring(false);
+    };
+    m.on("mousedown", stopTour);
+    m.on("touchstart", stopTour);
+    m.on("wheel", stopTour);
+
     const ro = new ResizeObserver(() => {
       m.resize();
     });
     ro.observe(containerRef.current);
 
     return () => {
+      stopTour();
       ro.disconnect();
       m.off("move", onMove);
       marker.remove();
@@ -348,17 +444,44 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
     m.flyTo({
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
+      pitch: modeRef.current === "3d" && (target.zoom ?? 14.5) >= 10 ? PITCH_3D : 0,
       duration: 900,
       essential: true,
     });
   }, [target.lon, target.lat, target.zoom, target.hideMarker]);
 
-  useEffect(() => {
+  const changeMode = (next: ViewMode) => {
     const m = mapRef.current;
-    if (!m || !ready) return;
-    m.setLayoutProperty("ortho", "visibility", basemap === "ortho" ? "visible" : "none");
-    m.setLayoutProperty("plan", "visibility", basemap === "plan" ? "visible" : "none");
-  }, [basemap, ready]);
+    if (!m || next === mode) return;
+    applyMode(m, next);
+    m.easeTo({
+      pitch: next === "3d" ? PITCH_3D : 0,
+      bearing: next === "3d" ? m.getBearing() : 0,
+      duration: 900,
+    });
+    setMode(next);
+  };
+
+  const toggleTour = () => {
+    const m = mapRef.current;
+    if (!m) return;
+    if (touring) {
+      if (tourRef.current != null) cancelAnimationFrame(tourRef.current);
+      tourRef.current = null;
+      setTouring(false);
+      return;
+    }
+    if (mode !== "3d") changeMode("3d");
+    let last = performance.now();
+    const step = (t: number) => {
+      m.setBearing(m.getBearing() + ((t - last) / 1000) * 9);
+      last = t;
+      tourRef.current = requestAnimationFrame(step);
+    };
+    m.easeTo({ pitch: 65, duration: 600 });
+    tourRef.current = requestAnimationFrame(step);
+    setTouring(true);
+  };
 
   const clearAnim = () => {
     if (animTimerRef.current !== null) {
@@ -473,15 +596,36 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
         <div className="map-body">
           <div ref={containerRef} className="map-canvas" />
           <div className="map-float-left">
-            <button
-              type="button"
-              className="map-float-btn"
-              onClick={() => setBasemap((b) => (b === "ortho" ? "plan" : "ortho"))}
-              title="Changer le fond de carte"
-            >
-              <Layers size={14} />
-              <span>{basemap === "ortho" ? "Satellite" : "Plan"}</span>
-            </button>
+            <div className="map-float-seg" role="radiogroup" aria-label="Type de vue">
+              {(Object.keys(VIEW_LABELS) as ViewMode[]).map((v) => {
+                const Icon = VIEW_ICONS[v];
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === v}
+                    className={mode === v ? "active" : ""}
+                    onClick={() => changeMode(v)}
+                    title={VIEW_LABELS[v]}
+                  >
+                    <Icon size={14} />
+                    <span>{VIEW_LABELS[v]}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {zoom >= 12 && (
+              <button
+                type="button"
+                className={`map-float-btn${touring ? " is-on" : ""}`}
+                onClick={toggleTour}
+                title={touring ? "Arrêter la rotation" : "Tourner autour du centre de la carte"}
+              >
+                {touring ? <Pause size={14} /> : <Orbit size={14} />}
+                <span>{touring ? "Arrêter" : "Visite 3D"}</span>
+              </button>
+            )}
             <button
               type="button"
               className="map-float-btn"
@@ -503,6 +647,9 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
               <span className="map-float-badge">Zoomez pour les parcelles</span>
             )}
           </div>
+          {mode === "3d" && zoom >= 13 && !touring && (
+            <div className="map-float-help">Clic droit et glisser pour pivoter · molette pour zoomer</div>
+          )}
         </div>
       </div>
     </div>
