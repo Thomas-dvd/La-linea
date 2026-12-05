@@ -113,8 +113,15 @@ body {
   scroll-margin-top: 76px;
 }
 
+.page-flow.has-map {
+  padding-left: 222px;
+  padding-right: 20px;
+}
+
 .page-flow.has-map .search-stage {
   min-height: calc(100vh - 96px);
+  max-width: none;
+  width: 100%;
 }
 
 /* --- Barre de recherche --- */
@@ -1224,30 +1231,35 @@ body {
   background: var(--accent);
 }
 
-/* --- Layout divisé en 2 : Gauche (menu collé + panneau actif) / Droite (map + résumé + sauvegardées) --- */
+/* --- Layout divisé en 2 : Menu fixe à gauche + blocs gauche & droite étendus sur tout l'écran --- */
 .split-layout {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(380px, 0.95fr);
+  gap: 18px;
   align-items: start;
 }
 
 .split-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  display: block;
+  width: 100%;
   min-width: 0;
 }
 
 .left-rail {
-  position: sticky;
-  top: 16px;
+  position: fixed;
+  top: 60px;
+  left: 0;
+  bottom: 0;
+  width: 204px;
+  padding: 14px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex-shrink: 0;
-  width: 148px;
+  overflow-y: auto;
+  z-index: 25;
 }
 
 .rail-btn {
@@ -1287,7 +1299,7 @@ body {
 }
 
 .left-content {
-  flex: 1;
+  width: 100%;
   min-width: 0;
 }
 
@@ -1304,6 +1316,9 @@ body {
 }
 
 .split-right {
+  position: sticky;
+  top: 76px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1454,17 +1469,30 @@ body {
 }
 
 @media (max-width: 960px) {
+  .page-flow.has-map {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
   .split-layout {
     grid-template-columns: 1fr;
   }
 
   .split-left {
+    display: flex;
     flex-direction: column;
+    gap: 12px;
   }
 
   .left-rail {
     position: static;
     width: 100%;
+    height: auto;
+    bottom: auto;
+    border-right: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 8px;
     flex-direction: row;
     flex-wrap: wrap;
   }
@@ -1473,6 +1501,10 @@ body {
     width: auto;
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  .split-right {
+    position: static;
   }
 }
 

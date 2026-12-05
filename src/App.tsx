@@ -18,6 +18,7 @@ import { recommendCrops, type ParcelProfile, type RecommendationResult } from ".
 import { downloadReportPdf } from "../ReportPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
+import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { ParcelGeometry } from "./lib/types";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
@@ -344,15 +345,22 @@ export default function App() {
     if (!activeParcel) return;
     setExportingPdf(true);
     try {
-      const activeProfile =
-        isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+      const [lon, lat] = centroidOf(activeParcel.geometry);
+      const [activeProfile, detectedRegion] = await Promise.all([
+        isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
+        detectParcelRegion(lat, lon).catch(() => null),
+      ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
       if (!recommendation) setRecommendation(recs);
       downloadReportPdf({
         profile: activeProfile,
         recommendations: recs,
         geometry: activeParcel.geometry,
+        surfaceHa: parcelHa,
+        detectedRegion,
       });
+    } catch (err) {
+      console.error("Erreur lors de l'export PDF :", err);
     } finally {
       setExportingPdf(false);
     }
@@ -596,16 +604,7 @@ export default function App() {
                   ) : activePanel === "reco" && recommendation ? (
                     <RecommendationCard
                       result={recommendation}
-                      onDownloadPdf={
-                        profile
-                          ? () =>
-                              downloadReportPdf({
-                                profile,
-                                recommendations: recommendation,
-                                geometry: activeParcel.geometry,
-                              })
-                          : undefined
-                      }
+                      onDownloadPdf={profile ? () => void handleExportPdf() : undefined}
                     />
                   ) : activePanel === "rotation" && recommendation && profile ? (
                     <RotationPlannerCard profile={profile} result={recommendation} />

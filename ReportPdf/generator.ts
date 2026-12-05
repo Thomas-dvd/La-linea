@@ -1,11 +1,26 @@
 import { jsPDF } from "jspdf";
-import type { ParcelProfile, RecommendationResult } from "../Recommendation";
+import {
+  buildMultiYearRotation,
+  buildTechnicalItinerary,
+  compareClimateHorizons,
+  estimateAssociationEconomics,
+  type ParcelProfile,
+  type RecommendationResult,
+} from "../Recommendation";
+import {
+  EUROPEAN_SUBSIDIES,
+  NATIONAL_SUBSIDIES,
+  REGIONAL_SUBSIDIES,
+  type DetectedRegion,
+} from "../src/lib/data/subsidies";
 import type { ParcelGeometry } from "../src/lib/types";
 
 export interface ReportPdfInput {
   profile: ParcelProfile;
   recommendations: RecommendationResult;
   geometry?: ParcelGeometry | null;
+  surfaceHa?: number | null;
+  detectedRegion?: DetectedRegion | null;
 }
 
 const OBJECTIVE_LABELS: Record<string, string> = {
@@ -22,15 +37,18 @@ const C_DARK: [number, number, number] = [17, 22, 19]; // #111613
 const C_GREEN: [number, number, number] = [46, 139, 97]; // #2e8b61
 const C_GREEN_LIGHT: [number, number, number] = [235, 246, 240];
 const C_GOLD: [number, number, number] = [196, 146, 36];
+const C_WARN_BG: [number, number, number] = [254, 247, 232];
+const C_WARN_BORDER: [number, number, number] = [235, 198, 120];
+const C_WARN_TEXT: [number, number, number] = [140, 92, 14];
 const C_TEXT: [number, number, number] = [30, 36, 33];
 const C_MUTED: [number, number, number] = [105, 114, 110];
 const C_BORDER: [number, number, number] = [220, 226, 222];
 const C_BG_CARD: [number, number, number] = [248, 250, 249];
 
 function fmt(val: number | string | null | undefined, suffix = ""): string {
-  if (val == null || val === "") return "—";
+  if (val == null || val === "") return "-";
   if (typeof val === "number") {
-    if (!Number.isFinite(val)) return "—";
+    if (!Number.isFinite(val)) return "-";
     return `${val.toLocaleString("fr-FR")}${suffix}`;
   }
   return `${val}${suffix}`;
@@ -52,6 +70,8 @@ function safe(text: string): string {
     .replaceAll("↔", "<->")
     .replaceAll("≥", ">=")
     .replaceAll("≤", "<=")
+    .replaceAll("≈", "~")
+    .replaceAll("€", "EUR")
     .replaceAll("·", "|");
 }
 
@@ -135,11 +155,11 @@ function drawFooter(doc: jsPDF) {
   doc.setDrawColor(...C_BORDER);
   doc.line(14, 283, 196, 283);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7);
+  doc.setFontSize(6.8);
   doc.setTextColor(...C_MUTED);
   doc.text(
     safe(
-      "Sources : IGN RPG & RGE ALTI, SoilGrids 2.0 (ISRIC), Open-Meteo ERA5, FAO EcoCrop, FAO-56/33, ReMIX H2020, ITAB, Terres Inovia.",
+      "Sources : IGN RPG & RGE ALTI, SoilGrids 2.0, Open-Meteo ERA5, DRIAS, Agreste, FAO EcoCrop/56/33, ReMIX H2020, ITAB, Terres Inovia, PAC 2023-2027.",
     ),
     14,
     287.5,
@@ -153,14 +173,14 @@ function drawFooter(doc: jsPDF) {
 
 function drawSectionTitle(doc: jsPDF, title: string, x: number, y: number): number {
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(...C_GREEN);
   doc.text(safe(title.toUpperCase()), x, y);
   doc.setDrawColor(...C_GREEN);
   doc.setLineWidth(0.35);
   doc.line(x, y + 1.5, x + 22, y + 1.5);
   doc.setLineWidth(0.2);
-  return y + 6;
+  return y + 5.8;
 }
 
 function drawKvList(
@@ -169,12 +189,12 @@ function drawKvList(
   x: number,
   y: number,
   width: number,
-  lineH = 5.2,
+  lineH = 5.1,
 ): number {
   let cy = y;
   for (const [k, v] of rows) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.2);
+    doc.setFontSize(8);
     doc.setTextColor(...C_MUTED);
     doc.text(safe(k), x, cy);
 
@@ -204,27 +224,41 @@ function drawBar(doc: jsPDF, label: string, score: number, x: number, y: number,
 }
 
 /**
- * Génère le rapport agronomique PDF complet (2 pages A4) à partir du profil sol/climat/relief
- * (Programme 1) et des recommandations de cultures mixtes (Programme 2).
+ * Génère le rapport agronomique PDF complet (4 pages A4) résumant l'ensemble des 7 onglets :
+ * Page 1 : Informations (Parcelle, Sol, Climat, Relief, Historique RPG)
+ * Page 2 : Prédictions (Top 3 associations, Calendrier, Top 6 cultures)
+ * Page 3 : Rotation pluriannuelle (4 ans + BCAE 7) & Itinéraire technique (#1)
+ * Page 4 : Projections Climat 2050 (DRIAS), Comparatif économique (Agreste) & Aides publiques
  */
-export function buildReportPdf({ profile, recommendations, geometry }: ReportPdfInput): jsPDF {
+export function buildReportPdf({
+  profile,
+  recommendations,
+  geometry,
+  surfaceHa,
+  detectedRegion,
+}: ReportPdfInput): jsPDF {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const totalPages = 4;
   const dateStr = new Date().toLocaleDateString("fr-FR");
   const objLabel = OBJECTIVE_LABELS[recommendations.objective] ?? recommendations.objective;
+  const parcelId = profile.parcel.id_parc ?? "Non identifiee";
+  const effectiveHa =
+    surfaceHa != null && Number.isFinite(surfaceHa) && surfaceHa > 0
+      ? surfaceHa
+      : profile.parcel.surface_ha ?? 1;
 
   // =========================================================================
-  // PAGE 1 : SYNTHÈSE PARCELLE & DIAGNOSTIC PÉDOCLIMATIQUE
+  // PAGE 1 : ONGLET INFORMATIONS (PARCELLE & DIAGNOSTIC PÉDOCLIMATIQUE)
   // =========================================================================
   drawHeader(
     doc,
-    `Rapport agronomique de parcelle | ${dateStr} | Objectif : ${objLabel}`,
+    `1/4 Informations & Diagnostic pedoclimatique | ${dateStr} | Objectif : ${objLabel}`,
     1,
-    2,
+    totalPages,
   );
 
   let y = 32;
 
-  // Bloc Identité Parcelle + Silhouette vectorielle
   const leftW = 132;
   doc.setFillColor(...C_BG_CARD);
   doc.setDrawColor(...C_BORDER);
@@ -233,15 +267,19 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(...C_TEXT);
-  doc.text(safe(`Parcelle ${profile.parcel.id_parc ?? "Non identifiee"}`), 19, y + 7.5);
+  doc.text(safe(`Parcelle ${parcelId.slice(0, 38)}`), 19, y + 7.5);
+
+  const regionLine = detectedRegion
+    ? `${detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : ""}${detectedRegion.regionName}`
+    : `${profile.parcel.lat.toFixed(5)}, ${profile.parcel.lon.toFixed(5)}`;
 
   drawKvList(
     doc,
     [
-      ["Coordonnees GPS", `${profile.parcel.lat.toFixed(5)}, ${profile.parcel.lon.toFixed(5)}`],
+      ["Localisation / GPS", regionLine],
       [
         "Surface",
-        `${fmt(profile.parcel.surface_ha, " ha")} (${fmt(profile.parcel.surface_m2, " m2")})`,
+        `${fmt(effectiveHa, " ha")} (${fmt(Math.round(effectiveHa * 10000), " m2")})`,
       ],
       ["Agriculture Biologique", profile.parcel.bio === true ? "Oui" : profile.parcel.bio === false ? "Non" : "Non renseigne"],
       ["Objectif selectionne", objLabel],
@@ -255,27 +293,24 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
   drawPolygonSilhouette(doc, geometry, 150, y, 46, 34);
   y += 40;
 
-  // Bandeau Contraintes détectées
   if (recommendations.site_constraints.length > 0) {
-    doc.setFillColor(254, 247, 232);
-    doc.setDrawColor(235, 198, 120);
+    doc.setFillColor(...C_WARN_BG);
+    doc.setDrawColor(...C_WARN_BORDER);
     const constraintText = safe("Points d'attention : " + recommendations.site_constraints.join("  |  "));
     const lines = doc.splitTextToSize(constraintText, 174);
     const boxH = Math.max(10, lines.length * 4.5 + 5);
     doc.roundedRect(14, y, 182, boxH, 2, 2, "FD");
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
-    doc.setTextColor(140, 92, 14);
+    doc.setTextColor(...C_WARN_TEXT);
     doc.text(lines, 18, y + 5.5);
     y += boxH + 6;
   }
 
-  // Grille 2 colonnes : Sol (gauche) & Climat (droite)
   const colW = 87;
   const col2X = 109;
   const yColsStart = y;
 
-  // Colonne 1 : Sol
   let yLeft = drawSectionTitle(doc, "1. Diagnostic Sol (0-30 cm)", 14, yColsStart);
   yLeft = drawKvList(
     doc,
@@ -300,7 +335,6 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
     colW,
   );
 
-  // Colonne 2 : Climat
   let yRight = drawSectionTitle(doc, "2. Climat (moyenne 10 ans)", col2X, yColsStart);
   const seas = profile.climate.precipitation.seasonal_mm;
   yRight = drawKvList(
@@ -326,12 +360,11 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
     colW,
   );
 
-  y = Math.max(yLeft, yRight) + 8;
+  y = Math.max(yLeft, yRight) + 7;
 
-  // Section 3 (Relief) & Section 4 (Historique RPG) côte à côte
   const yBotStart = y;
   let yRel = drawSectionTitle(doc, "3. Relief & Topographie", 14, yBotStart);
-  yRel = drawKvList(
+  drawKvList(
     doc,
     [
       ["Altitude moyenne", fmt(profile.relief_and_environment.altitude_m, " m")],
@@ -353,39 +386,36 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
   drawFooter(doc);
 
   // =========================================================================
-  // PAGE 2 : TOP 3 ASSOCIATIONS, CALENDRIER & TOP CULTURES
+  // PAGE 2 : ONGLET PRÉDICTIONS (TOP 3 ASSOCIATIONS, CALENDRIER & CULTURES)
   // =========================================================================
   doc.addPage();
   drawHeader(
     doc,
-    `Recommandations de cultures mixtes | Parcelle ${profile.parcel.id_parc ?? "—"} | ${objLabel}`,
+    `2/4 Predictions de cultures mixtes | Parcelle ${parcelId.slice(0, 28)} | ${objLabel}`,
     2,
-    2,
+    totalPages,
   );
 
   y = 32;
   y = drawSectionTitle(doc, "Top 3 des associations recommandees", 14, y);
 
-  recommendations.top_associations.forEach((assoc, idx) => {
+  recommendations.top_associations.slice(0, 3).forEach((assoc, idx) => {
     const cardH = 44;
     doc.setFillColor(...C_BG_CARD);
     doc.setDrawColor(...C_BORDER);
     doc.roundedRect(14, y, 182, cardH, 2, 2, "FD");
 
-    // En-tête carte
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10.5);
     doc.setTextColor(...C_DARK);
     doc.text(safe(`#${idx + 1}  ${assoc.name}`), 18, y + 6.5);
 
-    // Badge score
     doc.setFillColor(...C_GREEN);
     doc.roundedRect(172, y + 2.5, 20, 6.2, 1.5, 1.5, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(8.5);
     doc.text(`${assoc.score}/100`, 182, y + 6.7, { align: "center" });
 
-    // Ligne LER + Eau FAO-56 + Sources
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.8);
     doc.setTextColor(...C_GREEN);
@@ -401,7 +431,6 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
       y + 12,
     );
 
-    // Espèces & rôles
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.8);
     doc.setTextColor(...C_TEXT);
@@ -409,13 +438,11 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
     const spLines = doc.splitTextToSize(safe(spText), 174);
     doc.text(spLines.slice(0, 2), 18, y + 17);
 
-    // Agencement & Raison principale
     doc.setTextColor(...C_MUTED);
     doc.setFontSize(7.5);
     const reasonLines = doc.splitTextToSize(safe(`Agencement : ${assoc.layout_suggestion}. ${assoc.reasons[0] ?? ""}`), 174);
     doc.text(reasonLines.slice(0, 2), 18, y + 25.5);
 
-    // 4 barres de synergies
     const barY = y + 36;
     drawBar(doc, `Niches (${assoc.synergy_breakdown.niche_complementarity})`, assoc.synergy_breakdown.niche_complementarity, 18, barY, 39);
     drawBar(doc, `Azote (${assoc.synergy_breakdown.nitrogen_facilitation})`, assoc.synergy_breakdown.nitrogen_facilitation, 62, barY, 39);
@@ -425,13 +452,11 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
     y += cardH + 4;
   });
 
-  // Calendrier 12 mois (Semis / Récolte)
   y += 2;
   y = drawSectionTitle(doc, "Calendrier cultural indicatif (Semis en vert / Recolte en dore)", 14, y);
   const nameColW = 74;
   const monthW = (182 - nameColW) / 12;
 
-  // En-tête mois
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...C_MUTED);
@@ -440,7 +465,7 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
   });
   y += 3;
 
-  recommendations.top_associations.forEach((assoc) => {
+  recommendations.top_associations.slice(0, 3).forEach((assoc) => {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.6);
     doc.setTextColor(...C_TEXT);
@@ -458,7 +483,6 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
     y += 6.5;
   });
 
-  // Tableau Top 6 cultures individuelles
   y += 5;
   y = drawSectionTitle(doc, "Top 6 cultures individuelles adaptees", 14, y);
 
@@ -497,7 +521,7 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
     doc.text(String(c.subscores.rotation), 158, y, { align: "right" });
 
     const wb = c.water_balance;
-    const wbStr = wb ? (wb.irrigation_needed_mm === 0 ? "Autonome" : `${wb.irrigation_needed_mm} mm`) : "—";
+    const wbStr = wb ? (wb.irrigation_needed_mm === 0 ? "Autonome" : `${wb.irrigation_needed_mm} mm`) : "-";
     doc.text(wbStr, 196, y, { align: "right" });
 
     doc.setDrawColor(238, 241, 239);
@@ -506,12 +530,425 @@ export function buildReportPdf({ profile, recommendations, geometry }: ReportPdf
   });
 
   drawFooter(doc);
+
+  // =========================================================================
+  // PAGE 3 : ONGLETS ROTATION (4 ANS / BCAE 7) & ITINÉRAIRE TECHNIQUE (#1)
+  // =========================================================================
+  doc.addPage();
+  drawHeader(
+    doc,
+    `3/4 Rotation pluriannuelle & Itineraire technique | Parcelle ${parcelId.slice(0, 28)}`,
+    3,
+    totalPages,
+  );
+
+  y = 32;
+  const rotationPlan = buildMultiYearRotation(profile, recommendations, 4);
+
+  y = drawSectionTitle(doc, "1. Planificateur de rotation pluriannuelle (4 ans)", 14, y);
+
+  // Bandeau BCAE 7
+  const bcaeBg = rotationPlan.bcae7GlobalCompliant ? C_GREEN_LIGHT : C_WARN_BG;
+  const bcaeBorder = rotationPlan.bcae7GlobalCompliant ? C_GREEN : C_WARN_BORDER;
+  const bcaeText = rotationPlan.bcae7GlobalCompliant ? C_GREEN : C_WARN_TEXT;
+
+  const bcaeSummaryLines = doc.splitTextToSize(safe(rotationPlan.bcae7Summary), 174);
+  const bcaeBoxH = Math.max(15, 9 + bcaeSummaryLines.length * 3.8);
+  doc.setFillColor(...bcaeBg);
+  doc.setDrawColor(...bcaeBorder);
+  doc.roundedRect(14, y, 182, bcaeBoxH, 2, 2, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...bcaeText);
+  doc.text(
+    safe(rotationPlan.bcae7GlobalCompliant ? "Rotation conforme BCAE 7" : "Attention conformite BCAE 7"),
+    18,
+    y + 5.2,
+  );
+  doc.setFontSize(7.6);
+  doc.text(
+    safe(`Coupure maladies : ${rotationPlan.sanitaryBreakScore}/100  |  Coupure adventices : ${rotationPlan.weedBreakScore}/100`),
+    192,
+    y + 5.2,
+    { align: "right" },
+  );
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.4);
+  doc.setTextColor(...C_TEXT);
+  doc.text(bcaeSummaryLines.slice(0, 2), 18, y + 10.2);
+  y += bcaeBoxH + 4;
+
+  // Étapes de rotation (An 1 -> An 4)
+  rotationPlan.steps.forEach((step) => {
+    const stepH = 20;
+    doc.setFillColor(...C_BG_CARD);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(14, y, 182, stepH, 2, 2, "FD");
+
+    doc.setFillColor(...C_GREEN);
+    doc.roundedRect(17, y + 3, 21, 6, 1.2, 1.2, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.text(safe(`An ${step.yearIndex} (${step.campaignLabel})`), 27.5, y + 7, { align: "center" });
+
+    doc.setTextColor(...C_DARK);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.8);
+    doc.text(safe(step.association.name), 42, y + 6.8);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.6);
+    doc.setTextColor(...C_GREEN);
+    doc.text(
+      safe(`${step.seasonType} | LER ${step.association.estimated_ler.min}-${step.association.estimated_ler.max} | ${step.association.score}/100`),
+      192,
+      y + 6.8,
+      { align: "right" },
+    );
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...C_MUTED);
+    const noteLine = safe(
+      `Familles : ${step.families.join(" + ")} | Sanitaire : ${step.diseaseBreakNote} | Adventices : ${step.weedBreakNote}`,
+    );
+    const wrapped = doc.splitTextToSize(noteLine, 174);
+    doc.text(wrapped.slice(0, 2), 18, y + 12.2);
+
+    y += stepH + 2.5;
+  });
+
+  // Section 2 : Itinéraire technique du mélange #1
+  const top1 = recommendations.top_associations[0];
+  if (top1) {
+    const itin = buildTechnicalItinerary(top1, profile);
+    y += 4;
+    y = drawSectionTitle(doc, `2. Itineraire technique detaille - #1 ${top1.name}`, 14, y);
+
+    // Densités de semis
+    doc.setFillColor(...C_BG_CARD);
+    doc.setDrawColor(...C_BORDER);
+    const doseBoxH = 12 + itin.seedingDensities.length * 6.2;
+    doc.roundedRect(14, y, 182, doseBoxH, 2, 2, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C_DARK);
+    doc.text("Densites de semis (% de la dose pure) & implantation", 18, y + 5.2);
+
+    let dy = y + 10.2;
+    itin.seedingDensities.forEach((d) => {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.6);
+      doc.setTextColor(...C_GREEN);
+      doc.text(safe(`${d.commonName} (${d.pureDosePct})`), 18, dy);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.3);
+      doc.setTextColor(...C_TEXT);
+      const meta = safe(`${d.role} | Prof. ${d.sowingDepthCm} - ${d.note}`);
+      doc.text(doc.splitTextToSize(meta, 126)[0] ?? "", 68, dy);
+      dy += 6;
+    });
+
+    y += doseBoxH + 3;
+
+    // 2 colonnes : Récolte & Triage
+    const halfW = 89;
+    const colR = 107;
+    const card2H = 30;
+
+    doc.setFillColor(...C_BG_CARD);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(14, y, halfW, card2H, 2, 2, "FD");
+    doc.roundedRect(colR, y, halfW, card2H, 2, 2, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C_DARK);
+    doc.text("Compatibilite de recolte", 18, y + 5.5);
+    doc.setFontSize(7.5);
+    doc.setTextColor(...C_GREEN);
+    doc.text(safe(`${itin.harvestCompatibility.status} (${itin.harvestCompatibility.commonMonths})`), 18, y + 10.2);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...C_MUTED);
+    doc.text(doc.splitTextToSize(safe(itin.harvestCompatibility.detail), halfW - 8).slice(0, 4), 18, y + 15);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C_DARK);
+    doc.text("Triage & separation", colR + 4, y + 5.5);
+    doc.setFontSize(7.5);
+    doc.setTextColor(...C_GREEN);
+    doc.text(doc.splitTextToSize(safe(itin.sortingAndSeparation.method), halfW - 8)[0] ?? "", colR + 4, y + 10.2);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...C_MUTED);
+    const sortTxt = safe(`Reglage : ${itin.sortingAndSeparation.sieveAdvice}. ${itin.sortingAndSeparation.detail}`);
+    doc.text(doc.splitTextToSize(sortTxt, halfW - 8).slice(0, 4), colR + 4, y + 15);
+
+    y += card2H + 3;
+
+    // Désherbage sans chimie
+    const weedBoxH = 29;
+    doc.setFillColor(...C_BG_CARD);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(14, y, 182, weedBoxH, 2, 2, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C_DARK);
+    doc.text("Gestion des adventices sans chimie", 18, y + 5.2);
+
+    const weedItems: [string, string][] = [
+      ["Faux-semis", itin.nonChemicalWeeding.preSowing],
+      ["Mecanique", itin.nonChemicalWeeding.mechanicalPasses],
+      ["Etouffement", itin.nonChemicalWeeding.biologicalSuppression],
+    ];
+    let wy = y + 10.2;
+    weedItems.forEach(([lbl, txt]) => {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.3);
+      doc.setTextColor(...C_GREEN);
+      doc.text(safe(`${lbl} :`), 18, wy);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...C_TEXT);
+      doc.text(doc.splitTextToSize(safe(txt), 152).slice(0, 1), 40, wy);
+      wy += 6;
+    });
+  }
+
+  drawFooter(doc);
+
+  // =========================================================================
+  // PAGE 4 : ONGLETS CLIMAT 2050 (DRIAS), COMPARATIF (AGRESTE) & AIDES
+  // =========================================================================
+  doc.addPage();
+  drawHeader(
+    doc,
+    `4/4 Climat 2050, Comparatif economique & Aides publiques | Parcelle ${parcelId.slice(0, 22)}`,
+    4,
+    totalPages,
+  );
+
+  y = 32;
+
+  // --- SECTION 1 : CLIMAT 2050 (DRIAS) ---
+  const proj = compareClimateHorizons(profile, "2050");
+  const cd = proj.climateDeltas;
+  y = drawSectionTitle(doc, `1. Projections climatiques (${proj.scenarioLabel})`, 14, y);
+
+  // 4 tuiles delta
+  const tileW = 44;
+  const tiles: [string, string, string][] = [
+    [
+      "Temp. moyenne",
+      `${cd.todayMeanTempC.toFixed(1)} -> ${cd.futureMeanTempC.toFixed(1)} C`,
+      `+${(cd.futureMeanTempC - cd.todayMeanTempC).toFixed(1)} C`,
+    ],
+    [
+      "Pluies d'ete",
+      `${Math.round(cd.todaySummerRainMm)} -> ${Math.round(cd.futureSummerRainMm)} mm`,
+      `${Math.round(cd.futureSummerRainMm - cd.todaySummerRainMm)} mm`,
+    ],
+    [
+      "Deficit estival",
+      `${Math.round(cd.todaySummerDeficitMm)} -> ${Math.round(cd.futureSummerDeficitMm)} mm`,
+      `+${Math.round(cd.futureSummerDeficitMm - cd.todaySummerDeficitMm)} mm`,
+    ],
+    [
+      "Chaleur / Gel",
+      `${cd.todayHeatDays}->${cd.futureHeatDays} j | ${cd.todayFrostDays}->${cd.futureFrostDays} j`,
+      `Sec max ${cd.todayDryDaysMax}->${cd.futureDryDaysMax} j`,
+    ],
+  ];
+
+  tiles.forEach(([label, val, badge], i) => {
+    const tx = 14 + i * (tileW + 2);
+    doc.setFillColor(...C_BG_CARD);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(tx, y, tileW, 17, 1.8, 1.8, "FD");
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.8);
+    doc.setTextColor(...C_MUTED);
+    doc.text(safe(label), tx + 2.5, y + 4.5);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(...C_DARK);
+    doc.text(safe(val), tx + 2.5, y + 10);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(...C_WARN_TEXT);
+    doc.text(safe(badge), tx + 2.5, y + 14.8);
+  });
+  y += 20;
+
+  // Top 3 Aujourd'hui vs 2050
+  doc.setFillColor(...C_BG_CARD);
+  doc.setDrawColor(...C_BORDER);
+  doc.roundedRect(14, y, 182, 24, 2, 2, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...C_DARK);
+  doc.text("Top 3 aujourd'hui -> evolution 2050", 18, y + 5);
+  doc.text("Top 3 recommande en 2050", 109, y + 5);
+
+  proj.todayTop3.slice(0, 3).forEach((item, idx) => {
+    const ry = y + 10 + idx * 4.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...C_TEXT);
+    const deltaStr = `${item.scoreDelta >= 0 ? "+" : ""}${item.scoreDelta} pts`;
+    doc.text(safe(`#${idx + 1} ${item.name.slice(0, 30)} (${item.todayScore} -> ${item.futureScore}, ${deltaStr})`), 18, ry);
+  });
+
+  proj.futureTop3.slice(0, 3).forEach((item, idx) => {
+    const ry = y + 10 + idx * 4.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...C_GREEN);
+    const deltaStr = `${item.scoreDelta >= 0 ? "+" : ""}${item.scoreDelta} pts`;
+    doc.text(safe(`#${idx + 1} ${item.name.slice(0, 30)} (${item.futureScore}/100, ${deltaStr})`), 109, ry);
+  });
+  y += 26.5;
+
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(7.2);
+  doc.setTextColor(...C_MUTED);
+  const adaptLines = doc.splitTextToSize(safe(proj.adaptationSummary), 182);
+  doc.text(adaptLines.slice(0, 2), 14, y + 2);
+  y += adaptLines.slice(0, 2).length * 3.8 + 4;
+
+  // --- SECTION 2 : COMPARATIF ÉCONOMIQUE (AGRESTE) ---
+  if (top1) {
+    const econ = estimateAssociationEconomics(top1, profile, effectiveHa);
+    y = drawSectionTitle(
+      doc,
+      `2. Comparatif economique (${econ.agresteZone} | #1 ${top1.name})`,
+      14,
+      y,
+    );
+
+    const econBoxH = 42;
+    doc.setFillColor(...C_BG_CARD);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(14, y, 182, econBoxH, 2, 2, "FD");
+
+    // Colonne gauche : Rendements & Produit brut
+    drawKvList(
+      doc,
+      [
+        ["Rendement combine estime", `${fmt(econ.totalYieldQha, " q/ha")} (LER ${econ.lerMid.toFixed(2)})`],
+        ["Produit brut estime", `${fmt(econ.grossRevenueEurHa, " EUR/ha")}`],
+        ["Charges operationnelles", `${fmt(econ.costs.totalOperationalEurHa, " EUR/ha")}`],
+        ["Marge brute / ha", `${fmt(econ.grossMarginEurHa, " EUR/ha")}`],
+        [`Marge brute (${fmt(effectiveHa, " ha")})`, `${fmt(econ.grossMarginTotalEur, " EUR")}`],
+      ],
+      18,
+      y + 6.5,
+      83,
+      6.4,
+    );
+
+    // Colonne droite : Détail charges & économies intrants
+    drawKvList(
+      doc,
+      [
+        ["Semences (melange)", `${fmt(econ.costs.seedsEurHa, " EUR/ha")}`],
+        ["Engrais & azote", `${fmt(econ.costs.fertilizerEurHa, " EUR/ha")} (-${econ.nSavingRatePct}%)`],
+        ["Produits phytosanitaires", `${fmt(econ.costs.phytoEurHa, " EUR/ha")} (-${econ.pSavingRatePct}%)`],
+        ["Triage & separation", `${fmt(econ.costs.sortingEurHa, " EUR/ha")}`],
+        ["Mecanisation", `${fmt(econ.costs.mechanizationEurHa, " EUR/ha")}`],
+      ],
+      109,
+      y + 6.5,
+      83,
+      6.4,
+    );
+
+    y += econBoxH + 6;
+  }
+
+  // --- SECTION 3 : AIDES PUBLIQUES (EUROPE, FRANCE & RÉGION) ---
+  const regTitleSuffix = detectedRegion ? ` - ${detectedRegion.regionName}` : "";
+  y = drawSectionTitle(doc, `3. Aides publiques a la culture mixte${regTitleSuffix}`, 14, y);
+
+  const regionalMatch = detectedRegion?.regionCode
+    ? REGIONAL_SUBSIDIES.find((r) => r.regionCode === detectedRegion.regionCode)
+    : undefined;
+
+  const summarySubsidies = [
+    EUROPEAN_SUBSIDIES[0], // Aide couplée légumineuses à graines & mélanges
+    EUROPEAN_SUBSIDIES[1], // Aide couplée fourragères & méteils
+    EUROPEAN_SUBSIDIES[2], // Écorégime
+    EUROPEAN_SUBSIDIES[3], // MAEC
+    NATIONAL_SUBSIDIES[0], // Plan Protéines FranceAgriMer matériel
+    NATIONAL_SUBSIDIES[2], // Crédits d'impôt Bio / HVE
+    ...(regionalMatch ? [regionalMatch] : []),
+  ];
+
+  const scopeBadge: Record<string, string> = {
+    europe: "PAC / UE",
+    france: "France",
+    region: regionalMatch?.regionName ?? "Region",
+  };
+
+  summarySubsidies.forEach((sub) => {
+    if (y > 270) return;
+    const estStr =
+      sub.perHaEur && effectiveHa > 0
+        ? ` (~${Math.round(sub.perHaEur[0] * effectiveHa).toLocaleString("fr-FR")}-${Math.round(sub.perHaEur[1] * effectiveHa).toLocaleString("fr-FR")} EUR/an)`
+        : "";
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.4);
+    doc.setTextColor(...C_GREEN);
+    doc.text(safe(`[${scopeBadge[sub.scope]}]`), 14, y);
+
+    doc.setTextColor(...C_DARK);
+    doc.text(safe(sub.title.slice(0, 62)), 36, y);
+
+    doc.setTextColor(...C_GREEN);
+    doc.text(safe(`${sub.amountLabel.slice(0, 32)}${estStr}`), 196, y, { align: "right" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.9);
+    doc.setTextColor(...C_MUTED);
+    const condLine = doc.splitTextToSize(safe(sub.conditions), 182)[0] ?? "";
+    doc.text(condLine, 14, y + 3.6);
+
+    doc.setDrawColor(238, 241, 239);
+    doc.line(14, y + 5.2, 196, y + 5.2);
+    y += 8.6;
+  });
+
+  if (!regionalMatch && y <= 272) {
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.1);
+    doc.setTextColor(...C_MUTED);
+    doc.text(
+      safe("Aides regionales (FEADER / PCAE) : consultez le portail de votre Conseil regional ou l'onglet Aides de l'application."),
+      14,
+      y + 1,
+    );
+  }
+
+  drawFooter(doc);
   return doc;
 }
 
 /** Déclenche le téléchargement du rapport PDF dans le navigateur. */
 export function downloadReportPdf(input: ReportPdfInput): void {
   const doc = buildReportPdf(input);
-  const id = input.profile.parcel.id_parc ?? "parcelle";
-  doc.save(`rapport_terra_${id}.pdf`);
+  const rawId = input.profile.parcel.id_parc ?? "parcelle";
+  const safeId = rawId.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
+  doc.save(`rapport_terra_${safeId}.pdf`);
 }
