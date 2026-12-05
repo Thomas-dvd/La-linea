@@ -23,6 +23,7 @@ interface ComparisonRow {
   deltaText: string;
   positive: boolean;
   note: string;
+  details: string;
   icon: typeof TrendingUp;
 }
 
@@ -68,6 +69,9 @@ function computeComparison(
       positive: profitDeltaHa >= 0,
       icon: TrendingUp,
       note: `Gain de productivité combinée (LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}) + économies d'intrants, déduction faite d'un surcoût semences/tri estimé à ${extraSeedSortHa} €/ha.`,
+      details:
+        `Le gain économique ne vient pas seulement du rendement supplémentaire (+${Math.round(lerGainPct * 100)} % de LER en moyenne), mais aussi de la baisse des charges d'engrais (-${fmt(fertilizerSavedHa, 0)} €/ha) et de phytos (-${fmt(pesticideSavedHa, 0)} €/ha). ` +
+        `Un forfait de ${extraSeedSortHa} €/ha est déduit pour couvrir l'achat de semences associées et le tri éventuel à la récolte.`,
     },
     {
       id: "fertilizer",
@@ -78,6 +82,8 @@ function computeComparison(
       positive: true,
       icon: Sprout,
       note: `Économie liée à la fixation symbiotique et à la complémentarité racinaire (score azote ${assoc.synergy_breakdown.nitrogen_facilitation}/100).`,
+      details:
+        `En plus de l'économie financière directe, réduire les apports d'azote minéral diminue les émissions de protoxyde d'azote (N₂O), limite le lessivage des nitrates vers les nappes et préserve la vie biologique du sol.`,
     },
     {
       id: "pesticide",
@@ -88,6 +94,8 @@ function computeComparison(
       positive: true,
       icon: ShieldCheck,
       note: `Réduction des traitements grâce à l'effet barrière contre les maladies/ravageurs et à la couverture contre les adventices (score ${assoc.synergy_breakdown.pest_protection}/100).`,
+      details:
+        `La baisse des traitements phytosanitaires réduit l'Indice de Fréquence de Traitement (IFT), protège les insectes pollinisateurs et les auxiliaires naturels (carabes, syrphes) et améliore la qualité de l'eau.`,
     },
     {
       id: "resilience",
@@ -98,6 +106,8 @@ function computeComparison(
       positive: true,
       icon: Flower2,
       note: `Moins de risque de perte totale en cas d'aléa climatique et gain direct pour les auxiliaires, pollinisateurs et la structure du sol.`,
+      details:
+        `Sur le plan écologique et climatique, associer ${assoc.species.length} espèces offre un couvert continu qui protège le sol de l'érosion, stocke davantage de carbone organique et sécurise la récolte même si une des espèces souffre d'un aléa météo.`,
     },
   ];
 
@@ -112,6 +122,7 @@ function computeComparison(
 export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProps) {
   const top3 = result.top_associations.slice(0, 3);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   const [profitHa, setProfitHa] = useState("450");
   const [fertilizerHa, setFertilizerHa] = useState("180");
@@ -211,6 +222,7 @@ export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProp
       <div className="comp-grid">
         {comparison.rows.map((row) => {
           const Icon = row.icon;
+          const isOpen = Boolean(expandedRows[row.id]);
           return (
             <article key={row.id} className="comp-row-card">
               <div className="comp-row-head">
@@ -236,6 +248,17 @@ export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProp
               </div>
 
               <p className="gain-summary">{row.note}</p>
+              {isOpen && <p className="gain-details">{row.details}</p>}
+              <button
+                type="button"
+                className="gain-more-btn"
+                onClick={() =>
+                  setExpandedRows((prev) => ({ ...prev, [row.id]: !prev[row.id] }))
+                }
+                aria-expanded={isOpen}
+              >
+                {isOpen ? "Réduire" : "En savoir plus"}
+              </button>
             </article>
           );
         })}

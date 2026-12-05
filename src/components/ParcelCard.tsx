@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
 import { aspectLabel } from "../../Soildata";
@@ -17,6 +18,9 @@ export default function ParcelCard({
   profileLoading,
   pendingSources,
 }: ParcelCardProps) {
+  const [expandedHelp, setExpandedHelp] = useState<Record<string, boolean>>({});
+  const toggleHelp = (key: string) =>
+    setExpandedHelp((prev) => ({ ...prev, [key]: !prev[key] }));
   const ha =
     parcel.properties.surf_parc > 0
       ? parcel.properties.surf_parc
@@ -112,6 +116,20 @@ export default function ParcelCard({
                     </dd>
                   </div>
                 </dl>
+                {expandedHelp.soil && (
+                  <p className="gain-details">
+                    La texture, le pH et la matière organique conditionnent la vie microbienne et la disponibilité des nutriments. Une réserve utile (RU) élevée et un bon drainage sécurisent la résilience face aux sécheresses ou aux excès d'eau.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="gain-more-btn"
+                  style={{ marginTop: 8 }}
+                  onClick={() => toggleHelp("soil")}
+                  aria-expanded={Boolean(expandedHelp.soil)}
+                >
+                  {expandedHelp.soil ? "Réduire" : "En savoir plus"}
+                </button>
               </div>
 
               <div className="soil-group">
@@ -178,6 +196,20 @@ export default function ParcelCard({
                     </dd>
                   </div>
                 </dl>
+                {expandedHelp.climate && (
+                  <p className="gain-details">
+                    L'ETP (évapotranspiration potentielle) et le déficit estival mesurent la demande en eau des cultures. Associer plusieurs espèces permet de mieux couvrir le sol, de limiter l'évaporation directe et de répartir le risque climatique.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="gain-more-btn"
+                  style={{ marginTop: 8 }}
+                  onClick={() => toggleHelp("climate")}
+                  aria-expanded={Boolean(expandedHelp.climate)}
+                >
+                  {expandedHelp.climate ? "Réduire" : "En savoir plus"}
+                </button>
               </div>
 
               <div className="soil-group">
