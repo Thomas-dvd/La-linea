@@ -80,7 +80,8 @@
 | **Simulation** | Optimisation sous contraintes (marge / diversité / résilience), part max par culture, volume d'eau, débouchés ; avant/après sur carte ; stress-tests (sécheresse, prix, électricité) ; export CSV / PDF ; scénarios enregistrés | Moteur TypeScript déterministe |
 | **Culture mixte** | Associations classées pour la parcelle (LER, niveau de preuve, mécanismes), plan en bandes 3D découpé sur le contour réel et orienté selon la pente, calendrier, incompatibilités | Base de connaissances sourcée |
 | **Suivi** | Campagnes réelles : rendement, prix, charges, électricité kWh/€, eau, aides → marge réelle, évolution avant/après ; les rendements mesurés remplacent les références | Saisies utilisateur |
-| **Copilote IA** | Explique diagnostics et plans à partir du contexte calculé (ne produit pas de chiffres) | API OpenAI, via une fonction serverless (clé côté serveur) |
+| **Programme 2** | Lit le profil JSON de chaque parcelle et recommande : cultures classées (facteur limitant), irrigation nette mois par mois (mm, m³/ha), pertes de rendement en sec, rotation, couverts d'interculture, actions concrètes (chaulage, date de semis…) | FAO EcoCrop, FAO-56 (Kc), FAO-33 (Ky) |
+| **Assistant IA** | Interroge le Programme 2 par appels d'outils (classer, évaluer, couverts, comparer les parcelles) puis explique ; n'invente aucun chiffre | API OpenAI, via une fonction serverless (clé côté serveur) |
 
 ## Démarrer
 
@@ -116,6 +117,8 @@ l'intégration est dans [`integrations/helix/`](integrations/helix/README.md).
 ```
 src/lib/data/      connecteurs : rpg, soil, climate, relief, geocode, diagnostic
 src/lib/engine/    moteur pur testé : crops, suitability, risks, economics, optimizer, associations
+src/lib/engine/programme2/  Programme 2 : profil parcelle → recommandations FAO (voir docs/programme2.md)
+Soildata/          Programme 1 : connecteurs sol, climat, relief → profil parcelle
 src/lib/           store (zustand), repo (Supabase | localStorage), strips (plan en bandes), planning
 src/pages/         Carte, Exploitation, Simulation, Culture mixte, Suivi, Compte
 api/copilot.ts     relais du copilote (clé côté serveur, contrôle d'origine, validation, limitation de débit)
@@ -140,7 +143,7 @@ integrations/      intégration au site Helix (réécritures, CSP, page de prés
 
 ## Sources et licences des données
 
-RPG © ASP/IGN (Licence Ouverte) · RPG complété 2023 © INRAE US ODR (Licence Ouverte) · Géoplateforme, ortho-photos, Plan IGN, RGE ALTI © IGN · SoilGrids © ISRIC (CC-BY 4.0) · Open-Meteo (CC-BY 4.0, ERA5 Copernicus) · NASA POWER · Libellés cultures : EuroCrops (CC-BY 4.0) · Références agronomiques citées dans `src/lib/engine/crops.ts` et `associations.ts`.
+RPG © ASP/IGN (Licence Ouverte) · RPG complété 2023 © INRAE US ODR (Licence Ouverte) · Géoplateforme, ortho-photos, Plan IGN, RGE ALTI © IGN · SoilGrids © ISRIC (CC-BY 4.0) · Open-Meteo (CC-BY 4.0, ERA5 Copernicus) · NASA POWER · Libellés cultures : EuroCrops (CC-BY 4.0) · FAO EcoCrop, FAO-56, FAO-33 (FAO) · Références agronomiques citées dans `src/lib/engine/crops.ts` et `associations.ts`.
 
 ## Équipe
 

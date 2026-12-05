@@ -1,0 +1,118 @@
+import type { Parcel, SiteDiagnostic } from "../../types";
+import { cropLabel } from "../../data/rpg";
+import { CROP_BY_ID } from "../crops";
+
+/**
+ * Contrat d'entrée du Programme 2 : le JSON `parcel_profile` produit par le Programme 1
+ * (Soildata/profile.ts, branche SoilData). Seuls les champs lus ici sont typés ; tout est nullable,
+ * le Programme 2 dégrade proprement quand une donnée manque.
+ *
+ * Extension facultative : `climate.evapotranspiration.monthly_et0_mm` (12 valeurs). Absente,
+ * l'ET0 annuelle est répartie sur l'année au prorata des températures mensuelles.
+ */
+export interface ParcelProfile {
+  parcel: { id_parc: string | null; lat: number; lon: number; surface_ha?: number | null; bio?: boolean | null };
+  soil: {
+    ph: number | null;
+    texture: { clay_pct: number | null; silt_pct: number | null; sand_pct: number | null; texture_class?: string | null };
+    drainage?: { class?: string | null; available_water_capacity_mm?: number | null; hydromorphic?: boolean | null };
+    fertility?: { organic_matter_pct?: number | null; nitrogen_g_kg?: number | null; cec_cmol_kg?: number | null };
+  };
+  climate: {
+    temperatures: { annual_mean_c: number | null; monthly_mean_c: (number | null)[]; heat_days_per_year?: number | null; min_extreme_c?: number | null };
+    frost: { last_spring_frost_mm_dd: string | null; first_autumn_frost_mm_dd: string | null; frost_days_per_year?: number | null };
+    precipitation: { annual_mm: number | null; monthly_mm: number[] };
+    evapotranspiration: { annual_etp_mm: number | null; summer_deficit_mm?: number | null; monthly_et0_mm?: number[] };
+  };
+  relief_and_environment?: { altitude_m?: number | null; slope_pct?: number | null };
+  history: {
+    previous_crop: { year: number | null; code_cultu: string | null; label: string | null };
+    rotation_history: { year: number; code_cultu: string; label: string }[];
+  };
+}
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const mmdd = (doy: number | null) => {
+  if (doy == null) return null;
+  const d = new Date(Date.UTC(2023, 0, doy));
+  return `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+};
+
+/** Réserve utile approchée (mm, 0–100 cm) d'après la texture : ordres de grandeur des abaques GEPPA. */
+function estimateAwcMm(clay: number, sand: number): number {
+  if (sand > 65) return 70;
+  if (clay > 40) return 150;
+  if (clay > 25) return 170;
+  return 190;
+}
+
+/**
+ * Construit le profil d'une parcelle à partir du diagnostic déjà calculé par l'application
+ * (même format que le Programme 1, sans refaire les requêtes sol / climat / relief).
+ */
+export function profileFromDiagnostic(
+  diag: SiteDiagnostic,
+  parcel?: Pick<Parcel, "id" | "rpgId" | "areaHa" | "centroid" | "rpgCropCode" | "rpgYear">,
+  history: { year: number; code: string }[] = [],
+): ParcelProfile {
+  const { soil, climate, relief } = diag;
+  const [lon, lat] = parcel?.centroid ?? [0, 0];
+  const rot = history.length
+    ? history
+    : parcel?.rpgCropCode
+      ? [{ year: parcel.rpgYear ?? new Date().getFullYear() - 1, code: parcel.rpgCropCode }]
+      : [];
+  const prev = rot[0];
+  const hydromorphic = soil && climate ? soil.clayPct > 35 && climate.annualRainMm > 850 : null;
+  return {
+    parcel: { id_parc: parcel?.rpgId ?? parcel?.id ?? null, lat, lon, surface_ha: parcel?.areaHa ?? null },
+    soil: {
+      ph: soil ? r1(soil.ph) : null,
+      texture: { clay_pct: soil?.clayPct ?? null, silt_pct: soil?.siltPct ?? null, sand_pct: soil?.sandPct ?? null, texture_class: soil?.textureClass ?? null },
+      drainage: {
+        class: hydromorphic ? "hydromorphe" : soil ? "bien drainé" : null,
+        available_water_capacity_mm: soil ? estimateAwcMm(soil.clayPct, soil.sandPct) : null,
+        hydromorphic,
+      },
+      fertility: { organic_matter_pct: soil ? r1(soil.socGkg * 0.1724) : null, nitrogen_g_kg: soil?.nitrogenGkg ?? null, cec_cmol_kg: soil?.cec ?? null },
+    },
+    climate: {
+      temperatures: {
+        annual_mean_c: climate ? r1(climate.meanTempC) : null,
+        monthly_mean_c: climate?.monthly.map((m) => (Number.isFinite(m.tMean) ? r1(m.tMean) : null)) ?? [],
+        heat_days_per_year: climate?.heatDaysPerYear ?? null,
+      },
+      frost: {
+        last_spring_frost_mm_dd: mmdd(climate?.lastSpringFrostDoy ?? null),
+        first_autumn_frost_mm_dd: mmdd(climate?.firstAutumnFrostDoy ?? null),
+        frost_days_per_year: climate?.frostDaysPerYear ?? null,
+      },
+      precipitation: { annual_mm: climate ? Math.round(climate.annualRainMm) : null, monthly_mm: climate?.monthly.map((m) => r1(m.rainMm)) ?? [] },
+      evapotranspiration: {
+        annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
+        summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
+        monthly_et0_mm: climate?.monthly.map((m) => r1(m.et0Mm)),
+      },
+    },
+    relief_and_environment: { altitude_m: relief ? Math.round(relief.elevationM) : null, slope_pct: relief ? r1(relief.slopePct) : null },
+    history: {
+      previous_crop: { year: prev?.year ?? null, code_cultu: prev?.code ?? null, label: prev ? cropLabel(prev.code) : null },
+      rotation_history: rot.map((h) => ({ year: h.year, code_cultu: h.code, label: cropLabel(h.code) })),
+    },
+  };
+}
+
+/**
+ * Profil d'une parcelle de l'exploitation : l'historique part des cultures saisies par l'exploitant
+ * (culture en place, précédent), complété par la culture déclarée au RPG.
+ */
+export function profileForParcel(parcel: Parcel, diag: SiteDiagnostic): ParcelProfile {
+  const year = new Date().getFullYear();
+  const code = (id?: string) => (id ? CROP_BY_ID[id]?.rpgCodes[0] : undefined);
+  const hist: { year: number; code: string }[] = [];
+  const cur = code(parcel.currentCropId) ?? parcel.rpgCropCode;
+  if (cur) hist.push({ year: parcel.currentCropId ? year : parcel.rpgYear ?? year - 1, code: cur });
+  const prev = code(parcel.previousCropId);
+  if (prev) hist.push({ year: (hist[0]?.year ?? year) - 1, code: prev });
+  return profileFromDiagnostic(diag, parcel, hist);
+}
