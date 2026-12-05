@@ -1,4 +1,4 @@
-import AiClient from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 /**
@@ -120,32 +120,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   messages[0] = { role: "user", content: `<contexte>\n${ctx}\n</contexte>\n\n${messages[0].content}` };
 
-  const client = new AiClient({ apiKey });
+  const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 60_000 });
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   try {
-    const stream = client.beta.messages.stream({
+    const stream = await client.chat.completions.create({
       model,
-      max_tokens: 4000,
-      system: SYSTEM,
-      thinking: { type: "adaptive" },
-      output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      messages,
-    } as never);
-    for await (const event of stream as AsyncIterable<{ type: string; delta?: { type: string; text?: string } }>) {
-      if (event.type === "content_block_delta" && event.delta?.type === "text_delta" && event.delta.text) {
-        res.write(event.delta.text);
-      }
+      stream: true,
+      max_completion_tokens: 4000,
+      messages: [{ role: "system", content: SYSTEM }, ...messages],
+    });
+    for await (const chunk of stream) {
+      const text = chunk.choices[0]?.delta?.content;
+      if (text) res.write(text);
     }
-    const final = await (stream as unknown as { finalMessage(): Promise<{ stop_reason: string }> }).finalMessage();
-    if (final.stop_reason === "refusal") res.write("\n\n(Le copilote ne peut pas répondre à cette demande.)");
     res.end();
   } catch (err) {
-    console.error("copilot_error", err instanceof AiClient.APIError ? err.status : "network");
-    if (err instanceof AiClient.RateLimitError) res.write("\n\n(Service saturé, réessayez dans un instant.)");
-    else if (err instanceof AiClient.APIError) res.write("\n\n(Le copilote est momentanément indisponible.)");
-    else res.write("\n\n(Connexion au copilote impossible.)");
+    console.error("copilot_error", err instanceof OpenAI.APIError ? err.status : "network");
+    if (err instanceof OpenAI.RateLimitError) res.write("\n\n(Service saturé, réessayez dans un instant.)");
+    else if (err instanceof OpenAI.APIError) res.write("\n\n(L'assistant est momentanément indisponible.)");
+    else res.write("\n\n(Connexion à l'assistant impossible.)");
     res.end();
   }
 }
