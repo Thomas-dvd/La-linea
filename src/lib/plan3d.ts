@@ -15,14 +15,11 @@ export type UnifiedRecommendation =
 
 export const recommendationKey = (r: UnifiedRecommendation) => `${r.kind}-${r.item.id}`;
 
-/** Top 3 des recommandations, mixtes et simples confondues. */
-export function topRecommendations(result: RecommendationResult): UnifiedRecommendation[] {
-  return [
-    ...result.top_associations.map((item): UnifiedRecommendation => ({ kind: "mixte", score: item.score, item })),
-    ...result.top_crops.map((item): UnifiedRecommendation => ({ kind: "simple", score: item.score, item })),
-  ]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+/** Top 3 affiché par la fiche Recommandations : les associations mixtes. */
+export function topRecommendations(result: RecommendationResult): Extract<UnifiedRecommendation, { kind: "mixte" }>[] {
+  return result.top_associations
+    .slice(0, 3)
+    .map((item) => ({ kind: "mixte" as const, score: item.score, item }));
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));

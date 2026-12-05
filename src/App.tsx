@@ -35,6 +35,7 @@ export default function App() {
 
   const searchStageRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const recoRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
@@ -88,6 +89,21 @@ export default function App() {
       window.cancelAnimationFrame(raf2);
     };
   }, [target]);
+
+  // Scroll auto vers le bloc Prédictions & Recommandations (cache le bouton "Faire le calcul")
+  useEffect(() => {
+    if (!recommendation) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        recoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [recommendation]);
 
   function selectResult(res: GeocodeResult) {
     setQuery(res.label);
@@ -321,11 +337,13 @@ export default function App() {
         )}
 
         {recommendation && (
-          <RecommendationCard
-            result={recommendation}
-            selectedKey={planChoice ? recommendationKey(planChoice) : null}
-            onSelect={setPlanChoice}
-          />
+          <div ref={recoRef} className="reco-anchor">
+            <RecommendationCard
+              result={recommendation}
+              selectedKey={planChoice ? recommendationKey(planChoice) : null}
+              onSelect={setPlanChoice}
+            />
+          </div>
         )}
 
         {selectedParcel && planChoice && (

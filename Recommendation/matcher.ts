@@ -156,6 +156,11 @@ export function recommendCrops(
 
     let rawScore = 0.74 * assocSuitability + 0.26 * weightedSynergy;
 
+    // Valorisation du gain de productivité combinée (LER > 1) lorsque les espèces sont adaptées
+    if (minMemberScore > 42 && assocSuitability >= 60 && lerMid > 1) {
+      rawScore += Math.min(10, (lerMid - 1) * 20);
+    }
+
     // Typologie stricte des associations
     const hasVegetable = specs.some((s) => ["legume_fruit", "legume_racine", "legume_feuille"].includes(s.category));
     const hasFieldCerealOrOilseed = specs.some((s) => ["cereale", "oleagineux"].includes(s.category) && s.id !== "mais");

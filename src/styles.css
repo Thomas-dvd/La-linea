@@ -759,6 +759,11 @@ body {
 }
 
 /* --- Bloc Prédictions / Recommandations --- */
+.reco-anchor {
+  width: 100%;
+  scroll-margin-top: 16px;
+}
+
 .reco-head {
   margin-bottom: 16px;
 }

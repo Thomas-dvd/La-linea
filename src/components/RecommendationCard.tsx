@@ -9,20 +9,6 @@ interface RecommendationCardProps {
   onSelect?: (entry: UnifiedRecommendation) => void;
 }
 
-function View3DButton({ active, onClick }: { active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className={`view3d-btn${active ? " is-active" : ""}`}
-      onClick={onClick}
-      aria-pressed={active}
-    >
-      <Box size={13} />
-      <span>{active ? "Affiché en 3D" : "Voir en 3D"}</span>
-    </button>
-  );
-}
-
 export default function RecommendationCard({ result, selectedKey, onSelect }: RecommendationCardProps) {
   const top3 = topRecommendations(result);
 
@@ -32,7 +18,7 @@ export default function RecommendationCard({ result, selectedKey, onSelect }: Re
         <div>
           <h2 className="reco-title">Prédictions & Recommandations</h2>
           <p className="reco-sub">
-            Top 3 des recommandations (mixtes et simples) pour cette parcelle
+            Top 3 des associations mixtes recommandées pour cette parcelle
           </p>
         </div>
       </div>
@@ -51,90 +37,60 @@ export default function RecommendationCard({ result, selectedKey, onSelect }: Re
       <div className="reco-section">
         <h3 className="reco-section-title">
           <Sparkles size={16} />
-          <span>Top 3 recommandé</span>
+          <span>Top 3 mixte</span>
         </h3>
 
         <div className="assoc-list">
-          {top3.map((entry, idx) =>
-            entry.kind === "mixte" ? (
-              <div
-                key={`mixte-${entry.item.id}`}
-                className={`assoc-item${selectedKey === recommendationKey(entry) ? " is-3d" : ""}`}
-              >
+          {top3.map((entry, idx) => {
+            const assoc = entry.item;
+            const key = recommendationKey(entry);
+            const active = selectedKey === key;
+            return (
+              <div key={assoc.id} className={`assoc-item${active ? " is-3d" : ""}`}>
                 <div className="assoc-top">
                   <div className="reco-rank-title">
                     <span className="rank-num">#{idx + 1}</span>
-                    <strong>{entry.item.name}</strong>
-                    <span className="kind-badge kind-mixte">Mixte</span>
+                    <strong>{assoc.name}</strong>
                   </div>
                   <div className="assoc-badges">
                     <span className="tag">
-                      LER {entry.item.estimated_ler.min}–{entry.item.estimated_ler.max}
+                      LER {assoc.estimated_ler.min}–{assoc.estimated_ler.max}
                     </span>
-                    <span className="score-pill">{entry.score}/100</span>
+                    <span className="score-pill">{assoc.score}/100</span>
                     {onSelect && (
-                      <View3DButton
-                        active={selectedKey === recommendationKey(entry)}
+                      <button
+                        type="button"
+                        className={`view3d-btn${active ? " is-active" : ""}`}
                         onClick={() => onSelect(entry)}
-                      />
+                        aria-pressed={active}
+                      >
+                        <Box size={13} />
+                        <span>{active ? "Affiché en 3D" : "Voir en 3D"}</span>
+                      </button>
                     )}
                   </div>
                 </div>
 
                 <div className="assoc-species">
-                  {entry.item.species.map((s) => (
+                  {assoc.species.map((s) => (
                     <span key={s.id} className="species-chip">
                       {s.common_name} <small>({s.role})</small>
                     </span>
                   ))}
                 </div>
 
-                <p className="assoc-layout">{entry.item.layout_suggestion}</p>
+                <p className="assoc-layout">{assoc.layout_suggestion}</p>
 
-                {entry.item.reasons.length > 0 && (
+                {assoc.reasons.length > 0 && (
                   <ul className="assoc-reasons">
-                    {entry.item.reasons.slice(0, 3).map((r, rIdx) => (
+                    {assoc.reasons.slice(0, 3).map((r, rIdx) => (
                       <li key={rIdx}>{r}</li>
                     ))}
                   </ul>
                 )}
               </div>
-            ) : (
-              <div
-                key={`simple-${entry.item.id}`}
-                className={`assoc-item${selectedKey === recommendationKey(entry) ? " is-3d" : ""}`}
-              >
-                <div className="assoc-top">
-                  <div className="reco-rank-title">
-                    <span className="rank-num">#{idx + 1}</span>
-                    <strong>{entry.item.common_name}</strong>
-                    <span className="kind-badge kind-simple">Simple</span>
-                    <span className="crop-cat">{entry.item.category}</span>
-                  </div>
-                  <div className="assoc-badges">
-                    <span className="score-pill">{entry.score}/100</span>
-                    {onSelect && (
-                      <View3DButton
-                        active={selectedKey === recommendationKey(entry)}
-                        onClick={() => onSelect(entry)}
-                      />
-                    )}
-                  </div>
-                </div>
-
-                <div className="crop-subscores">
-                  <span>Sol {entry.item.subscores.soil}</span>
-                  <span>Climat {entry.item.subscores.climate}</span>
-                  <span>Relief {entry.item.subscores.relief}</span>
-                  <span>Rotation {entry.item.subscores.rotation}</span>
-                </div>
-
-                {entry.item.warnings.length > 0 && (
-                  <p className="crop-warn">{entry.item.warnings[0]}</p>
-                )}
-              </div>
-            ),
-          )}
+            );
+          })}
         </div>
       </div>
     </section>
