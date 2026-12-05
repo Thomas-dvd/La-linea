@@ -137,7 +137,7 @@ export default function SimulationPage() {
 
   if (!parcels.length) {
     return (
-      <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord vos parcelles depuis <Link to="/">la carte</Link> ou <Link to="/exploitation">importez-les</Link>.</div></div></div>
+      <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord vos parcelles depuis <Link to="/carte">la carte</Link> ou <Link to="/exploitation">importez-les</Link>.</div></div></div>
     );
   }
 

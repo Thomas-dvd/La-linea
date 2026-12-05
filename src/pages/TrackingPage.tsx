@@ -64,7 +64,7 @@ export default function TrackingPage() {
   };
 
   if (!parcels.length) {
-    return <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord vos parcelles depuis <Link to="/">la carte</Link>.</div></div></div>;
+    return <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord vos parcelles depuis <Link to="/carte">la carte</Link>.</div></div></div>;
   }
 
   return (

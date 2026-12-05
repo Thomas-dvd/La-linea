@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Logo } from "../App";
 import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, FileDown, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { useWide } from "../lib/useWide";
@@ -9,7 +10,7 @@ import Diagnostic, { useDiagnostic, type ParcelTab } from "../components/Diagnos
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 import { cropLabel, fetchRpgHistory, fetchRpgInBbox, RPG_GROUP_COLORS, type RpgFeature } from "../lib/data/rpg";
 import { computeRisks } from "../lib/engine/risks";
-import { areaHa, centroidOf, eur, fmt } from "../lib/geo";
+import { areaHa, bboxOf, centroidOf, eur, fmt } from "../lib/geo";
 import { CROPS, CROP_BY_ID, cropFromRpgCode, landEquivalentRatio } from "../lib/engine/crops";
 import { evaluateOption, type OptionEval, type ParcelContext } from "../lib/engine/economics";
 import { assessCrop } from "../lib/engine/suitability";
@@ -18,7 +19,7 @@ import { ASSOCIATIONS, rankAssociations } from "../lib/engine/associations";
 import { profileForParcel, profileFromDiagnostic, recommendCatchCrops, recommendCrops } from "../lib/engine/programme2";
 import { buildContext } from "../lib/planning";
 import { fetchForecast, type ForecastDay } from "../../Soildata/climate";
-import { newId, useStore } from "../lib/store";
+import { campaignMarginPerHa, newId, useStore } from "../lib/store";
 import type { Parcel, ParcelGeometry, SiteDiagnostic } from "../lib/types";
 import SoilAnalysisForm from "../components/SoilAnalysisForm";
 import { effectiveDiagnostic } from "../lib/soilAnalysis";
@@ -38,6 +39,58 @@ const FIELD_TABS = [
   { id: "meteo", label: "Météo", Icon: CloudSun },
 ] as const;
 const DRY_SCENARIO = standardStressScenarios().find((scenario) => scenario.id === "secheresse");
+
+function ParcelOutline({ geometry }: { geometry: ParcelGeometry }) {
+  const drawing = useMemo(() => {
+    const [west, south, east, north] = bboxOf(geometry);
+    const longitudeScale = Math.cos((south + north) * Math.PI / 360);
+    const width = (east - west) * longitudeScale;
+    const height = north - south;
+    const span = Math.max(width, height);
+    if (!Number.isFinite(span) || span <= 0) return "";
+    const scale = 40 / span;
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    return polygons.flatMap(polygon => polygon.map(ring => ring.map(([lon, lat], index) => {
+      const x = 24 + ((lon - west) * longitudeScale - width / 2) * scale;
+      const y = 24 + (north - lat - height / 2) * scale;
+      return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`;
+    }).join(" ") + "Z")).join(" ");
+  }, [geometry]);
+  return drawing ? <svg className="parcel-outline" viewBox="0 0 48 48" aria-hidden="true">
+    <path d={drawing} fillRule="evenodd" />
+  </svg> : null;
+}
+
+function ParcelAerial({ geometry }: { geometry: ParcelGeometry }) {
+  const [failed, setFailed] = useState(false);
+  const { url, outline } = useMemo(() => {
+    const [west, south, east, north] = bboxOf(geometry);
+    const lon = (west + east) / 2;
+    const lat = (south + north) / 2;
+    const ratio = 2 / Math.max(0.01, Math.cos(lat * Math.PI / 180));
+    const height = 1.4 * Math.max(north - south, (east - west) / ratio, 0.0005);
+    const width = height * ratio;
+    const left = lon - width / 2;
+    const top = lat + height / 2;
+    const params = new URLSearchParams({
+      SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", CRS: "CRS:84",
+      LAYERS: "ORTHOIMAGERY.ORTHOPHOTOS", FORMAT: "image/jpeg", STYLES: "",
+      WIDTH: "640", HEIGHT: "320", BBOX: [left, top - height, left + width, top].join(","),
+    });
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    const outline = polygons.flatMap(poly => poly.map(ring => ring.map(([x, y], i) =>
+      `${i ? "L" : "M"}${((x - left) * 640 / width).toFixed(1)} ${((top - y) * 320 / height).toFixed(1)}`
+    ).join(" ") + "Z")).join(" ");
+    return { url: `https://data.geopf.fr/wms-r/wms?${params}`, outline };
+  }, [geometry]);
+  return <span className="parcel-aerial">
+    {failed ? <span>Vue aérienne indisponible · Ouvrir la carte</span> : <>
+      <img src={url} alt="" onError={() => setFailed(true)} />
+      <svg viewBox="0 0 640 320" aria-hidden="true"><path d={outline} fill="none" stroke="#ffe296" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
+      <small>© IGN · Géoplateforme</small>
+    </>}
+  </span>;
+}
 
 function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
   if (booleanPointInPolygon([place.lon, place.lat], geometry)) return 0;
@@ -59,6 +112,7 @@ function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
 }
 
 export default function ExplorePage() {
+  const navigate = useNavigate();
   const { parcels, diagnostics, addParcel, setDiagnostic, selectedParcelId, select } = useStore();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
@@ -67,7 +121,7 @@ export default function ExplorePage() {
   const [sel, setSel] = useState<Selection>(selectedParcelId ? { kind: "mine", id: selectedParcelId } : null);
   const [draft, setDraft] = useState<[number, number][] | undefined>(undefined);
   const [fit] = useState(() => (parcels.length && !selectedParcelId ? Date.now() : 0));
-  const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) !== "0");
+  const [panel, setPanel] = useState(() => new URLSearchParams(location.search).has("fiche") || localStorage.getItem(PANEL_KEY) !== "0");
   const [place, setPlace] = useState<GeocodeResult | null>(null);
   const [nearby, setNearby] = useState<{ place: GeocodeResult; matches: RpgFeature[]; failed?: boolean } | null>(null);
   const [searchStatus, setSearchStatus] = useState("");
@@ -187,6 +241,7 @@ export default function ExplorePage() {
       if (d) await setDiagnostic(p.id, d);
       setSel({ kind: "mine", id: p.id });
       select(p.id);
+      if (!parcels.length) navigate("/", { replace: true });
     } finally {
       savingField.current = false;
     }
@@ -241,10 +296,9 @@ export default function ExplorePage() {
           <div className="search-shell">
             {intro && (
               <div className="search-intro">
-                <span className="welcome-brand"><Sprout size={21} aria-hidden="true" /> TERRA</span>
-                <span className="eyebrow">Aide à la décision agronomique</span>
+                <span className="welcome-brand"><Logo size={36} /> TERRA</span>
                 <h1>Où se trouve votre champ&nbsp;?</h1>
-                <p>Recherchez votre parcelle : TERRA compare les cultures possibles et chiffre ce que chacune peut rapporter, à partir du sol, du climat et de l’historique du champ.</p>
+                <p>Retrouvez votre parcelle pour comparer les cultures et la marge que vous pourriez en tirer.</p>
               </div>
             )}
             <form onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
@@ -299,6 +353,7 @@ export default function ExplorePage() {
                         choose({ kind: "rpg", feature });
                         select(null);
                       }}>
+                        <ParcelOutline geometry={feature.geometry} />
                         <span className="grow">
                           <span className="name">{cropLabel(feature.properties.code_cultu)} · {fmt(areaHa(feature.geometry), 1)} ha</span>
                           <span className="sub">Parcelle {feature.properties.id_parcel}</span>
@@ -313,11 +368,14 @@ export default function ExplorePage() {
             )}
             {intro && <button className="btn ghost draw-fallback" onClick={startDraw}>Tracer mon champ sur la carte</button>}
             {intro && (
-              <dl className="welcome-facts">
-                <div><dt>Parcelles</dt><dd>RPG IGN et INRAE</dd></div>
-                <div><dt>Sol et climat</dt><dd>SoilGrids, ERA5 sur 10 ans</dd></div>
-                <div><dt>Références</dt><dd>FAO-56, FAO-33, EcoCrop</dd></div>
-              </dl>
+              <details className="welcome-sources">
+                <summary>D’où viennent les données&nbsp;?</summary>
+                <dl className="welcome-facts">
+                  <div><dt>Parcelles</dt><dd>RPG IGN et INRAE</dd></div>
+                  <div><dt>Sol et climat</dt><dd>SoilGrids, ERA5 sur 10 ans</dd></div>
+                  <div><dt>Références</dt><dd>FAO-56, FAO-33, EcoCrop</dd></div>
+                </dl>
+              </details>
             )}
           </div>
         </div>
@@ -359,7 +417,7 @@ export default function ExplorePage() {
 type ParcelAnalysisProps = ComponentProps<typeof Diagnostic> & { parcel?: Parcel; onSaveField?: () => void };
 type PlantingOption = { crop: (typeof CROPS)[number]; result: OptionEval; dryMargin: number | null };
 
-function usePlantingChoices({ diag, geometry, irrigable, previousCropId, parcel }: ParcelAnalysisProps) {
+function usePlantingChoices({ diag, geometry, irrigable, previousCropId, parcel }: Pick<ParcelAnalysisProps, "diag" | "geometry" | "irrigable" | "previousCropId" | "parcel">) {
   const assumptions = useStore((s) => s.assumptions);
   const campaigns = useStore((s) => s.campaigns);
   return useMemo(() => {
@@ -395,6 +453,70 @@ type PlantingChoices = NonNullable<ReturnType<typeof usePlantingChoices>>;
 
 const plantingName = (crop: PlantingOption["crop"]) => crop.label.replace(/^Association /, "");
 
+export function FarmDashboard() {
+  const { parcels, selectedParcelId } = useStore();
+  const field = parcels.find(p => p.id === selectedParcelId) ?? parcels[0];
+  return field ? <DashboardField key={field.id} field={field} /> : null;
+}
+
+function DashboardField({ field }: { field: Parcel }) {
+  const { farm, parcels, campaigns, diagnostics, select, setDiagnostic } = useStore();
+  const history = campaigns.filter(c => c.parcelId === field.id).sort((a, b) => b.year - a.year);
+  const cached = diagnostics[field.id];
+  const { diag: live, loading } = useDiagnostic(field.id, field.geometry, cached, d => setDiagnostic(field.id, d));
+  const stored = live?.soil || live?.climate ? live : cached ?? live;
+  const diag = useMemo(() => stored ? effectiveDiagnostic(field, stored) : null, [field, stored]);
+  const choices = usePlantingChoices({ parcel: field, geometry: field.geometry, irrigable: field.irrigable, diag });
+  const best = choices?.best;
+  const total = parcels.reduce((sum, parcel) => sum + parcel.areaHa, 0);
+  return <div className="page farm-dashboard"><div className="page-narrow">
+    <header className="page-head"><div><p>{farm?.name}</p><h1>Tableau de bord</h1></div>
+      <Link to="/carte" className="btn"><MapPin size={16} /> Ouvrir la carte</Link></header>
+    <div className="dashboard-context"><label htmlFor="dashboard-field">Parcelle à examiner</label>
+      <select id="dashboard-field" value={field.id} onChange={e => select(e.target.value)}>
+        {parcels.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></div>
+    <div className="dashboard-grid">
+      <section className="dashboard-outlook"><h2>Prévision de marge</h2>
+        {best ? <><p className="dashboard-estimate">{eur(best.result.marginPerHa * field.areaHa)}</p>
+          <p>de marge brute estimée sur {fmt(field.areaHa, 1)} ha en année type.</p>
+          <p><strong>{plantingName(best.crop)}</strong> arrive en tête des cultures comparées. Les charges de culture et d’irrigation sont déduites.</p>
+          {(!diag?.soil || !diag?.climate) && <small>Estimation provisoire · données incomplètes</small>}</>
+          : <p role="status">{loading ? "Analyse du sol et du climat en cours…" : "Les données disponibles ne suffisent pas encore à estimer la marge."}</p>}
+        <Link className="btn" to="/carte?fiche=1" onClick={() => select(field.id)}>{best ? "Examiner la comparaison" : "Ouvrir le diagnostic"} <ChevronRight size={16}/></Link>
+      </section>
+      <section className="dashboard-field"><h2>{field.name}</h2><Link to="/carte?fiche=1" onClick={() => select(field.id)} aria-label={`Situer ${field.name} sur la carte`}><ParcelAerial geometry={field.geometry}/></Link>
+        <p>{fmt(field.areaHa, 1)} ha · {CROP_BY_ID[field.currentCropId ?? ""]?.label ?? "Culture non renseignée"}</p></section>
+    </div>
+    <div className="pilot-grid">
+      <section className="pilot-panel"><h2>Récolte prévisionnelle</h2>
+        {best ? <><p className="pilot-caption">{plantingName(best.crop)} · scénario en année type</p>
+          <table className="pilot-table"><thead><tr><th>Produit</th><th>Rendement</th><th>Sur {fmt(field.areaHa, 1)} ha</th></tr></thead><tbody>
+            {best.result.products.map(p => <tr key={p.cropId}><th>{CROP_BY_ID[p.cropId]?.label ?? p.cropId}</th><td>{fmt(p.yieldTPerHa, 1)} t/ha</td><td>{fmt(p.yieldTPerHa * field.areaHa, 1)} t</td></tr>)}
+          </tbody></table>
+          <dl className="pilot-ledger"><div><dt>Ventes estimées</dt><dd>{eur(best.result.revenuePerHa)}/ha</dd></div>
+          <div><dt>Marge brute estimée</dt><dd>{eur(best.result.marginPerHa)}/ha</dd></div>
+          {best.dryMargin != null && <div><dt>Marge en cas de forte sécheresse</dt><dd>{eur(best.dryMargin / field.areaHa)}/ha</dd></div>}</dl>
+          {(!diag?.soil || !diag?.climate) && <small>Estimation provisoire · données incomplètes</small>}</>
+          : <p>{loading ? "Calcul du rendement en cours…" : "Données insuffisantes pour prévoir la récolte."}</p>}
+      </section>
+      <section className="pilot-panel"><h2>Météo de la parcelle</h2><FieldWeather geometry={field.geometry} dashboard /></section>
+      <section className="pilot-panel pilot-history"><div className="pilot-heading"><h2>Récoltes enregistrées</h2>
+        <Link className="btn" to={`/suivi?parcelle=${encodeURIComponent(field.id)}`}><Plus size={15}/> Saisir une récolte</Link></div>
+        {history.length ? <><table className="pilot-table"><thead><tr><th>Campagne</th><th>Culture</th><th>Rendement</th><th>Marge brute</th></tr></thead>
+          <tbody>{history.slice(0, 5).map(c => <tr key={c.id}><th>{c.year}</th><td>{CROP_BY_ID[c.cropId]?.label ?? c.cropId}</td><td>{fmt(c.yieldTPerHa, 1)} t/ha</td><td>{eur(campaignMarginPerHa(c))}/ha</td></tr>)}</tbody></table>
+          <small>Calculé à partir de vos saisies · jusqu’aux cinq dernières récoltes.</small></>
+          : <p>Aucune récolte saisie pour ce champ. Enregistrez votre rendement pour le retrouver ici d’une campagne à l’autre.</p>}
+      </section>
+    </div>
+    <section className="dashboard-actions"><h2>Préparer la campagne</h2>
+      <Link to="/simulation"><BarChart3/><span><strong>Simuler mon assolement</strong><small>Comparer la marge et les besoins en eau à l’échelle de l’exploitation.</small></span><ChevronRight/></Link>
+      <Link to="/culture-mixte" onClick={() => select(field.id)}><Flower2/><span><strong>Étudier les cultures associées</strong><small>Voir quels mélanges conviennent à cette parcelle.</small></span><ChevronRight/></Link>
+      <Link to="/exploitation"><Layers3/><span><strong>Gérer mes parcelles</strong><small>{parcels.length} parcelle{parcels.length > 1 ? "s" : ""} enregistrée{parcels.length > 1 ? "s" : ""} · {fmt(total, 1)} ha au total</small></span><ChevronRight/></Link>
+    </section>
+  </div></div>;
+}
+
 function PlantingCards({ choices, provisional }: { choices: PlantingChoices; provisional: boolean }) {
   const { solo, mix, best, hectares } = choices;
   const difference = mix && solo ? Math.round((mix.result.marginPerHa - solo.result.marginPerHa) * hectares) : null;
@@ -416,7 +538,7 @@ function PlantingCards({ choices, provisional }: { choices: PlantingChoices; pro
           );
         })}
       </div>
-      {difference != null && <p className="planting-edge">{difference === 0 ? "Même marge estimée." : <><strong>{eur(Math.abs(difference))} de plus</strong> {difference > 0 ? "en mélange." : "en solo."}</>}</p>}
+      {difference != null && <p className="planting-edge">{difference === 0 ? "Même marge estimée." : <><strong>{eur(Math.abs(difference))} de plus</strong> {difference > 0 ? "en mélange qu’en solo." : "en solo qu’en mélange."}</>}</p>}
       <p className="planting-basis">Ventes estimées − charges de culture et d’irrigation.</p>
       {provisional && <p className="planting-provisional">Estimation provisoire · données incomplètes</p>}
     </div>
@@ -630,16 +752,18 @@ function FieldConditions(props: ParcelAnalysisProps & { diag: SiteDiagnostic }) 
   );
 }
 
-function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
+function FieldWeather({ geometry, dashboard = false }: { geometry: ParcelGeometry; dashboard?: boolean }) {
   const [lon, lat] = centroidOf(geometry);
   const [forecast, setForecast] = useState<ForecastDay[] | null>(null);
   useEffect(() => {
     let active = true;
-    fetchForecast(lon, lat).then(
-      (days) => { if (active) setForecast(days); },
+    const refresh = () => fetchForecast(lon, lat).then(
+      (days) => { if (active) setForecast(days.filter(day => [day.rain, day.tmin, day.tmax].every(Number.isFinite))); },
       () => { if (active) setForecast([]); },
     );
-    return () => { active = false; };
+    void refresh();
+    const timer = window.setInterval(refresh, 3 * 60 * 60 * 1000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [lon, lat]);
   const label = (day: ForecastDay) => new Date(`${day.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   if (!forecast) return <p className="field-note" role="status">Les prévisions du champ arrivent.</p>;
@@ -650,9 +774,13 @@ function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
     <div className="decision-sheet">
       <h3>{frost ? "Surveillez le gel" : wettest.rain >= 1 ? "Prévoyez vos passages autour de la pluie" : "Peu de pluie prévue"}</h3>
       <p>{frost ? `Gel prévu ${label(frost)} (${fmt(frost.tmin, 1)} °C). Vérifiez le risque pour vos semis sensibles.` : wettest.rain >= 1 ? `${fmt(wettest.rain, 1)} mm prévus ${label(wettest)}. Vérifiez que le sol porte avant de passer.` : "Mesurez l’humidité à la profondeur des racines avant d’arroser."}</p>
-      <div className="weather-strip" aria-label="Prévisions des trois prochains jours">
+      {dashboard ? <figure className="pilot-rain"><figcaption>Pluie prévue · mm par jour</figcaption><div>
+        {forecast.map(d => <div key={d.date} className="pilot-day"><b>{fmt(d.rain, 1)}</b><span aria-hidden="true"><i style={{ height: `${100 * d.rain / Math.max(1, ...forecast.map(x => x.rain))}%` }} /></span>
+          <small>{new Date(`${d.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</small></div>)}
+      </div></figure> :       <div className="weather-strip" aria-label="Prévisions des trois prochains jours">
         {forecast.slice(0, 3).map((day) => <div key={day.date}><strong>{label(day)}</strong><span>{fmt(day.tmin)}° à {fmt(day.tmax)}°</span><span>{fmt(day.rain, 1)} mm de pluie</span></div>)}
       </div>
+      }
       <details className="parcel-details"><summary>Voir les 7 jours</summary><dl className="decision-harvest">
         {forecast.map((day) => <div key={day.date}><dt>{label(day)}</dt><dd>{fmt(day.tmin)}° à {fmt(day.tmax)}° · {fmt(day.rain, 1)} mm de pluie · {fmt(day.et0, 1)} mm d’ETP</dd></div>)}
       </dl><p className="hint">Prévisions Open-Meteo. Vérifiez leur mise à jour avant de partir au champ.</p></details>
@@ -660,13 +788,15 @@ function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
   );
 }
 
-function PanelHead({ title, meta, actions, tab, onTab, onHide, onClose }: {
+function PanelHead({ title, geometry, meta, actions, tab, onTab, onHide, onClose }: {
+  geometry?: ParcelGeometry;
   title: React.ReactNode; meta?: React.ReactNode; actions?: React.ReactNode;
   tab?: ParcelTab; onTab?: (t: ParcelTab) => void; onHide: () => void; onClose?: () => void;
 }) {
   return (
     <div className={`inspector-head${tab ? "" : " flat"}`}>
       <div className="top">
+        {geometry && <ParcelOutline geometry={geometry} />}
         <div className="title">
           <h2>{title}</h2>
           {meta && <div className="meta">{meta}</div>}
@@ -807,6 +937,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
     <>
       <PanelHead
         title={`Parcelle de ${fmt(area, 1)} ha`}
+        geometry={feature.geometry}
         meta={<><span className="swatch" style={{ background: RPG_GROUP_COLORS[pr.code_group] ?? "#adb5bd" }} />{complement ? <>Hors PAC, culture estimée : {cropLabel(pr.code_cultu)}{pr.proba != null ? ` (fiabilité ${Math.round(pr.proba * 100)} %)` : ""}</> : <>Culture déclarée : {cropLabel(pr.code_cultu)}</>}</>}
         actions={owned
           ? <span className="tag"><Check size={12} /> Dans votre exploitation</span>
@@ -855,6 +986,7 @@ function DrawnPanel({ geometry, tab, onTab, onAdd, onClose, onHide }: {
     <>
       <PanelHead
         title="Champ dessiné"
+        geometry={geometry}
         meta={`${fmt(area, 2)} ha · ${lat.toFixed(5)}, ${lon.toFixed(5)}`}
         actions={
           <>
@@ -886,6 +1018,7 @@ function MinePanel({ parcel, cached, tab, onTab, onClose, onHide }: {
     <>
       <PanelHead
         title={parcel.name}
+        geometry={parcel.geometry}
         meta={`${crop} · ${fmt(parcel.areaHa, 2)} ha${parcel.irrigable ? " · irrigable" : ""}`}
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
