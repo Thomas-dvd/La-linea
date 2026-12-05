@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { Layers, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { Check, Layers, Layers2, Loader2, Maximize2, Minimize2, Pencil, X } from "lucide-react";
 import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
@@ -16,7 +16,7 @@ import {
   RPGC_SOURCE_LAYER,
   RPGC_URL,
 } from "../lib/data/rpgComplement";
-import { centroidOf } from "../lib/geo";
+import { areaHa, centroidOf } from "../lib/geo";
 
 maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 
@@ -66,10 +66,21 @@ type Basemap = "ortho" | "plan";
 
 interface SearchMapProps {
   target: MapTarget;
+  selectedParcels: RpgFeature[];
+  multiMode: boolean;
+  onToggleMultiMode: () => void;
   onSelectParcel: (parcel: RpgFeature) => void;
+  onCreateCustomParcel: (parcel: RpgFeature) => void;
 }
 
-export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
+export default function SearchMap({
+  target,
+  selectedParcels,
+  multiMode,
+  onToggleMultiMode,
+  onSelectParcel,
+  onCreateCustomParcel,
+}: SearchMapProps) {
   const slotRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -91,6 +102,11 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
   const [slotHeight, setSlotHeight] = useState<number | null>(null);
   const [cardStyle, setCardStyle] = useState<CSSProperties | undefined>(undefined);
   const initialTargetRef = useRef(true);
+
+  const [drawMode, setDrawMode] = useState(false);
+  const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
+  const drawModeRef = useRef(false);
+  drawModeRef.current = drawMode;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -185,7 +201,7 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
         },
       });
 
-      // 3. Contour de la parcelle sélectionnée
+      // 3. Contour des parcelles sélectionnées
       m.addSource("sel-rpg", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -195,6 +211,37 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
         type: "line",
         source: "sel-rpg",
         paint: { "line-color": "#1DA57C", "line-width": 3.5 },
+      });
+
+      // 4. Tracé manuel d'une parcelle personnalisée
+      m.addSource("draft", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      m.addLayer({
+        id: "draft-fill",
+        type: "fill",
+        source: "draft",
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "fill-color": "#1DA57C", "fill-opacity": 0.28 },
+      });
+      m.addLayer({
+        id: "draft-line",
+        type: "line",
+        source: "draft",
+        paint: { "line-color": "#1DA57C", "line-width": 2.5, "line-dasharray": [2, 1] },
+      });
+      m.addLayer({
+        id: "draft-pts",
+        type: "circle",
+        source: "draft",
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: {
+          "circle-radius": 5,
+          "circle-color": "#ffffff",
+          "circle-stroke-color": "#1DA57C",
+          "circle-stroke-width": 2,
+        },
       });
 
       setReady(true);
@@ -207,6 +254,7 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
     for (const { layer, sourceTarget } of hoverTargets) {
       let hovered: string | number | null = null;
       m.on("mousemove", layer, (e) => {
+        if (drawModeRef.current) return;
         m.getCanvas().style.cursor = "pointer";
         const id = e.features?.[0]?.id;
         if (hovered != null) m.setFeatureState({ ...sourceTarget, id: hovered }, { hover: false });
@@ -214,20 +262,24 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
         if (hovered != null) m.setFeatureState({ ...sourceTarget, id: hovered }, { hover: true });
       });
       m.on("mouseleave", layer, () => {
-        m.getCanvas().style.cursor = "";
+        if (!drawModeRef.current) m.getCanvas().style.cursor = "";
         if (hovered != null) m.setFeatureState({ ...sourceTarget, id: hovered }, { hover: false });
         hovered = null;
       });
     }
 
     m.on("click", (e) => {
+      if (drawModeRef.current) {
+        const pt: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+        setDraftPoints((prev) => [...prev, pt]);
+        return;
+      }
       const rpg = m.getLayer("rpg-fill")
         ? m.queryRenderedFeatures(e.point, { layers: ["rpg-fill"] })
         : [];
       if (rpg.length) {
         const f = rpgFeatures.current.get(String(rpg[0].properties.id_parcel));
         if (f) {
-          (m.getSource("sel-rpg") as GeoJSONSource).setData(f);
           m.easeTo({ center: centroidOf(f.geometry), duration: 450 });
           onSelectRef.current(f);
           return;
@@ -244,7 +296,6 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
         });
         const f = complementFeature(pieces.length ? pieces : comp);
         if (f) {
-          (m.getSource("sel-rpg") as GeoJSONSource).setData(f);
           m.easeTo({ center: centroidOf(f.geometry), duration: 450 });
           onSelectRef.current(f);
           return;
@@ -359,6 +410,75 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
     m.setLayoutProperty("ortho", "visibility", basemap === "ortho" ? "visible" : "none");
     m.setLayoutProperty("plan", "visibility", basemap === "plan" ? "visible" : "none");
   }, [basemap, ready]);
+
+  // Synchroniser le contour des parcelles sélectionnées (simple ou multi-parcelles)
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const src = m.getSource("sel-rpg") as GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({
+      type: "FeatureCollection",
+      features: selectedParcels,
+    });
+  }, [selectedParcels, ready]);
+
+  // Synchroniser le tracé en cours + curseur croix
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    m.getCanvas().style.cursor = drawMode ? "crosshair" : "";
+    const src = m.getSource("draft") as GeoJSONSource | undefined;
+    if (!src) return;
+
+    const features: GeoJSON.Feature[] = draftPoints.map((pt) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: pt },
+      properties: {},
+    }));
+    if (draftPoints.length >= 2 && draftPoints.length < 3) {
+      features.push({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: draftPoints },
+        properties: {},
+      });
+    } else if (draftPoints.length >= 3) {
+      features.push({
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates: [[...draftPoints, draftPoints[0]]] },
+        properties: {},
+      });
+    }
+    src.setData({ type: "FeatureCollection", features });
+  }, [drawMode, draftPoints, ready]);
+
+  const validateDraft = () => {
+    if (draftPoints.length < 3) return;
+    const geometry: GeoJSON.Polygon = {
+      type: "Polygon",
+      coordinates: [[...draftPoints, draftPoints[0]]],
+    };
+    const ha = Math.round(areaHa(geometry) * 100) / 100;
+    const customFeature: RpgFeature = {
+      type: "Feature",
+      geometry,
+      properties: {
+        id_parcel: `CUSTOM_${Date.now().toString().slice(-5)}`,
+        surf_parc: ha,
+        code_cultu: "Parcelle tracée",
+        code_group: "",
+        source: "Tracé manuel",
+      },
+    };
+    setDrawMode(false);
+    setDraftPoints([]);
+    onCreateCustomParcel(customFeature);
+  };
+
+  const cancelDraft = () => {
+    setDrawMode(false);
+    setDraftPoints([]);
+  };
 
   const clearAnim = () => {
     if (animTimerRef.current !== null) {
@@ -484,6 +604,34 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
             </button>
             <button
               type="button"
+              className={`map-float-btn ${drawMode ? "is-active" : ""}`}
+              onClick={() => {
+                if (drawMode) cancelDraft();
+                else {
+                  setDraftPoints([]);
+                  setDrawMode(true);
+                }
+              }}
+              title="Tracer une parcelle manuellement"
+              aria-pressed={drawMode}
+            >
+              <Pencil size={14} />
+              <span>Tracer</span>
+            </button>
+            <button
+              type="button"
+              className={`map-float-btn ${multiMode ? "is-active" : ""}`}
+              onClick={onToggleMultiMode}
+              title="Sélectionner plusieurs parcelles (îlot / exploitation)"
+              aria-pressed={multiMode}
+            >
+              <Layers2 size={14} />
+              <span>
+                Multi{selectedParcels.length > 1 ? ` (${selectedParcels.length})` : ""}
+              </span>
+            </button>
+            <button
+              type="button"
               className="map-float-btn"
               onClick={toggleExpand}
               title={isExpanded ? "Réduire la carte" : "Agrandir la carte"}
@@ -493,6 +641,32 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
               {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               <span>{isExpanded ? "Réduire" : "Plein écran"}</span>
             </button>
+            {drawMode && (
+              <>
+                <span className="map-float-badge">
+                  Cliquez sur la carte ({draftPoints.length} pt{draftPoints.length > 1 ? "s" : ""})
+                </span>
+                {draftPoints.length >= 3 && (
+                  <button
+                    type="button"
+                    className="map-float-btn is-confirm"
+                    onClick={validateDraft}
+                  >
+                    <Check size={14} />
+                    <span>Valider</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="map-float-btn"
+                  onClick={cancelDraft}
+                  title="Annuler le tracé"
+                >
+                  <X size={14} />
+                  <span>Annuler</span>
+                </button>
+              </>
+            )}
             {loadingRpg > 0 && (
               <span className="map-float-badge">
                 <Loader2 size={13} className="spin" />

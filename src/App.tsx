@@ -1,21 +1,35 @@
-import { useEffect, useRef, useState } from "react";
-import { Calculator, Info, Landmark, Loader2, MapPin, Scale, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Calculator,
+  Info,
+  Landmark,
+  Loader2,
+  MapPin,
+  Repeat,
+  Scale,
+  Search,
+  Wrench,
+  X,
+} from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { downloadReportPdf } from "../ReportPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import type { RpgFeature } from "./lib/data/rpg";
+import type { ParcelGeometry } from "./lib/types";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import ComparatorCard from "./components/ComparatorCard";
 import SubsidiesCard from "./components/SubsidiesCard";
 import SavedParcelsCard, { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
+import RotationPlannerCard from "./components/RotationPlannerCard";
+import ItineraryCard from "./components/ItineraryCard";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
-type LeftPanel = "info" | "reco" | "compare" | "subsidies";
+type LeftPanel = "info" | "reco" | "rotation" | "itinerary" | "compare" | "subsidies";
 
 const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 
@@ -28,6 +42,40 @@ function loadSavedParcels(): SavedParcel[] {
   }
 }
 
+function combineParcels(parcels: RpgFeature[]): RpgFeature | null {
+  if (parcels.length === 0) return null;
+  if (parcels.length === 1) return parcels[0];
+
+  const coords: GeoJSON.Polygon["coordinates"][] = [];
+  let totalHa = 0;
+  for (const p of parcels) {
+    const ha = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
+    totalHa += ha;
+    if (p.geometry.type === "Polygon") {
+      coords.push(p.geometry.coordinates);
+    } else if (p.geometry.type === "MultiPolygon") {
+      coords.push(...p.geometry.coordinates);
+    }
+  }
+
+  const geometry: ParcelGeometry = {
+    type: "MultiPolygon",
+    coordinates: coords,
+  };
+
+  return {
+    type: "Feature",
+    geometry,
+    properties: {
+      id_parcel: parcels.map((p) => p.properties.id_parcel).join("+"),
+      surf_parc: Math.round(totalHa * 100) / 100,
+      code_cultu: parcels[0].properties.code_cultu,
+      code_group: parcels[0].properties.code_group,
+      source: `Îlot de ${parcels.length} parcelles`,
+    },
+  };
+}
+
 export default function App() {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
@@ -36,8 +84,12 @@ export default function App() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [target, setTarget] = useState<MapTarget | null>(null);
 
-  // État parcelle sélectionnée + Soildata + Recommandations
-  const [selectedParcel, setSelectedParcel] = useState<RpgFeature | null>(null);
+  // Sélection simple ou multi-parcelles + tracé manuel
+  const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
+  const [multiMode, setMultiMode] = useState(false);
+
+  const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
+
   const [profile, setProfile] = useState<ParcelProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [pendingSources, setPendingSources] = useState<string[]>([]);
@@ -150,14 +202,47 @@ export default function App() {
     }
   }
 
-  function handleSelectParcel(parcel: RpgFeature) {
-    setSelectedParcel(parcel);
+  function applySelection(nextList: RpgFeature[]) {
+    setSelectedParcels(nextList);
     setProfile(null);
     setCalculating(false);
     setRecommendation(null);
     setActivePanel("info");
     profilePromiseRef.current = null;
-    void ensureProfile(parcel);
+
+    const combined = combineParcels(nextList);
+    if (combined) {
+      void ensureProfile(combined);
+    }
+  }
+
+  function handleSelectParcel(parcel: RpgFeature) {
+    const id = String(parcel.properties.id_parcel);
+    if (multiMode) {
+      const exists = selectedParcels.some((p) => String(p.properties.id_parcel) === id);
+      const next = exists
+        ? selectedParcels.filter((p) => String(p.properties.id_parcel) !== id)
+        : [...selectedParcels, parcel];
+      applySelection(next);
+    } else {
+      applySelection([parcel]);
+    }
+  }
+
+  function handleCreateCustomParcel(parcel: RpgFeature) {
+    if (multiMode) {
+      applySelection([...selectedParcels, parcel]);
+    } else {
+      applySelection([parcel]);
+    }
+  }
+
+  function handleRemoveParcel(id: string) {
+    applySelection(selectedParcels.filter((p) => String(p.properties.id_parcel) !== id));
+  }
+
+  function handleClearParcels() {
+    applySelection([]);
   }
 
   function ensureProfile(parcel: RpgFeature): Promise<ParcelProfile> {
@@ -206,12 +291,15 @@ export default function App() {
 
   async function openLeftPanel(panel: LeftPanel) {
     setActivePanel(panel);
-    if (!selectedParcel) return;
+    if (!activeParcel) return;
 
-    if ((panel === "reco" || panel === "compare") && !recommendation) {
+    if (
+      (panel === "reco" || panel === "rotation" || panel === "itinerary" || panel === "compare") &&
+      !recommendation
+    ) {
       setCalculating(true);
       try {
-        const fullProfile = await ensureProfile(selectedParcel);
+        const fullProfile = await ensureProfile(activeParcel);
         const res = recommendCrops(fullProfile);
         setRecommendation(res);
       } finally {
@@ -221,8 +309,8 @@ export default function App() {
   }
 
   function handleSaveCurrent() {
-    if (!selectedParcel) return;
-    const item = toSavedParcel(selectedParcel);
+    if (!activeParcel) return;
+    const item = toSavedParcel(activeParcel);
     setSavedParcels((prev) =>
       prev.some((p) => p.id === item.id) ? prev : [item, ...prev],
     );
@@ -235,19 +323,24 @@ export default function App() {
       lon: item.lon,
       lat: item.lat,
     });
-    handleSelectParcel(item.feature);
+    applySelection([item.feature]);
   }
 
   function handleRemoveSaved(id: string) {
     setSavedParcels((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const parcelHa = selectedParcel
-    ? selectedParcel.properties.surf_parc > 0
-      ? selectedParcel.properties.surf_parc
-      : areaHa(selectedParcel.geometry)
+  const parcelHa = activeParcel
+    ? activeParcel.properties.surf_parc > 0
+      ? activeParcel.properties.surf_parc
+      : areaHa(activeParcel.geometry)
     : 0;
-  const parcelCoords = selectedParcel ? centroidOf(selectedParcel.geometry) : null;
+  const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
+  const needsReco =
+    activePanel === "reco" ||
+    activePanel === "rotation" ||
+    activePanel === "itinerary" ||
+    activePanel === "compare";
 
   return (
     <>
@@ -326,7 +419,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "info" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("info")}
-                    disabled={!selectedParcel}
+                    disabled={!activeParcel}
                   >
                     <Info size={16} />
                     <span>Informations</span>
@@ -336,7 +429,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "reco" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("reco")}
-                    disabled={!selectedParcel || calculating}
+                    disabled={!activeParcel || calculating}
                   >
                     {calculating && activePanel === "reco" ? (
                       <Loader2 size={16} className="spin" />
@@ -348,9 +441,37 @@ export default function App() {
 
                   <button
                     type="button"
+                    className={`rail-btn ${activePanel === "rotation" ? "is-active" : ""}`}
+                    onClick={() => void openLeftPanel("rotation")}
+                    disabled={!activeParcel || calculating}
+                  >
+                    {calculating && activePanel === "rotation" ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <Repeat size={16} />
+                    )}
+                    <span>Rotation</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`rail-btn ${activePanel === "itinerary" ? "is-active" : ""}`}
+                    onClick={() => void openLeftPanel("itinerary")}
+                    disabled={!activeParcel || calculating}
+                  >
+                    {calculating && activePanel === "itinerary" ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <Wrench size={16} />
+                    )}
+                    <span>Itinéraire</span>
+                  </button>
+
+                  <button
+                    type="button"
                     className={`rail-btn ${activePanel === "compare" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("compare")}
-                    disabled={!selectedParcel || calculating}
+                    disabled={!activeParcel || calculating}
                   >
                     {calculating && activePanel === "compare" ? (
                       <Loader2 size={16} className="spin" />
@@ -364,7 +485,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "subsidies" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("subsidies")}
-                    disabled={!selectedParcel}
+                    disabled={!activeParcel}
                   >
                     <Landmark size={16} />
                     <span>Aides</span>
@@ -372,49 +493,44 @@ export default function App() {
                 </aside>
 
                 <div className="left-content">
-                  {!selectedParcel ? (
+                  {!activeParcel ? (
                     <section className="block-card empty-left-card">
                       <p>
-                        Cliquez sur une parcelle sur la carte à droite pour afficher ses informations, ses prédictions mixtes, le comparatif ou les aides.
+                        Cliquez sur une parcelle sur la carte à droite (ou utilisez <strong>Tracer</strong> / <strong>Multi</strong>) pour afficher ses informations, ses prédictions mixtes, la rotation 3–5 ans, l'itinéraire technique, le comparatif ou les aides.
                       </p>
                     </section>
                   ) : activePanel === "info" ? (
                     <ParcelCard
-                      parcel={selectedParcel}
+                      parcel={activeParcel}
                       profile={profile}
                       profileLoading={profileLoading}
                       pendingSources={pendingSources}
                     />
-                  ) : activePanel === "reco" ? (
-                    recommendation ? (
-                      <RecommendationCard
-                        result={recommendation}
-                        onDownloadPdf={
-                          profile
-                            ? () =>
-                                downloadReportPdf({
-                                  profile,
-                                  recommendations: recommendation,
-                                  geometry: selectedParcel.geometry,
-                                })
-                            : undefined
-                        }
-                      />
-                    ) : (
-                      <section className="block-card empty-left-card">
-                        <Loader2 size={18} className="spin" />
-                        <span>Calcul des prédictions mixtes…</span>
-                      </section>
-                    )
-                  ) : activePanel === "compare" ? (
-                    recommendation ? (
-                      <ComparatorCard result={recommendation} surfaceHa={parcelHa} />
-                    ) : (
-                      <section className="block-card empty-left-card">
-                        <Loader2 size={18} className="spin" />
-                        <span>Préparation du comparatif…</span>
-                      </section>
-                    )
+                  ) : needsReco && (!recommendation || !profile) ? (
+                    <section className="block-card empty-left-card">
+                      <Loader2 size={18} className="spin" />
+                      <span>Calcul agronomique en cours…</span>
+                    </section>
+                  ) : activePanel === "reco" && recommendation ? (
+                    <RecommendationCard
+                      result={recommendation}
+                      onDownloadPdf={
+                        profile
+                          ? () =>
+                              downloadReportPdf({
+                                profile,
+                                recommendations: recommendation,
+                                geometry: activeParcel.geometry,
+                              })
+                          : undefined
+                      }
+                    />
+                  ) : activePanel === "rotation" && recommendation && profile ? (
+                    <RotationPlannerCard profile={profile} result={recommendation} />
+                  ) : activePanel === "itinerary" && recommendation ? (
+                    <ItineraryCard profile={profile} result={recommendation} />
+                  ) : activePanel === "compare" && recommendation ? (
+                    <ComparatorCard result={recommendation} surfaceHa={parcelHa} />
                   ) : (
                     parcelCoords && (
                       <SubsidiesCard
@@ -430,14 +546,28 @@ export default function App() {
               {/* PARTIE DROITE : Map en haut + résumé sobre en dessous + parcelles sauvegardées */}
               <div className="split-right">
                 <section className="map-section" aria-label="Carte des parcelles">
-                  <SearchMap target={target} onSelectParcel={handleSelectParcel} />
+                  <SearchMap
+                    target={target}
+                    selectedParcels={selectedParcels}
+                    multiMode={multiMode}
+                    onToggleMultiMode={() => setMultiMode((v) => !v)}
+                    onSelectParcel={handleSelectParcel}
+                    onCreateCustomParcel={handleCreateCustomParcel}
+                  />
                 </section>
 
-                {selectedParcel && <ParcelSummaryCard parcel={selectedParcel} />}
+                {activeParcel && (
+                  <ParcelSummaryCard
+                    parcel={activeParcel}
+                    parcels={selectedParcels}
+                    onRemoveParcel={handleRemoveParcel}
+                    onClearParcels={handleClearParcels}
+                  />
+                )}
 
                 <SavedParcelsCard
                   saved={savedParcels}
-                  currentParcel={selectedParcel}
+                  currentParcel={activeParcel}
                   onSaveCurrent={handleSaveCurrent}
                   onSelectSaved={handleSelectSaved}
                   onRemoveSaved={handleRemoveSaved}
