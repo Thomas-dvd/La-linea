@@ -11,6 +11,7 @@ import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import Plan3DCard from "./components/Plan3DCard";
+import AidesCard from "./components/AidesCard";
 import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
@@ -368,6 +369,18 @@ export default function App() {
             aspectDeg={profile?.relief_and_environment.aspect_deg ?? null}
             choice={planChoice}
             onStripsChange={handleStripsChange}
+          />
+        )}
+
+        {selectedParcel && planChoice?.kind === "mixte" && (
+          <AidesCard
+            key={String(selectedParcel.properties.id_parcel)}
+            assoc={planChoice.item}
+            parcelHa={
+              selectedParcel.properties.surf_parc > 0
+                ? selectedParcel.properties.surf_parc
+                : areaHa(selectedParcel.geometry)
+            }
           />
         )}
       </div>

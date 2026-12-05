@@ -1441,3 +1441,183 @@ body {
 .plan3d-table td:not(:first-child) {
   text-align: right;
 }
+
+/* --- Aides de l'État et de l'Europe --- */
+.aides-card .reco-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aides-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+
+.aides-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.aides-field input {
+  width: 120px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.aides-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  font-size: 13px;
+}
+
+.aides-check input {
+  accent-color: #1da57c;
+}
+
+.aides-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.aides-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f1f8f4;
+  border: 1px solid #d4ebdf;
+}
+
+.aides-summary small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.aides-summary strong {
+  font-size: 18px;
+}
+
+.aides-summary span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.aides-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.aide-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.aide-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aide-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.aide-head strong {
+  font-size: 13.5px;
+}
+
+.aide-head small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.aide-pill {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.aide-oui {
+  background: #e3f5ec;
+  color: #1f7a55;
+}
+
+.aide-possible {
+  background: #fdf2dc;
+  color: #a06a0c;
+}
+
+.aide-non {
+  background: #f8e3e0;
+  color: #b23b2e;
+}
+
+.aide-text,
+.aide-montant,
+.aide-demarche {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.aide-montant svg {
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+
+.aide-conditions {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.aide-demarche a,
+.aides-note a {
+  color: #1f7a55;
+}
+
+.aides-steps {
+  margin-top: 16px;
+}
+
+.aides-steps ol {
+  margin: 8px 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.aides-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
