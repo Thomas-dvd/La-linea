@@ -1,16 +1,211 @@
-import { AlertTriangle, Box, Sparkles } from "lucide-react";
-import type { RecommendationResult } from "../../Recommendation";
-import { recommendationKey, topRecommendations, type UnifiedRecommendation } from "../lib/plan3d";
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Calendar,
+  CloudSun,
+  Download,
+  Droplets,
+  Flower2,
+  Layers,
+  Leaf,
+  ShieldCheck,
+  Sprout,
+  TrendingUp,
+} from "lucide-react";
+import {
+  PLANTS,
+  type AssociationRecommendation,
+  type PlantSpec,
+  type RecommendationResult,
+} from "../../Recommendation";
 
 interface RecommendationCardProps {
   result: RecommendationResult;
-  /** Recommandation affichée en 3D sur la parcelle */
-  selectedKey?: string | null;
-  onSelect?: (entry: UnifiedRecommendation) => void;
+  onDownloadPdf?: () => void;
+  /** Association affichée (onglet actif), pour la dessiner sur la parcelle */
+  onSelect?: (assoc: AssociationRecommendation) => void;
 }
 
-export default function RecommendationCard({ result, selectedKey, onSelect }: RecommendationCardProps) {
-  const top3 = topRecommendations(result);
+const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
+
+const MONTH_NAMES = [
+  "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
+  "Juil", "Août", "Sep", "Oct", "Nov", "Déc",
+];
+
+function formatMonths(months: number[]): string {
+  if (!months.length) return "—";
+  return months.map((m) => MONTH_NAMES[m - 1] ?? String(m)).join(", ");
+}
+
+function levelLabel(score: number): { text: string; tone: "high" | "mid" | "low" } {
+  if (score >= 75) return { text: "Élevé", tone: "high" };
+  if (score >= 50) return { text: "Modéré", tone: "mid" };
+  return { text: "Limité", tone: "low" };
+}
+
+interface GainCard {
+  id: string;
+  title: string;
+  badge: string;
+  score: number;
+  tone: "high" | "mid" | "low";
+  summary: string;
+  icon: typeof TrendingUp;
+}
+
+function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
+  const specs = assoc.species
+    .map((s) => PLANT_BY_ID.get(s.id))
+    .filter((p): p is PlantSpec => Boolean(p));
+
+  const minPct = Math.round((assoc.estimated_ler.min - 1) * 100);
+  const maxPct = Math.round((assoc.estimated_ler.max - 1) * 100);
+  const lerMid = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
+  const prodScore = Math.max(0, Math.min(100, Math.round(50 + (lerMid - 1) * 125)));
+
+  const fixers = specs.filter((p) => p.nitrogen_fixer).map((p) => p.common_name);
+  const families = [...new Set(specs.map((p) => p.botanical_family))];
+  const rootDepths = [...new Set(specs.map((p) => p.root_depth))];
+  const rootTypes = [...new Set(specs.map((p) => p.root_type))];
+  const structuring = specs
+    .filter((p) => p.soil_structuring && p.soil_structuring !== "faible")
+    .map((p) => p.common_name);
+  const droughtTolerant = specs
+    .filter((p) => p.drought_tolerance === "elevee")
+    .map((p) => p.common_name);
+  const pushPull = specs.filter((p) => p.push_pull_role).map((p) => p.common_name);
+
+  const nScore = assoc.synergy_breakdown.nitrogen_facilitation;
+  const nicheScore = assoc.synergy_breakdown.niche_complementarity;
+  const pestScore = assoc.synergy_breakdown.pest_protection;
+  const resScore = assoc.synergy_breakdown.resilience;
+
+  // Score biodiversité : combine diversité taxonomique, strates/racines et complémentarité de niche
+  const bioScore = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(
+        0.55 * nicheScore +
+          Math.min(25, families.length * 12) +
+          Math.min(20, rootDepths.length * 10),
+      ),
+    ),
+  );
+
+  // Score structure & fertilité du sol : architecture racinaire + plantes structurantes + azote
+  const soilScore = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(
+        0.45 * nicheScore +
+          0.3 * nScore +
+          Math.min(25, (rootTypes.length > 1 ? 15 : 6) + (structuring.length > 0 ? 10 : 0)),
+      ),
+    ),
+  );
+
+  const prodLvl = levelLabel(prodScore);
+  const nLvl = levelLabel(nScore);
+  const bioLvl = levelLabel(bioScore);
+  const pestLvl = levelLabel(pestScore);
+  const resLvl = levelLabel(resScore);
+  const soilLvl = levelLabel(soilScore);
+
+  return [
+    {
+      id: "productivity",
+      title: "Gain de productivité",
+      badge: minPct > 0 ? `+${minPct} à +${maxPct} %` : `LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}`,
+      score: prodScore,
+      tone: prodLvl.tone,
+      icon: TrendingUp,
+      summary:
+        minPct > 0
+          ? `Rendement combiné supérieur à la monoculture (LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}) grâce à une meilleure capture de la lumière et des ressources.`
+          : `Occupation optimisée de la parcelle avec un LER estimé de ${assoc.estimated_ler.min} à ${assoc.estimated_ler.max}.`,
+    },
+    {
+      id: "nitrogen",
+      title: "Autonomie en azote",
+      badge: `${nLvl.text} · ${nScore}/100`,
+      score: nScore,
+      tone: nLvl.tone,
+      icon: Sprout,
+      summary:
+        fixers.length > 0
+          ? `${fixers.join(" et ")} fixent l'azote atmosphérique et réduisent le besoin en engrais minéraux pour le reste du mélange.`
+          : `Pas de légumineuse fixatrice directe : le gain repose sur une exploration racinaire complémentaire des reliquats d'azote.`,
+    },
+    {
+      id: "biodiversity",
+      title: "Diversité biologique",
+      badge: `${bioLvl.text} · ${bioScore}/100`,
+      score: bioScore,
+      tone: bioLvl.tone,
+      icon: Flower2,
+      summary:
+        families.length > 1
+          ? `Associe ${families.length} familles botaniques (${families.join(", ")}) et ${rootDepths.length} horizon${rootDepths.length > 1 ? "s" : ""} racinaire${rootDepths.length > 1 ? "s" : ""}, favorisant auxiliaires, pollinisateurs et vie microbienne.`
+          : `Diversifie le couvert végétal sur la parcelle et stimule l'activité biologique du sol.`,
+    },
+    {
+      id: "pest",
+      title: "Protection sanitaire",
+      badge: `${pestLvl.text} · ${pestScore}/100`,
+      score: pestScore,
+      tone: pestLvl.tone,
+      icon: ShieldCheck,
+      summary:
+        pushPull.length > 0
+          ? `Effet barrière physique et répulsif (${pushPull.join(", ")}) qui dilue les ravageurs, freine les maladies foliaires et étouffe les adventices.`
+          : assoc.reasons[2] ??
+            `L'effet barrière du mélange ralentit la propagation des maladies et limite la pression des adventices grâce à la couverture rapide.`,
+    },
+    {
+      id: "resilience",
+      title: "Résilience climatique",
+      badge: `${resLvl.text} · ${resScore}/100`,
+      score: resScore,
+      tone: resLvl.tone,
+      icon: CloudSun,
+      summary:
+        droughtTolerant.length > 0
+          ? `Sécurise la récolte face aux aléas secs grâce à la robustesse de ${droughtTolerant.join(" et ")} et à la compensation entre espèces.`
+          : `Répartit le risque climatique entre plusieurs cycles : si une espèce peine, l'autre compense en partie le rendement.`,
+    },
+    {
+      id: "soil",
+      title: "Structure & santé du sol",
+      badge: `${soilLvl.text} · ${soilScore}/100`,
+      score: soilScore,
+      tone: soilLvl.tone,
+      icon: Layers,
+      summary:
+        rootTypes.length > 1
+          ? `Systèmes racinaires complémentaires (${rootTypes.join(" + ")}) qui décompactent le profil, protègent contre l'érosion et enrichissent le sol.`
+          : `Maintient une couverture racinaire continue qui limite le lessivage et préserve la structure de surface.`,
+    },
+  ];
+}
+
+export default function RecommendationCard({ result, onDownloadPdf, onSelect }: RecommendationCardProps) {
+  const top3 = result.top_associations.slice(0, 3);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+
+  useEffect(() => {
+    setSelectedIdx(0);
+  }, [result]);
+
+  const selected = top3[selectedIdx] ?? top3[0];
+
+  useEffect(() => {
+    if (selected) onSelect?.(selected);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+  const gains = selected ? buildGainCards(selected) : [];
 
   return (
     <section className="block-card reco-card" aria-label="Prédictions et recommandations">
@@ -18,81 +213,152 @@ export default function RecommendationCard({ result, selectedKey, onSelect }: Re
         <div>
           <h2 className="reco-title">Prédictions & Recommandations</h2>
           <p className="reco-sub">
-            Top 3 des associations mixtes recommandées pour cette parcelle
+            Sélectionnez une des 3 meilleures associations mixtes pour afficher son détail complet
           </p>
         </div>
       </div>
 
-      {result.site_constraints.length > 0 && (
-        <div className="constraints-box">
-          <AlertTriangle size={15} />
-          <div className="constraints-list">
-            {result.site_constraints.map((c, i) => (
-              <span key={i}>{c}</span>
-            ))}
+      {/* Top 3 cliquable : uniquement nom + score */}
+      <div className="top3-tabs" role="tablist" aria-label="Top 3 des associations mixtes">
+        {top3.map((assoc, idx) => {
+          const active = idx === selectedIdx;
+          return (
+            <button
+              key={assoc.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`top3-tab ${active ? "is-active" : ""}`}
+              onClick={() => setSelectedIdx(idx)}
+            >
+              <div className="top3-tab-left">
+                <span className="rank-num">#{idx + 1}</span>
+                <strong className="top3-tab-name">{assoc.name}</strong>
+              </div>
+              <span className="score-pill">{assoc.score}/100</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Détail complet de l'association sélectionnée */}
+      {selected && (
+        <div className="assoc-detail" role="tabpanel">
+          <div className="assoc-detail-head">
+            <div>
+              <h3 className="assoc-detail-title">{selected.name}</h3>
+              <div className="assoc-detail-metrics">
+                <span className="tag">
+                  LER estimé : {selected.estimated_ler.min}–{selected.estimated_ler.max}
+                </span>
+                {selected.irrigation_needed_mm != null && (
+                  <span className="tag">
+                    <Droplets size={13} />
+                    Irrigation : {Math.round(selected.irrigation_needed_mm)} mm/an
+                  </span>
+                )}
+              </div>
+            </div>
+            <span className="score-pill score-pill-lg">{selected.score}/100</span>
           </div>
+
+          <div className="detail-grid detail-grid-2">
+            <div className="detail-box">
+              <h4>
+                <Leaf size={14} />
+                Espèces associées
+              </h4>
+              <div className="species-detail-list">
+                {selected.species.map((s) => (
+                  <div key={s.id} className="species-detail-row">
+                    <div>
+                      <strong>{s.common_name}</strong>
+                      <span>{s.role}</span>
+                    </div>
+                    <span className="species-score">{s.individual_score}/100</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="detail-box">
+              <h4>
+                <Calendar size={14} />
+                Implantation & Calendrier
+              </h4>
+              <p className="detail-layout">{selected.layout_suggestion}</p>
+              <div className="calendar-lines">
+                <div>
+                  <Calendar size={13} />
+                  <span>
+                    <strong>Semis :</strong> {formatMonths(selected.calendar.sowing_months)}
+                  </span>
+                </div>
+                <div>
+                  <Calendar size={13} />
+                  <span>
+                    <strong>Récolte :</strong> {formatMonths(selected.calendar.harvest_months)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Évaluation détaillée de tous les gains */}
+          <div className="gains-block">
+            <h4 className="gains-title">Évaluation des gains</h4>
+            <div className="gains-grid">
+              {gains.map((gain) => {
+                const Icon = gain.icon;
+                return (
+                  <article key={gain.id} className="gain-card">
+                    <div className="gain-card-head">
+                      <div className="gain-card-label">
+                        <Icon size={15} />
+                        <strong>{gain.title}</strong>
+                      </div>
+                      <span className={`gain-pill tone-${gain.tone}`}>{gain.badge}</span>
+                    </div>
+                    <div className="gain-bar">
+                      <div
+                        className={`gain-bar-fill tone-${gain.tone}`}
+                        style={{ width: `${gain.score}%` }}
+                      />
+                    </div>
+                    <p className="gain-summary">{gain.summary}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          {selected.warnings.length > 0 && (
+            <div className="detail-warnings">
+              <AlertTriangle size={14} />
+              <ul>
+                {selected.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {selected.sources.length > 0 && (
+            <p className="detail-sources">
+              Sources : {selected.sources.join(" · ")}
+            </p>
+          )}
         </div>
       )}
 
-      <div className="reco-section">
-        <h3 className="reco-section-title">
-          <Sparkles size={16} />
-          <span>Top 3 mixte</span>
-        </h3>
-
-        <div className="assoc-list">
-          {top3.map((entry, idx) => {
-            const assoc = entry.item;
-            const key = recommendationKey(entry);
-            const active = selectedKey === key;
-            return (
-              <div key={assoc.id} className={`assoc-item${active ? " is-3d" : ""}`}>
-                <div className="assoc-top">
-                  <div className="reco-rank-title">
-                    <span className="rank-num">#{idx + 1}</span>
-                    <strong>{assoc.name}</strong>
-                  </div>
-                  <div className="assoc-badges">
-                    <span className="tag">
-                      LER {assoc.estimated_ler.min}–{assoc.estimated_ler.max}
-                    </span>
-                    <span className="score-pill">{assoc.score}/100</span>
-                    {onSelect && (
-                      <button
-                        type="button"
-                        className={`view3d-btn${active ? " is-active" : ""}`}
-                        onClick={() => onSelect(entry)}
-                        aria-pressed={active}
-                      >
-                        <Box size={13} />
-                        <span>{active ? "Affiché en 3D" : "Voir en 3D"}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="assoc-species">
-                  {assoc.species.map((s) => (
-                    <span key={s.id} className="species-chip">
-                      {s.common_name} <small>({s.role})</small>
-                    </span>
-                  ))}
-                </div>
-
-                <p className="assoc-layout">{assoc.layout_suggestion}</p>
-
-                {assoc.reasons.length > 0 && (
-                  <ul className="assoc-reasons">
-                    {assoc.reasons.slice(0, 3).map((r, rIdx) => (
-                      <li key={rIdx}>{r}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
+      {onDownloadPdf && (
+        <div className="reco-footer">
+          <button type="button" className="btn-primary" onClick={onDownloadPdf}>
+            <Download size={15} />
+            <span>Télécharger le rapport détaillé</span>
+          </button>
         </div>
-      </div>
+      )}
     </section>
   );
 }

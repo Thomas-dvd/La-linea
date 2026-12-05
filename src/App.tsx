@@ -3,6 +3,7 @@ import type { FeatureCollection } from "geojson";
 import { Calculator, Loader2, Map as MapIcon, MapPin, Search, X } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
+import { downloadReportPdf } from "../ReportPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import type { RpgFeature } from "./lib/data/rpg";
@@ -10,7 +11,7 @@ import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import Plan3DCard from "./components/Plan3DCard";
-import { recommendationKey, topRecommendations, type UnifiedRecommendation } from "./lib/plan3d";
+import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -217,7 +218,6 @@ export default function App() {
       const fullProfile = await ensureProfile(selectedParcel);
       const res = recommendCrops(fullProfile);
       setRecommendation(res);
-      setPlanChoice(topRecommendations(res)[0] ?? null);
     } finally {
       setCalculating(false);
     }
@@ -340,8 +340,17 @@ export default function App() {
           <div ref={recoRef} className="reco-anchor">
             <RecommendationCard
               result={recommendation}
-              selectedKey={planChoice ? recommendationKey(planChoice) : null}
-              onSelect={setPlanChoice}
+              onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
+              onDownloadPdf={
+                profile
+                  ? () =>
+                      downloadReportPdf({
+                        profile,
+                        recommendations: recommendation,
+                        geometry: selectedParcel?.geometry,
+                      })
+                  : undefined
+              }
             />
           </div>
         )}

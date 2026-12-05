@@ -4,7 +4,6 @@ import {
   type AssociationRecommendation,
   type CropScore,
   type PlantSpec,
-  type RecommendationResult,
 } from "../../Recommendation";
 import type { ParcelGeometry } from "./types";
 import { stripPlan, type StripProps, type StripSpec } from "./strips";
@@ -18,13 +17,6 @@ export type UnifiedRecommendation =
   | { kind: "simple"; score: number; item: CropScore };
 
 export const recommendationKey = (r: UnifiedRecommendation) => `${r.kind}-${r.item.id}`;
-
-/** Top 3 affiché par la fiche Recommandations : les associations mixtes. */
-export function topRecommendations(result: RecommendationResult): Extract<UnifiedRecommendation, { kind: "mixte" }>[] {
-  return result.top_associations
-    .slice(0, 3)
-    .map((item) => ({ kind: "mixte" as const, score: item.score, item }));
-}
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 
