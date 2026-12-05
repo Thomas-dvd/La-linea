@@ -1,0 +1,71 @@
+import type { SoilProfile } from "../types";
+import { fetchJson } from "./http";
+
+/** SoilGrids 2.0 (ISRIC) — prédictions à 250 m, moyenne pondérée 0–30 cm. */
+interface SoilGridsResponse {
+  properties: {
+    layers: {
+      name: string;
+      unit_measure: { d_factor: number };
+      depths: { label: string; range: { top_depth: number; bottom_depth: number }; values: { mean: number | null } }[];
+    }[];
+  };
+}
+
+const PROPS = ["phh2o", "clay", "sand", "silt", "soc", "nitrogen", "bdod", "cec"] as const;
+const DEPTHS = ["0-5cm", "5-15cm", "15-30cm"];
+
+/** Classe texturale USDA simplifiée (triangle des textures). */
+export function textureClass(clay: number, sand: number, silt: number): string {
+  if (clay >= 40) return silt >= 40 ? "Argile limoneuse" : sand >= 45 ? "Argile sableuse" : "Argile";
+  if (clay >= 27) return sand > 45 ? "Argile sableuse" : silt >= 40 ? "Limon argileux fin" : "Limon argileux";
+  if (clay >= 20 && sand > 45) return "Limon sablo-argileux";
+  if (silt >= 80 && clay < 12) return "Limon fin";
+  if (silt >= 50) return "Limon";
+  if (sand >= 85) return "Sable";
+  if (sand >= 70) return "Sable limoneux";
+  if (sand >= 52) return "Limon sableux";
+  return "Limon équilibré";
+}
+
+export async function fetchSoil(lon: number, lat: number): Promise<SoilProfile> {
+  const params = new URLSearchParams({ lon: lon.toFixed(5), lat: lat.toFixed(5), value: "mean" });
+  PROPS.forEach((p) => params.append("property", p));
+  DEPTHS.forEach((d) => params.append("depth", d));
+  const data = await fetchJson<SoilGridsResponse>(
+    `https://rest.isric.org/soilgrids/v2.0/properties/query?${params}`,
+    { label: "SoilGrids (ISRIC)", timeoutMs: 45000, retries: 2, ttlMs: 1000 * 60 * 60 * 24 * 90 },
+  );
+  const get = (name: string): number | null => {
+    const layer = data.properties.layers.find((l) => l.name === name);
+    if (!layer) return null;
+    let sum = 0;
+    let w = 0;
+    for (const d of layer.depths) {
+      if (d.values.mean == null) continue;
+      const thick = d.range.bottom_depth - d.range.top_depth;
+      sum += (d.values.mean / layer.unit_measure.d_factor) * thick;
+      w += thick;
+    }
+    return w ? sum / w : null;
+  };
+  const ph = get("phh2o");
+  const clay = get("clay");
+  const sand = get("sand");
+  const silt = get("silt");
+  if (ph == null || clay == null || sand == null || silt == null) {
+    throw new Error("SoilGrids : pas de prédiction à cet endroit (zone urbaine, eau ou hors couverture).");
+  }
+  return {
+    ph,
+    clayPct: clay,
+    sandPct: sand,
+    siltPct: silt,
+    socGkg: get("soc") ?? 0,
+    nitrogenGkg: get("nitrogen") ?? 0,
+    bulkDensity: get("bdod") ?? 0,
+    cec: get("cec") ?? undefined,
+    textureClass: textureClass(clay, sand, silt),
+    source: "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+  };
+}

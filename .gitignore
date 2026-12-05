@@ -5,7 +5,7 @@ __pycache__/
 venv/
 
 # Downloaded & generated geospatial data
-data/
+/data/
 *.zip
 *.part
 *.gpkg
@@ -15,3 +15,14 @@ data/
 *.dbf
 *.prj
 *.cpg
+
+# Node / app
+node_modules/
+dist/
+.env
+.env.local
+.vercel/
+*.tsbuildinfo
+
+.claude/
+public/maplibre-gl-worker.mjs
