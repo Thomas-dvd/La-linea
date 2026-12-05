@@ -28,15 +28,7 @@ interface RecommendationCardProps {
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 
-const MONTH_NAMES = [
-  "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
-  "Juil", "Août", "Sep", "Oct", "Nov", "Déc",
-];
-
-function formatMonths(months: number[]): string {
-  if (!months.length) return "—";
-  return months.map((m) => MONTH_NAMES[m - 1] ?? String(m)).join(", ");
-}
+const MONTHS_SHORT = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
 function levelLabel(score: number): { text: string; tone: "high" | "mid" | "low" } {
   if (score >= 75) return { text: "Élevé", tone: "high" };
@@ -319,18 +311,34 @@ export default function RecommendationCard({ result, onDownloadPdf, onSelect }: 
                 Implantation & Calendrier
               </h4>
               <p className="detail-layout">{selected.layout_suggestion}</p>
-              <div className="calendar-lines">
-                <div>
-                  <Calendar size={13} />
-                  <span>
-                    <strong>Semis :</strong> {formatMonths(selected.calendar.sowing_months)}
-                  </span>
+              <div className="cal-12" aria-label="Calendrier cultural 12 mois">
+                <div className="cal-12-grid">
+                  {MONTHS_SHORT.map((m, i) => {
+                    const monthNum = i + 1;
+                    const isSow = selected.calendar.sowing_months.includes(monthNum);
+                    const isHarv = selected.calendar.harvest_months.includes(monthNum);
+                    return (
+                      <div key={i} className="cal-12-col">
+                        <span className="cal-12-label">{m}</span>
+                        <span
+                          className={`cal-12-cell ${isSow ? "is-sow" : ""} ${isHarv ? "is-harv" : ""}`}
+                          title={
+                            isSow && isHarv
+                              ? "Semis & Récolte"
+                              : isSow
+                                ? "Semis"
+                                : isHarv
+                                  ? "Récolte"
+                                  : ""
+                          }
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
-                <div>
-                  <Calendar size={13} />
-                  <span>
-                    <strong>Récolte :</strong> {formatMonths(selected.calendar.harvest_months)}
-                  </span>
+                <div className="cal-12-legend">
+                  <span><i className="dot-sow" /> Semis</span>
+                  <span><i className="dot-harv" /> Récolte</span>
                 </div>
               </div>
             </div>

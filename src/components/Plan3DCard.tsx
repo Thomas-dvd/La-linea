@@ -34,7 +34,6 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
   useEffect(() => {
     onStripsChange(plan);
   }, [plan, onStripsChange]);
-  useEffect(() => () => onStripsChange(null), [onStripsChange]);
 
   const single = choice.kind === "simple";
   const maxW = spec.maraichage ? 4 : 36;
