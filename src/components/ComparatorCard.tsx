@@ -6,11 +6,19 @@ import {
   ShieldCheck,
   Sprout,
   TrendingUp,
+  Wheat,
 } from "lucide-react";
-import type { AssociationRecommendation, RecommendationResult } from "../../Recommendation";
+import {
+  estimateAssociationEconomics,
+  type AssociationEconomics,
+  type AssociationRecommendation,
+  type ParcelProfile,
+  type RecommendationResult,
+} from "../../Recommendation";
 import { fmt } from "../lib/geo";
 
 interface ComparatorCardProps {
+  profile: ParcelProfile;
   result: RecommendationResult;
   surfaceHa: number;
 }
@@ -27,61 +35,43 @@ interface ComparisonRow {
   icon: typeof TrendingUp;
 }
 
-function computeComparison(
+function buildComparisonRows(
   assoc: AssociationRecommendation,
-  surfaceHa: number,
+  econ: AssociationEconomics,
   currentProfitHa: number,
   currentFertilizerHa: number,
   currentPesticideHa: number,
 ) {
-  const lerMid = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
-  const lerGainPct = Math.max(0, lerMid - 1);
-
-  // Économies estimées sur les intrants selon les scores de synergie (plafonnées de façon réaliste)
-  const nSavingRate = Math.min(0.65, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.6);
-  const pSavingRate = Math.min(0.55, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
-
-  const fertilizerSavedHa = Math.round(currentFertilizerHa * nSavingRate);
-  const pesticideSavedHa = Math.round(currentPesticideHa * pSavingRate);
-  const projectedFertilizerHa = Math.max(0, currentFertilizerHa - fertilizerSavedHa);
-  const projectedPesticideHa = Math.max(0, currentPesticideHa - pesticideSavedHa);
-
-  // Surcoût modéré de semences/tri en mélange (~45 €/ha) compensé par le LER et les économies d'intrants
-  const extraSeedSortHa = 45;
-  const yieldGainHa = Math.round(currentProfitHa * lerGainPct * 0.7);
-  const projectedProfitHa = Math.max(
-    0,
-    Math.round(currentProfitHa + yieldGainHa + fertilizerSavedHa + pesticideSavedHa - extraSeedSortHa),
-  );
-  const profitDeltaHa = projectedProfitHa - currentProfitHa;
-
-  const totalCurrent = Math.round(currentProfitHa * surfaceHa);
-  const totalProjected = Math.round(projectedProfitHa * surfaceHa);
-  const totalDelta = totalProjected - totalCurrent;
+  const profitDeltaHa = econ.grossMarginEurHa - currentProfitHa;
+  const fertDeltaHa = currentFertilizerHa - econ.costs.fertilizerEurHa;
+  const phytoDeltaHa = currentPesticideHa - econ.costs.phytoEurHa;
 
   const rows: ComparisonRow[] = [
     {
       id: "profit",
-      label: "Bénéfice net estimé",
+      label: "Marge brute réelle estimée",
       currentText: `${fmt(currentProfitHa, 0)} €/ha`,
-      projectedText: `${fmt(projectedProfitHa, 0)} €/ha`,
+      projectedText: `${fmt(econ.grossMarginEurHa, 0)} €/ha`,
       deltaText: `${profitDeltaHa >= 0 ? "+" : ""}${fmt(profitDeltaHa, 0)} €/ha`,
       positive: profitDeltaHa >= 0,
       icon: TrendingUp,
-      note: `Gain de productivité combinée (LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}) + économies d'intrants, déduction faite d'un surcoût semences/tri estimé à ${extraSeedSortHa} €/ha.`,
+      note: `Produit brut ${fmt(econ.grossRevenueEurHa, 0)} €/ha (${fmt(econ.totalYieldQha, 1)} q/ha) moins ${fmt(econ.costs.totalOperationalEurHa, 0)} €/ha de charges réelles.`,
       details:
-        `Le gain économique ne vient pas seulement du rendement supplémentaire (+${Math.round(lerGainPct * 100)} % de LER en moyenne), mais aussi de la baisse des charges d'engrais (-${fmt(fertilizerSavedHa, 0)} €/ha) et de phytos (-${fmt(pesticideSavedHa, 0)} €/ha). ` +
-        `Un forfait de ${extraSeedSortHa} €/ha est déduit pour couvrir l'achat de semences associées et le tri éventuel à la récolte.`,
+        `Calcul basé sur la rétention hydrique FAO-33 de la parcelle, le facteur régional ${econ.agresteZone} (×${econ.agresteFactor.toFixed(2)}), les cours des matières premières et le LER (${econ.lerMid.toFixed(2)}). ` +
+        `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage réel (${fmt(econ.costs.sortingEurHa, 0)} €) et mécanisation (${fmt(econ.costs.mechanizationEurHa, 0)} €).`,
     },
     {
       id: "fertilizer",
       label: "Engrais & azote",
       currentText: `${fmt(currentFertilizerHa, 0)} €/ha`,
-      projectedText: `${fmt(projectedFertilizerHa, 0)} €/ha`,
-      deltaText: `-${fmt(fertilizerSavedHa, 0)} €/ha (-${Math.round(nSavingRate * 100)} %)`,
-      positive: true,
+      projectedText: `${fmt(econ.costs.fertilizerEurHa, 0)} €/ha`,
+      deltaText:
+        fertDeltaHa >= 0
+          ? `-${fmt(fertDeltaHa, 0)} €/ha (-${econ.nSavingRatePct} %)`
+          : `+${fmt(Math.abs(fertDeltaHa), 0)} €/ha`,
+      positive: fertDeltaHa >= 0,
       icon: Sprout,
-      note: `Économie liée à la fixation symbiotique et à la complémentarité racinaire (score azote ${assoc.synergy_breakdown.nitrogen_facilitation}/100).`,
+      note: `Base culture pure principale (${fmt(econ.pureBaselineCosts.fertilizerEurHa, 0)} €/ha) réduite de ${econ.nSavingRatePct} % grâce à la fixation symbiotique.`,
       details:
         `En plus de l'économie financière directe, réduire les apports d'azote minéral diminue les émissions de protoxyde d'azote (N₂O), limite le lessivage des nitrates vers les nappes et préserve la vie biologique du sol.`,
     },
@@ -89,11 +79,14 @@ function computeComparison(
       id: "pesticide",
       label: "Pesticides & phytos",
       currentText: `${fmt(currentPesticideHa, 0)} €/ha`,
-      projectedText: `${fmt(projectedPesticideHa, 0)} €/ha`,
-      deltaText: `-${fmt(pesticideSavedHa, 0)} €/ha (-${Math.round(pSavingRate * 100)} %)`,
-      positive: true,
+      projectedText: `${fmt(econ.costs.phytoEurHa, 0)} €/ha`,
+      deltaText:
+        phytoDeltaHa >= 0
+          ? `-${fmt(phytoDeltaHa, 0)} €/ha (-${econ.pSavingRatePct} %)`
+          : `+${fmt(Math.abs(phytoDeltaHa), 0)} €/ha`,
+      positive: phytoDeltaHa >= 0,
       icon: ShieldCheck,
-      note: `Réduction des traitements grâce à l'effet barrière contre les maladies/ravageurs et à la couverture contre les adventices (score ${assoc.synergy_breakdown.pest_protection}/100).`,
+      note: `Base culture pure (${fmt(econ.pureBaselineCosts.phytoEurHa, 0)} €/ha) réduite de ${econ.pSavingRatePct} % par l'effet barrière et la couverture anti-adventices.`,
       details:
         `La baisse des traitements phytosanitaires réduit l'Indice de Fréquence de Traitement (IFT), protège les insectes pollinisateurs et les auxiliaires naturels (carabes, syrphes) et améliore la qualité de l'eau.`,
     },
@@ -111,15 +104,10 @@ function computeComparison(
     },
   ];
 
-  return {
-    totalCurrent,
-    totalProjected,
-    totalDelta,
-    rows,
-  };
+  return rows;
 }
 
-export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProps) {
+export default function ComparatorCard({ profile, result, surfaceHa }: ComparatorCardProps) {
   const top3 = result.top_associations.slice(0, 3);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
@@ -139,7 +127,12 @@ export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProp
   const numFert = Math.max(0, Number(fertilizerHa) || 0);
   const numPest = Math.max(0, Number(pesticideHa) || 0);
 
-  const comparison = computeComparison(selected, surfaceHa, numProfit, numFert, numPest);
+  const econ = estimateAssociationEconomics(selected, profile, surfaceHa);
+  const rows = buildComparisonRows(selected, econ, numProfit, numFert, numPest);
+
+  const totalCurrent = Math.round(numProfit * surfaceHa);
+  const totalProjected = econ.grossMarginTotalEur;
+  const totalDelta = totalProjected - totalCurrent;
 
   return (
     <section className="block-card comp-card" aria-label="Comparatif économique et agronomique">
@@ -147,17 +140,17 @@ export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProp
         <div>
           <h2 className="reco-title">
             <Scale size={18} className="comp-title-icon" />
-            Comparatif Actuel vs Culture Mixte
+            Rendement réel (q/ha) & Marge brute
           </h2>
           <p className="reco-sub">
-            Renseignez les chiffres actuels de votre parcelle ({fmt(surfaceHa, 2)} ha) pour estimer le gain potentiel
+            Croisement bilan hydrique FAO-33 · {econ.agresteZone} · cours des matières premières ({fmt(surfaceHa, 2)} ha)
           </p>
         </div>
       </div>
 
       <div className="comp-inputs">
         <label className="comp-field">
-          <span>Bénéfice net actuel (€/ha)</span>
+          <span>Marge actuelle (€/ha)</span>
           <input
             type="number"
             min={0}
@@ -204,23 +197,79 @@ export default function ComparatorCard({ result, surfaceHa }: ComparatorCardProp
         </label>
       </div>
 
+      {/* Détail des rendements réels q/ha (FAO-33 x Agreste) & cours */}
+      <div className="econ-yield-box">
+        <div className="econ-yield-head">
+          <div className="gain-card-label">
+            <Wheat size={15} />
+            <strong>Estimation des rendements réels sur la parcelle</strong>
+          </div>
+          <span className="tag">
+            Total {fmt(econ.totalYieldQha, 1)} q/ha · Produit brut {fmt(econ.grossRevenueEurHa, 0)} €/ha
+          </span>
+        </div>
+
+        <div className="econ-table-wrap">
+          <table className="econ-table">
+            <thead>
+              <tr>
+                <th>Espèce</th>
+                <th>Rétention FAO-33</th>
+                <th>Rendement pur</th>
+                <th>Rendement mélange</th>
+                <th>Cours</th>
+                <th>Produit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {econ.speciesBreakdown.map((sp) => (
+                <tr key={sp.speciesId}>
+                  <td>
+                    <strong>{sp.commonName}</strong>
+                    <span className="econ-role">{sp.role}</span>
+                  </td>
+                  <td className="tnum">{sp.waterRetentionPct} %</td>
+                  <td className="tnum">{fmt(sp.pureYieldQha, 1)} q/ha</td>
+                  <td className="tnum">
+                    {sp.harvested ? `${fmt(sp.mixYieldQha, 1)} q/ha` : "Couvert / gélive"}
+                  </td>
+                  <td className="tnum">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "—"}</td>
+                  <td className="tnum">
+                    <strong>{sp.harvested ? `${fmt(sp.revenueEurHa, 0)} €/ha` : "0 €"}</strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="econ-costs-strip">
+          <span>Semences : <strong>{fmt(econ.costs.seedsEurHa, 0)} €/ha</strong></span>
+          <span>Engrais : <strong>{fmt(econ.costs.fertilizerEurHa, 0)} €/ha</strong></span>
+          <span>Phytos : <strong>{fmt(econ.costs.phytoEurHa, 0)} €/ha</strong></span>
+          <span>Triage réel : <strong>{fmt(econ.costs.sortingEurHa, 0)} €/ha</strong></span>
+          <span>Mécanisation : <strong>{fmt(econ.costs.mechanizationEurHa, 0)} €/ha</strong></span>
+          <span>Total charges : <strong>{fmt(econ.costs.totalOperationalEurHa, 0)} €/ha</strong></span>
+        </div>
+      </div>
+
       <div className="comp-banner">
         <div>
-          <span className="comp-banner-label">Projection sur {fmt(surfaceHa, 2)} ha</span>
+          <span className="comp-banner-label">Marge brute projetée sur {fmt(surfaceHa, 2)} ha</span>
           <strong className="comp-banner-value">
-            {fmt(comparison.totalProjected, 0)} €{" "}
-            <small>contre {fmt(comparison.totalCurrent, 0)} € actuellement</small>
+            {fmt(totalProjected, 0)} €{" "}
+            <small>contre {fmt(totalCurrent, 0)} € actuellement</small>
           </strong>
         </div>
-        <span className={`comp-delta-pill ${comparison.totalDelta >= 0 ? "is-pos" : "is-neg"}`}>
+        <span className={`comp-delta-pill ${totalDelta >= 0 ? "is-pos" : "is-neg"}`}>
           <ArrowUpRight size={15} />
-          {comparison.totalDelta >= 0 ? "+" : ""}
-          {fmt(comparison.totalDelta, 0)} € / an
+          {totalDelta >= 0 ? "+" : ""}
+          {fmt(totalDelta, 0)} € / an
         </span>
       </div>
 
       <div className="comp-grid">
-        {comparison.rows.map((row) => {
+        {rows.map((row) => {
           const Icon = row.icon;
           const isOpen = Boolean(expandedRows[row.id]);
           return (

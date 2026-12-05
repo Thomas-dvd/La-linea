@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import {
   Calculator,
+  FileDown,
   Info,
   Landmark,
   Loader2,
@@ -11,6 +12,7 @@ import {
   Search,
   Sparkles,
   Tractor,
+  ThermometerSun,
   Wrench,
   X,
 } from "lucide-react";
@@ -33,11 +35,21 @@ import RotationPlannerCard from "./components/RotationPlannerCard";
 import ItineraryCard from "./components/ItineraryCard";
 import SyntheseCard from "./components/SyntheseCard";
 import ExploitationCard from "./components/ExploitationCard";
+import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
-type LeftPanel = "info" | "reco" | "rotation" | "itinerary" | "compare" | "subsidies" | "synthese" | "exploitation";
+type LeftPanel =
+  | "info"
+  | "reco"
+  | "rotation"
+  | "itinerary"
+  | "climate"
+  | "compare"
+  | "subsidies"
+  | "synthese"
+  | "exploitation";
 
 const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 
@@ -99,9 +111,12 @@ export default function App() {
   const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
 
   const [profile, setProfile] = useState<ParcelProfile | null>(null);
+  const [baseProfile, setBaseProfile] = useState<ParcelProfile | null>(null);
+  const [isProfileEdited, setIsProfileEdited] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
   const [pendingSources, setPendingSources] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [strips, setStrips] = useState<FeatureCollection | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
@@ -216,6 +231,8 @@ export default function App() {
   function applySelection(nextList: RpgFeature[]) {
     setSelectedParcels(nextList);
     setProfile(null);
+    setBaseProfile(null);
+    setIsProfileEdited(false);
     setCalculating(false);
     setRecommendation(null);
     setPlanChoice(null);
@@ -293,7 +310,9 @@ export default function App() {
       },
     ).then((full) => {
       if (profilePromiseRef.current?.id === id) {
+        setBaseProfile(full);
         setProfile(full);
+        setIsProfileEdited(false);
         setPendingSources([]);
         setProfileLoading(false);
       }
@@ -304,6 +323,23 @@ export default function App() {
     return promise;
   }
 
+  function handleUpdateProfile(updated: ParcelProfile) {
+    setProfile(updated);
+    setIsProfileEdited(true);
+    if (recommendation) {
+      setRecommendation(recommendCrops(updated));
+    }
+  }
+
+  function handleResetProfile() {
+    if (!baseProfile) return;
+    setProfile(baseProfile);
+    setIsProfileEdited(false);
+    if (recommendation) {
+      setRecommendation(recommendCrops(baseProfile));
+    }
+  }
+
   async function openLeftPanel(panel: LeftPanel) {
     setActivePanel(panel);
     if (!activeParcel) return;
@@ -312,6 +348,7 @@ export default function App() {
       (panel === "reco" ||
         panel === "rotation" ||
         panel === "itinerary" ||
+        panel === "climate" ||
         panel === "compare" ||
         panel === "synthese" ||
         panel === "exploitation") &&
@@ -319,12 +356,31 @@ export default function App() {
     ) {
       setCalculating(true);
       try {
-        const fullProfile = await ensureProfile(activeParcel);
-        const res = recommendCrops(fullProfile);
+        const activeProfile =
+          isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+        const res = recommendCrops(activeProfile);
         setRecommendation(res);
       } finally {
         setCalculating(false);
       }
+    }
+  }
+
+  async function handleExportPdf() {
+    if (!activeParcel) return;
+    setExportingPdf(true);
+    try {
+      const activeProfile =
+        isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+      const recs = recommendation ?? recommendCrops(activeProfile);
+      if (!recommendation) setRecommendation(recs);
+      downloadReportPdf({
+        profile: activeProfile,
+        recommendations: recs,
+        geometry: activeParcel.geometry,
+      });
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -360,6 +416,7 @@ export default function App() {
     activePanel === "reco" ||
     activePanel === "rotation" ||
     activePanel === "itinerary" ||
+    activePanel === "climate" ||
     activePanel === "compare" ||
     activePanel === "synthese" ||
     activePanel === "exploitation";
@@ -496,6 +553,20 @@ export default function App() {
 
                   <button
                     type="button"
+                    className={`rail-btn ${activePanel === "climate" ? "is-active" : ""}`}
+                    onClick={() => void openLeftPanel("climate")}
+                    disabled={!activeParcel || calculating}
+                  >
+                    {calculating && activePanel === "climate" ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <ThermometerSun size={16} />
+                    )}
+                    <span>Climat 2050</span>
+                  </button>
+
+                  <button
+                    type="button"
                     className={`rail-btn ${activePanel === "compare" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("compare")}
                     disabled={!activeParcel || calculating}
@@ -545,6 +616,20 @@ export default function App() {
                     )}
                     <span>Synthèse</span>
                   </button>
+
+                  <button
+                    type="button"
+                    className="rail-btn rail-btn-export"
+                    onClick={() => void handleExportPdf()}
+                    disabled={!activeParcel || exportingPdf}
+                  >
+                    {exportingPdf ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <FileDown size={16} />
+                    )}
+                    <span>{exportingPdf ? "Exportation…" : "Exportation sous format PDF"}</span>
+                  </button>
                 </aside>
 
                 <div className="left-content">
@@ -560,6 +645,9 @@ export default function App() {
                       profile={profile}
                       profileLoading={profileLoading}
                       pendingSources={pendingSources}
+                      onUpdateProfile={handleUpdateProfile}
+                      onResetProfile={handleResetProfile}
+                      isEdited={isProfileEdited}
                     />
                   ) : needsReco && (!recommendation || !profile) ? (
                     <section className="block-card empty-left-card">
@@ -594,12 +682,6 @@ export default function App() {
                         />
                       )}
                     </>
-                  ) : activePanel === "rotation" && recommendation && profile ? (
-                    <RotationPlannerCard profile={profile} result={recommendation} />
-                  ) : activePanel === "itinerary" && recommendation ? (
-                    <ItineraryCard profile={profile} result={recommendation} />
-                  ) : activePanel === "compare" && recommendation ? (
-                    <ComparatorCard result={recommendation} surfaceHa={parcelHa} />
                   ) : activePanel === "synthese" && recommendation && chosenAssoc ? (
                     <SyntheseCard
                       key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
@@ -624,6 +706,18 @@ export default function App() {
                       assoc={chosenAssoc}
                       parcelHa={parcelHa}
                       savedHa={savedHa}
+                    />
+                  ) : activePanel === "rotation" && recommendation && profile ? (
+                    <RotationPlannerCard profile={profile} result={recommendation} />
+                  ) : activePanel === "itinerary" && recommendation ? (
+                    <ItineraryCard profile={profile} result={recommendation} />
+                  ) : activePanel === "climate" && profile ? (
+                    <ClimateProjectionCard profile={profile} />
+                  ) : activePanel === "compare" && recommendation && profile ? (
+                    <ComparatorCard
+                      profile={profile}
+                      result={recommendation}
+                      surfaceHa={parcelHa}
                     />
                   ) : (
                     <>

@@ -1,0 +1,185 @@
+import { useState } from "react";
+import { ArrowDownRight, ArrowUpRight, Droplets, ThermometerSun, TrendingUp } from "lucide-react";
+import {
+  compareClimateHorizons,
+  type ClimateHorizon,
+  type ParcelProfile,
+} from "../../Recommendation";
+import { fmt } from "../lib/geo";
+
+interface ClimateProjectionCardProps {
+  profile: ParcelProfile;
+}
+
+export default function ClimateProjectionCard({ profile }: ClimateProjectionCardProps) {
+  const [horizon, setHorizon] = useState<ClimateHorizon>("2050");
+  const proj = compareClimateHorizons(profile, horizon);
+  const d = proj.climateDeltas;
+
+  const tempDiff = d.futureMeanTempC - d.todayMeanTempC;
+  const deficitDiff = d.futureSummerDeficitMm - d.todaySummerDeficitMm;
+
+  return (
+    <section className="block-card climate-proj-card" aria-label="Projections climatiques DRIAS">
+      <div className="rot-head">
+        <div>
+          <h2 className="reco-title">
+            <ThermometerSun size={17} className="comp-title-icon" />
+            Projections climatiques ({proj.scenarioLabel})
+          </h2>
+          <p className="reco-sub">
+            Comparaison des associations optimales aujourd'hui vs dans {horizon === "2040" ? "15 ans" : "25 ans"} sur cette parcelle
+          </p>
+        </div>
+
+        <div className="horizon-switch" role="group" aria-label="Horizon DRIAS">
+          {(["2040", "2050"] as const).map((h) => (
+            <button
+              key={h}
+              type="button"
+              className={`horizon-btn ${horizon === h ? "is-active" : ""}`}
+              onClick={() => setHorizon(h)}
+            >
+              DRIAS {h}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Évolution climatique de la parcelle */}
+      <div className="clim-deltas-grid">
+        <div className="clim-delta-tile">
+          <small>Température moyenne</small>
+          <strong>
+            {fmt(d.todayMeanTempC, 1)} °C → {fmt(d.futureMeanTempC, 1)} °C
+          </strong>
+          <span className="clim-badge is-warm">+{fmt(tempDiff, 1)} °C</span>
+        </div>
+
+        <div className="clim-delta-tile">
+          <small>Pluies d'été (Juin–Août)</small>
+          <strong>
+            {fmt(d.todaySummerRainMm, 0)} → {fmt(d.futureSummerRainMm, 0)} mm
+          </strong>
+          <span className="clim-badge is-warn">
+            {fmt(d.futureSummerRainMm - d.todaySummerRainMm, 0)} mm
+          </span>
+        </div>
+
+        <div className="clim-delta-tile">
+          <small>Déficit hydrique estival</small>
+          <strong>
+            {fmt(d.todaySummerDeficitMm, 0)} → {fmt(d.futureSummerDeficitMm, 0)} mm
+          </strong>
+          <span className="clim-badge is-warn">+{fmt(deficitDiff, 0)} mm</span>
+        </div>
+
+        <div className="clim-delta-tile">
+          <small>Chaleur (&gt;32 °C) / Gel</small>
+          <strong>
+            {d.todayHeatDays}→{d.futureHeatDays} j · {d.todayFrostDays}→{d.futureFrostDays} j
+          </strong>
+          <span className="clim-badge is-neutral">
+            Sécheresse max {d.todayDryDaysMax}→{d.futureDryDaysMax} j
+          </span>
+        </div>
+      </div>
+
+      {/* Comparaison côte à côte : Aujourd'hui vs 2040/2050 */}
+      <div className="clim-compare-cols">
+        <div className="clim-col">
+          <h3>Top 3 aujourd'hui</h3>
+          <div className="clim-rank-list">
+            {proj.todayTop3.map((item, idx) => (
+              <div key={item.id} className="clim-rank-card">
+                <div className="clim-rank-head">
+                  <span className="rank-num">#{idx + 1}</span>
+                  <strong>{item.name}</strong>
+                  <span className="score-pill">{item.todayScore}/100</span>
+                </div>
+                <div className="clim-rank-meta">
+                  <span>En {horizon} : {item.futureScore}/100</span>
+                  <span className={`delta-chip ${item.scoreDelta >= 0 ? "is-up" : "is-down"}`}>
+                    {item.scoreDelta >= 0 ? "+" : ""}
+                    {item.scoreDelta} pts
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="clim-col">
+          <h3>Top 3 en {horizon}</h3>
+          <div className="clim-rank-list">
+            {proj.futureTop3.map((item, idx) => (
+              <div key={item.id} className="clim-rank-card is-future">
+                <div className="clim-rank-head">
+                  <span className="rank-num">#{idx + 1}</span>
+                  <strong>{item.name}</strong>
+                  <span className="score-pill">{item.futureScore}/100</span>
+                </div>
+                <div className="clim-rank-meta">
+                  <span>
+                    {item.todayRank ? `Était #${item.todayRank}` : "Nouveau dans le Top 3"}
+                  </span>
+                  <span className={`delta-chip ${item.scoreDelta >= 0 ? "is-up" : "is-down"}`}>
+                    {item.scoreDelta >= 0 ? "+" : ""}
+                    {item.scoreDelta} pts
+                  </span>
+                  {item.irrigationDeltaMm > 5 && (
+                    <span className="clim-irr">
+                      <Droplets size={12} />+{item.irrigationDeltaMm} mm besoin eau
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Associations gagnantes et fragilisées */}
+      <div className="clim-shifts">
+        {proj.risingAssociations.length > 0 && (
+          <div className="clim-shift-box is-rising">
+            <h4>
+              <ArrowUpRight size={14} />
+              Associations favorisées en {horizon}
+            </h4>
+            <ul>
+              {proj.risingAssociations.map((a) => (
+                <li key={a.id}>
+                  <strong>{a.name}</strong> : {a.todayScore} → {a.futureScore}/100 (
+                  {a.scoreDelta >= 0 ? "+" : ""}
+                  {a.scoreDelta} pts)
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {proj.decliningAssociations.length > 0 && (
+          <div className="clim-shift-box is-declining">
+            <h4>
+              <ArrowDownRight size={14} />
+              Associations plus vulnérables en {horizon}
+            </h4>
+            <ul>
+              {proj.decliningAssociations.map((a) => (
+                <li key={a.id}>
+                  <strong>{a.name}</strong> : {a.todayScore} → {a.futureScore}/100 ({a.scoreDelta} pts)
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <div className="clim-summary">
+        <TrendingUp size={15} />
+        <p>{proj.adaptationSummary}</p>
+      </div>
+    </section>
+  );
+}
