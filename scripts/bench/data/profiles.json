@@ -1,0 +1,1954 @@
+{
+ "beauce": {
+  "region": "Beauce (Eure-et-Loir)",
+  "profile": {
+   "parcel": {
+    "id_parc": "beauce",
+    "lat": 48.2566,
+    "lon": 1.6125,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 6.87,
+    "texture": {
+     "clay_pct": 30.6,
+     "silt_pct": 60.7,
+     "sand_pct": 8.7,
+     "texture_class": "Limon argileux fin"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 83,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 11.3
+    },
+    "fertility": {
+     "organic_matter_pct": 3.22,
+     "organic_carbon_g_kg": 18.7,
+     "nitrogen_g_kg": 2.56,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 20.6
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.38
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 11.6,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1933,
+     "gdd_winter_crops": 3162,
+     "heat_days_per_year": 1.8,
+     "monthly_mean_c": [
+      3.4,
+      5.1,
+      7.5,
+      10.3,
+      14,
+      18.3,
+      19.9,
+      19.9,
+      16.6,
+      12.4,
+      7.1,
+      4.8
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-07",
+     "first_autumn_frost_mm_dd": "11-18",
+     "frost_free_days": 225,
+     "frost_days_per_year": 44.5
+    },
+    "precipitation": {
+     "annual_mm": 660,
+     "heavy_rain_days_per_year": 0.2,
+     "rain_variability": 0.305,
+     "seasonal_mm": {
+      "spring": 165,
+      "summer": 152,
+      "autumn": 174,
+      "winter": 169
+     },
+     "monthly_mm": [
+      60.6,
+      45.2,
+      57.4,
+      39.7,
+      68.2,
+      70.1,
+      42,
+      39.6,
+      49.9,
+      66.3,
+      58,
+      62.9
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 885,
+     "water_balance_mm": -225,
+     "summer_deficit_mm": 267,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.1,
+     "photoperiod_max_summer_hours": 15.9
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 145,
+    "slope_pct": 0.9,
+    "aspect_deg": 53,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "CZH",
+     "label": "Colza d'hiver",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "CZH",
+      "label": "Colza d'hiver"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "BTH",
+      "label": "Blé tendre d'hiver"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "PTC",
+      "label": "Pomme de terre de consommation"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:52:30.243Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "champagne": {
+  "region": "Champagne crayeuse (Marne)",
+  "profile": {
+   "parcel": {
+    "id_parc": "champagne",
+    "lat": 48.93,
+    "lon": 4.25,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 7.45,
+    "texture": {
+     "clay_pct": 30.6,
+     "silt_pct": 47.1,
+     "sand_pct": 22.3,
+     "texture_class": "Limon argileux fin"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 69,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 16.6
+    },
+    "fertility": {
+     "organic_matter_pct": 3.96,
+     "organic_carbon_g_kg": 23,
+     "nitrogen_g_kg": 2.38,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 21.1
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.39
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 11.2,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1927,
+     "gdd_winter_crops": 2991,
+     "heat_days_per_year": 3.2,
+     "monthly_mean_c": [
+      2.3,
+      4.1,
+      6.5,
+      9.6,
+      13.7,
+      18.5,
+      20.2,
+      20.2,
+      16.5,
+      11.8,
+      6.2,
+      3.8
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-12",
+     "first_autumn_frost_mm_dd": "11-16",
+     "frost_free_days": 218,
+     "frost_days_per_year": 57
+    },
+    "precipitation": {
+     "annual_mm": 811,
+     "heavy_rain_days_per_year": 0.5,
+     "rain_variability": 0.266,
+     "seasonal_mm": {
+      "spring": 183,
+      "summer": 187,
+      "autumn": 214,
+      "winter": 227
+     },
+     "monthly_mm": [
+      86.4,
+      61.8,
+      66.1,
+      46.5,
+      70.4,
+      75.4,
+      60.4,
+      51.5,
+      65.3,
+      78,
+      70.7,
+      78.6
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 855,
+     "water_balance_mm": -44,
+     "summer_deficit_mm": 230,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8,
+     "photoperiod_max_summer_hours": 16
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 117,
+    "slope_pct": 0.5,
+    "aspect_deg": 75,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "LUZ",
+     "label": "Autre luzerne",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "LUZ",
+      "label": "Autre luzerne"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "ORH",
+      "label": "Orge d'hiver"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "BTH",
+      "label": "Blé tendre d'hiver"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:52:33.740Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "picardie": {
+  "region": "Santerre (Somme)",
+  "profile": {
+   "parcel": {
+    "id_parc": "picardie",
+    "lat": 49.85,
+    "lon": 2.75,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 7.43,
+    "texture": {
+     "clay_pct": 27.5,
+     "silt_pct": 62.8,
+     "sand_pct": 9.7,
+     "texture_class": "Limon argileux fin"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 83,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 11.6
+    },
+    "fertility": {
+     "organic_matter_pct": 2.88,
+     "organic_carbon_g_kg": 16.7,
+     "nitrogen_g_kg": 2.02,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 20.3
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.39
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 10.8,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1697,
+     "gdd_winter_crops": 2936,
+     "heat_days_per_year": 0.5,
+     "monthly_mean_c": [
+      3.1,
+      4.6,
+      6.7,
+      9.3,
+      13.1,
+      16.9,
+      18.2,
+      18.2,
+      15.5,
+      11.8,
+      6.9,
+      4.7
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-15",
+     "first_autumn_frost_mm_dd": "11-18",
+     "frost_free_days": 217.5,
+     "frost_days_per_year": 46.2
+    },
+    "precipitation": {
+     "annual_mm": 760,
+     "heavy_rain_days_per_year": 0.1,
+     "rain_variability": 0.295,
+     "seasonal_mm": {
+      "spring": 169,
+      "summer": 166,
+      "autumn": 212,
+      "winter": 212
+     },
+     "monthly_mm": [
+      78.4,
+      57.2,
+      58.4,
+      43.1,
+      68,
+      63.2,
+      52.4,
+      50.8,
+      59.5,
+      74,
+      78.8,
+      76.5
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 795,
+     "water_balance_mm": -34,
+     "summer_deficit_mm": 208,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 7.9,
+     "photoperiod_max_summer_hours": 16.1
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 90,
+    "slope_pct": 1,
+    "aspect_deg": 31,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "BTH",
+     "label": "Blé tendre d'hiver",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "BTH",
+      "label": "Blé tendre d'hiver"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "PTC",
+      "label": "Pomme de terre de consommation"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "CHU",
+      "label": "Chou"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:52:38.000Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "bretagne": {
+  "region": "Léon (Finistère)",
+  "profile": {
+   "parcel": {
+    "id_parc": "bretagne",
+    "lat": 48.52,
+    "lon": -4.05,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 6.1,
+    "texture": {
+     "clay_pct": 21.6,
+     "silt_pct": 56,
+     "sand_pct": 22.4,
+     "texture_class": "Limon"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 74,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 13.9
+    },
+    "fertility": {
+     "organic_matter_pct": 6.11,
+     "organic_carbon_g_kg": 35.5,
+     "nitrogen_g_kg": 3.39,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 23.9
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.2
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 11.9,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1672,
+     "gdd_winter_crops": 3296,
+     "heat_days_per_year": 0.5,
+     "monthly_mean_c": [
+      6.3,
+      7,
+      8.1,
+      9.9,
+      12.9,
+      15.9,
+      17.8,
+      18.1,
+      16.1,
+      12.9,
+      9.6,
+      7.7
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "02-12",
+     "first_autumn_frost_mm_dd": "12-06",
+     "frost_free_days": 297.5,
+     "frost_days_per_year": 10.3
+    },
+    "precipitation": {
+     "annual_mm": 876,
+     "heavy_rain_days_per_year": 0.3,
+     "rain_variability": 0.165,
+     "seasonal_mm": {
+      "spring": 162,
+      "summer": 153,
+      "autumn": 270,
+      "winter": 291
+     },
+     "monthly_mm": [
+      107.5,
+      77.1,
+      69.6,
+      45,
+      47.4,
+      63.2,
+      45,
+      44.9,
+      63.3,
+      101.7,
+      105.1,
+      106.1
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 754,
+     "water_balance_mm": 122,
+     "summer_deficit_mm": 197,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.1,
+     "photoperiod_max_summer_hours": 15.9
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 101,
+    "slope_pct": 2.8,
+    "aspect_deg": 193,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": null,
+     "code_cultu": null,
+     "label": null,
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:52:42.028Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": null
+    }
+   }
+  }
+ },
+ "gers": {
+  "region": "Coteaux du Gers",
+  "profile": {
+   "parcel": {
+    "id_parc": "gers",
+    "lat": 43.72,
+    "lon": 0.55,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 7.48,
+    "texture": {
+     "clay_pct": 33.6,
+     "silt_pct": 45.6,
+     "sand_pct": 20.9,
+     "texture_class": "Limon argileux fin"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 72,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 13.5
+    },
+    "fertility": {
+     "organic_matter_pct": 4.2,
+     "organic_carbon_g_kg": 24.4,
+     "nitrogen_g_kg": 2.33,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 21
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.47
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 14.6,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 2475,
+     "gdd_winter_crops": 3980,
+     "heat_days_per_year": 15.5,
+     "monthly_mean_c": [
+      5.9,
+      8,
+      9.6,
+      12.4,
+      16.1,
+      20.9,
+      23.5,
+      24.1,
+      20,
+      16,
+      10.1,
+      7.9
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "03-19",
+     "first_autumn_frost_mm_dd": "11-23",
+     "frost_free_days": 249.5,
+     "frost_days_per_year": 18.4
+    },
+    "precipitation": {
+     "annual_mm": 726,
+     "heavy_rain_days_per_year": 0.1,
+     "rain_variability": 0.24,
+     "seasonal_mm": {
+      "spring": 188,
+      "summer": 151,
+      "autumn": 196,
+      "winter": 191
+     },
+     "monthly_mm": [
+      68.8,
+      53.2,
+      57.3,
+      57.3,
+      73.3,
+      69.3,
+      43.9,
+      37.8,
+      57.9,
+      58.3,
+      79.4,
+      69.4
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 1064,
+     "water_balance_mm": -338,
+     "summer_deficit_mm": 341,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.7,
+     "photoperiod_max_summer_hours": 15.3
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 193,
+    "slope_pct": 12.7,
+    "aspect_deg": 151,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": null,
+     "code_cultu": null,
+     "label": null,
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:52:47.331Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": null
+    }
+   }
+  }
+ },
+ "landes": {
+  "region": "Landes de Gascogne",
+  "profile": {
+   "parcel": {
+    "id_parc": "landes",
+    "lat": 44.05,
+    "lon": -0.85,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 5.68,
+    "texture": {
+     "clay_pct": 18,
+     "silt_pct": 25,
+     "sand_pct": 57,
+     "texture_class": "Limon sableux"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 54,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 7.8
+    },
+    "fertility": {
+     "organic_matter_pct": 6.17,
+     "organic_carbon_g_kg": 35.8,
+     "nitrogen_g_kg": 2.7,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 20.6
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.31
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 14.4,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 2403,
+     "gdd_winter_crops": 3973,
+     "heat_days_per_year": 14.9,
+     "monthly_mean_c": [
+      6.1,
+      8.1,
+      10,
+      12.8,
+      16.4,
+      20.6,
+      22.5,
+      22.8,
+      19.5,
+      15.6,
+      10.1,
+      7.8
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "03-16",
+     "first_autumn_frost_mm_dd": "11-23",
+     "frost_free_days": 252,
+     "frost_days_per_year": 21.4
+    },
+    "precipitation": {
+     "annual_mm": 910,
+     "heavy_rain_days_per_year": 1.4,
+     "rain_variability": 0.217,
+     "seasonal_mm": {
+      "spring": 222,
+      "summer": 165,
+      "autumn": 262,
+      "winter": 261
+     },
+     "monthly_mm": [
+      98.4,
+      65,
+      75.4,
+      66.1,
+      80.4,
+      88.9,
+      38.9,
+      36.9,
+      71.9,
+      79.9,
+      110.5,
+      97.5
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 1104,
+     "water_balance_mm": -194,
+     "summer_deficit_mm": 337,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.7,
+     "photoperiod_max_summer_hours": 15.3
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 79,
+    "slope_pct": 4.8,
+    "aspect_deg": 154,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": null,
+     "code_cultu": null,
+     "label": null,
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:52:52.886Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": null
+    }
+   }
+  }
+ },
+ "lorraine": {
+  "region": "Plateau lorrain (Moselle)",
+  "profile": {
+   "parcel": {
+    "id_parc": "lorraine",
+    "lat": 48.95,
+    "lon": 6.55,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 6.45,
+    "texture": {
+     "clay_pct": 35,
+     "silt_pct": 49.8,
+     "sand_pct": 15.2,
+     "texture_class": "Limon argileux fin"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 75,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 13.8
+    },
+    "fertility": {
+     "organic_matter_pct": 5.91,
+     "organic_carbon_g_kg": 34.3,
+     "nitrogen_g_kg": 2.69,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 22.1
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.3
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 10.7,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1893,
+     "gdd_winter_crops": 2844,
+     "heat_days_per_year": 3.3,
+     "monthly_mean_c": [
+      1.5,
+      3.4,
+      5.8,
+      9.1,
+      13.5,
+      18.6,
+      20.1,
+      20.1,
+      16.1,
+      11.1,
+      5.4,
+      2.8
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-20",
+     "first_autumn_frost_mm_dd": "11-16",
+     "frost_free_days": 210,
+     "frost_days_per_year": 68.3
+    },
+    "precipitation": {
+     "annual_mm": 805,
+     "heavy_rain_days_per_year": 0.5,
+     "rain_variability": 0.297,
+     "seasonal_mm": {
+      "spring": 186,
+      "summer": 196,
+      "autumn": 210,
+      "winter": 212
+     },
+     "monthly_mm": [
+      79.7,
+      57.9,
+      61.5,
+      50.6,
+      73.9,
+      81.5,
+      59.8,
+      54.9,
+      68.1,
+      73.3,
+      69,
+      74.5
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 846,
+     "water_balance_mm": -41,
+     "summer_deficit_mm": 219,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8,
+     "photoperiod_max_summer_hours": 16
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 260,
+    "slope_pct": 5.7,
+    "aspect_deg": 356,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": null,
+     "code_cultu": null,
+     "label": null,
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:53:00.043Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": null
+    }
+   }
+  }
+ },
+ "cantal": {
+  "region": "Cantal (moyenne montagne)",
+  "profile": {
+   "parcel": {
+    "id_parc": "cantal",
+    "lat": 45.15,
+    "lon": 2.75,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 5.88,
+    "texture": {
+     "clay_pct": 30.8,
+     "silt_pct": 34.5,
+     "sand_pct": 34.7,
+     "texture_class": "Limon argileux"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 63,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 14.1
+    },
+    "fertility": {
+     "organic_matter_pct": 13.67,
+     "organic_carbon_g_kg": 79.3,
+     "nitrogen_g_kg": 4.99,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 26.2
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.11
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 9.9,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1670,
+     "gdd_winter_crops": 2623,
+     "heat_days_per_year": 3,
+     "monthly_mean_c": [
+      1.2,
+      3.2,
+      5,
+      7.9,
+      11.6,
+      16.7,
+      18.9,
+      19.5,
+      15.2,
+      11.1,
+      5.5,
+      3
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-27",
+     "first_autumn_frost_mm_dd": "11-08",
+     "frost_free_days": 195,
+     "frost_days_per_year": 74.8
+    },
+    "precipitation": {
+     "annual_mm": 888,
+     "heavy_rain_days_per_year": 0.7,
+     "rain_variability": 0.26,
+     "seasonal_mm": {
+      "spring": 235,
+      "summer": 189,
+      "autumn": 238,
+      "winter": 226
+     },
+     "monthly_mm": [
+      78.5,
+      55.1,
+      71.6,
+      69.7,
+      93.3,
+      97.8,
+      45.6,
+      45.6,
+      67.1,
+      82.3,
+      88.6,
+      92.6
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 859,
+     "water_balance_mm": 29,
+     "summer_deficit_mm": 219,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.6,
+     "photoperiod_max_summer_hours": 15.4
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 1422,
+    "slope_pct": 11.3,
+    "aspect_deg": 54,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "PPH",
+     "label": "Prairie permanente - herbe prédominante (ressources fourragères ligneuses absentes ou peu présentes)",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "PPH",
+      "label": "Prairie permanente - herbe prédominante (ressources fourragères ligneuses absentes ou peu présentes)"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "PPH",
+      "label": "Prairie permanente - herbe prédominante (ressources fourragères ligneuses absentes ou peu présentes)"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "PPH",
+      "label": "Prairie permanente - herbe prédominante (ressources fourragères ligneuses absentes ou peu présentes)"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:53:04.049Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "crau": {
+  "region": "Provence (Bouches-du-Rhône)",
+  "profile": {
+   "parcel": {
+    "id_parc": "crau",
+    "lat": 43.65,
+    "lon": 4.95,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 7.68,
+    "texture": {
+     "clay_pct": 26.5,
+     "silt_pct": 40.8,
+     "sand_pct": 32.8,
+     "texture_class": "Limon équilibré"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 67,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 11.7
+    },
+    "fertility": {
+     "organic_matter_pct": 4.53,
+     "organic_carbon_g_kg": 26.3,
+     "nitrogen_g_kg": 1.8,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 22.7
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.49
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 16.5,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 2837,
+     "gdd_winter_crops": 4579,
+     "heat_days_per_year": 11.1,
+     "monthly_mean_c": [
+      8,
+      9.6,
+      11.5,
+      14.2,
+      18.1,
+      23.3,
+      25.9,
+      25.6,
+      21.7,
+      17.7,
+      12.4,
+      9.4
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "01-24",
+     "first_autumn_frost_mm_dd": "12-10",
+     "frost_free_days": 319.5,
+     "frost_days_per_year": 1.3
+    },
+    "precipitation": {
+     "annual_mm": 445,
+     "heavy_rain_days_per_year": 1.1,
+     "rain_variability": 0.316,
+     "seasonal_mm": {
+      "spring": 114,
+      "summer": 50,
+      "autumn": 181,
+      "winter": 99
+     },
+     "monthly_mm": [
+      26.9,
+      30.7,
+      38.8,
+      37.6,
+      38.1,
+      22.9,
+      10.6,
+      16.5,
+      37.4,
+      69.2,
+      74.6,
+      41.8
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 958,
+     "water_balance_mm": -513,
+     "summer_deficit_mm": 383,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.7,
+     "photoperiod_max_summer_hours": 15.3
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 55,
+    "slope_pct": 0.5,
+    "aspect_deg": 212,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "SPH",
+     "label": "Surface pastorale - herbe prédominante et ressources fourragères ligneuses présentes",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "SPH",
+      "label": "Surface pastorale - herbe prédominante et ressources fourragères ligneuses présentes"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "SPH",
+      "label": "Surface pastorale - herbe prédominante et ressources fourragères ligneuses présentes"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "SPH",
+      "label": "Surface pastorale - herbe prédominante et ressources fourragères ligneuses présentes"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:53:09.681Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "alsace": {
+  "region": "Plaine d'Alsace",
+  "profile": {
+   "parcel": {
+    "id_parc": "alsace",
+    "lat": 48.2,
+    "lon": 7.5,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 6.97,
+    "texture": {
+     "clay_pct": 29.6,
+     "silt_pct": 43.3,
+     "sand_pct": 27.1,
+     "texture_class": "Limon argileux fin"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 68,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 14
+    },
+    "fertility": {
+     "organic_matter_pct": 4.31,
+     "organic_carbon_g_kg": 25,
+     "nitrogen_g_kg": 2.65,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 19.9
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.33
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 10.8,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1978,
+     "gdd_winter_crops": 2884,
+     "heat_days_per_year": 3.8,
+     "monthly_mean_c": [
+      0.9,
+      3.2,
+      6.2,
+      9.8,
+      14.1,
+      19.3,
+      20.5,
+      20.4,
+      16.2,
+      11.3,
+      5,
+      1.9
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-15",
+     "first_autumn_frost_mm_dd": "11-15",
+     "frost_free_days": 213.5,
+     "frost_days_per_year": 83.2
+    },
+    "precipitation": {
+     "annual_mm": 838,
+     "heavy_rain_days_per_year": 0.1,
+     "rain_variability": 0.192,
+     "seasonal_mm": {
+      "spring": 196,
+      "summer": 253,
+      "autumn": 207,
+      "winter": 182
+     },
+     "monthly_mm": [
+      67.9,
+      50.4,
+      52.1,
+      55.3,
+      88.8,
+      100.9,
+      72.7,
+      79.1,
+      64,
+      75.1,
+      67.9,
+      63.3
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 897,
+     "water_balance_mm": -60,
+     "summer_deficit_mm": 176,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.1,
+     "photoperiod_max_summer_hours": 15.9
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 173,
+    "slope_pct": 0.2,
+    "aspect_deg": null,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "BTH",
+     "label": "Blé tendre d'hiver",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "BTH",
+      "label": "Blé tendre d'hiver"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "MIS",
+      "label": "Maïs"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "MIS",
+      "label": "Maïs"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:53:15.212Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "vendee": {
+  "region": "Plaine de Vendée",
+  "profile": {
+   "parcel": {
+    "id_parc": "vendee",
+    "lat": 46.45,
+    "lon": -1,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 6.82,
+    "texture": {
+     "clay_pct": 26.9,
+     "silt_pct": 49.1,
+     "sand_pct": 23.9,
+     "texture_class": "Limon équilibré"
+    },
+    "drainage": {
+     "class": "modere",
+     "available_water_capacity_mm": 72,
+     "hydromorphic": false
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 12.7
+    },
+    "fertility": {
+     "organic_matter_pct": 4.67,
+     "organic_carbon_g_kg": 27.1,
+     "nitrogen_g_kg": 2.9,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 25.1
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.37
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 13.3,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 2107,
+     "gdd_winter_crops": 3674,
+     "heat_days_per_year": 2.6,
+     "monthly_mean_c": [
+      6.1,
+      7.3,
+      9.1,
+      11.6,
+      15.1,
+      19,
+      20.6,
+      20.7,
+      18,
+      14.4,
+      9.8,
+      7.4
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "03-08",
+     "first_autumn_frost_mm_dd": "11-28",
+     "frost_free_days": 265,
+     "frost_days_per_year": 21.2
+    },
+    "precipitation": {
+     "annual_mm": 727,
+     "heavy_rain_days_per_year": 0.1,
+     "rain_variability": 0.257,
+     "seasonal_mm": {
+      "spring": 166,
+      "summer": 121,
+      "autumn": 206,
+      "winter": 234
+     },
+     "monthly_mm": [
+      85.5,
+      61.7,
+      66.6,
+      41.3,
+      58.6,
+      62.9,
+      27.8,
+      30,
+      50.7,
+      71.5,
+      83.4,
+      86.9
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 884,
+     "water_balance_mm": -157,
+     "summer_deficit_mm": 282,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.4,
+     "photoperiod_max_summer_hours": 15.6
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 8,
+    "slope_pct": 0.9,
+    "aspect_deg": 156,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "TRN",
+     "label": "Tournesol",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "TRN",
+      "label": "Tournesol"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "TTH",
+      "label": "Triticale d'hiver"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "MIS",
+      "label": "Maïs"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:53:21.457Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ },
+ "limagne": {
+  "region": "Limagne (Puy-de-Dôme)",
+  "profile": {
+   "parcel": {
+    "id_parc": "limagne",
+    "lat": 45.9,
+    "lon": 3.2,
+    "surface_ha": null,
+    "surface_m2": null,
+    "commune_insee": null,
+    "bio": null
+   },
+   "soil": {
+    "ph": 7.28,
+    "texture": {
+     "clay_pct": 40.1,
+     "silt_pct": 31.7,
+     "sand_pct": 28.2,
+     "texture_class": "Argile"
+    },
+    "drainage": {
+     "class": "hydromorphe",
+     "available_water_capacity_mm": 68,
+     "hydromorphic": true
+    },
+    "depth_and_stoniness": {
+     "useful_depth_cm": null,
+     "coarse_fragments_pct": 9.5
+    },
+    "fertility": {
+     "organic_matter_pct": 3.15,
+     "organic_carbon_g_kg": 18.3,
+     "nitrogen_g_kg": 2.31,
+     "phosphorus_mg_kg": null,
+     "potassium_mg_kg": null,
+     "cec_cmol_kg": 21.6
+    },
+    "salinity_and_limestone": {
+     "salinity_ds_m": null,
+     "active_limestone_pct": null
+    },
+    "compaction": {
+     "bulk_density_g_cm3": 1.41
+    }
+   },
+   "climate": {
+    "temperatures": {
+     "annual_mean_c": 11.4,
+     "min_extreme_c": null,
+     "max_extreme_c": null,
+     "growing_degree_days_base10": 1978,
+     "gdd_winter_crops": 3032,
+     "heat_days_per_year": 6.4,
+     "monthly_mean_c": [
+      2.3,
+      4.3,
+      6.5,
+      9.5,
+      13.4,
+      18.7,
+      20.8,
+      21.1,
+      16.8,
+      12.2,
+      6.6,
+      3.9
+     ]
+    },
+    "frost": {
+     "last_spring_frost_mm_dd": "04-13",
+     "first_autumn_frost_mm_dd": "11-13",
+     "frost_free_days": 213.5,
+     "frost_days_per_year": 64.7
+    },
+    "precipitation": {
+     "annual_mm": 688,
+     "heavy_rain_days_per_year": 0.2,
+     "rain_variability": 0.262,
+     "seasonal_mm": {
+      "spring": 181,
+      "summer": 193,
+      "autumn": 183,
+      "winter": 132
+     },
+     "monthly_mm": [
+      46.5,
+      31.5,
+      47.6,
+      52.5,
+      81.2,
+      106,
+      43,
+      43.8,
+      62.2,
+      63.2,
+      57.3,
+      53.8
+     ]
+    },
+    "evapotranspiration": {
+     "annual_etp_mm": 935,
+     "water_balance_mm": -247,
+     "summer_deficit_mm": 251,
+     "drought_events_per_year": null,
+     "max_consecutive_dry_days": null
+    },
+    "sunshine": {
+     "annual_hours": null,
+     "solar_radiation_mj_m2_day": null,
+     "photoperiod_min_winter_hours": 8.5,
+     "photoperiod_max_summer_hours": 15.5
+    },
+    "wind": {
+     "mean_speed_kmh": null,
+     "max_gust_kmh": null,
+     "dominant_direction_deg": null
+    }
+   },
+   "relief_and_environment": {
+    "altitude_m": 314,
+    "slope_pct": 0.3,
+    "aspect_deg": 353,
+    "hedgerows_present": null,
+    "shade_level": null,
+    "windbreak_present": null,
+    "wetland_proximity": null
+   },
+   "history": {
+    "previous_crop": {
+     "year": 2024,
+     "code_cultu": "MIS",
+     "label": "Maïs",
+     "botanical_family": null,
+     "catch_crops": []
+    },
+    "rotation_history": [
+     {
+      "year": 2024,
+      "code_cultu": "MIS",
+      "label": "Maïs"
+     },
+     {
+      "year": 2023,
+      "code_cultu": "BTH",
+      "label": "Blé tendre d'hiver"
+     },
+     {
+      "year": 2022,
+      "code_cultu": "MIS",
+      "label": "Maïs"
+     }
+    ],
+    "local_sanitary_pressures": {
+     "pests": [],
+     "diseases": []
+    }
+   },
+   "metadata": {
+    "generated_at": "2026-12-05T17:53:29.559Z",
+    "sources": {
+     "soil": "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+     "climate": "NASA POWER (MERRA-2), 2016–2025 — ET0 Hargreaves",
+     "relief": "RGE ALTI® — IGN (résolution 1 à 5 m), pente par ajustement de plan",
+     "history": "IGN API Carto RPG v2"
+    }
+   }
+  }
+ }
+}
