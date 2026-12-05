@@ -3,6 +3,7 @@ import { ArrowUp, Sparkles, X } from "lucide-react";
 import { useCopilot } from "../lib/copilotStore";
 import { useStore } from "../lib/store";
 import { computeRisks } from "../lib/engine/risks";
+import { profileForParcel } from "../lib/engine/programme2";
 
 interface Msg { role: "user" | "assistant"; content: string }
 
@@ -30,6 +31,8 @@ export default function Copilot() {
     return {
       exploitation: { nom: farm?.name, parcelles: parcels.map((p) => ({ nom: p.name, ha: +p.areaHa.toFixed(2), culture: p.currentCropId, precedent: p.previousCropId, irrigable: p.irrigable })) },
       parcelleSelectionnee: sel && { nom: sel.name, ha: sel.areaHa, gps: sel.centroid, sol: d?.soil, climat: d?.climate && { ...d.climate, monthly: undefined }, relief: d?.relief, risques: d ? computeRisks(d) : undefined },
+      // Profils au format Programme 1 : l'assistant les exploite via les outils du Programme 2 (côté serveur)
+      profils: parcels.flatMap((p) => (diagnostics[p.id] ? [{ id: p.id, nom: p.name, irrigable: p.irrigable, profil: profileForParcel(p, diagnostics[p.id]) }] : [])),
       ...context,
     };
   };

@@ -1,18 +1,27 @@
 import OpenAI from "openai";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { ChatCompletionMessageParam, ChatCompletionMessageFunctionToolCall } from "openai/resources/chat/completions";
+import { parseProfiles, programme2Summary, runTool, TOOL_DEFS } from "../src/lib/engine/programme2/assistantTools";
 
 /**
  * Copilote TERRA : fonction serverless qui relaie les questions vers le modèle de langage configuré.
  * La clé (AI_API_KEY) et le modèle (AI_MODEL) restent côté serveur. Le copilote explique et conseille
  * à partir des données calculées par la plateforme ; il ne produit pas de chiffres nouveaux.
+ * Pour les choix de cultures, l'eau et les couverts, il interroge le Programme 2 (références FAO)
+ * par appels d'outils, exécutés ici côté serveur sur les profils des parcelles.
  */
 
 const SYSTEM = `Tu es le copilote agronomique de TERRA, une plateforme française d'aide à la décision pour exploitants agricoles et conseillers.
 
 Tu reçois, dans un bloc <contexte>, des données réelles calculées par la plateforme : diagnostic de parcelle (sol SoilGrids, climat ERA5 / NASA POWER sur 10 ans, relief IGN RGE ALTI, culture déclarée au RPG), indicateurs de risque, adéquation des cultures, plan d'assolement optimisé, stress-tests et résultats de campagnes saisis par l'exploitant.
 
+Tu disposes d'outils qui interrogent le Programme 2 de TERRA : il croise le profil de chaque parcelle (sol, climat, relief, historique) avec les références de la FAO — EcoCrop (exigences des cultures), FAO-56 (besoins en eau, coefficients Kc), FAO-33 (pertes de rendement dues au déficit hydrique) — et les règles de rotation.
+- Dès qu'une question porte sur le choix d'une culture, l'irrigation, les besoins en eau, la rotation ou les couverts, appelle l'outil adapté AVANT de répondre, puis appuie ta réponse sur ses résultats.
+- Donne des réponses actionnables : quelle culture, sur quelle parcelle, quels volumes d'eau (mm et m³/ha), quel mois critique, quelles interventions (chaulage, date de semis, couvert…). Cite brièvement la source (« FAO EcoCrop », « FAO-56 »…).
+- La synthèse « programme2 » du contexte donne déjà les 3 meilleures cultures par parcelle.
+
 Règles :
-- Appuie-toi uniquement sur les chiffres du contexte. Si une donnée manque, dis-le et indique comment l'obtenir (analyse de sol, relevé de rendement, devis…). N'invente jamais de chiffre, de prix, de subvention ou de référence réglementaire.
+- Appuie-toi uniquement sur les chiffres du contexte et des outils. Si une donnée manque, dis-le et indique comment l'obtenir (analyse de sol, relevé de rendement, devis…). N'invente jamais de chiffre, de prix, de subvention ou de référence réglementaire.
 - Explique le raisonnement simplement, en français, sans jargon inutile, pour un agriculteur pressé : phrases courtes, listes si utile, 250 mots maximum sauf demande contraire.
 - Mets en avant les compromis (marge, risque, charge de travail, débouchés, matériel) et ne présente jamais un scénario comme sans risque.
 - Rappelle quand c'est pertinent que les estimations de rendement sont des ordres de grandeur à valider avec un conseiller ou une analyse de terrain.
@@ -24,6 +33,8 @@ const MAX_MESSAGE_CHARS = 4000;
 const MAX_CONTEXT_CHARS = 60_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 12;
+const MAX_TOOL_ROUNDS = 4;
+const MAX_TOOL_RESULT_CHARS = 20_000;
 
 /** Origines autorisées à appeler le copilote (le site et ses aperçus). */
 function allowedOrigin(origin: string | undefined, host: string | undefined): boolean {
@@ -112,9 +123,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
   const { messages } = parsed;
+  // Les profils complets restent côté serveur (outils) ; le modèle reçoit une synthèse et la liste des parcelles.
+  const rawCtx = (parsed.context && typeof parsed.context === "object" ? parsed.context : {}) as Record<string, unknown>;
+  const profiles = parseProfiles(rawCtx.profils);
   let ctx: string;
   try {
-    ctx = JSON.stringify(parsed.context).slice(0, MAX_CONTEXT_CHARS);
+    let summary: unknown = [];
+    try {
+      summary = programme2Summary(profiles);
+    } catch {
+      summary = [];
+    }
+    ctx = JSON.stringify({ ...rawCtx, profils: undefined, parcelles_disponibles: profiles.map((p) => p.nom), programme2: summary }).slice(0, MAX_CONTEXT_CHARS);
   } catch {
     ctx = "{}";
   }
@@ -123,15 +143,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 60_000 });
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   try {
-    const stream = await client.chat.completions.create({
-      model,
-      stream: true,
-      max_completion_tokens: 4000,
-      messages: [{ role: "system", content: SYSTEM }, ...messages],
-    });
-    for await (const chunk of stream) {
-      const text = chunk.choices[0]?.delta?.content;
-      if (text) res.write(text);
+    const convo: ChatCompletionMessageParam[] = [{ role: "system", content: SYSTEM }, ...messages];
+    // Boucle d'appels d'outils : le texte est diffusé au fil de l'eau, les outils exécutés entre deux tours.
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const stream = await client.chat.completions.create({
+        model,
+        stream: true,
+        max_completion_tokens: 4000,
+        messages: convo,
+        ...(round < MAX_TOOL_ROUNDS - 1 ? { tools: TOOL_DEFS, tool_choice: "auto" as const } : {}),
+      });
+      let text = "";
+      const calls: ChatCompletionMessageFunctionToolCall[] = [];
+      for await (const chunk of stream) {
+        const delta = chunk.choices[0]?.delta;
+        if (delta?.content) {
+          text += delta.content;
+          res.write(delta.content);
+        }
+        for (const tc of delta?.tool_calls ?? []) {
+          const c = (calls[tc.index] ??= { id: "", type: "function", function: { name: "", arguments: "" } });
+          if (tc.id) c.id = tc.id;
+          if (tc.function?.name) c.function.name += tc.function.name;
+          if (tc.function?.arguments) c.function.arguments += tc.function.arguments;
+        }
+      }
+      const toolCalls = calls.filter(Boolean);
+      if (!toolCalls.length) break;
+      convo.push({ role: "assistant", content: text || null, tool_calls: toolCalls });
+      for (const call of toolCalls) {
+        let result: unknown;
+        try {
+          result = runTool(call.function.name, JSON.parse(call.function.arguments || "{}"), profiles);
+        } catch {
+          result = { erreur: "Arguments invalides." };
+        }
+        convo.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result).slice(0, MAX_TOOL_RESULT_CHARS) });
+      }
     }
     res.end();
   } catch (err) {
