@@ -90,7 +90,7 @@ export default function AssociationsPage() {
   }, [assoc, parcel, current, areas, effBearing, econ, ranking, setCtx]);
 
   if (!parcels.length) {
-    return <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord une parcelle depuis <Link to="/">la carte</Link> (ou dessinez votre jardin / champ).</div></div></div>;
+    return <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord une parcelle depuis <Link to="/carte">la carte</Link> (ou dessinez votre jardin / champ).</div></div></div>;
   }
 
   return (

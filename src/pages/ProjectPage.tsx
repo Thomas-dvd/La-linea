@@ -45,7 +45,7 @@ export default function ProjectPage() {
   const baseline = useMemo(() => (model && baselinePlan.length ? simulatePlan(model, baselinePlan, firstHarvestYear) : null), [model, baselinePlan, firstHarvestYear]);
 
   if (!parcels.length) {
-    return <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord une parcelle depuis <Link to="/">la carte</Link>.</div></div></div>;
+    return <div className="page"><div className="page-narrow"><div className="empty">Ajoutez d'abord une parcelle depuis <Link to="/carte">la carte</Link>.</div></div></div>;
   }
 
   const area = parcel?.areaHa ?? 1;
@@ -118,7 +118,7 @@ export default function ProjectPage() {
         </div>
 
         {(loading || (loadingWeather && !model)) && <div className="card row"><span className="loader" /> {loading ? "Diagnostic de la parcelle (sol, climat, relief)…" : "Météo des dix dernières années…"}</div>}
-        {!loading && !model && !loadingWeather && diag && <div className="alert">Le diagnostic de la parcelle est incomplet (sol ou climat manquant) : ouvrez-la sur <Link to="/">la carte</Link> pour le relancer.</div>}
+        {!loading && !model && !loadingWeather && diag && <div className="alert">Le diagnostic de la parcelle est incomplet (sol ou climat manquant) : ouvrez-la sur <Link to="/carte">la carte</Link> pour le relancer.</div>}
 
         {model && result && (
           <>

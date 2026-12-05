@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
-import { BarChart3, CalendarRange, Cloud, Flower2, HardDrive, Map, PanelLeftClose, PanelLeftOpen, MessageSquareText, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { BarChart3, CalendarRange, Cloud, Flower2, HardDrive, LayoutDashboard, Map, PanelLeftClose, PanelLeftOpen, MessageSquareText, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
 import { useStore } from "./lib/store";
 import { useCopilot } from "./lib/copilotStore";
 import Copilot from "./components/Copilot";
 
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
+const FarmDashboard = lazy(() => import("./pages/ExplorePage").then(module => ({ default: module.FarmDashboard })));
 const FarmPage = lazy(() => import("./pages/FarmPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const AssociationsPage = lazy(() => import("./pages/AssociationsPage"));
@@ -22,9 +23,11 @@ function Loading() {
 export function Logo({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <rect width="32" height="32" rx="8" fill="#193B2D" />
-      <path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#F6F5EC" />
-      <path d="M9 22.5l8.4-7.2" stroke="#193B2D" strokeWidth="1.5" strokeLinecap="round" />
+      <rect width="32" height="32" rx="7" fill="#193B2D" />
+      <g fill="none" strokeLinecap="round" strokeWidth="2.3">
+        <path d="M6 22c8 0 8-12 20-12" stroke="#F2C565" />
+        <path d="M6 16c6 0 7-9 16-10M10 26c7-2 8-11 16-11M18 26c3-4 4-6 8-7" stroke="#F6F5EC" />
+      </g>
     </svg>
   );
 }
@@ -60,7 +63,8 @@ export default function App() {
             <Logo />
             <b>TERRA</b>
           </Link>
-          <Item to="/" end icon={Map} label="Carte" />
+          <Item to="/" end icon={LayoutDashboard} label="Accueil" />
+          <Item to="/carte" icon={Map} label="Carte" />
           <Item to="/exploitation" icon={Tractor} label="Mes parcelles" count={parcels.length} />
           <Item to="/simulation" icon={Sprout} label="Plan de cultures" />
           <Item to="/culture-mixte" icon={Flower2} label="Cultures associées" />
@@ -101,14 +105,15 @@ export default function App() {
           ) : (
             <Suspense fallback={<Loading />}>
               <Routes>
-                <Route path="/" element={<ExplorePage />} />
+                <Route path="/" element={parcels.length ? <FarmDashboard /> : <Navigate replace to="/carte" />} />
+                <Route path="/carte" element={<ExplorePage />} />
                 <Route path="/exploitation" element={<FarmPage />} />
                 <Route path="/simulation" element={<SimulationPage />} />
                 <Route path="/culture-mixte" element={<AssociationsPage />} />
                 <Route path="/projet" element={<ProjectPage />} />
                 <Route path="/suivi" element={<TrackingPage />} />
                 <Route path="/compte" element={<AccountPage />} />
-                <Route path="*" element={<div className="page"><div className="empty">Cette page n&apos;existe pas. <Link to="/">Retour à la carte</Link></div></div>} />
+                <Route path="*" element={<div className="page"><div className="empty">Cette page n&apos;existe pas. <Link to="/carte">Retour à la carte</Link></div></div>} />
               </Routes>
             </Suspense>
           )}
