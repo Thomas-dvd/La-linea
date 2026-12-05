@@ -16,13 +16,19 @@ export interface ParcelProfile {
     ph: number | null;
     texture: { clay_pct: number | null; silt_pct: number | null; sand_pct: number | null; texture_class?: string | null };
     drainage?: { class?: string | null; available_water_capacity_mm?: number | null; hydromorphic?: boolean | null };
+    depth_and_stoniness?: { coarse_fragments_pct?: number | null };
     fertility?: { organic_matter_pct?: number | null; nitrogen_g_kg?: number | null; cec_cmol_kg?: number | null };
   };
   climate: {
-    temperatures: { annual_mean_c: number | null; monthly_mean_c: (number | null)[]; heat_days_per_year?: number | null; min_extreme_c?: number | null };
+    temperatures: { annual_mean_c: number | null; monthly_mean_c: (number | null)[]; heat_days_per_year?: number | null; min_extreme_c?: number | null; max_extreme_c?: number | null };
     frost: { last_spring_frost_mm_dd: string | null; first_autumn_frost_mm_dd: string | null; frost_days_per_year?: number | null };
     precipitation: { annual_mm: number | null; monthly_mm: number[] };
-    evapotranspiration: { annual_etp_mm: number | null; summer_deficit_mm?: number | null; monthly_et0_mm?: number[] };
+    evapotranspiration: {
+      annual_etp_mm: number | null; summer_deficit_mm?: number | null; monthly_et0_mm?: number[];
+      drought_events_per_year?: number | null; max_consecutive_dry_days?: number | null;
+    };
+    sunshine?: { annual_hours?: number | null; solar_radiation_mj_m2_day?: number | null };
+    wind?: { mean_speed_kmh?: number | null; max_gust_kmh?: number | null; dominant_direction_deg?: number | null };
   };
   relief_and_environment?: { altitude_m?: number | null; slope_pct?: number | null };
   history: {
@@ -43,12 +49,11 @@ const mmdd = (doy: number | null) => {
  * (Jamagne et al., 1977), environ 0,7 mm/cm pour un sable, 1,4 pour un limon sableux, 1,5–1,7 pour
  * une argile, 1,9 pour un limon. Profondeur supposée 1 m faute de donnée sur l'épaisseur du sol.
  */
-export function estimateAwcMm(clay: number, sand: number): number {
-  if (sand > 65) return 70;
-  if (sand > 45) return 140;
-  if (clay > 40) return 150;
-  if (clay > 25) return 170;
-  return 190;
+export function estimateAwcMm(clay: number, sand: number, coarseFragmentsPct?: number | null): number {
+  const fine = sand > 65 ? 70 : sand > 45 ? 140 : clay > 40 ? 150 : clay > 25 ? 170 : 190;
+  // Les cailloux ne retiennent pas d'eau : réserve réduite en proportion de leur volume (au plus 80 %)
+  const stones = Math.min(80, Math.max(0, coarseFragmentsPct ?? 0));
+  return Math.round(fine * (1 - stones / 100));
 }
 
 /** Engorgement probable : sol argileux ET climat humide (l'argile seule ne suffit pas, cf. Limagne). */
@@ -73,7 +78,7 @@ export function normalizeProfile(p: ParcelProfile): ParcelProfile {
   let out = p;
   if (clay != null && sand != null) {
     const d = p.soil.drainage ?? {};
-    const est = estimateAwcMm(clay, sand);
+    const est = estimateAwcMm(clay, sand, p.soil.depth_and_stoniness?.coarse_fragments_pct);
     const awc = d.available_water_capacity_mm == null || d.available_water_capacity_mm < 0.6 * est ? est : d.available_water_capacity_mm;
     const hydromorphic = rain != null ? isHydromorphic(clay, rain) : d.hydromorphic ?? null;
     if (awc !== d.available_water_capacity_mm || hydromorphic !== d.hydromorphic) {
@@ -110,9 +115,10 @@ export function profileFromDiagnostic(
       texture: { clay_pct: soil?.clayPct ?? null, silt_pct: soil?.siltPct ?? null, sand_pct: soil?.sandPct ?? null, texture_class: soil?.textureClass ?? null },
       drainage: {
         class: hydromorphic ? "hydromorphe" : soil ? "bien drainé" : null,
-        available_water_capacity_mm: soil ? estimateAwcMm(soil.clayPct, soil.sandPct) : null,
+        available_water_capacity_mm: soil ? estimateAwcMm(soil.clayPct, soil.sandPct, soil.coarseFragmentsPct) : null,
         hydromorphic,
       },
+      depth_and_stoniness: { coarse_fragments_pct: soil?.coarseFragmentsPct ?? null },
       fertility: { organic_matter_pct: soil ? r1(soil.socGkg * 0.1724) : null, nitrogen_g_kg: soil?.nitrogenGkg ?? null, cec_cmol_kg: soil?.cec ?? null },
     },
     climate: {
@@ -120,6 +126,8 @@ export function profileFromDiagnostic(
         annual_mean_c: climate ? r1(climate.meanTempC) : null,
         monthly_mean_c: climate?.monthly.map((m) => (Number.isFinite(m.tMean) ? r1(m.tMean) : null)) ?? [],
         heat_days_per_year: climate?.heatDaysPerYear ?? null,
+        min_extreme_c: climate?.minExtremeC ?? null,
+        max_extreme_c: climate?.maxExtremeC ?? null,
       },
       frost: {
         last_spring_frost_mm_dd: mmdd(climate?.lastSpringFrostDoy ?? null),
@@ -131,7 +139,11 @@ export function profileFromDiagnostic(
         annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
         summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
         monthly_et0_mm: climate?.monthly.map((m) => r1(m.et0Mm)),
+        drought_events_per_year: climate?.droughtEventsPerYear ?? null,
+        max_consecutive_dry_days: climate?.maxConsecutiveDryDays ?? null,
       },
+      sunshine: { annual_hours: climate?.sunshineHoursPerYear != null ? Math.round(climate.sunshineHoursPerYear) : null, solar_radiation_mj_m2_day: climate?.solarRadiationMjM2Day ?? null },
+      wind: { mean_speed_kmh: climate?.windMeanSpeedKmh ?? null, max_gust_kmh: climate?.windMaxGustKmh ?? null, dominant_direction_deg: climate?.windDominantDirDeg ?? null },
     },
     relief_and_environment: { altitude_m: relief ? Math.round(relief.elevationM) : null, slope_pct: relief ? r1(relief.slopePct) : null },
     history: {

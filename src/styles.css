@@ -522,3 +522,31 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
   .page { overflow: visible; height: auto; padding: 0; position: static !important; }
   .card { break-inside: avoid; }
 }
+
+.farm-dashboard .page-head { align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.farm-dashboard .page-head p { color: var(--muted); margin: 0 0 4px; }
+.dashboard-context { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.dashboard-context label { font-weight: 600; }
+.dashboard-context select { max-width: 100%; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); gap: 16px; }
+.dashboard-outlook, .dashboard-field { padding: clamp(20px, 3vw, 36px); border-radius: 12px; }
+.dashboard-outlook { background: var(--forest); color: var(--ivory); }
+.dashboard-outlook h2 { color: inherit; }
+.dashboard-estimate { font-size: clamp(36px, 4vw, 58px); margin: 14px 0 0; line-height: 1.1; color: var(--wheat); font-variant-numeric: tabular-nums; }
+.dashboard-outlook small { display: block; }
+.dashboard-outlook .btn { margin-top: 12px; }
+.dashboard-field { background: var(--fill); }
+.dashboard-field .parcel-outline { width: 100%; height: 110px; background: transparent; }
+.dashboard-field p { margin: 8px 0 0; }
+.dashboard-actions { margin-top: 28px; }
+.dashboard-actions a { display: flex; gap: 14px; align-items: center; padding: 15px 4px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.dashboard-actions a:hover { background: var(--fill); }
+.dashboard-actions svg { flex: none; width: 18px; color: var(--forest); }
+.dashboard-actions span { flex: 1; }
+.dashboard-actions small { display: block; color: var(--muted); }
+@media (max-width: 680px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .dashboard-field { display: grid; grid-template-columns: 1fr 72px; align-items: center; }
+  .dashboard-field a { grid-column: 2; grid-row: 1 / 3; }
+  .dashboard-field .parcel-outline { height: 58px; }
+}

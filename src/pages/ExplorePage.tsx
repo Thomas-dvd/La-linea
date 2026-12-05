@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Logo } from "../App";
-import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
+import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, FileDown, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { useWide } from "../lib/useWide";
 import MapView from "../components/MapView";
@@ -15,7 +15,8 @@ import { CROPS, CROP_BY_ID, cropFromRpgCode, landEquivalentRatio } from "../lib/
 import { evaluateOption, type OptionEval, type ParcelContext } from "../lib/engine/economics";
 import { assessCrop } from "../lib/engine/suitability";
 import { DEFAULT_CONSTRAINTS, parcelOptions, standardStressScenarios } from "../lib/engine/optimizer";
-import { ASSOCIATIONS } from "../lib/engine/associations";
+import { ASSOCIATIONS, rankAssociations } from "../lib/engine/associations";
+import { profileForParcel, profileFromDiagnostic, recommendCatchCrops, recommendCrops } from "../lib/engine/programme2";
 import { buildContext } from "../lib/planning";
 import { fetchForecast, type ForecastDay } from "../../Soildata/climate";
 import { newId, useStore } from "../lib/store";
@@ -80,6 +81,7 @@ function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
 }
 
 export default function ExplorePage() {
+  const navigate = useNavigate();
   const { parcels, diagnostics, addParcel, setDiagnostic, selectedParcelId, select } = useStore();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
@@ -88,7 +90,7 @@ export default function ExplorePage() {
   const [sel, setSel] = useState<Selection>(selectedParcelId ? { kind: "mine", id: selectedParcelId } : null);
   const [draft, setDraft] = useState<[number, number][] | undefined>(undefined);
   const [fit] = useState(() => (parcels.length && !selectedParcelId ? Date.now() : 0));
-  const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) !== "0");
+  const [panel, setPanel] = useState(() => new URLSearchParams(location.search).has("fiche") || localStorage.getItem(PANEL_KEY) !== "0");
   const [place, setPlace] = useState<GeocodeResult | null>(null);
   const [nearby, setNearby] = useState<{ place: GeocodeResult; matches: RpgFeature[]; failed?: boolean } | null>(null);
   const [searchStatus, setSearchStatus] = useState("");
@@ -208,6 +210,7 @@ export default function ExplorePage() {
       if (d) await setDiagnostic(p.id, d);
       setSel({ kind: "mine", id: p.id });
       select(p.id);
+      if (!parcels.length) navigate("/", { replace: true });
     } finally {
       savingField.current = false;
     }
@@ -383,7 +386,7 @@ export default function ExplorePage() {
 type ParcelAnalysisProps = ComponentProps<typeof Diagnostic> & { parcel?: Parcel; onSaveField?: () => void };
 type PlantingOption = { crop: (typeof CROPS)[number]; result: OptionEval; dryMargin: number | null };
 
-function usePlantingChoices({ diag, geometry, irrigable, previousCropId, parcel }: ParcelAnalysisProps) {
+function usePlantingChoices({ diag, geometry, irrigable, previousCropId, parcel }: Pick<ParcelAnalysisProps, "diag" | "geometry" | "irrigable" | "previousCropId" | "parcel">) {
   const assumptions = useStore((s) => s.assumptions);
   const campaigns = useStore((s) => s.campaigns);
   return useMemo(() => {
@@ -419,6 +422,48 @@ type PlantingChoices = NonNullable<ReturnType<typeof usePlantingChoices>>;
 
 const plantingName = (crop: PlantingOption["crop"]) => crop.label.replace(/^Association /, "");
 
+export function FarmDashboard() {
+  const { parcels, selectedParcelId } = useStore();
+  const field = parcels.find(p => p.id === selectedParcelId) ?? parcels[0];
+  return field ? <DashboardField key={field.id} field={field} /> : null;
+}
+
+function DashboardField({ field }: { field: Parcel }) {
+  const { farm, parcels, diagnostics, select, setDiagnostic } = useStore();
+  const cached = diagnostics[field.id];
+  const { diag: live, loading } = useDiagnostic(field.id, field.geometry, cached, d => setDiagnostic(field.id, d));
+  const stored = live?.soil || live?.climate ? live : cached ?? live;
+  const diag = useMemo(() => stored ? effectiveDiagnostic(field, stored) : null, [field, stored]);
+  const choices = usePlantingChoices({ parcel: field, geometry: field.geometry, irrigable: field.irrigable, diag });
+  const best = choices?.best;
+  const total = parcels.reduce((sum, parcel) => sum + parcel.areaHa, 0);
+  return <div className="page farm-dashboard"><div className="page-narrow">
+    <header className="page-head"><div><p>{farm?.name}</p><h1>Tableau de bord</h1></div>
+      <Link to="/carte" className="btn"><MapPin size={16} /> Ouvrir la carte</Link></header>
+    <div className="dashboard-context"><label htmlFor="dashboard-field">Parcelle à examiner</label>
+      <select id="dashboard-field" value={field.id} onChange={e => select(e.target.value)}>
+        {parcels.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></div>
+    <div className="dashboard-grid">
+      <section className="dashboard-outlook"><h2>Prévision de marge</h2>
+        {best ? <><p className="dashboard-estimate">{eur(best.result.marginPerHa * field.areaHa)}</p>
+          <p>de marge brute estimée sur {fmt(field.areaHa, 1)} ha en année type.</p>
+          <p><strong>{plantingName(best.crop)}</strong> arrive en tête des cultures comparées. Les charges de culture et d’irrigation sont déduites.</p>
+          {(!diag?.soil || !diag?.climate) && <small>Estimation provisoire · données incomplètes</small>}</>
+          : <p role="status">{loading ? "Analyse du sol et du climat en cours…" : "Les données disponibles ne suffisent pas encore à estimer la marge."}</p>}
+        <Link className="btn" to="/carte?fiche=1" onClick={() => select(field.id)}>{best ? "Examiner la comparaison" : "Ouvrir le diagnostic"} <ChevronRight size={16}/></Link>
+      </section>
+      <section className="dashboard-field"><h2>{field.name}</h2><Link to="/carte?fiche=1" onClick={() => select(field.id)} aria-label={`Situer ${field.name} sur la carte`}><ParcelOutline geometry={field.geometry}/></Link>
+        <p>{fmt(field.areaHa, 1)} ha · {CROP_BY_ID[field.currentCropId ?? ""]?.label ?? "Culture non renseignée"}</p></section>
+    </div>
+    <section className="dashboard-actions"><h2>Préparer la campagne</h2>
+      <Link to="/simulation"><BarChart3/><span><strong>Simuler mon assolement</strong><small>Comparer la marge et les besoins en eau à l’échelle de l’exploitation.</small></span><ChevronRight/></Link>
+      <Link to="/culture-mixte" onClick={() => select(field.id)}><Flower2/><span><strong>Étudier les cultures associées</strong><small>Voir quels mélanges conviennent à cette parcelle.</small></span><ChevronRight/></Link>
+      <Link to="/exploitation"><Layers3/><span><strong>Gérer mes parcelles</strong><small>{parcels.length} parcelle{parcels.length > 1 ? "s" : ""} enregistrée{parcels.length > 1 ? "s" : ""} · {fmt(total, 1)} ha au total</small></span><ChevronRight/></Link>
+    </section>
+  </div></div>;
+}
+
 function PlantingCards({ choices, provisional }: { choices: PlantingChoices; provisional: boolean }) {
   const { solo, mix, best, hectares } = choices;
   const difference = mix && solo ? Math.round((mix.result.marginPerHa - solo.result.marginPerHa) * hectares) : null;
@@ -444,6 +489,48 @@ function PlantingCards({ choices, provisional }: { choices: PlantingChoices; pro
       <p className="planting-basis">Ventes estimées − charges de culture et d’irrigation.</p>
       {provisional && <p className="planting-provisional">Estimation provisoire · données incomplètes</p>}
     </div>
+  );
+}
+
+/** Rapport PDF de la parcelle (2 pages) : profil sol/climat/relief et recommandations du Programme 2. */
+function ReportButton({ diag, geometry, irrigable, parcel, previousCropId }: ParcelAnalysisProps & { diag: SiteDiagnostic }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  if (!diag.soil || !diag.climate) return null;
+  const download = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      const prevCode = previousCropId ? CROP_BY_ID[previousCropId]?.rpgCodes[0] : undefined;
+      const profile = parcel
+        ? profileForParcel(parcel, diag)
+        : profileFromDiagnostic(diag, { id: "apercu", areaHa: areaHa(geometry), centroid: centroidOf(geometry) }, prevCode ? [{ year: new Date().getFullYear() - 1, code: prevCode }] : []);
+      const crops = recommendCrops(profile, { irrigable, limit: 6 });
+      const { downloadReportPdf } = await import("../lib/report/reportPdf");
+      await downloadReportPdf({
+        name: parcel?.name ?? "Parcelle",
+        profile,
+        crops,
+        associations: rankAssociations(diag, irrigable, "grandes cultures").filter((a) => !a.blockers.length),
+        catchCrops: recommendCatchCrops(profile, crops[0]?.cropId),
+        irrigable,
+        geometry,
+      });
+    } catch (e) {
+      console.error("Rapport PDF", e);
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="farm-next" aria-label="Rapport de la parcelle">
+      <button className="farm-next-link" onClick={download} disabled={busy}>
+        <FileDown size={17} aria-hidden="true" />
+        <span><strong>{busy ? "Préparation du rapport…" : "Télécharger le rapport PDF"}</strong><small>{error ? "Le rapport n’a pas pu être créé. Réessayez." : "Sol, climat, cultures conseillées, associations et calendrier, en 2 pages."}</small></span>
+        <ChevronRight size={15} aria-hidden="true" />
+      </button>
+    </section>
   );
 }
 
@@ -535,6 +622,7 @@ function ParcelAnalysis(props: ParcelAnalysisProps) {
           {!soil && !climate && !relief && !loading && props.onRefresh && <button className="btn" onClick={props.onRefresh}>Réessayer</button>}
         </div>}
         <FarmNext saved={!!props.parcel} onSave={props.onSaveField} />
+        <ReportButton {...props} diag={diag} />
       </section>
       <details className="parcel-details">
         <summary>Données et sources du champ</summary>

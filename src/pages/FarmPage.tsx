@@ -95,7 +95,7 @@ export default function FarmPage() {
           <div className="row wrap">
             <input ref={fileRef} type="file" accept=".geojson,.json,application/geo+json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />
             <button className="btn" onClick={() => fileRef.current?.click()}><FileUp size={15} /> Importer un GeoJSON</button>
-            <Link className="btn" to="/"><MapIcon size={15} /> Ajouter depuis la carte</Link>
+            <Link className="btn" to="/carte"><MapIcon size={15} /> Ajouter depuis la carte</Link>
             {missingDiag.length > 0 && (
               <button className="btn dark" onClick={diagnoseAll} disabled={!!progress}>
                 <Activity size={15} /> {progress ? `Diagnostic ${progress.done}/${progress.total}…` : `Diagnostiquer ${missingDiag.length} parcelle(s)`}
@@ -108,7 +108,7 @@ export default function FarmPage() {
 
         {parcels.length === 0 ? (
           <div className="empty">
-            Votre exploitation est vide. <Link to="/">Ouvrez la carte</Link>, recherchez votre commune et cliquez sur vos parcelles, ou importez un fichier GeoJSON (export Telepac, Mes Parcelles, QGIS…).
+            Votre exploitation est vide. <Link to="/carte">Ouvrez la carte</Link>, recherchez votre commune et cliquez sur vos parcelles, ou importez un fichier GeoJSON (export Telepac, Mes Parcelles, QGIS…).
           </div>
         ) : (
           <>
@@ -132,7 +132,7 @@ export default function FarmPage() {
                       <td className="small">{diagnostics[p.id] ? <span className="up">✓ {new Date(diagnostics[p.id].fetchedAt).toLocaleDateString("fr-FR")}</span> : <span className="muted">à faire</span>}</td>
                       <td>
                         <div className="row">
-                          <button className="btn sm" onClick={() => { select(p.id); nav("/"); }} title="Voir sur la carte"><MapIcon size={14} /></button>
+                          <button className="btn sm" onClick={() => { select(p.id); nav("/carte"); }} title="Voir sur la carte"><MapIcon size={14} /></button>
                           <button className="btn sm danger" onClick={() => confirm(`Retirer « ${p.name} » ?`) && removeParcel(p.id)} title="Retirer"><Trash2 size={14} /></button>
                         </div>
                       </td>
