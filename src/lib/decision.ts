@@ -1,0 +1,287 @@
+import { computeWaterBalance, PLANTS, type AssociationRecommendation, type ParcelProfile, type PlantSpec } from "../../Recommendation";
+import { computeAides } from "./aides";
+
+const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+
+/* ------------------------------------------------------------------ */
+/* Économie                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface Hypotheses {
+  /** Bénéfice net actuel (€/ha) */
+  profitHa: number;
+  /** Engrais (€/ha) */
+  engraisHa: number;
+  /** Phytos (€/ha) */
+  phytosHa: number;
+}
+
+/** Mêmes repères par défaut que le comparatif. */
+export const HYPOTHESES_DEFAUT: Hypotheses = { profitHa: 450, engraisHa: 180, phytosHa: 140 };
+
+/** Dose d'azote minéral de référence sur une grande culture (kg N/ha). */
+export const AZOTE_REF_KG_HA = 160;
+/** Émissions évitées par kg d'azote minéral non apporté : fabrication + N₂O au champ (kg CO₂e). */
+export const CO2E_PAR_KG_N = 5.6;
+const SURCOUT_SEMENCES_TRI_HA = 45;
+
+export interface Economie {
+  lerMoyen: number;
+  margeActuelleHa: number;
+  margeMixteHa: number;
+  gainHa: number;
+  engraisEconomiseHa: number;
+  phytosEconomiseHa: number;
+  tauxAzote: number;
+  tauxPhytos: number;
+  azoteEviteKgHa: number;
+  co2eEviteKgHa: number;
+}
+
+/**
+ * Bilan économique d'une association, avec les mêmes formules que le comparatif :
+ * gain de productivité (LER) + économies d'intrants − surcoût semences et tri.
+ */
+export function economie(assoc: AssociationRecommendation, h: Hypotheses = HYPOTHESES_DEFAUT): Economie {
+  const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
+  const gainLer = Math.max(0, lerMoyen - 1);
+  const tauxAzote = Math.min(0.65, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.6);
+  const tauxPhytos = Math.min(0.55, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
+  const engraisEconomiseHa = Math.round(h.engraisHa * tauxAzote);
+  const phytosEconomiseHa = Math.round(h.phytosHa * tauxPhytos);
+  const gainRendementHa = Math.round(h.profitHa * gainLer * 0.7);
+  const margeMixteHa = Math.max(
+    0,
+    Math.round(h.profitHa + gainRendementHa + engraisEconomiseHa + phytosEconomiseHa - SURCOUT_SEMENCES_TRI_HA),
+  );
+  const azoteEviteKgHa = Math.round(AZOTE_REF_KG_HA * tauxAzote);
+  return {
+    lerMoyen,
+    margeActuelleHa: h.profitHa,
+    margeMixteHa,
+    gainHa: margeMixteHa - h.profitHa,
+    engraisEconomiseHa,
+    phytosEconomiseHa,
+    tauxAzote,
+    tauxPhytos,
+    azoteEviteKgHa,
+    co2eEviteKgHa: Math.round(azoteEviteKgHa * CO2E_PAR_KG_N),
+  };
+}
+
+/** Aides propres à la culture mixte (aides couplées éligibles), en €/an pour la parcelle. */
+export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: number, terresArablesHa?: number) {
+  const res = computeAides(assoc, parcelHa, { terresArablesHa });
+  const couplees = res.aides.filter((a) => a.id.startsWith("couple-") && a.eligibilite !== "non" && a.estimationEur);
+  return {
+    eur: couplees.reduce((s, a) => s + (a.estimationEur ?? 0), 0),
+    titres: couplees.map((a) => a.titre),
+    points: res.ecoRegime.points,
+    code: res.codeTelepac?.code ?? null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Résilience : simulateur d'année                                     */
+/* ------------------------------------------------------------------ */
+
+export type Annee = "normale" | "seche" | "tres_seche";
+
+export const ANNEES: { id: Annee; label: string; detail: string; pluie: number; et0: number }[] = [
+  { id: "normale", label: "Année normale", detail: "Pluies et chaleur moyennes de la parcelle", pluie: 1, et0: 1 },
+  { id: "seche", label: "Année sèche", detail: "−30 % de pluie, +10 % d'évaporation", pluie: 0.7, et0: 1.1 },
+  { id: "tres_seche", label: "Année très sèche", detail: "−50 % de pluie, +20 % d'évaporation (type 2022)", pluie: 0.5, et0: 1.2 },
+];
+
+function profilAnnee(profile: ParcelProfile, pluie: number, et0: number): ParcelProfile {
+  const evap = profile.climate.evapotranspiration as typeof profile.climate.evapotranspiration & {
+    monthly_et0_mm?: number[];
+  };
+  return {
+    ...profile,
+    climate: {
+      ...profile.climate,
+      precipitation: {
+        ...profile.climate.precipitation,
+        monthly_mm: profile.climate.precipitation.monthly_mm.map((r) => r * pluie),
+      },
+      evapotranspiration: {
+        ...evap,
+        annual_etp_mm: evap.annual_etp_mm != null ? evap.annual_etp_mm * et0 : null,
+        ...(evap.monthly_et0_mm ? { monthly_et0_mm: evap.monthly_et0_mm.map((v) => v * et0) } : {}),
+      },
+    },
+  };
+}
+
+export interface ResultatAnnee {
+  annee: Annee;
+  /** Rendement relatif de la monoculture (100 = monoculture en année normale) */
+  mono: number;
+  /** Rendement relatif de l'association, même base */
+  mixte: number;
+  /** Maintien du rendement par espèce (%) */
+  especes: { id: string; nom: string; maintien: number }[];
+}
+
+export interface Resilience {
+  reference: { id: string; nom: string };
+  annees: ResultatAnnee[];
+}
+
+/**
+ * Rendement de la monoculture (espèce principale seule) et de l'association selon l'année.
+ * Bilan hydrique FAO-56 / FAO-33 du module Recommendation, sur un climat modifié.
+ * Chaque espèce est rapportée à son propre rendement en année normale. Dans l'association, les espèces
+ * qui tiennent le mieux occupent la place laissée par les autres : la moyenne est pondérée par le
+ * maintien de chaque espèce (compensation). Base 100 = monoculture en année normale.
+ */
+export function resilience(profile: ParcelProfile, assoc: AssociationRecommendation): Resilience | null {
+  const plants = assoc.species.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
+  if (!plants.length) return null;
+  const ref = plants[0];
+  const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
+
+  const maintien = (p: PlantSpec, prof: ParcelProfile) => computeWaterBalance(prof, p)?.yield_retention_pct ?? null;
+  const normales = plants.map((p) => maintien(p, profile));
+  if (normales[0] == null || normales.some((n) => n == null || n <= 0)) return null;
+
+  const annees = ANNEES.map((a) => {
+    const prof = profilAnnee(profile, a.pluie, a.et0);
+    const especes = plants.map((p, i) => {
+      const m = maintien(p, prof) ?? (normales[i] as number);
+      return { id: p.id, nom: p.common_name, maintien: Math.round((m / (normales[i] as number)) * 100) };
+    });
+    const r = especes.map((e) => e.maintien / 100);
+    const somme = r.reduce((s, x) => s + x, 0);
+    const compense = somme > 0 ? r.reduce((s, x) => s + x * x, 0) / somme : 0;
+    return {
+      annee: a.id,
+      mono: Math.round(clamp(r[0], 0, 2) * 100),
+      mixte: Math.round(clamp(lerMoyen * compense, 0, 3) * 100),
+      especes,
+    };
+  });
+  return { reference: { id: ref.id, nom: ref.common_name }, annees };
+}
+
+/* ------------------------------------------------------------------ */
+/* Aide à la décision                                                  */
+/* ------------------------------------------------------------------ */
+
+export type Verdict = "recommande" | "tester" | "deconseille";
+
+export interface Decision {
+  verdict: Verdict;
+  titre: string;
+  phrase: string;
+  pour: string[];
+  vigilance: string[];
+  questions: { question: string; aide: string }[];
+}
+
+export function decision(
+  assoc: AssociationRecommendation,
+  eco: Economie,
+  res: Resilience | null,
+  parcelHa: number,
+): Decision {
+  const plants = assoc.species.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
+  const couvert = /interculture|jachère|couvert|mellif/i.test(`${assoc.layout_suggestion} ${assoc.name}`);
+  const seche = res?.annees.find((a) => a.annee === "tres_seche");
+  const ecartSec = seche ? seche.mixte - seche.mono : 0;
+
+  const pour: string[] = [];
+  if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle.`);
+  if (eco.azoteEviteKgHa >= 10)
+    pour.push(`${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare, soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
+  if (seche && ecartSec > 0)
+    pour.push(`En année très sèche, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} seul.`);
+  if (assoc.synergy_breakdown.pest_protection >= 50)
+    pour.push(`Effet barrière contre ravageurs et maladies : ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins estimés.`);
+  if (couvert) pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
+  for (const r of assoc.reasons.slice(0, 2)) if (pour.length < 5) pour.push(r);
+
+  const vigilance: string[] = [...assoc.warnings.slice(0, 3)];
+  const recolteSeparee = !couvert && plants.length > 1 && plants.some((p) => p.category === "legumineuse");
+  if (recolteSeparee) vigilance.push("Récolte en mélange : prévoir un tri des graines (trieur de la ferme, de la CUMA ou de la coopérative).");
+  const maturites = new Set(plants.map((p) => Math.max(...(p.harvest_months.length ? p.harvest_months : [0]))));
+  if (!couvert && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
+  if (assoc.score < 60) vigilance.push(`Score d'adaptation à la parcelle moyen (${assoc.score}/100).`);
+
+  const questions: Decision["questions"] = [];
+  if (recolteSeparee)
+    questions.push({
+      question: "Avez-vous accès à un trieur ?",
+      aide: "Sinon, la coopérative ou un négociant trie à façon, en général pour quelques euros par tonne : à demander avant de semer.",
+    });
+  if (!couvert)
+    questions.push({
+      question: "Avez-vous un débouché pour le mélange ou les graines triées ?",
+      aide: "Coopérative, fabricant d'aliment ou autoconsommation par l'élevage : la vente se négocie avant le semis.",
+    });
+  questions.push({
+    question: "Votre semoir sème-t-il les espèces ensemble ?",
+    aide: "Un semoir à céréales suffit si les graines se sèment à la même profondeur ; sinon deux passages ou un semoir à double trémie.",
+  });
+  if (parcelHa > 15)
+    questions.push({
+      question: "Voulez-vous d'abord tester sur une partie du champ ?",
+      aide: "Une bande de 2 à 5 ha permet de comparer avec le reste de la parcelle la première année, sans risque sur toute la surface.",
+    });
+
+  let verdict: Verdict;
+  if (assoc.score >= 65 && eco.gainHa >= 0 && ecartSec >= 0) verdict = "recommande";
+  else if (assoc.score >= 50) verdict = "tester";
+  else verdict = "deconseille";
+
+  const titre =
+    verdict === "recommande"
+      ? "Recommandé sur cette parcelle"
+      : verdict === "tester"
+        ? "À tester sur une partie de la parcelle"
+        : "Peu adapté à cette parcelle";
+  const phrase =
+    verdict === "recommande"
+      ? `${assoc.name} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`
+      : verdict === "tester"
+        ? `${assoc.name} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`
+        : `${assoc.name} est peu adapté aux conditions de cette parcelle : regardez les autres associations proposées.`;
+
+  return { verdict, titre, phrase, pour, vigilance, questions };
+}
+
+/* ------------------------------------------------------------------ */
+/* Exploitation : passer une part de la ferme en culture mixte         */
+/* ------------------------------------------------------------------ */
+
+export interface PalierExploitation {
+  part: number;
+  surfaceHa: number;
+  gainMargeEur: number;
+  aidesEur: number;
+  points: number;
+  azoteEviteKg: number;
+  co2eEviteT: number;
+}
+
+export function exploitation(
+  assoc: AssociationRecommendation,
+  terresArablesHa: number,
+  part: number,
+  h: Hypotheses = HYPOTHESES_DEFAUT,
+): PalierExploitation {
+  const surfaceHa = Math.max(0.01, terresArablesHa * part);
+  const eco = economie(assoc, h);
+  const aides = aidesCulturesMixtes(assoc, surfaceHa, terresArablesHa);
+  return {
+    part,
+    surfaceHa,
+    gainMargeEur: Math.round(eco.gainHa * surfaceHa),
+    aidesEur: Math.round(aides.eur),
+    points: aides.points,
+    azoteEviteKg: Math.round(eco.azoteEviteKgHa * surfaceHa),
+    co2eEviteT: Math.round((eco.co2eEviteKgHa * surfaceHa) / 100) / 10,
+  };
+}

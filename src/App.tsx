@@ -9,6 +9,8 @@ import {
   Repeat,
   Scale,
   Search,
+  Sparkles,
+  Tractor,
   Wrench,
   X,
 } from "lucide-react";
@@ -29,11 +31,13 @@ import SubsidiesCard from "./components/SubsidiesCard";
 import SavedParcelsCard, { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
 import RotationPlannerCard from "./components/RotationPlannerCard";
 import ItineraryCard from "./components/ItineraryCard";
+import SyntheseCard from "./components/SyntheseCard";
+import ExploitationCard from "./components/ExploitationCard";
 import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
-type LeftPanel = "info" | "reco" | "rotation" | "itinerary" | "compare" | "subsidies";
+type LeftPanel = "info" | "reco" | "rotation" | "itinerary" | "compare" | "subsidies" | "synthese" | "exploitation";
 
 const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 
@@ -305,7 +309,12 @@ export default function App() {
     if (!activeParcel) return;
 
     if (
-      (panel === "reco" || panel === "rotation" || panel === "itinerary" || panel === "compare") &&
+      (panel === "reco" ||
+        panel === "rotation" ||
+        panel === "itinerary" ||
+        panel === "compare" ||
+        panel === "synthese" ||
+        panel === "exploitation") &&
       !recommendation
     ) {
       setCalculating(true);
@@ -351,7 +360,14 @@ export default function App() {
     activePanel === "reco" ||
     activePanel === "rotation" ||
     activePanel === "itinerary" ||
-    activePanel === "compare";
+    activePanel === "compare" ||
+    activePanel === "synthese" ||
+    activePanel === "exploitation";
+
+  // Association retenue : celle choisie dans les prédictions, sinon la n°1
+  const chosenAssoc =
+    planChoice?.kind === "mixte" ? planChoice.item : (recommendation?.top_associations[0] ?? null);
+  const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
 
   return (
     <>
@@ -501,6 +517,34 @@ export default function App() {
                     <Landmark size={16} />
                     <span>Aides</span>
                   </button>
+
+                  <button
+                    type="button"
+                    className={`rail-btn ${activePanel === "exploitation" ? "is-active" : ""}`}
+                    onClick={() => void openLeftPanel("exploitation")}
+                    disabled={!activeParcel || calculating}
+                  >
+                    {calculating && activePanel === "exploitation" ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <Tractor size={16} />
+                    )}
+                    <span>Exploitation</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`rail-btn rail-btn-synthese ${activePanel === "synthese" ? "is-active" : ""}`}
+                    onClick={() => void openLeftPanel("synthese")}
+                    disabled={!activeParcel || calculating}
+                  >
+                    {calculating && activePanel === "synthese" ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <Sparkles size={16} />
+                    )}
+                    <span>Synthèse</span>
+                  </button>
                 </aside>
 
                 <div className="left-content">
@@ -556,6 +600,31 @@ export default function App() {
                     <ItineraryCard profile={profile} result={recommendation} />
                   ) : activePanel === "compare" && recommendation ? (
                     <ComparatorCard result={recommendation} surfaceHa={parcelHa} />
+                  ) : activePanel === "synthese" && recommendation && chosenAssoc ? (
+                    <SyntheseCard
+                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+                      assoc={chosenAssoc}
+                      profile={profile}
+                      parcelHa={parcelHa}
+                      onVoirPlan={() => void openLeftPanel("reco")}
+                      onDownloadPdf={
+                        profile
+                          ? () =>
+                              downloadReportPdf({
+                                profile,
+                                recommendations: recommendation,
+                                geometry: activeParcel.geometry,
+                              })
+                          : undefined
+                      }
+                    />
+                  ) : activePanel === "exploitation" && recommendation && chosenAssoc ? (
+                    <ExploitationCard
+                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+                      assoc={chosenAssoc}
+                      parcelHa={parcelHa}
+                      savedHa={savedHa}
+                    />
                   ) : (
                     <>
                       {planChoice?.kind === "mixte" && (
