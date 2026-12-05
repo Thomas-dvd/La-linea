@@ -69,7 +69,10 @@ export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilP
   const organicMatterPct = Math.round(socGkg * 0.1724 * 100) / 100;
   const drainageClass: "filtrant" | "modere" | "hydromorphe" =
     sand >= 65 ? "filtrant" : clay >= 40 ? "hydromorphe" : "modere";
-  const awcMm = Math.round(Math.max(40, Math.min(220, (1.1 * silt + 0.8 * clay + 0.3 * sand) * (1 - (coarseFragmentsPct ?? 0) / 100))));
+  // Réserve utile (RU) estimée sur 1 m de sol à partir de la texture (mm/m, ordre de grandeur FAO-56 / Jamagne)
+  // Limon : ~180–200 mm/m, Argile : ~150 mm/m, Sable : ~80 mm/m, réduite par la pierrosité.
+  const awcPerM = 1.9 * silt + 1.45 * clay + 0.75 * sand;
+  const awcMm = Math.round(Math.max(55, Math.min(230, awcPerM * (1 - (coarseFragmentsPct ?? 0) / 100))));
 
   return {
     ph,

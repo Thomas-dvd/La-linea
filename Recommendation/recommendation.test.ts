@@ -143,8 +143,8 @@ describe("Recommendation engine (Programme 2)", () => {
   it("uses growing-season monthly temperature so summer crops are not penalized by winter months", () => {
     const profile = makeProfile();
     const maize = PLANTS.find((p) => p.id === "mais")!;
-    const s = scorePlant(maize, profile);
-    expect(s.subscores.climate).toBeGreaterThanOrEqual(80);
+    const s = scorePlant(maize, profile, { irrigated: true });
+    expect(s.subscores.climate).toBeGreaterThanOrEqual(75);
   });
 
   it("applies Liebig minimum law when pH is blocking", () => {
@@ -276,7 +276,7 @@ describe("Recommendation engine (Programme 2)", () => {
     });
     const soy = PLANTS.find((p) => p.id === "soja")!;
     const s = scorePlant(soy, profile);
-    expect(s.subscores.rotation).toBe(60);
+    expect(s.subscores.rotation).toBe(75);
     expect(s.warnings.some((w) => w.includes("Retour rapide"))).toBe(true);
   });
 
@@ -303,11 +303,11 @@ describe("Recommendation engine (Programme 2)", () => {
     expect(resAcidOverride.top_associations.some((a) => a.id === "avoine_lupin")).toBe(true);
   });
 
-  it("deprioritizes niche crops in rendement unless includeNiche=true", () => {
+  it("excludes niche crops when includeNiche=false and ranks them purely agronomically when includeNiche=true", () => {
     const beauce = makeProfile({ parcel: { ...makeProfile().parcel, surface_ha: 20, surface_m2: 200000 } });
     const standard = recommendCrops(beauce, "rendement", { includeNiche: false });
     const withNiche = recommendCrops(beauce, "rendement", { includeNiche: true });
-    expect(standard.top_associations[0].id).toBe("tournesol_soja");
+    expect(standard.top_associations.some((a) => a.id === "chanvre_trefle_blanc")).toBe(false);
     expect(withNiche.top_associations[0].id).toBe("chanvre_trefle_blanc");
   });
 

@@ -186,10 +186,14 @@ export function recommendCrops(
     }
 
     if (!includeNiche && NICHE_ASSOCIATION_IDS.has(rule.id)) {
-      rawScore -= objective === "rendement" ? 7 : objective === "zero_intrant" ? 4 : 3;
+      continue;
     }
 
     const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
+    if (NICHE_ASSOCIATION_IDS.has(rule.id)) {
+      warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
+    }
+
     if (minMemberScore <= 42) {
       rawScore = Math.min(rawScore, minMemberScore + 8);
       warnings.unshift("Espèce limitante dans l'association sur ce terrain");

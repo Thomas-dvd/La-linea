@@ -73,6 +73,7 @@ export async function buildParcelProfile(
 
   const assemble = () => {
     const monthlyRain = climate?.monthly.map((m) => Math.round(m.rainMm * 10) / 10) ?? [];
+    const monthlyEt0 = climate?.monthly.map((m) => Math.round(m.et0Mm * 10) / 10) ?? [];
     const monthlyTemp =
       climate?.monthly.map((m) => (Number.isFinite(m.tMean) ? Math.round(m.tMean * 10) / 10 : null)) ?? [];
 
@@ -157,6 +158,7 @@ export async function buildParcelProfile(
         },
         evapotranspiration: {
           annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
+          ...(monthlyEt0.length === 12 ? { monthly_et0_mm: monthlyEt0 } : {}),
           water_balance_mm: climate ? Math.round(climate.annualRainMm - climate.annualEt0Mm) : null,
           summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
           drought_events_per_year: climate?.droughtEventsPerYear ?? null,

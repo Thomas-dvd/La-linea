@@ -26,10 +26,6 @@ function textureCategory(clay: number | null, sand: number | null): "leger" | "e
   return "equilibre";
 }
 
-function avg(nums: number[]): number {
-  return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 70;
-}
-
 const RPG_CODE_FAMILY: Record<string, string> = {
   BTH: "Poaceae",
   BDH: "Poaceae",
@@ -141,7 +137,10 @@ export function growingSeasonMeanTemp(
   return Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10;
 }
 
-/** Évalue l'aptitude pédoclimatique d'une plante sur un profil de parcelle (0–100). */
+/** Évalue l'aptitude pédoclimatique d'une plante sur un profil de parcelle (0–100).
+ * Logique FAO EcoCrop (facteur limitant, sans compensation entre sol et climat)
+ * combinée au bilan hydrique FAO-56/33, au gel (hiver & semis), à la pente et à la rotation.
+ */
 export function scorePlant(
   plant: PlantSpec,
   profile: ParcelProfile,
@@ -149,21 +148,19 @@ export function scorePlant(
 ): CropScore {
   const irrigated = Boolean(opts.irrigated);
   const warnings: string[] = [];
-  const criticalScores: number[] = [];
 
-  // 1. Sol
-  const soilParts: number[] = [];
+  // 1. Facteurs Sol (EcoCrop : minimum limitant)
+  const soilFactors: number[] = [];
   if (profile.soil.ph != null) {
     const sPh = ecocropTrapScore(profile.soil.ph, plant.ecocrop.ph);
-    soilParts.push(sPh);
-    criticalScores.push(sPh);
+    soilFactors.push(sPh);
     if (sPh < 45) warnings.push(`pH (${profile.soil.ph}) peu adapté`);
   }
 
   const tex = textureCategory(profile.soil.texture.clay_pct, profile.soil.texture.sand_pct);
   if (tex) {
     const ok = plant.ecocrop.preferred_textures.includes(tex);
-    soilParts.push(ok ? 100 : 60);
+    soilFactors.push(ok ? 100 : 70);
     if (!ok) warnings.push(`Texture (${tex}) non optimale`);
   }
 
@@ -176,33 +173,34 @@ export function scorePlant(
           XEROPHYTIC_ASPHYXIA_SENSITIVE.has(plant.id) ||
           (plant.drought_tolerance === "elevee" && (plant.root_type === "pivotante" || plant.root_type === "bulbe"))
         ) {
-          sDrain = 15;
-          criticalScores.push(sDrain);
+          sDrain = 20;
           warnings.push("Très sensible à l'hydromorphie / asphyxie racinaire");
         } else if (plant.ecocrop.preferred_textures.includes("lourd")) {
-          sDrain = 50;
+          sDrain = 60;
           warnings.push("Tolérance moyenne à l'excès d'eau");
         } else {
-          sDrain = 25;
-          criticalScores.push(sDrain);
+          sDrain = 35;
           warnings.push("Sensible à l'hydromorphie");
         }
       } else {
-        sDrain = 65;
+        sDrain = 70;
       }
     }
-    soilParts.push(sDrain);
+    soilFactors.push(sDrain);
   }
 
   if (profile.soil.depth_and_stoniness.coarse_fragments_pct != null) {
     const cf = profile.soil.depth_and_stoniness.coarse_fragments_pct;
-    soilParts.push(cf > 25 && plant.root_depth === "profonde" ? 60 : 95);
+    if (cf > 25 && plant.root_depth === "profonde") {
+      soilFactors.push(75);
+      warnings.push(`Pierrosité élevée (${cf}%) pour un enracinement profond`);
+    }
   }
 
-  const soilScore = avg(soilParts);
+  const soilScore = soilFactors.length ? Math.min(...soilFactors) : 80;
 
-  // 2. Climat (température sur la vraie saison de croissance)
-  const climateParts: number[] = [];
+  // 2. Facteurs Climat (EcoCrop + FAO-56/33 sans double comptage de la pluie)
+  const climateFactors: number[] = [];
   const seasonTemp = growingSeasonMeanTemp(
     plant,
     profile.climate.temperatures.monthly_mean_c,
@@ -210,101 +208,115 @@ export function scorePlant(
   );
   if (seasonTemp != null) {
     const sTemp = ecocropTrapScore(seasonTemp, plant.ecocrop.temp_c);
-    climateParts.push(sTemp);
-    criticalScores.push(sTemp);
+    climateFactors.push(sTemp);
     if (sTemp < 45) warnings.push(`Température de saison (${seasonTemp} °C) limite`);
-  }
-
-  if (profile.climate.precipitation.annual_mm != null) {
-    let sRain = ecocropTrapScore(profile.climate.precipitation.annual_mm, plant.ecocrop.rain_mm);
-    if (irrigated && profile.climate.precipitation.annual_mm < plant.ecocrop.rain_mm.opt_min) {
-      sRain = Math.max(sRain, 85);
-    }
-    climateParts.push(sRain);
-    criticalScores.push(sRain);
-    if (sRain < 45) warnings.push(`Pluviométrie (${profile.climate.precipitation.annual_mm} mm) limite`);
   }
 
   const water = computeWaterBalance(profile, plant);
 
   if (water != null) {
+    // Pluie annuelle uniquement comme garde-fou hors limites absolues EcoCrop (pas de double comptage)
+    if (profile.climate.precipitation.annual_mm != null) {
+      const ann = profile.climate.precipitation.annual_mm;
+      const outLow = !irrigated && ann <= plant.ecocrop.rain_mm.abs_min;
+      const outHigh = ann >= plant.ecocrop.rain_mm.abs_max;
+      if (outLow || outHigh) {
+        climateFactors.push(20);
+        warnings.push(`Pluviométrie (${ann} mm) hors limites absolues FAO`);
+      }
+    }
+
     if (!irrigated) {
       const sWater = water.yield_retention_pct;
-      climateParts.push(sWater);
-      if (sWater < 45) criticalScores.push(sWater);
+      climateFactors.push(sWater);
       if (water.irrigation_needed_mm > 60 && sWater < 80) {
         const peak = water.peak_month ? ` (pic ${water.peak_month})` : "";
         warnings.push(`Déficit hydrique FAO-56 : ${water.irrigation_needed_mm} mm${peak}`);
       }
-    } else {
-      climateParts.push(95);
     }
-  } else if (profile.climate.evapotranspiration.summer_deficit_mm != null) {
-    const def = profile.climate.evapotranspiration.summer_deficit_mm;
-    const maxDry = profile.climate.evapotranspiration.max_consecutive_dry_days ?? 0;
-    const isSummerExposed = plant.season === "ete" || (plant.season === "vivace" && plant.drought_tolerance === "faible");
-    if (!irrigated && def > 150 && isSummerExposed) {
-      let sDrought = 95;
-      if (plant.drought_tolerance === "faible") {
-        const t = Math.min(1, Math.max(0, (def - 150) / (320 - 150)));
-        sDrought = Math.round(75 - t * (75 - 12));
-        if (maxDry > 25) sDrought = Math.min(sDrought, 24);
-        if (sDrought < 30) criticalScores.push(sDrought);
-        if (sDrought < 55) warnings.push("Sensible au déficit hydrique estival (sans irrigation)");
-      } else if (plant.drought_tolerance === "moderee") {
-        if (def > 180) {
-          const t = Math.min(1, Math.max(0, (def - 180) / (350 - 180)));
-          sDrought = Math.round(85 - t * (85 - 40));
-          if (sDrought < 55) warnings.push("Déficit hydrique estival contraignant");
-        } else {
-          sDrought = 85;
-        }
-      } else {
-        sDrought = 92;
+  } else {
+    // Repli sans séries mensuelles : pluie annuelle EcoCrop + déficit estival
+    if (profile.climate.precipitation.annual_mm != null) {
+      let sRain = ecocropTrapScore(profile.climate.precipitation.annual_mm, plant.ecocrop.rain_mm);
+      if (irrigated && profile.climate.precipitation.annual_mm < plant.ecocrop.rain_mm.opt_min) {
+        sRain = Math.max(sRain, 85);
       }
-      climateParts.push(sDrought);
-    } else {
-      climateParts.push(95);
+      climateFactors.push(sRain);
+      if (sRain < 45) warnings.push(`Pluviométrie (${profile.climate.precipitation.annual_mm} mm) limite`);
+    }
+
+    if (profile.climate.evapotranspiration.summer_deficit_mm != null) {
+      const def = profile.climate.evapotranspiration.summer_deficit_mm;
+      const maxDry = profile.climate.evapotranspiration.max_consecutive_dry_days ?? 0;
+      const isSummerExposed = plant.season === "ete" || (plant.season === "vivace" && plant.drought_tolerance === "faible");
+      if (!irrigated && def > 150 && isSummerExposed) {
+        if (plant.drought_tolerance === "faible") {
+          const t = Math.min(1, Math.max(0, (def - 150) / (320 - 150)));
+          let sDrought = Math.round(75 - t * (75 - 12));
+          if (maxDry > 25) sDrought = Math.min(sDrought, 24);
+          climateFactors.push(sDrought);
+          if (sDrought < 55) warnings.push("Sensible au déficit hydrique estival (sans irrigation)");
+        } else if (plant.drought_tolerance === "moderee" && def > 180) {
+          const t = Math.min(1, Math.max(0, (def - 180) / (350 - 180)));
+          const sDrought = Math.round(85 - t * (85 - 40));
+          climateFactors.push(sDrought);
+          if (sDrought < 55) warnings.push("Déficit hydrique estival contraignant");
+        }
+      }
     }
   }
 
-  if (profile.climate.frost.frost_days_per_year != null || profile.climate.temperatures.annual_mean_c != null) {
-    const fd = profile.climate.frost.frost_days_per_year ?? 0;
-    const tAnn = profile.climate.temperatures.annual_mean_c ?? 12;
-    const ffd = profile.climate.frost.frost_free_days ?? 200;
+  // Gel d'hiver + gel au semis de printemps (FAO) + échaudage (> 32 °C)
+  const fd = profile.climate.frost.frost_days_per_year ?? 0;
+  const tAnn = profile.climate.temperatures.annual_mean_c ?? 12;
+  const ffd = profile.climate.frost.frost_free_days ?? 200;
+  const lastFrost = profile.climate.frost.last_spring_frost_mm_dd;
 
-    if (plant.season === "hiver" && fd > 35 && plant.frost_tolerance === "sensible") {
-      climateParts.push(20);
-      criticalScores.push(20);
-      warnings.push("Risque de gel hivernal");
-    } else if (
-      (fd > 45 || tAnn < 9.0) &&
-      plant.frost_tolerance === "sensible" &&
-      (ffd < 160 || (seasonTemp != null && seasonTemp < plant.ecocrop.temp_c.opt_min))
-    ) {
-      const sCold = seasonTemp != null && seasonTemp < plant.ecocrop.temp_c.opt_min - 2 ? 25 : 40;
-      climateParts.push(sCold);
-      if (sCold < 35) criticalScores.push(sCold);
-      warnings.push("Saison trop courte ou fraîche pour cette espèce gélive");
-    } else {
-      climateParts.push(95);
+  if (plant.season === "hiver" && fd > 35 && plant.frost_tolerance === "sensible") {
+    climateFactors.push(20);
+    warnings.push("Risque de gel hivernal");
+  } else if (
+    (fd > 45 || tAnn < 9.0) &&
+    plant.frost_tolerance === "sensible" &&
+    (ffd < 160 || (seasonTemp != null && seasonTemp < plant.ecocrop.temp_c.opt_min))
+  ) {
+    const sCold = seasonTemp != null && seasonTemp < plant.ecocrop.temp_c.opt_min - 2 ? 25 : 45;
+    climateFactors.push(sCold);
+    warnings.push("Saison trop courte ou fraîche pour cette espèce gélive");
+  } else if (plant.frost_tolerance === "sensible" && lastFrost && plant.sowing_months.length) {
+    const frostMonth = Number(lastFrost.slice(0, 2));
+    const sowMin = Math.min(...plant.sowing_months);
+    if (sowMin >= 3 && sowMin <= 6 && frostMonth > sowMin) {
+      climateFactors.push(65);
+      warnings.push(`Risque de gelée tardive au semis (${lastFrost})`);
     }
   }
 
-  const climateScore = avg(climateParts);
+  const heatDays = profile.climate.temperatures.heat_days_per_year ?? 0;
+  if (heatDays > 18 && plant.season === "hiver" && plant.botanical_family === "Poaceae" && plant.drought_tolerance !== "elevee") {
+    climateFactors.push(78);
+    warnings.push(`Risque d'échaudage (${heatDays} j > 32 °C)`);
+  }
 
-  // 3. Relief
-  let reliefScore = 95;
+  const climateScore = climateFactors.length ? Math.min(...climateFactors) : 80;
+
+  // 3. Relief (facteur multiplicatif sur pente forte)
+  let reliefFactor = 1.0;
   if (profile.relief_and_environment.slope_pct != null) {
     const slope = profile.relief_and_environment.slope_pct;
     if (slope > 8) {
-      reliefScore = plant.push_pull_role === "couvre_sol" || plant.category === "couvert" ? 100 : 65;
-      if (reliefScore < 80) warnings.push(`Pente forte (${slope}%) : privilégier un couvert`);
+      const isCover = plant.push_pull_role === "couvre_sol" || plant.category === "couvert";
+      if (!isCover) {
+        reliefFactor = 0.78;
+        warnings.push(`Pente forte (${slope}%) : privilégier un couvert`);
+      }
     }
   }
+  const reliefScore = Math.round(reliefFactor * 100);
 
-  // 4. Rotation multi-annuelle (N-1 et retour sensible N-2)
-  let rotationScore = 85;
+  // 4. Rotation multi-annuelle (facteur multiplicatif, logique programme2)
+  let rotationFactor = 1.0;
+  let rotationScore = 95;
   const prevFamily = inferFamilyFromCrop(
     profile.history.previous_crop.code_cultu,
     profile.history.previous_crop.label,
@@ -317,30 +329,24 @@ export function scorePlant(
   });
 
   if (prevFamily && prevFamily === plant.botanical_family) {
-    rotationScore = 35;
+    rotationFactor = 0.55;
+    rotationScore = 55;
     warnings.push(`Même famille botanique que le précédent (${profile.history.previous_crop.label ?? prevFamily})`);
   } else if (olderSameSensitive) {
-    rotationScore = 60;
+    rotationFactor = 0.75;
+    rotationScore = 75;
     warnings.push(`Retour rapide (< 3 ans) après ${olderSameSensitive.label} (${olderSameSensitive.year})`);
   } else if (
     prevFamily &&
     ((prevFamily === "Poaceae" && plant.nitrogen_fixer) ||
       (prevFamily === "Fabaceae" && plant.botanical_family === "Poaceae"))
   ) {
+    rotationFactor = 1.05;
     rotationScore = 100;
-  } else if (prevFamily) {
-    rotationScore = 90;
   }
 
-  let globalScore = Math.round(soilScore * 0.35 + climateScore * 0.4 + reliefScore * 0.1 + rotationScore * 0.15);
-
-  // Loi du minimum de Liebig continue : si minCritical < 45, plafonner la note globale
-  if (criticalScores.length > 0) {
-    const minCritical = Math.min(...criticalScores);
-    if (minCritical < 45) {
-      globalScore = Math.min(globalScore, Math.round(minCritical * 0.85 + 12));
-    }
-  }
+  const ecoScore = Math.min(soilScore, climateScore);
+  const globalScore = Math.round(Math.max(0, Math.min(100, ecoScore * reliefFactor * rotationFactor)));
 
   return {
     id: plant.id,

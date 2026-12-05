@@ -128,8 +128,12 @@ export function kcAt(frac: number, kc: { ini: number; mid: number; end: number }
   return kc.mid + ((frac - 0.75) / 0.25) * (kc.end - kc.mid);
 }
 
-/** Répartit l'ETP annuelle sur les 12 mois au prorata T° × photopériode (principe de Thornthwaite). */
-function estimateMonthlyEt0(profile: ParcelProfile): number[] | null {
+/** Utilise `monthly_et0_mm` réel (Open-Meteo) si fourni, sinon répartit l'ETP annuelle (Thornthwaite). */
+function getMonthlyEt0(profile: ParcelProfile): number[] | null {
+  const given = (profile.climate.evapotranspiration as { monthly_et0_mm?: number[] }).monthly_et0_mm;
+  if (given && given.length === 12 && given.every((v) => v != null && Number.isFinite(v))) {
+    return given;
+  }
   const annual = profile.climate.evapotranspiration.annual_etp_mm;
   const temps = profile.climate.temperatures.monthly_mean_c;
   if (annual == null || temps.length !== 12) return null;
@@ -170,7 +174,7 @@ function getCycleMonths(plant: PlantSpec): number[] {
  */
 export function computeWaterBalance(profile: ParcelProfile, plant: PlantSpec): WaterBalanceSummary | null {
   const rain = profile.climate.precipitation.monthly_mm;
-  const et0 = estimateMonthlyEt0(profile);
+  const et0 = getMonthlyEt0(profile);
   if (!et0 || !rain || rain.length !== 12) return null;
 
   const kc = FAO56_KC[plant.id] ?? defaultKc(plant);
@@ -197,9 +201,11 @@ export function computeWaterBalance(profile: ParcelProfile, plant: PlantSpec): W
     }
   });
 
-  // Réserve facilement utilisable (RFU ≈ 0,5 × RU, FAO-56 Tableau 22)
-  const awc = profile.soil.drainage.available_water_capacity_mm ?? 100;
-  const soilReserveMm = Math.min(totalDeficit, 0.5 * awc);
+  // Réserve facilement utilisable (RFU ≈ 0,5 × RU sur la profondeur d'enracinement, FAO-56 Tableau 22)
+  const awcPerM = profile.soil.drainage.available_water_capacity_mm ?? 150;
+  const rootDepthM = plant.root_depth === "superficielle" ? 0.45 : plant.root_depth === "moyenne" ? 0.85 : 1.15;
+  const effectiveRu = awcPerM * rootDepthM;
+  const soilReserveMm = Math.min(totalDeficit, 0.5 * effectiveRu);
   const irrigationNeededMm = Math.max(0, totalDeficit - soilReserveMm);
 
   // Réponse du rendement au déficit hydrique (FAO-33 : Ya/Ym = 1 - Ky * (deficit_net / ETc))
