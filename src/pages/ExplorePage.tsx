@@ -145,14 +145,16 @@ export default function ExplorePage() {
           </button>
         )}
       >
-        <div className="map-overlay searchbox no-print">
+        <div className="map-overlay searchbox no-print" role="search" aria-label="Recherche de parcelles">
           <div className="field-wrap">
-            <Search size={16} className="ico" />
+            <Search size={18} className="ico" aria-hidden="true" />
+            <label htmlFor="parcel-search">Rechercher une parcelle</label>
             <input
+              id="parcel-search"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Commune, adresse ou coordonnées GPS"
-              aria-label="Rechercher un lieu"
+              placeholder="Commune, adresse ou GPS"
               onKeyDown={(e) => {
                 if (e.key === "Escape") setResults([]);
                 if (e.key !== "Enter" || query.trim().length < 3) return;
@@ -164,7 +166,7 @@ export default function ExplorePage() {
               }}
             />
             <span className="end">
-              {searching ? <span className="loader" style={{ margin: 7 }} /> : query && (
+              {searching ? <span className="loader" role="status" aria-label="Recherche en cours" /> : query && (
                 <button className="btn ghost icon sm" onClick={() => { setQuery(""); setResults([]); }} aria-label="Effacer la recherche"><X size={14} /></button>
               )}
             </span>
@@ -209,7 +211,7 @@ export default function ExplorePage() {
         </div>
       </MapView>
 
-      <aside className={`inspector${panelOpen ? "" : " closed"}`} aria-label="Panneau de la parcelle" aria-hidden={!panelOpen}>
+      <aside className={`inspector${panelOpen ? "" : " closed"}${!sel && !parcels.length ? " inspector-welcome" : ""}`} aria-label="Panneau de la parcelle" inert={!panelOpen}>
         {sel?.kind === "rpg" ? (
           <RpgPanel key={sel.feature.properties.id_parcel} feature={sel.feature} tab={tab} onTab={setTab}
             owned={parcels.some((p) => p.rpgId === sel.feature.properties.id_parcel)}
@@ -262,18 +264,17 @@ function HomePanel({ parcels, colors, totalHa, onHide, onDraw, onOpen }: {
   return (
     <>
       <PanelHead
-        title="Mon exploitation"
-        meta={parcels.length ? `${parcels.length} parcelle${parcels.length > 1 ? "s" : ""} · ${fmt(totalHa, 1)} ha` : "Aucune parcelle pour l'instant"}
+        title={parcels.length ? "Mon exploitation" : "Mieux choisir quoi cultiver"}
+        meta={parcels.length ? `${parcels.length} parcelle${parcels.length > 1 ? "s" : ""} · ${fmt(totalHa, 1)} ha` : "Comprenez vos terres et comparez des plans de cultures adaptés à votre exploitation."}
         onHide={onHide}
       />
       <div className="inspector-body">
         {parcels.length === 0 ? (
           <div className="section">
-            <h3>Pour commencer</h3>
             <ol className="onboard">
-              <li><div><b>Cherchez votre commune</b><span>Dans la barre de recherche, ou avec des coordonnées GPS.</span></div></li>
-              <li><div><b>Cliquez sur votre champ</b><span>Les parcelles déclarées à la PAC apparaissent en couleur quand on zoome.</span></div></li>
-              <li><div><b>Ajoutez-le à votre exploitation</b><span>Le diagnostic sol, climat et relief est calculé aussitôt.</span></div></li>
+              <li><div><b>Localiser</b><span>Cherchez une commune ou une adresse, puis sélectionnez votre champ sur la carte.</span></div></li>
+              <li><div><b>Analyser</b><span>Consultez les données sur le sol, le climat et le relief de la parcelle.</span></div></li>
+              <li><div><b>Optimiser</b><span>Ajoutez la parcelle à votre exploitation, puis comparez vos options dans « Plan de cultures ».</span></div></li>
             </ol>
           </div>
         ) : (
