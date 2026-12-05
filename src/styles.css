@@ -1289,5 +1289,5 @@ body {
   padding-top: 16px;
   border-top: 1px solid var(--line);
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
 }
