@@ -1,5 +1,5 @@
-import { CROP_BY_ID, CROPS } from "../crops";
-import { evaluateCrop, recommendCatchCrops, recommendCrops, type CropRecommendation } from "./evaluate";
+import { CROP_BY_ID, CROPS } from "../crops.js";
+import { evaluateCrop, recommendCatchCrops, recommendCrops, type CropRecommendation } from "./evaluate.js";
 import type { ParcelProfile } from "./profile";
 
 /**

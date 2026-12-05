@@ -1,5 +1,5 @@
-import { CROP_BY_ID, CROPS, cropFromRpgCode, type Crop } from "../crops";
-import { CALENDAR, CATCH_CROPS, ECOCROP, FAO33_KY, FAO56_KC, type EcoCropEntry } from "./faoData";
+import { CROP_BY_ID, CROPS, cropFromRpgCode, type Crop } from "../crops.js";
+import { CALENDAR, CATCH_CROPS, ECOCROP, FAO33_KY, FAO56_KC, type EcoCropEntry } from "./faoData.js";
 import type { ParcelProfile } from "./profile";
 
 /**
