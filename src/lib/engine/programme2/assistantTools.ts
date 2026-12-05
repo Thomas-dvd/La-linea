@@ -3,6 +3,8 @@ import { evaluateCrop, recommendCatchCrops, recommendCrops, type CropRecommendat
 import type { ParcelProfile } from "./profile";
 import { simulatePlan, type SimulationArgs, type SimulationInput } from "./simulation.js";
 import { checkPac } from "../pac.js";
+import { CATCH_CROPS } from "./faoData.js";
+import { compareImpact, farmImpactSummary, type FarmImpactEntry, type ImpactComparison } from "./impact.js";
 
 /**
  * Outils mis à disposition de l'assistant IA : il n'invente pas de recommandations,
@@ -110,6 +112,25 @@ export const TOOL_DEFS = [
             items: { type: "object", properties: { parcelle: { type: "string" }, culture: { type: "string", enum: CROP_IDS } }, required: ["parcelle", "culture"], additionalProperties: false },
           },
           prix: { type: "object", description: "Multiplicateur de prix par culture, ex. {\"ble_tendre\": 0.8} pour −20 %", additionalProperties: { type: "number" } },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "chiffrer_impact",
+      description:
+        "Chiffre l'impact environnemental d'un changement par rapport à la situation actuelle : eau d'irrigation économisée (m³) ou déficit évité (mm), engrais azoté économisé (kg N, références Agreste et Terres Inovia), émissions évitées (kg CO2e, ADEME et GIEC), nitrates piégés par un couvert, mois de sol couvert l'hiver, nouvelle famille dans la rotation. Soit pour une parcelle et une culture (et un couvert éventuel), soit pour tout le plan proposé par la simulation. À utiliser pour toute question sur l'environnement, l'eau, l'azote, le climat ou les économies d'intrants.",
+      parameters: {
+        type: "object",
+        properties: {
+          portee: { type: "string", enum: ["parcelle", "exploitation"], description: "parcelle = une culture sur une parcelle ; exploitation = tout le plan proposé par la simulation" },
+          parcelle: { type: "string", description: PARCEL_HELP },
+          culture: { type: "string", enum: CROP_IDS, description: "Culture envisagée (portée parcelle)" },
+          couvert: { type: "string", enum: CATCH_CROPS.map((c) => c.id), description: "Couvert d'interculture semé avant la culture (facultatif)" },
+          variantes: { type: "object", description: "Paramètres de simuler_assolement pour le plan proposé (portée exploitation)", additionalProperties: true },
         },
         additionalProperties: false,
       },
@@ -258,6 +279,53 @@ function pacCheck(sim: SimulationInput | null, plan: "actuel" | "propose", varia
   };
 }
 
+/** Indicateurs d'impact compacts pour le modèle. */
+function compactImpact(r: ImpactComparison) {
+  return {
+    actuel: r.current?.label ?? null,
+    propose: r.proposed.label,
+    couvert: r.catchCrop?.label ?? null,
+    surface_ha: +r.areaHa.toFixed(2),
+    indicateurs: r.indicators.map((i) => ({ indicateur: i.label, par_ha: i.perHa, unite: i.unit, total: i.total, unite_total: i.totalUnit, estimation: i.estimate, explication: i.explanation, sources: i.sources })),
+    limites: r.caveats,
+  };
+}
+
+/** Impact environnemental : une culture sur une parcelle, ou tout le plan proposé par la simulation. */
+function impactTool(args: Record<string, unknown>, profiles: ProfileEntry[], sim: SimulationInput | null) {
+  if (args.portee === "exploitation") {
+    if (!sim) return { erreur: "Pas de données d'exploitation : ajoutez et diagnostiquez vos parcelles." };
+    const r = simulatePlan(sim, (args.variantes ?? {}) as SimulationArgs);
+    if (!r.plan_propose) return { erreur: r.message };
+    const entries: FarmImpactEntry[] = [];
+    const skipped: string[] = [];
+    r.plan_propose.parcelles.forEach((p, i) => {
+      const c = sim.contexts[i];
+      const prof = profiles.find((x) => x.id === c.parcelId);
+      if (!prof) return skipped.push(p.parcelle);
+      entries.push({ name: p.parcelle, profil: prof.profil, areaHa: c.areaHa, currentCropId: c.currentCropId ?? null, proposedCropId: p.culture_id, irrigable: c.irrigable });
+    });
+    if (!entries.length) return { erreur: "Aucun profil de parcelle disponible pour chiffrer l'impact." };
+    const f = farmImpactSummary(entries);
+    return {
+      synthese: f.sentence,
+      totaux: f.totals,
+      parcelles: f.parcels.map((p) => ({ parcelle: p.name, ...compactImpact(p.impact) })),
+      notes: [...f.notes, ...(skipped.length ? [`Sans profil (non chiffrées) : ${skipped.join(", ")}`] : [])],
+      plan: r.plan_propose.parts_pct,
+    };
+  }
+  const parcel = findParcel(profiles, typeof args.parcelle === "string" ? args.parcelle : undefined);
+  if (typeof parcel === "string") return { erreur: parcel };
+  const crop = typeof args.culture === "string" && CROP_BY_ID[args.culture] ? args.culture : recommendCrops(parcel.profil, { irrigable: parcel.irrigable, limit: 1 })[0]?.cropId;
+  if (!crop) return { erreur: "Culture à évaluer inconnue." };
+  const cover = typeof args.couvert === "string" && CATCH_CROPS.some((c) => c.id === args.couvert) ? args.couvert : undefined;
+  return {
+    parcelle: parcel.nom,
+    ...compactImpact(compareImpact(parcel.profil, currentCrop(parcel.profil)?.id ?? null, crop, { irrigable: parcel.irrigable, catchCropId: cover })),
+  };
+}
+
 export function runTool(name: string, args: Record<string, unknown>, profiles: ProfileEntry[], sim: SimulationInput | null = null): unknown {
   const str = (k: string) => (typeof args[k] === "string" ? (args[k] as string) : undefined);
   if (name === "simuler_assolement") {
@@ -265,6 +333,7 @@ export function runTool(name: string, args: Record<string, unknown>, profiles: P
     return simulatePlan(sim, args as SimulationArgs);
   }
   if (name === "bilan_exploitation") return farmBriefing(profiles, sim);
+  if (name === "chiffrer_impact") return impactTool(args, profiles, sim);
   if (name === "verifier_pac") return pacCheck(sim, args.plan === "propose" ? "propose" : "actuel", (args.variantes ?? {}) as SimulationArgs);
   if (name === "comparer_parcelles") {
     const crop = str("culture");

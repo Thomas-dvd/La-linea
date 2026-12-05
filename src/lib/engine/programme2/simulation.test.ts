@@ -104,3 +104,19 @@ describe("outil verifier_pac", () => {
     expect(runTool("verifier_pac", {}, [], null)).toHaveProperty("erreur");
   });
 });
+
+describe("outil chiffrer_impact", () => {
+  const profiles = () =>
+    parseProfiles(["Grands Champs", "La Mare", "Le Bois"].map((n, i) => ({ id: n, nom: n, irrigable: false, ouverte: i === 0, profil: profileFromDiagnostic(diag, undefined, [{ year: 2025, code: i === 2 ? "CZH" : "BTH" }]) })));
+  it("chiffre un changement de culture sur une parcelle", () => {
+    const r = runTool("chiffrer_impact", { portee: "parcelle", culture: "pois", couvert: "cc_moutarde" }, profiles(), null) as { parcelle: string; indicateurs: { indicateur: string; par_ha: number | null }[] };
+    expect(r.parcelle).toBe("Grands Champs");
+    const azote = r.indicateurs.find((i) => /azot/i.test(i.indicateur));
+    expect(azote?.par_ha).toBeGreaterThan(100);
+  });
+  it("chiffre tout le plan proposé avec une phrase de synthèse", () => {
+    const r = runTool("chiffrer_impact", { portee: "exploitation", variantes: { imposer: [{ parcelle: "La Mare", culture: "pois" }] } }, profiles(), parseSimulation(payload())) as { synthese: string; totaux: { nitrogenKg: number } };
+    expect(r.synthese).toMatch(/parcelles/);
+    expect(r.totaux.nitrogenKg).toBeGreaterThan(0);
+  });
+});
