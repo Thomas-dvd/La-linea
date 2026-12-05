@@ -361,9 +361,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .planting-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .planting-tile { min-width: 0; display: flex; flex-direction: column; background: var(--fill); border-radius: var(--radius-lg); padding: 14px; color: var(--ink); }
 .planting-tile:only-child { grid-column: 1 / -1; }
-.planting-tile.leading { background: var(--forest); color: var(--surface); }
+.planting-tile.leading { background: var(--ink); color: #fff; }
 .planting-kind { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
-.planting-tile.leading .planting-kind { color: var(--wheat); }
+.planting-tile.leading .planting-kind { color: rgb(255 255 255 / 66%); }
 .planting-kind svg { width: 14px; height: 14px; }
 .planting-name { margin-block: 6px 14px; font-size: 14.5px; font-weight: 500; line-height: 1.3; min-height: 2.6em; }
 .planting-amount { margin-top: auto; font-size: 26px; letter-spacing: -0.055em; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.1; }
