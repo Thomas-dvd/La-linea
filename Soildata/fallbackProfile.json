@@ -1,0 +1,71 @@
+{
+  "soil": {
+    "ph": 6.8,
+    "clayPct": 24,
+    "siltPct": 52,
+    "sandPct": 24,
+    "socGkg": 18.5,
+    "nitrogenGkg": 1.65,
+    "bulkDensity": 1.38,
+    "cec": 17.4,
+    "coarseFragmentsPct": 4,
+    "organicMatterPct": 3.19,
+    "drainageClass": "modere",
+    "availableWaterCapacityMm": 146,
+    "textureClass": "Limon",
+    "source": "Fallback local (données sol de démonstration)"
+  },
+  "climate": {
+    "years": 10,
+    "periodLabel": "2015–2024 (fallback)",
+    "annualRainMm": 725,
+    "growingRainMm": 324,
+    "annualEt0Mm": 845,
+    "summerDeficitMm": 212,
+    "meanTempC": 12.1,
+    "gddWinterCrops": 2840,
+    "gddSummerCrops": 1590,
+    "frostDaysPerYear": 34,
+    "lastSpringFrostDoy": 98,
+    "firstAutumnFrostDoy": 312,
+    "heatDaysPerYear": 6.5,
+    "heavyRainDaysPerYear": 3.2,
+    "sunshineHoursPerYear": 1920,
+    "rainVariability": 0.21,
+    "minExtremeC": -7.4,
+    "maxExtremeC": 37.8,
+    "droughtEventsPerYear": 1.4,
+    "maxConsecutiveDryDays": 24,
+    "solarRadiationMjM2Day": 13.4,
+    "windMeanSpeedKmh": 13.5,
+    "windMaxGustKmh": 68,
+    "windDominantDirDeg": 245,
+    "monthly": [
+      { "month": 1, "rainMm": 68, "et0Mm": 18, "tMean": 4.2 },
+      { "month": 2, "rainMm": 56, "et0Mm": 26, "tMean": 5.3 },
+      { "month": 3, "rainMm": 58, "et0Mm": 52, "tMean": 8.4 },
+      { "month": 4, "rainMm": 60, "et0Mm": 78, "tMean": 11.2 },
+      { "month": 5, "rainMm": 68, "et0Mm": 108, "tMean": 14.9 },
+      { "month": 6, "rainMm": 54, "et0Mm": 132, "tMean": 18.6 },
+      { "month": 7, "rainMm": 46, "et0Mm": 144, "tMean": 20.8 },
+      { "month": 8, "rainMm": 48, "et0Mm": 128, "tMean": 20.4 },
+      { "month": 9, "rainMm": 54, "et0Mm": 82, "tMean": 16.8 },
+      { "month": 10, "rainMm": 70, "et0Mm": 44, "tMean": 12.6 },
+      { "month": 11, "rainMm": 72, "et0Mm": 20, "tMean": 7.8 },
+      { "month": 12, "rainMm": 71, "et0Mm": 13, "tMean": 4.9 }
+    ],
+    "source": "Fallback local (données climat de démonstration)"
+  },
+  "relief": {
+    "elevationM": 138,
+    "slopePct": 2.4,
+    "aspectDeg": 145,
+    "aspectLabel": "Sud-Est",
+    "source": "Fallback local (données relief de démonstration)"
+  },
+  "history": [
+    { "year": 2024, "code": "BTH", "group": "1" },
+    { "year": 2023, "code": "CZH", "group": "5" },
+    { "year": 2022, "code": "ORH", "group": "3" }
+  ]
+}

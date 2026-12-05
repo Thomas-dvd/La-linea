@@ -17,6 +17,8 @@ export interface RpgProps {
   culture_d1?: string | null;
   culture_d2?: string | null;
   source?: string;
+  proba?: number;
+  history?: { year: number; code: string }[];
 }
 export type RpgFeature = Feature<ParcelGeometry, RpgProps>;
 

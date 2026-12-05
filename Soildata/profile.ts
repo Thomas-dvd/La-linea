@@ -1,9 +1,10 @@
 import { fetchClimate } from "./climate";
 import { fetchRelief } from "./relief";
-import { fetchSoil } from "./soil";
+import { fetchSoil, type ExtendedSoilProfile } from "./soil";
+import fallbackData from "./fallbackProfile.json";
 import { fetchRpgHistory, cropLabel } from "../src/lib/data/rpg";
 import { sampleInside } from "../src/lib/geo";
-import type { ParcelGeometry } from "../src/lib/types";
+import type { ClimateSummary, ParcelGeometry, ReliefSummary } from "../src/lib/types";
 
 export interface ParcelInput {
   id_parc: string | null;
@@ -70,6 +71,7 @@ export async function buildParcelProfile(
   let climate: Awaited<ReturnType<typeof fetchClimate>> | null = null;
   let relief: Awaited<ReturnType<typeof fetchRelief>> | null = null;
   let history: Awaited<ReturnType<typeof fetchRpgHistory>> = [];
+  const errors: Record<string, string> = {};
 
   const assemble = () => {
     const monthlyRain = climate?.monthly.map((m) => Math.round(m.rainMm * 10) / 10) ?? [];
@@ -219,6 +221,7 @@ export async function buildParcelProfile(
           relief: relief?.source ?? null,
           history: history.length ? "IGN API Carto RPG v2" : null,
         },
+        ...(Object.keys(errors).length ? { errors: { ...errors } } : {}),
       },
     };
   };
@@ -226,22 +229,49 @@ export async function buildParcelProfile(
   const emit = () => onProgress?.(assemble(), [...pending]);
   emit();
 
+  const withTimeout = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${label} : délai dépassé (${ms / 1000}s)`)), ms);
+      promise.then(
+        (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      );
+    });
+
   await Promise.all([
-    fetchSoil(lon, lat)
+    withTimeout(fetchSoil(lon, lat), 3000, "SoilGrids")
       .then((v) => { soil = v; })
-      .catch(() => {})
+      .catch((e) => {
+        soil = fallbackData.soil as ExtendedSoilProfile;
+        errors.soil = `${(e as Error)?.message ?? "API sol indisponible"} — données de secours utilisées`;
+      })
       .finally(() => { pending.delete("soil"); emit(); }),
     fetchClimate(lon, lat)
       .then((v) => { climate = v; })
-      .catch(() => {})
+      .catch((e) => {
+        climate = fallbackData.climate as ClimateSummary;
+        errors.climate = `${(e as Error)?.message ?? "API climat indisponible"} — données de secours utilisées`;
+      })
       .finally(() => { pending.delete("climate"); emit(); }),
     fetchRelief(reliefSamples)
       .then((v) => { relief = v; })
-      .catch(() => {})
+      .catch((e) => {
+        relief = fallbackData.relief as ReliefSummary;
+        errors.relief = `${(e as Error)?.message ?? "API relief indisponible"} — données de secours utilisées`;
+      })
       .finally(() => { pending.delete("relief"); emit(); }),
     fetchRpgHistory(lon, lat)
       .then((v) => { history = v; })
-      .catch(() => {})
+      .catch((e) => {
+        history = fallbackData.history;
+        errors.history = `${(e as Error)?.message ?? "API RPG indisponible"} — données de secours utilisées`;
+      })
       .finally(() => { pending.delete("history"); emit(); }),
   ]);
 

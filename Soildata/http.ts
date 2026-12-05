@@ -35,7 +35,13 @@ export async function fetchJson<T>(
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) throw new HttpError(`${label} : HTTP ${res.status}`, res.status);
+      if (!res.ok) {
+        const retryAfter = res.status === 429 ? Number(res.headers.get("Retry-After")) : NaN;
+        const err = new HttpError(`${label} : HTTP ${res.status}`, res.status);
+        (err as HttpError & { retryAfterMs?: number }).retryAfterMs =
+          Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 10000) : undefined;
+        throw err;
+      }
       const data = (await res.json()) as T;
       if (cache) {
         memory.set(url, data);
@@ -48,8 +54,14 @@ export async function fetchJson<T>(
       return data;
     } catch (err) {
       lastErr = err;
-      if (err instanceof HttpError && err.status && err.status < 500) break;
-      if (attempt < retries) await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      const status = err instanceof HttpError ? err.status : undefined;
+      if (status && status < 500 && status !== 429) break;
+      if (attempt < retries) {
+        const retryAfterMs = (err as { retryAfterMs?: number })?.retryAfterMs;
+        const waitMs =
+          retryAfterMs ?? (status === 429 ? 2500 * (attempt + 1) : 800 * (attempt + 1));
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
     } finally {
       clearTimeout(timer);
     }

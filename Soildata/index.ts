@@ -4,3 +4,4 @@ export { fetchSoil, textureClass, type ExtendedSoilProfile } from "./soil";
 export { fetchClimate, fetchForecast, summarizeClimate, hargreavesEt0, type ForecastDay, type DailySeries } from "./climate";
 export { fetchRelief, fitPlane, aspectLabel } from "./relief";
 export { fetchJson } from "./http";
+export { default as fallbackProfile } from "./fallbackProfile.json";

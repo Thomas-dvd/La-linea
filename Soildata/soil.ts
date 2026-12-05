@@ -35,34 +35,51 @@ export interface ExtendedSoilProfile extends SoilProfile {
   availableWaterCapacityMm: number;
 }
 
-export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilProfile> {
-  const params = new URLSearchParams({ lon: lon.toFixed(5), lat: lat.toFixed(5), value: "mean" });
+async function querySoilGrids(lon: number, lat: number): Promise<SoilGridsResponse> {
+  // Résolution SoilGrids = 250 m (~0,0025°) : 3 décimales (~110 m) maximisent le cache et évitent le rate-limit ISRIC (5 req/min).
+  const params = new URLSearchParams({ lon: lon.toFixed(3), lat: lat.toFixed(3), value: "mean" });
   PROPS.forEach((p) => params.append("property", p));
   DEPTHS.forEach((d) => params.append("depth", d));
-  const data = await fetchJson<SoilGridsResponse>(
+  return fetchJson<SoilGridsResponse>(
     `https://rest.isric.org/soilgrids/v2.0/properties/query?${params}`,
     { label: "SoilGrids (ISRIC)", timeoutMs: 45000, retries: 2, ttlMs: 1000 * 60 * 60 * 24 * 90 },
   );
-  const get = (name: string): number | null => {
-    const layer = data.properties.layers.find((l) => l.name === name);
-    if (!layer) return null;
-    let sum = 0;
-    let w = 0;
-    for (const d of layer.depths) {
-      if (d.values.mean == null) continue;
-      const thick = d.range.bottom_depth - d.range.top_depth;
-      sum += (d.values.mean / layer.unit_measure.d_factor) * thick;
-      w += thick;
-    }
-    return w ? sum / w : null;
-  };
-  const ph = get("phh2o");
-  const clay = get("clay");
-  const sand = get("sand");
-  const silt = get("silt");
+}
+
+function extractLayerMean(data: SoilGridsResponse, name: string): number | null {
+  const layer = data.properties.layers.find((l) => l.name === name);
+  if (!layer) return null;
+  let sum = 0;
+  let w = 0;
+  for (const d of layer.depths) {
+    if (d.values.mean == null) continue;
+    const thick = d.range.bottom_depth - d.range.top_depth;
+    sum += (d.values.mean / layer.unit_measure.d_factor) * thick;
+    w += thick;
+  }
+  return w ? sum / w : null;
+}
+
+export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilProfile> {
+  let data = await querySoilGrids(lon, lat);
+  let ph = extractLayerMean(data, "phh2o");
+  let clay = extractLayerMean(data, "clay");
+  let sand = extractLayerMean(data, "sand");
+  let silt = extractLayerMean(data, "silt");
+
+  // Repli à ~300 m si le pixel exact tombe sur un masque urbain ou un cours d'eau
+  if (ph == null || clay == null || sand == null || silt == null) {
+    data = await querySoilGrids(lon + 0.003, lat + 0.002);
+    ph = extractLayerMean(data, "phh2o");
+    clay = extractLayerMean(data, "clay");
+    sand = extractLayerMean(data, "sand");
+    silt = extractLayerMean(data, "silt");
+  }
+
   if (ph == null || clay == null || sand == null || silt == null) {
     throw new Error("SoilGrids : pas de prédiction à cet endroit (zone urbaine, eau ou hors couverture).");
   }
+  const get = (name: string) => extractLayerMean(data, name);
   const socGkg = get("soc") ?? 0;
   const cfvo = get("cfvo");
   const coarseFragmentsPct = cfvo != null ? Math.round(cfvo * 10) / 10 : null;

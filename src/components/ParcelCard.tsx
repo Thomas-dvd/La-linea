@@ -1,0 +1,232 @@
+import { Loader2 } from "lucide-react";
+import type { ParcelProfile } from "../../Recommendation";
+import { aspectLabel } from "../../Soildata";
+import { areaHa, fmt } from "../lib/geo";
+import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
+
+interface ParcelCardProps {
+  parcel: RpgFeature;
+  profile: ParcelProfile | null;
+  profileLoading: boolean;
+  pendingSources: string[];
+}
+
+export default function ParcelCard({
+  parcel,
+  profile,
+  profileLoading,
+  pendingSources,
+}: ParcelCardProps) {
+  const ha =
+    parcel.properties.surf_parc > 0
+      ? parcel.properties.surf_parc
+      : areaHa(parcel.geometry);
+  const title = cropLabel(parcel.properties.code_cultu);
+  const sourceLabel = parcel.properties.source ?? `RPG ${RPG_LATEST}`;
+
+  const soil = profile?.soil;
+  const climate = profile?.climate;
+  const relief = profile?.relief_and_environment;
+  const history = profile?.history?.rotation_history ?? [];
+
+  return (
+    <section className="block-card parcel-card" aria-label="Parcelle sélectionnée">
+      <div className="parcel-head">
+        <div className="parcel-title-wrap">
+          <h2 className="parcel-title">{title}</h2>
+          <p className="parcel-meta">
+            <span>{fmt(ha, 2)} ha</span>
+            <span>·</span>
+            <span>ID {parcel.properties.id_parcel}</span>
+            <span>·</span>
+            <span>{sourceLabel}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="parcel-details">
+          {profileLoading && pendingSources.length > 0 && (
+            <div className="details-loading">
+              <Loader2 size={14} className="spin" />
+              <span>
+                Chargement Soildata ({pendingSources.join(", ")})…
+              </span>
+            </div>
+          )}
+
+          {profile && (
+            <div className="soil-grid">
+              <div className="soil-group">
+                <h3>Sol</h3>
+                <dl className="kv-list">
+                  <div>
+                    <dt>Texture</dt>
+                    <dd>{soil?.texture.texture_class ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Argile / Limon / Sable</dt>
+                    <dd>
+                      {soil?.texture.clay_pct != null
+                        ? `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>pH</dt>
+                    <dd>{fmt(soil?.ph, 2)}</dd>
+                  </div>
+                  <div>
+                    <dt>Matière organique</dt>
+                    <dd>
+                      {soil?.fertility.organic_matter_pct != null
+                        ? `${fmt(soil.fertility.organic_matter_pct, 1)} %`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>CEC</dt>
+                    <dd>
+                      {soil?.fertility.cec_cmol_kg != null
+                        ? `${fmt(soil.fertility.cec_cmol_kg, 1)} cmol/kg`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Drainage</dt>
+                    <dd>{soil?.drainage.class ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Réserve utile</dt>
+                    <dd>
+                      {soil?.drainage.available_water_capacity_mm != null
+                        ? `${fmt(soil.drainage.available_water_capacity_mm, 0)} mm`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Cailloux</dt>
+                    <dd>
+                      {soil?.depth_and_stoniness.coarse_fragments_pct != null
+                        ? `${fmt(soil.depth_and_stoniness.coarse_fragments_pct, 0)} %`
+                        : "—"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="soil-group">
+                <h3>Climat</h3>
+                <dl className="kv-list">
+                  <div>
+                    <dt>Température moyenne</dt>
+                    <dd>
+                      {climate?.temperatures.annual_mean_c != null
+                        ? `${fmt(climate.temperatures.annual_mean_c, 1)} °C`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Extrêmes (min / max)</dt>
+                    <dd>
+                      {climate?.temperatures.min_extreme_c != null
+                        ? `${fmt(climate.temperatures.min_extreme_c, 1)} °C / ${fmt(climate.temperatures.max_extreme_c, 1)} °C`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Précipitations / an</dt>
+                    <dd>
+                      {climate?.precipitation.annual_mm != null
+                        ? `${fmt(climate.precipitation.annual_mm, 0)} mm`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>ETP / Bilan hydrique</dt>
+                    <dd>
+                      {climate?.evapotranspiration.annual_etp_mm != null
+                        ? `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Déficit estival</dt>
+                    <dd>
+                      {climate?.evapotranspiration.summer_deficit_mm != null
+                        ? `${fmt(climate.evapotranspiration.summer_deficit_mm, 0)} mm`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Jours de gel / an</dt>
+                    <dd>{fmt(climate?.frost.frost_days_per_year, 0)}</dd>
+                  </div>
+                  <div>
+                    <dt>Séquence sèche max</dt>
+                    <dd>
+                      {climate?.evapotranspiration.max_consecutive_dry_days != null
+                        ? `${fmt(climate.evapotranspiration.max_consecutive_dry_days, 0)} j`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Vent moyen</dt>
+                    <dd>
+                      {climate?.wind.mean_speed_kmh != null
+                        ? `${fmt(climate.wind.mean_speed_kmh, 0)} km/h`
+                        : "—"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="soil-group">
+                <h3>Relief & Historique</h3>
+                <dl className="kv-list">
+                  <div>
+                    <dt>Altitude</dt>
+                    <dd>
+                      {relief?.altitude_m != null ? `${fmt(relief.altitude_m, 0)} m` : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Pente</dt>
+                    <dd>
+                      {relief?.slope_pct != null ? `${fmt(relief.slope_pct, 1)} %` : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Exposition</dt>
+                    <dd>
+                      {relief?.aspect_deg != null
+                        ? `${aspectLabel(relief.aspect_deg)} (${relief.aspect_deg}°)`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Coordonnées</dt>
+                    <dd>
+                      {fmt(profile.parcel.lat, 4)}, {fmt(profile.parcel.lon, 4)}
+                    </dd>
+                  </div>
+                </dl>
+
+                {history.length > 0 && (
+                  <div className="history-strip">
+                    <span className="history-label">Historique RPG</span>
+                    <div className="history-tags">
+                      {history.map((h) => (
+                        <span key={h.year} className="tag">
+                          {h.year} · {h.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+      </div>
+    </section>
+  );
+}
