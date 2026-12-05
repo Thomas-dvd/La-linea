@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type { ChatCompletionMessageParam, ChatCompletionMessageFunctionToolCall } from "openai/resources/chat/completions";
-import { parseProfiles, programme2Summary, runTool, TOOL_DEFS } from "../src/lib/engine/programme2/assistantTools";
+import { parseProfiles, programme2Summary, runTool, TOOL_DEFS } from "../src/lib/engine/programme2/assistantTools.js";
 
 /**
  * Copilote TERRA : fonction serverless qui relaie les questions vers le modèle de langage configuré.
@@ -34,6 +34,9 @@ const MAX_CONTEXT_CHARS = 60_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 12;
 const MAX_TOOL_ROUNDS = 4;
+// gpt-6-luna n'accepte les outils sur /v1/chat/completions qu'avec reasoning_effort « none » :
+// les calculs sont faits par le Programme 2, le modèle se contente de les choisir et de les expliquer.
+const REASONING_EFFORT = (["none", "low", "medium", "high"] as const).find((v) => v === process.env.AI_REASONING_EFFORT) ?? "none";
 const MAX_TOOL_RESULT_CHARS = 20_000;
 
 /** Origines autorisées à appeler le copilote (le site et ses aperçus). */
@@ -150,6 +153,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         model,
         stream: true,
         max_completion_tokens: 4000,
+        reasoning_effort: REASONING_EFFORT,
         messages: convo,
         ...(round < MAX_TOOL_ROUNDS - 1 ? { tools: TOOL_DEFS, tool_choice: "auto" as const } : {}),
       });
@@ -183,7 +187,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     res.end();
   } catch (err) {
-    console.error("copilot_error", err instanceof OpenAI.APIError ? err.status : "network");
+    // Journal serveur : statut et code d'erreur du fournisseur (jamais renvoyés au navigateur)
+    if (err instanceof OpenAI.APIError) console.error("copilot_error", err.status, err.code ?? "", err.param ?? "", err.type ?? "", err.message.slice(0, 300));
+    else console.error("copilot_error", "network", err instanceof Error ? err.name : "");
     if (err instanceof OpenAI.RateLimitError) res.write("\n\n(Service saturé, réessayez dans un instant.)");
     else if (err instanceof OpenAI.APIError) res.write("\n\n(L'assistant est momentanément indisponible.)");
     else res.write("\n\n(Connexion à l'assistant impossible.)");
