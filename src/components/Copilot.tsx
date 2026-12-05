@@ -88,12 +88,12 @@ export default function Copilot() {
   };
 
   useEffect(() => {
-    if (open && pending) {
+    if (open && pending && !busy) {
       const q = consume();
       if (q) void send(q);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, pending]);
+  }, [open, pending, busy]);
 
   useEffect(() => {
     if (!open) return;

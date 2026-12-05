@@ -68,7 +68,12 @@ export default function SimulationPage() {
 
   const plan: PlanSummary | null = useMemo(() => {
     if (!result?.plan) return null;
-    return summarize(contexts, result.plan.assignments.map((a) => ({ cropId: a.cropId, irrigated: a.irrigated })), assumptions, scenariosList, constraints);
+    // Plan calculé sur un autre jeu de parcelles (parcelle ajoutée ou diagnostiquée depuis) : à relancer
+    const a = result.plan.assignments;
+    if (a.length !== contexts.length || a.some((x, i) => x.parcelId !== contexts[i].parcelId)) return null;
+    // Part maximale réellement appliquée (relevée quand le découpage en parcelles l'impose) : pas d'alerte contradictoire
+    const applied = { ...constraints, maxCropShare: Math.max(constraints.maxCropShare, result.effectiveMaxCropShare ?? 0) };
+    return summarize(contexts, a.map((x) => ({ cropId: x.cropId, irrigated: x.irrigated })), assumptions, scenariosList, applied);
   }, [result, contexts, assumptions, scenariosList, constraints]);
 
   useEffect(() => {
@@ -82,6 +87,7 @@ export default function SimulationPage() {
         alertes: plan.warnings,
       },
     });
+    return () => setCtx("simulation", null);
   }, [objective, constraints, baseline, plan, contexts, setCtx]);
 
   const diagnoseMissing = async () => {
@@ -179,7 +185,7 @@ export default function SimulationPage() {
             </div>
             <div className="field">
               <label>Volume d'eau disponible (m³)</label>
-              <input type="number" min={0} placeholder="Illimité" value={constraints.maxWaterM3 ?? ""} onChange={(e) => setConstraints({ ...constraints, maxWaterM3: e.target.value === "" ? null : +e.target.value })} />
+              <input type="number" min={0} placeholder="Illimité" value={constraints.maxWaterM3 ?? ""} onChange={(e) => setConstraints({ ...constraints, maxWaterM3: e.target.value === "" ? null : Math.max(0, +e.target.value) })} />
             </div>
           </div>
           <details style={{ marginTop: 12 }}>
@@ -213,6 +219,7 @@ export default function SimulationPage() {
           <>
             {result && <div className={`alert ${result.ok ? "ok" : "err"}`}>{result.message}</div>}
             {result?.notes?.map((n) => <div key={n} className="alert info">{n}</div>)}
+          {result?.plan && !plan && <div className="alert info">Vos parcelles ont changé depuis le calcul : relancez la simulation.</div>}
             {!result && <div className="empty">Choisissez un objectif et cliquez sur <b>Lancer la simulation</b>. Le calcul est déterministe et reproductible ; chaque hypothèse est modifiable.</div>}
             {plan && (
               <>
@@ -348,7 +355,7 @@ export default function SimulationPage() {
                         <td className="num">{eur(s.plan.marginEUR)}</td>
                         <td className="num">{eur(s.plan.worstCaseMarginEUR)}</td>
                         <td className="num">{fmt(s.plan.diversityIndex, 2)}</td>
-                        <td><button className="btn sm danger ghost" onClick={() => removeScenario(s.id)}><Trash2 size={14} /></button></td>
+                        <td><button className="btn sm danger ghost" aria-label="Supprimer le scénario" title="Supprimer" onClick={() => removeScenario(s.id)}><Trash2 size={14} /></button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -372,6 +379,8 @@ function Kpi({ label, value, before, after, money, invert }: { label: string; va
   );
 }
 
+const pos = (v: string) => Math.max(0, Number(v) || 0);
+
 function AssumptionsEditor({ value, onChange }: { value: Assumptions; onChange: (a: Assumptions) => void }) {
   const setCrop = (id: string, k: keyof Assumptions["crops"][string], v: number | undefined) =>
     onChange({ ...value, crops: { ...value.crops, [id]: { ...value.crops[id], [k]: v } } });
@@ -383,10 +392,10 @@ function AssumptionsEditor({ value, onChange }: { value: Assumptions; onChange: 
       <div className="card">
         <h3>Énergie et eau d'irrigation</h3>
         <div className="grid c4">
-          <div className="field"><label>kWh par m³ pompé</label><input type="number" step={0.05} value={value.energy.kWhPerM3} onChange={(e) => onChange({ ...value, energy: { ...value.energy, kWhPerM3: +e.target.value } })} /></div>
-          <div className="field"><label>Prix électricité (€/kWh HT)</label><input type="number" step={0.01} value={value.energy.pricePerKWh} onChange={(e) => onChange({ ...value, energy: { ...value.energy, pricePerKWh: +e.target.value } })} /></div>
-          <div className="field"><label>Redevance eau (€/m³)</label><input type="number" step={0.01} value={value.energy.waterFeePerM3} onChange={(e) => onChange({ ...value, energy: { ...value.energy, waterFeePerM3: +e.target.value } })} /></div>
-          <div className="field"><label>Prix de l'azote (€/kg N)</label><input type="number" step={0.05} value={value.nitrogenPricePerKg} onChange={(e) => onChange({ ...value, nitrogenPricePerKg: +e.target.value })} /></div>
+          <div className="field"><label>kWh par m³ pompé</label><input type="number" step={0.05} value={value.energy.kWhPerM3} onChange={(e) => onChange({ ...value, energy: { ...value.energy, kWhPerM3: pos(e.target.value) } })} /></div>
+          <div className="field"><label>Prix électricité (€/kWh HT)</label><input type="number" step={0.01} value={value.energy.pricePerKWh} onChange={(e) => onChange({ ...value, energy: { ...value.energy, pricePerKWh: pos(e.target.value) } })} /></div>
+          <div className="field"><label>Redevance eau (€/m³)</label><input type="number" step={0.01} value={value.energy.waterFeePerM3} onChange={(e) => onChange({ ...value, energy: { ...value.energy, waterFeePerM3: pos(e.target.value) } })} /></div>
+          <div className="field"><label>Prix de l'azote (€/kg N)</label><input type="number" step={0.05} value={value.nitrogenPricePerKg} onChange={(e) => onChange({ ...value, nitrogenPricePerKg: pos(e.target.value) })} /></div>
         </div>
       </div>
       <div className="card" style={{ padding: 0, overflow: "auto" }}>

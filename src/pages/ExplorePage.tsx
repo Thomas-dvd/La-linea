@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import { Link } from "react-router-dom";
 import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
+import { useWide } from "../lib/useWide";
 import MapView from "../components/MapView";
 import { useMapParcelForCopilot } from "../lib/copilotMapParcel";
 import Diagnostic, { useDiagnostic, type ParcelTab } from "../components/Diagnostic";
@@ -54,18 +55,6 @@ function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
     }
   }
   return nearest;
-}
-
-function useWide() {
-  const q = "(min-width: 761px)";
-  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
 }
 
 export default function ExplorePage() {
@@ -130,6 +119,12 @@ export default function ExplorePage() {
     [parcels],
   );
 
+  /** Validation par Entrée : la commune dont le nom correspond exactement passe avant une rue homonyme. */
+  const bestMatch = (value: string, list: GeocodeResult[]) => {
+    const n = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    return list.find((r) => r.type === "municipality" && n(r.label) === n(value)) ?? list[0];
+  };
+
   const goTo = (r: GeocodeResult) => {
     searchRequest.current++;
     setSearching(false);
@@ -148,7 +143,7 @@ export default function ExplorePage() {
     try {
       const matches = await geocode(value);
       if (request !== searchRequest.current) return;
-      if (confirm && matches[0]) goTo(matches[0]);
+      if (confirm && matches[0]) goTo(bestMatch(value, matches));
       else setResults(matches);
       if (!matches.length) setSearchStatus("Adresse introuvable. Essayez avec le code postal ou le nom de la commune.");
     } catch {
@@ -170,7 +165,7 @@ export default function ExplorePage() {
 
   const submitSearch = () => {
     if (query.trim().length < 3 || place) return;
-    if (results[0]) goTo(results[0]);
+    if (results[0]) goTo(bestMatch(query, results));
     else void searchAddress(query, true);
   };
 
@@ -218,6 +213,7 @@ export default function ExplorePage() {
         parcels={parcels}
         colors={colors}
         selectedId={selectedMine?.id}
+        highlight={sel?.kind === "rpg" ? sel.feature : null}
         focus={focus}
         fitToParcels={fit}
         draft={draft}

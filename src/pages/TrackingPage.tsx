@@ -88,7 +88,7 @@ export default function TrackingPage() {
           </div>
         </div>
 
-        {editing && <CampaignForm value={editing} onCancel={() => setEditing(null)} onSave={async (c) => { await saveCampaign(c); setEditing(null); }} refPrice={assumptions.crops[editing.cropId]?.pricePerT} />}
+        {editing && <CampaignForm key={editing.id} value={editing} onCancel={() => setEditing(null)} onSave={async (c) => { await saveCampaign(c); setEditing(null); }} prices={assumptions.crops} />}
 
         {yearly.length > 0 && (
           <div className="grid c2">
@@ -164,8 +164,8 @@ export default function TrackingPage() {
                       <td className="num">{eur(campaignMarginPerHa(c) * p.areaHa)}</td>
                       <td>
                         <div className="row">
-                          <button className="btn sm" onClick={() => setEditing(c)}><Pencil size={13} /></button>
-                          <button className="btn sm danger" onClick={() => confirm("Supprimer cette campagne ?") && removeCampaign(c.id)}><Trash2 size={13} /></button>
+                          <button className="btn sm" aria-label="Modifier la campagne" title="Modifier" onClick={() => setEditing(c)}><Pencil size={13} /></button>
+                          <button className="btn sm danger" aria-label="Supprimer la campagne" title="Supprimer" onClick={() => confirm("Supprimer cette campagne ?") && removeCampaign(c.id)}><Trash2 size={13} /></button>
                         </div>
                       </td>
                     </tr>
@@ -180,11 +180,12 @@ export default function TrackingPage() {
   );
 }
 
-function CampaignForm({ value, onSave, onCancel, refPrice }: { value: Campaign; onSave: (c: Campaign) => void; onCancel: () => void; refPrice?: number }) {
+function CampaignForm({ value, onSave, onCancel, prices }: { value: Campaign; onSave: (c: Campaign) => void; onCancel: () => void; prices: Record<string, { pricePerT?: number } | undefined> }) {
   const { parcels } = useStore();
   const [c, setC] = useState(value);
+  const refPrice = prices[c.cropId]?.pricePerT;
   const n = (k: keyof Campaign) => (
-    <input type="number" step="any" min={0} value={(c[k] as number) || ""} onChange={(e) => setC({ ...c, [k]: e.target.value === "" ? 0 : +e.target.value })} />
+    <input type="number" step="any" min={0} value={(c[k] as number) || ""} onChange={(e) => { const v = e.target.value === "" ? 0 : +e.target.value; if (Number.isFinite(v) && v >= 0) setC({ ...c, [k]: v }); }} />
   );
   const p = parcels.find((x) => x.id === c.parcelId);
   const valid = c.year > 1990 && c.year < 2100 && c.cropId && c.parcelId;

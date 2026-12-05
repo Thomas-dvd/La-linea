@@ -13,6 +13,23 @@ export interface Repo {
 
 const LS = (t: Table) => `terra:data:${t}`;
 
+/** Écrit dans localStorage ; si le quota est plein, vide d'abord le cache HTTP (terra:cache:*) puis réessaie. */
+function saveLocal(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k?.startsWith("terra:cache:")) localStorage.removeItem(k);
+    }
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      throw e;
+    }
+  }
+}
+
 export const localRepo: Repo = {
   kind: "local",
   async list<T>(table: Table) {
@@ -27,11 +44,11 @@ export const localRepo: Repo = {
     const i = rows.findIndex((r) => r.id === id);
     if (i >= 0) rows[i] = { id, data };
     else rows.push({ id, data });
-    localStorage.setItem(LS(table), JSON.stringify(rows));
+    saveLocal(LS(table), JSON.stringify(rows));
   },
   async remove(table: Table, id: string) {
     const rows = await localRepo.list(table);
-    localStorage.setItem(LS(table), JSON.stringify(rows.filter((r) => r.id !== id)));
+    saveLocal(LS(table), JSON.stringify(rows.filter((r) => r.id !== id)));
   },
 };
 

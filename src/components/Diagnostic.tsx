@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, CloudRain, Droplets, Mountain, RefreshCw, Snowflake, Sprout, Thermometer } from "lucide-react";
-import type { ParcelGeometry, RiskIndicator, SiteDiagnostic } from "../lib/types";
+import { isCompleteDiagnostic, type ParcelGeometry, type RiskIndicator, type SiteDiagnostic } from "../lib/types";
 import { runDiagnostic } from "../../Soildata/diagnostic";
 import { fetchForecast, type ForecastDay } from "../../Soildata/climate";
 import { computeRisks } from "../lib/engine/risks";
@@ -29,8 +29,9 @@ export function useDiagnostic(key: string | null, geometry: ParcelGeometry | nul
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     if (!key || !geometry) return;
-    if (cached && nonce === 0) {
+    if (isCompleteDiagnostic(cached) && nonce === 0) {
       setDiag(cached);
+      setLoading(false);
       return;
     }
     let alive = true;
@@ -78,7 +79,7 @@ export function RiskList({ risks }: { risks: RiskIndicator[] }) {
   );
 }
 
-const day = (d: string) => new Date(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+const day = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
 
 /**
  * Diagnostic d'une parcelle, découpé en onglets : aperçu (chiffres clés, risques, meilleures options),
@@ -261,7 +262,7 @@ export default function Diagnostic({ diag, loading, geometry, irrigable, previou
               <tbody>
                 {forecast.map((d) => (
                   <tr key={d.date}>
-                    <td>{new Date(d.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</td>
+                    <td>{new Date(`${d.date.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</td>
                     <td className="num" style={{ color: d.frost ? "var(--info)" : undefined, fontWeight: d.frost ? 600 : 400 }}>{fmt(d.tmin, 1)}°</td>
                     <td className="num">{fmt(d.tmax, 1)}°</td>
                     <td className="num">{fmt(d.rain, 1)} mm</td>

@@ -8,7 +8,7 @@ import { cropLabel } from "../lib/data/rpg";
 import { runDiagnostic } from "../../Soildata/diagnostic";
 import { areaHa, centroidOf, fmt } from "../lib/geo";
 import { newId, useStore } from "../lib/store";
-import type { ParcelGeometry } from "../lib/types";
+import { isCompleteDiagnostic, type ParcelGeometry } from "../lib/types";
 import { RiskList } from "../components/Diagnostic";
 
 export function CropSelect({ value, onChange, allowEmpty = "—" }: { value?: string; onChange: (v: string | undefined) => void; allowEmpty?: string }) {
@@ -45,7 +45,7 @@ export default function FarmPage() {
     });
     return m;
   }, [parcels, total]);
-  const missingDiag = parcels.filter((p) => !diagnostics[p.id]);
+  const missingDiag = parcels.filter((p) => !isCompleteDiagnostic(diagnostics[p.id]));
 
   const diagnoseAll = async () => {
     setProgress({ done: 0, total: missingDiag.length });
@@ -93,7 +93,7 @@ export default function FarmPage() {
             <div className="muted">{parcels.length} parcelle(s) · {fmt(total, 1)} ha</div>
           </div>
           <div className="row wrap">
-            <input ref={fileRef} type="file" accept=".geojson,.json,application/geo+json" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
+            <input ref={fileRef} type="file" accept=".geojson,.json,application/geo+json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />
             <button className="btn" onClick={() => fileRef.current?.click()}><FileUp size={15} /> Importer un GeoJSON</button>
             <Link className="btn" to="/"><MapIcon size={15} /> Ajouter depuis la carte</Link>
             {missingDiag.length > 0 && (

@@ -108,6 +108,9 @@ export interface SiteDiagnostic {
   fetchedAt: string;
 }
 
+/** Diagnostic exploitable : sol et climat présents (sinon il sera relancé à la prochaine ouverture). */
+export const isCompleteDiagnostic = (d: SiteDiagnostic | null | undefined): d is SiteDiagnostic => !!d?.soil && !!d.climate;
+
 export type RiskLevel = "faible" | "modéré" | "élevé" | "très élevé";
 
 export interface RiskIndicator {
