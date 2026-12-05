@@ -38,12 +38,51 @@ const mmdd = (doy: number | null) => {
   return `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 };
 
-/** Réserve utile approchée (mm, 0–100 cm) d'après la texture : ordres de grandeur des abaques GEPPA. */
-function estimateAwcMm(clay: number, sand: number): number {
+/**
+ * Réserve utile approchée (mm sur 0–100 cm) d'après la texture : ordres de grandeur des abaques GEPPA
+ * (Jamagne et al., 1977), environ 0,7 mm/cm pour un sable, 1,4 pour un limon sableux, 1,5–1,7 pour
+ * une argile, 1,9 pour un limon. Profondeur supposée 1 m faute de donnée sur l'épaisseur du sol.
+ */
+export function estimateAwcMm(clay: number, sand: number): number {
   if (sand > 65) return 70;
+  if (sand > 45) return 140;
   if (clay > 40) return 150;
   if (clay > 25) return 170;
   return 190;
+}
+
+/** Engorgement probable : sol argileux ET climat humide (l'argile seule ne suffit pas, cf. Limagne). */
+export function isHydromorphic(clay: number, annualRainMm: number): boolean {
+  return clay > 35 && annualRainMm > 850;
+}
+
+const normalized = new WeakMap<ParcelProfile, ParcelProfile>();
+
+/**
+ * Harmonise la partie « eau du sol » d'un profil, quel que soit le Programme 1 qui l'a produit :
+ *  - réserve utile : un chiffre très inférieur à l'estimation texturale sur 1 m (moins de 60 %)
+ *    correspond à un calcul sur l'horizon de surface seulement ; on le remplace par l'estimation GEPPA ;
+ *  - hydromorphie : recalculée avec la règle commune (argile ET pluie), dès que les deux sont connues.
+ * Le profil d'origine n'est pas modifié.
+ */
+export function normalizeProfile(p: ParcelProfile): ParcelProfile {
+  const hit = normalized.get(p);
+  if (hit) return hit;
+  const { clay_pct: clay, sand_pct: sand } = p.soil.texture;
+  const rain = p.climate.precipitation.annual_mm ?? (p.climate.precipitation.monthly_mm.length === 12 ? p.climate.precipitation.monthly_mm.reduce((a, b) => a + b, 0) : null);
+  let out = p;
+  if (clay != null && sand != null) {
+    const d = p.soil.drainage ?? {};
+    const est = estimateAwcMm(clay, sand);
+    const awc = d.available_water_capacity_mm == null || d.available_water_capacity_mm < 0.6 * est ? est : d.available_water_capacity_mm;
+    const hydromorphic = rain != null ? isHydromorphic(clay, rain) : d.hydromorphic ?? null;
+    if (awc !== d.available_water_capacity_mm || hydromorphic !== d.hydromorphic) {
+      out = { ...p, soil: { ...p.soil, drainage: { ...d, class: hydromorphic ? "hydromorphe" : d.class === "hydromorphe" ? "bien drainé" : d.class, available_water_capacity_mm: awc, hydromorphic } } };
+    }
+  }
+  normalized.set(p, out);
+  normalized.set(out, out);
+  return out;
 }
 
 /**
@@ -63,7 +102,7 @@ export function profileFromDiagnostic(
       ? [{ year: parcel.rpgYear ?? new Date().getFullYear() - 1, code: parcel.rpgCropCode }]
       : [];
   const prev = rot[0];
-  const hydromorphic = soil && climate ? soil.clayPct > 35 && climate.annualRainMm > 850 : null;
+  const hydromorphic = soil && climate ? isHydromorphic(soil.clayPct, climate.annualRainMm) : null;
   return {
     parcel: { id_parc: parcel?.rpgId ?? parcel?.id ?? null, lat, lon, surface_ha: parcel?.areaHa ?? null },
     soil: {
