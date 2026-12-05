@@ -1,0 +1,42 @@
+import { defineConfig, loadEnv, type Plugin } from "vite";
+import react from "@vitejs/plugin-react";
+
+/** En développement, sert les fonctions /api/* (format Vercel) directement depuis Vite. */
+function devApi(): Plugin {
+  return {
+    name: "terra-dev-api",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith("/api/")) return next();
+        const name = req.url.slice(5).split("?")[0];
+        try {
+          const mod = await server.ssrLoadModule(`/api/${name}.ts`);
+          const chunks: Buffer[] = [];
+          for await (const c of req) chunks.push(c as Buffer);
+          const raw = Buffer.concat(chunks).toString("utf8");
+          const r = res as typeof res & { status: (n: number) => typeof r; json: (o: unknown) => void };
+          r.status = (n: number) => { res.statusCode = n; return r; };
+          r.json = (o: unknown) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(o)); };
+          await mod.default(Object.assign(req, { body: raw ? JSON.parse(raw) : undefined }), r);
+        } catch (e) {
+          console.error(e);
+          res.statusCode = 500;
+          res.end(String(e));
+        }
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode, command }) => {
+  Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
+  return {
+    // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
+    base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
+    plugins: [react(), devApi()],
+    server: { port: 5173 },
+    optimizeDeps: { exclude: ["maplibre-gl"] },
+    build: { chunkSizeWarningLimit: 2500 },
+    test: { environment: "node" },
+  } as never;
+});

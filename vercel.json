@@ -1,0 +1,11 @@
+{
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/((?!assets/|fonts/|api/).*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ],
+  "rewrites": [
+    { "source": "/terra/:path*", "destination": "/:path*" },
+    { "source": "/((?!api/|assets/|fonts/|.*\\.[a-z0-9]+$).*)", "destination": "/index.html" }
+  ]
+}
