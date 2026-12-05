@@ -156,6 +156,13 @@ export default function ExplorePage() {
             {profile && (
               <>
                 <div className="kv-section">
+                  <h3>Parcelle</h3>
+                  <div className="kv"><span>ID</span><b>{profile.parcel.id_parc ?? "—"}</b></div>
+                  <div className="kv"><span>GPS (lat, lon)</span><b>{profile.parcel.lat.toFixed(5)}, {profile.parcel.lon.toFixed(5)}</b></div>
+                  <div className="kv"><span>Surface</span><b>{profile.parcel.surface_ha ?? "—"} ha ({profile.parcel.surface_m2?.toLocaleString("fr-FR") ?? "—"} m²)</b></div>
+                </div>
+
+                <div className="kv-section">
                   <h3>Sol {pending.includes("soil") ? "· chargement…" : ""}</h3>
                   <div className="kv"><span>pH</span><b>{pending.includes("soil") ? "…" : (profile.soil.ph ?? "—")}</b></div>
                   <div className="kv"><span>Texture</span><b>{pending.includes("soil") ? "…" : (profile.soil.texture.texture_class ?? "—")}</b></div>
@@ -167,18 +174,43 @@ export default function ExplorePage() {
                         : `${profile.soil.texture.clay_pct ?? "—"}% / ${profile.soil.texture.silt_pct ?? "—"}% / ${profile.soil.texture.sand_pct ?? "—"}%`}
                     </b>
                   </div>
-                  <div className="kv"><span>Matière organique</span><b>{pending.includes("soil") ? "…" : `${profile.soil.fertility.organic_matter_pct ?? "—"} %`}</b></div>
                   <div className="kv"><span>Drainage</span><b>{pending.includes("soil") ? "…" : (profile.soil.drainage.class ?? "—")}</b></div>
+                  <div className="kv"><span>Réserve utile (RU)</span><b>{pending.includes("soil") ? "…" : `${profile.soil.drainage.available_water_capacity_mm ?? "—"} mm`}</b></div>
+                  <div className="kv"><span>Hydromorphie</span><b>{pending.includes("soil") ? "…" : (profile.soil.drainage.hydromorphic == null ? "—" : profile.soil.drainage.hydromorphic ? "Oui" : "Non")}</b></div>
                   <div className="kv"><span>Pierrosité</span><b>{pending.includes("soil") ? "…" : `${profile.soil.depth_and_stoniness.coarse_fragments_pct ?? "—"} %`}</b></div>
+                  <div className="kv"><span>Matière organique</span><b>{pending.includes("soil") ? "…" : `${profile.soil.fertility.organic_matter_pct ?? "—"} %`}</b></div>
+                  <div className="kv"><span>Carbone organique</span><b>{pending.includes("soil") ? "…" : `${profile.soil.fertility.organic_carbon_g_kg ?? "—"} g/kg`}</b></div>
+                  <div className="kv"><span>Azote (N)</span><b>{pending.includes("soil") ? "…" : `${profile.soil.fertility.nitrogen_g_kg ?? "—"} g/kg`}</b></div>
+                  <div className="kv"><span>CEC</span><b>{pending.includes("soil") ? "…" : `${profile.soil.fertility.cec_cmol_kg ?? "—"} cmol/kg`}</b></div>
+                  <div className="kv"><span>Densité apparente</span><b>{pending.includes("soil") ? "…" : `${profile.soil.compaction.bulk_density_g_cm3 ?? "—"} g/cm³`}</b></div>
                 </div>
 
                 <div className="kv-section">
                   <h3>Climat (10 ans) {pending.includes("climate") ? "· chargement…" : ""}</h3>
                   <div className="kv"><span>Température moyenne</span><b>{pending.includes("climate") ? "…" : `${profile.climate.temperatures.annual_mean_c ?? "—"} °C`}</b></div>
+                  <div className="kv"><span>Degrés-jours été (base 10)</span><b>{pending.includes("climate") ? "…" : (profile.climate.temperatures.growing_degree_days_base10 ?? "—")}</b></div>
+                  <div className="kv"><span>Degrés-jours hiver</span><b>{pending.includes("climate") ? "…" : (profile.climate.temperatures.gdd_winter_crops ?? "—")}</b></div>
+                  <div className="kv"><span>Jours chauds (&gt; 32 °C)</span><b>{pending.includes("climate") ? "…" : `${profile.climate.temperatures.heat_days_per_year ?? "—"} j/an`}</b></div>
+                  <div className="kv"><span>Jours de gel</span><b>{pending.includes("climate") ? "…" : `${profile.climate.frost.frost_days_per_year ?? "—"} j/an`}</b></div>
+                  <div className="kv"><span>Dernier gel printemps</span><b>{pending.includes("climate") ? "…" : (profile.climate.frost.last_spring_frost_mm_dd ?? "—")}</b></div>
+                  <div className="kv"><span>Premier gel automne</span><b>{pending.includes("climate") ? "…" : (profile.climate.frost.first_autumn_frost_mm_dd ?? "—")}</b></div>
+                  <div className="kv"><span>Saison sans gel</span><b>{pending.includes("climate") ? "…" : `${profile.climate.frost.frost_free_days ?? "—"} j`}</b></div>
                   <div className="kv"><span>Pluviométrie annuelle</span><b>{pending.includes("climate") ? "…" : `${profile.climate.precipitation.annual_mm ?? "—"} mm`}</b></div>
+                  <div className="kv">
+                    <span>Pluie Pr / Ét / Au / Hi</span>
+                    <b>
+                      {pending.includes("climate")
+                        ? "…"
+                        : `${profile.climate.precipitation.seasonal_mm.spring ?? "—"} / ${profile.climate.precipitation.seasonal_mm.summer ?? "—"} / ${profile.climate.precipitation.seasonal_mm.autumn ?? "—"} / ${profile.climate.precipitation.seasonal_mm.winter ?? "—"} mm`}
+                    </b>
+                  </div>
+                  <div className="kv"><span>Pluies intenses (&gt; 30 mm)</span><b>{pending.includes("climate") ? "…" : `${profile.climate.precipitation.heavy_rain_days_per_year ?? "—"} j/an`}</b></div>
+                  <div className="kv"><span>Variabilité pluies</span><b>{pending.includes("climate") ? "…" : (profile.climate.precipitation.rain_variability ?? "—")}</b></div>
                   <div className="kv"><span>ETP annuelle</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.annual_etp_mm ?? "—"} mm`}</b></div>
+                  <div className="kv"><span>Bilan hydrique</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.water_balance_mm ?? "—"} mm`}</b></div>
                   <div className="kv"><span>Déficit estival</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.summer_deficit_mm ?? "—"} mm`}</b></div>
-                  <div className="kv"><span>Jours de gel / an</span><b>{pending.includes("climate") ? "…" : `${profile.climate.frost.frost_days_per_year ?? "—"} j`}</b></div>
+                  <div className="kv"><span>Ensoleillement</span><b>{pending.includes("climate") ? "…" : `${profile.climate.sunshine.annual_hours ?? "—"} h/an`}</b></div>
+                  <div className="kv"><span>Photopériode (hiver / été)</span><b>{profile.climate.sunshine.photoperiod_min_winter_hours} h / {profile.climate.sunshine.photoperiod_max_summer_hours} h</b></div>
                 </div>
 
                 <div className="kv-section">
@@ -186,6 +218,22 @@ export default function ExplorePage() {
                   <div className="kv"><span>Altitude</span><b>{pending.includes("relief") ? "…" : `${profile.relief_and_environment.altitude_m ?? "—"} m`}</b></div>
                   <div className="kv"><span>Pente</span><b>{pending.includes("relief") ? "…" : `${profile.relief_and_environment.slope_pct ?? "—"} %`}</b></div>
                   <div className="kv"><span>Exposition</span><b>{pending.includes("relief") ? "…" : `${profile.relief_and_environment.aspect_deg ?? "—"} °`}</b></div>
+                </div>
+
+                <div className="kv-section">
+                  <h3>Historique RPG {pending.includes("history") ? "· chargement…" : ""}</h3>
+                  {pending.includes("history") ? (
+                    <div className="kv"><span>Rotation</span><b>…</b></div>
+                  ) : profile.history.rotation_history.length > 0 ? (
+                    profile.history.rotation_history.map((h) => (
+                      <div className="kv" key={h.year}>
+                        <span>{h.year}</span>
+                        <b>{h.label} ({h.code_cultu})</b>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="kv"><span>Rotation</span><b>Aucun historique PAC</b></div>
+                  )}
                 </div>
 
                 <button
