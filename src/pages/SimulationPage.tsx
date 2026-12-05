@@ -212,6 +212,7 @@ export default function SimulationPage() {
         {tab === "resultats" && (
           <>
             {result && <div className={`alert ${result.ok ? "ok" : "err"}`}>{result.message}</div>}
+            {result?.notes?.map((n) => <div key={n} className="alert info">{n}</div>)}
             {!result && <div className="empty">Choisissez un objectif et cliquez sur <b>Lancer la simulation</b>. Le calcul est déterministe et reproductible ; chaque hypothèse est modifiable.</div>}
             {plan && (
               <>

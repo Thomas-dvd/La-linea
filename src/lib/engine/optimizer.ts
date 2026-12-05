@@ -147,6 +147,19 @@ export interface OptimizeResult {
   plan: PlanSummary | null;
   message: string;
   iterations: number;
+  /** Part maximale réellement appliquée (relevée si le découpage en parcelles empêche la valeur demandée) */
+  effectiveMaxCropShare?: number;
+  /** Explication à afficher quand une contrainte a été ajustée automatiquement */
+  notes?: string[];
+}
+
+/**
+ * Part maximale atteignable : une culture occupe une parcelle entière, donc aucune culture ne peut descendre
+ * sous la part de la plus grande parcelle (100 % avec une seule parcelle).
+ */
+export function minAchievableShare(contexts: ParcelContext[]): number {
+  const area = contexts.reduce((s, x) => s + x.areaHa, 0);
+  return area > 0 ? Math.max(...contexts.map((x) => x.areaHa / area)) : 1;
 }
 
 /**
@@ -162,6 +175,17 @@ export function optimize(
   scenarios: StressScenario[] = standardStressScenarios(),
 ): OptimizeResult {
   if (!contexts.length) return { ok: false, plan: null, message: "Aucune parcelle sélectionnée.", iterations: 0 };
+  // Contrainte de part maximale ramenée au minimum atteignable avec ce découpage en parcelles
+  const notes: string[] = [];
+  const floorShare = minAchievableShare(contexts);
+  if (c.maxCropShare < floorShare - 1e-9) {
+    notes.push(
+      contexts.length === 1
+        ? "Une seule parcelle : elle porte forcément une seule culture (100 %). Pour diversifier, découpez-la en plusieurs parcelles."
+        : `La plus grande parcelle représente ${Math.round(floorShare * 100)} % de la surface : la part maximale par culture a été portée de ${Math.round(c.maxCropShare * 100)} % à ${Math.round(floorShare * 100)} %. Découpez les grandes parcelles pour aller plus bas.`,
+    );
+    c = { ...c, maxCropShare: floorShare };
+  }
   const options = contexts.map((ctx) => parcelOptions(ctx, a, c));
   const empty = contexts.filter((_, i) => options[i].length === 0);
   if (empty.length) {
@@ -249,6 +273,8 @@ export function optimize(
   return {
     ok: feasible && floorOk,
     plan,
+    effectiveMaxCropShare: c.maxCropShare,
+    notes,
     iterations: marginRun.iterations + (result === marginRun ? 0 : result.iterations),
     message: !feasible
       ? "Aucun plan ne respecte toutes les contraintes : le meilleur compromis est affiché avec ses dépassements."

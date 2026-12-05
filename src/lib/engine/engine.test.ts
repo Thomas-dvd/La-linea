@@ -55,6 +55,21 @@ describe("moteur TERRA", () => {
     if (r.ok) for (const p of Object.values(r.plan!.cropShares)) expect(p).toBeLessThanOrEqual(0.35 + 1e-9);
   });
 
+  it("une seule parcelle : plan admissible et explication, pas d'échec sur la part maximale", () => {
+    for (const obj of ["marge", "diversite", "resilience"] as const) {
+      const r = optimize([ctx("a", 17.9, "betterave")], defaultAssumptions(), obj);
+      expect(r.ok).toBe(true);
+      expect(r.plan!.warnings.join()).not.toMatch(/autorisés/);
+      expect(r.notes!.join()).toMatch(/Une seule parcelle/);
+    }
+  });
+
+  it("deux parcelles inégales : la part maximale est relevée à la plus grande parcelle", () => {
+    const r = optimize([ctx("a", 12, "ble_tendre"), ctx("b", 8, "tournesol")], defaultAssumptions(), "marge");
+    expect(r.ok).toBe(true);
+    expect(r.effectiveMaxCropShare).toBeCloseTo(0.6);
+  });
+
   it("le mode diversité augmente la diversité sans passer sous le plancher de marge", () => {
     const parcels = ["a", "b", "c", "d", "e", "f"].map((id, i) => ctx(id, 5 + i, "ble_tendre"));
     const a = defaultAssumptions();
@@ -114,5 +129,13 @@ describe("données", () => {
   it("classe les textures", () => {
     expect(textureClass(45, 20, 35)).toBe("Argile");
     expect(textureClass(8, 88, 4)).toBe("Sable");
+  });
+});
+
+describe("Part maximale par culture et découpage en parcelles", () => {
+  it("ramène la contrainte au minimum atteignable au lieu d'échouer", async () => {
+    const { minAchievableShare } = await import("./optimizer");
+    expect(minAchievableShare([{ areaHa: 10 } as never])).toBe(1);
+    expect(minAchievableShare([{ areaHa: 6 } as never, { areaHa: 4 } as never])).toBeCloseTo(0.6);
   });
 });
