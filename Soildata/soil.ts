@@ -12,7 +12,7 @@ interface SoilGridsResponse {
   };
 }
 
-const PROPS = ["phh2o", "clay", "sand", "silt", "soc", "nitrogen", "bdod", "cec"] as const;
+const PROPS = ["phh2o", "clay", "sand", "silt", "soc", "nitrogen", "bdod", "cec", "cfvo"] as const;
 const DEPTHS = ["0-5cm", "5-15cm", "15-30cm"];
 
 /** Classe texturale USDA simplifiée (triangle des textures). */
@@ -65,6 +65,8 @@ export async function fetchSoil(lon: number, lat: number): Promise<SoilProfile> 
     nitrogenGkg: get("nitrogen") ?? 0,
     bulkDensity: get("bdod") ?? 0,
     cec: get("cec") ?? undefined,
+    // SoilGrids : cm³/dm³ divisé par d_factor, soit un pourcentage du volume
+    coarseFragmentsPct: (() => { const c = get("cfvo"); return c != null ? Math.round(c * 10) / 10 : null; })(),
     textureClass: textureClass(clay, sand, silt),
     source: "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
   };

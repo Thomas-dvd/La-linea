@@ -58,6 +58,8 @@ export interface SoilProfile {
   bulkDensity: number;
   /** Capacité d'échange cationique cmol(c)/kg */
   cec?: number;
+  /** Éléments grossiers (cailloux, graviers), % du volume, 0–30 cm */
+  coarseFragmentsPct?: number | null;
   textureClass: string;
   source: string;
 }
@@ -87,6 +89,14 @@ export interface ClimateSummary {
   sunshineHoursPerYear: number | null;
   /** Rendement interannuel du bilan hydrique (écart-type pluie croissance / moyenne) */
   rainVariability: number;
+  minExtremeC?: number | null;
+  maxExtremeC?: number | null;
+  droughtEventsPerYear?: number | null;
+  maxConsecutiveDryDays?: number | null;
+  solarRadiationMjM2Day?: number | null;
+  windMeanSpeedKmh?: number | null;
+  windMaxGustKmh?: number | null;
+  windDominantDirDeg?: number | null;
   monthly: { month: number; rainMm: number; et0Mm: number; tMean: number }[];
   source: string;
 }

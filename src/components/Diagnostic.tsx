@@ -12,6 +12,9 @@ import { centroidOf, doyToDate, eur, fmt } from "../lib/geo";
 import { useStore } from "../lib/store";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+/** Direction d'où vient le vent (rose à 8 secteurs). */
+const windDir = (deg: number) => ["nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+
 export const riskColor = (s: number) => (s >= 75 ? "#c43d3d" : s >= 50 ? "#d0652a" : s >= 25 ? "#a8670f" : "#1f7a55");
 const scoreColor = (s: number) => (s >= 75 ? "var(--ok)" : s >= 55 ? "var(--warn)" : "var(--danger)");
 
@@ -199,6 +202,7 @@ export default function Diagnostic({ diag, loading, geometry, irrigable, previou
               <h3><Droplets size={15} /> Sol</h3>
               <dl className="dl">
                 <dt>Texture</dt><dd>{soil.textureClass}<div className="small muted">argile {fmt(soil.clayPct)} %, limon {fmt(soil.siltPct)} %, sable {fmt(soil.sandPct)} %</div></dd>
+                {soil.coarseFragmentsPct != null && soil.coarseFragmentsPct >= 1 && <><dt>Cailloux</dt><dd>{fmt(soil.coarseFragmentsPct)} % du volume {soil.coarseFragmentsPct >= 15 ? <span className="small muted">(réserve en eau réduite d'autant)</span> : null}</dd></>}
                 <dt>pH eau</dt><dd>{fmt(soil.ph, 1)} {soil.ph < 6 ? "(acide)" : soil.ph > 7.5 ? "(basique)" : "(neutre)"}</dd>
                 <dt>Matière organique</dt><dd>≈ {fmt((soil.socGkg * 1.72) / 10, 1)} % <span className="small muted">({fmt(soil.socGkg, 1)} g C/kg)</span></dd>
                 <dt>Azote total</dt><dd>{fmt(soil.nitrogenGkg, 2)} g/kg</dd>
@@ -233,6 +237,9 @@ export default function Diagnostic({ diag, loading, geometry, irrigable, previou
                 <dt>Sommes de T°</dt><dd>{fmt(climate.gddWinterCrops)} °C·j <span className="small muted">(hiver)</span> · {fmt(climate.gddSummerCrops)} °C·j <span className="small muted">(été)</span></dd>
                 <dt>Fortes chaleurs</dt><dd>{fmt(climate.heatDaysPerYear, 1)} j/an au-dessus de 32 °C</dd>
                 {climate.sunshineHoursPerYear != null && <><dt>Ensoleillement</dt><dd>{fmt(climate.sunshineHoursPerYear)} h/an</dd></>}
+                {climate.minExtremeC != null && climate.maxExtremeC != null && <><dt>Extrêmes</dt><dd>{fmt(climate.minExtremeC, 1)} °C · {fmt(climate.maxExtremeC, 1)} °C <span className="small muted">(sur 10 ans)</span></dd></>}
+                {climate.maxConsecutiveDryDays != null && <><dt>Sécheresse</dt><dd>{fmt(climate.maxConsecutiveDryDays)} j sans pluie au plus long <span className="small muted">({fmt(climate.droughtEventsPerYear ?? 0, 1)} épisode(s) de 14 j/an)</span></dd></>}
+                {climate.windMeanSpeedKmh != null && <><dt>Vent</dt><dd>{fmt(climate.windMeanSpeedKmh, 1)} km/h en moyenne{climate.windDominantDirDeg != null ? `, dominant ${windDir(climate.windDominantDirDeg)}` : ""}{climate.windMaxGustKmh != null && <span className="small muted"> (rafale max {fmt(climate.windMaxGustKmh)} km/h)</span>}</dd></>}
               </dl>
               <p className="src">{climate.source}</p>
             </div>
