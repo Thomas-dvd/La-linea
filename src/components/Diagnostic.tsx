@@ -12,7 +12,16 @@ import { centroidOf, doyToDate, eur, fmt } from "../lib/geo";
 import { useStore } from "../lib/store";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const riskColor = (s: number) => (s >= 75 ? "#b3412e" : s >= 50 ? "#d9622b" : s >= 25 ? "#c98a12" : "#1DA57C");
+export const riskColor = (s: number) => (s >= 75 ? "#c43d3d" : s >= 50 ? "#d0652a" : s >= 25 ? "#a8670f" : "#1f7a55");
+const scoreColor = (s: number) => (s >= 75 ? "var(--ok)" : s >= 55 ? "var(--warn)" : "var(--danger)");
+
+export type ParcelTab = "apercu" | "cultures" | "sol" | "meteo";
+export const PARCEL_TABS: { id: ParcelTab; label: string }[] = [
+  { id: "apercu", label: "Aperçu" },
+  { id: "cultures", label: "Cultures" },
+  { id: "sol", label: "Sol et climat" },
+  { id: "meteo", label: "Météo" },
+];
 
 export function useDiagnostic(key: string | null, geometry: ParcelGeometry | null, cached?: SiteDiagnostic, onLoaded?: (d: SiteDiagnostic) => void) {
   const [diag, setDiag] = useState<SiteDiagnostic | null>(cached ?? null);
@@ -42,6 +51,16 @@ export function useDiagnostic(key: string | null, geometry: ParcelGeometry | nul
   return { diag, loading, refresh: () => setNonce((n) => n + 1) };
 }
 
+function useForecast(geometry: ParcelGeometry) {
+  const [forecast, setForecast] = useState<ForecastDay[] | null>(null);
+  const [lon, lat] = centroidOf(geometry);
+  useEffect(() => {
+    setForecast(null);
+    fetchForecast(lon, lat).then(setForecast).catch(() => setForecast([]));
+  }, [lon, lat]);
+  return forecast;
+}
+
 export function RiskList({ risks }: { risks: RiskIndicator[] }) {
   return (
     <div className="stack">
@@ -59,169 +78,217 @@ export function RiskList({ risks }: { risks: RiskIndicator[] }) {
   );
 }
 
-export default function Diagnostic({ diag, loading, geometry, irrigable, previousCropId, onRefresh }: {
-  diag: SiteDiagnostic | null; loading: boolean; geometry: ParcelGeometry; irrigable: boolean; previousCropId?: string; onRefresh?: () => void;
+const day = (d: string) => new Date(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+
+/**
+ * Diagnostic d'une parcelle, découpé en onglets : aperçu (chiffres clés, risques, meilleures options),
+ * cultures adaptées, sol et climat, météo à 7 jours.
+ */
+export default function Diagnostic({ diag, loading, geometry, irrigable, previousCropId, onRefresh, tab, onTab, soilExtra, overviewExtra }: {
+  diag: SiteDiagnostic | null;
+  loading: boolean;
+  geometry: ParcelGeometry;
+  irrigable: boolean;
+  previousCropId?: string;
+  onRefresh?: () => void;
+  tab: ParcelTab;
+  onTab: (t: ParcelTab) => void;
+  /** Bloc ajouté en tête de l'onglet Sol (ex. analyse de laboratoire) */
+  soilExtra?: React.ReactNode;
+  /** Bloc ajouté en tête de l'aperçu (ex. historique, réglages de la parcelle) */
+  overviewExtra?: React.ReactNode;
 }) {
   const assumptions = useStore((s) => s.assumptions);
-  const [forecast, setForecast] = useState<ForecastDay[] | null>(null);
-  const [lon, lat] = centroidOf(geometry);
-  useEffect(() => {
-    setForecast(null);
-    fetchForecast(lon, lat).then(setForecast).catch(() => setForecast([]));
-  }, [lon, lat]);
-
+  const forecast = useForecast(geometry);
   const risks = useMemo(() => (diag ? computeRisks(diag) : []), [diag]);
   const ranking = useMemo(() => {
     if (!diag) return [];
     const suit: Record<string, Suitability> = Object.fromEntries(CROPS.map((c) => [c.id, assessCrop(c, diag, irrigable)]));
     const ctx = { parcelId: "x", name: "x", areaHa: 1, irrigable, previousCropId, suitability: suit };
     return CROPS.filter((c) => c.id !== "jachere_mellifere")
-      .map((c) => {
-        const ev = evaluateOption(ctx, c.id, irrigable && !!c.econ.irrigationMm, assumptions);
-        return { crop: c, suit: suit[c.id], ev };
-      })
+      .map((c) => ({ crop: c, suit: suit[c.id], ev: evaluateOption(ctx, c.id, irrigable && !!c.econ.irrigationMm, assumptions) }))
       .sort((a, b) => b.suit.score - a.suit.score || b.ev.marginPerHa - a.ev.marginPerHa);
   }, [diag, irrigable, previousCropId, assumptions]);
 
   if (!diag) {
     return (
-      <div className="card row"><span className="loader" /> Diagnostic en cours : sol (SoilGrids), climat 10 ans (ERA5 / NASA POWER), relief (IGN RGE ALTI)…</div>
+      <div className="stack">
+
+        <div className="row muted"><span className="loader" /> Analyse de la parcelle…</div>
+        <p className="small muted">Sol (SoilGrids), climat sur 10 ans (ERA5 / NASA POWER) et relief (IGN). Les premiers résultats arrivent en quelques secondes.</p>
+      </div>
     );
   }
   const { soil, climate, relief } = diag;
   const pending = loading ? (["soil", "climate", "relief"] as const).filter((k) => !diag[k]) : [];
-  const pendingLabel = { soil: "sol (SoilGrids, jusqu'à ~1 min)", climate: "climat", relief: "relief" };
+  const pendingLabel = { soil: "sol", climate: "climat", relief: "relief" };
   const frostSoon = forecast?.filter((d) => d.frost) ?? [];
+  const topRisks = [...risks].sort((a, b) => b.score - a.score);
+
+  const status = (
+    <>
+      {pending.length > 0 && (
+        <div className="alert info"><span className="loader" /> <span>Analyse en cours : {pending.map((k) => pendingLabel[k]).join(", ")}. Les résultats se complètent automatiquement.</span></div>
+      )}
+      {!loading && diag.errors.length > 0 && (
+        <div className="alert err">
+          <AlertTriangle size={14} />
+          <span style={{ flex: 1 }}>Certaines sources n'ont pas répondu : {diag.errors.join(" · ")}</span>
+          {onRefresh && <button className="btn sm" onClick={onRefresh}><RefreshCw size={13} /> Réessayer</button>}
+        </div>
+      )}
+    </>
+  );
 
   return (
-    <div>
-      {pending.length > 0 && (
-        <div className="alert" style={{ marginBottom: 12 }}>
-          <span className="loader" style={{ verticalAlign: -2, marginRight: 6 }} />
-          Résultats provisoires — en attente : {pending.map((k) => pendingLabel[k]).join(", ")}. Les scores se mettront à jour automatiquement.
-        </div>
-      )}
-      {diag.errors.length > 0 && (
-        <div className="alert err" style={{ marginBottom: 12 }}>
-          Certaines sources n'ont pas répondu : {diag.errors.join(" · ")}
-          {onRefresh && <button className="btn sm" style={{ marginLeft: 8 }} onClick={onRefresh}><RefreshCw size={13} /> Réessayer</button>}
-        </div>
-      )}
-      {frostSoon.length > 0 && (
-        <div className="alert" style={{ marginBottom: 12 }}>
-          <Snowflake size={14} style={{ verticalAlign: -2 }} /> Gel prévu : {frostSoon.map((d) => `${new Date(d.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })} (${d.tmin.toFixed(1)} °C)`).join(", ")}
-        </div>
-      )}
+    <div className="stack">
+      {status}
 
-      <div className="card">
-        <h3><AlertTriangle size={16} /> Risques agroclimatiques</h3>
-        {risks.length ? <RiskList risks={risks} /> : <span className="muted">Données insuffisantes.</span>}
-      </div>
-
-      <div className="card">
-        <h3><Sprout size={16} /> Cultures adaptées à cette parcelle</h3>
-        <p className="small muted" style={{ marginTop: 0 }}>
-          Score sol × climat × relief et marge brute estimée avec vos hypothèses{irrigable ? " (parcelle irrigable)" : ""}. Survolez une ligne pour le détail.
-        </p>
-        <table className="t">
-          <thead><tr><th>Culture</th><th className="num">Score</th><th className="num">Marge/ha</th></tr></thead>
-          <tbody>
-            {ranking.slice(0, 12).map(({ crop, suit, ev }) => (
-              <tr key={crop.id} title={[...suit.factors.map((f) => `${f.label} : ${f.detail}`), ...ev.notes, ev.blocked ? `⚠ ${ev.blocked}` : ""].filter(Boolean).join("\n")}>
-                <td>
-                  <span className="row" style={{ gap: 7 }}>
-                    <span className="swatch" style={{ background: crop.color }} />
-                    {crop.label}
-                    {landEquivalentRatio(crop) && <span className="tag">LER {fmt(landEquivalentRatio(crop), 2)}</span>}
-                  </span>
-                  {ev.blocked && <div className="small" style={{ color: "var(--danger)" }}>{ev.blocked}</div>}
-                </td>
-                <td className="num" style={{ color: suit.score >= 75 ? "var(--ok)" : suit.score >= 55 ? "var(--warn)" : "var(--danger)", fontWeight: 600 }}>{suit.score}</td>
-                <td className="num">{eur(ev.marginPerHa)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {soil && (
-        <div className="card">
-          <h3><Droplets size={16} /> Sol</h3>
-          <dl className="dl">
-            <dt>Texture</dt><dd>{soil.textureClass} — argile {fmt(soil.clayPct)} %, limon {fmt(soil.siltPct)} %, sable {fmt(soil.sandPct)} %</dd>
-            <dt>pH eau</dt><dd>{fmt(soil.ph, 1)} {soil.ph < 6 ? "(acide)" : soil.ph > 7.5 ? "(basique / calcaire)" : "(neutre)"}</dd>
-            <dt>Carbone organique</dt><dd>{fmt(soil.socGkg, 1)} g/kg (≈ {fmt(soil.socGkg * 1.72 / 10, 1)} % MO)</dd>
-            <dt>Azote total</dt><dd>{fmt(soil.nitrogenGkg, 2)} g/kg</dd>
-            <dt>Densité apparente</dt><dd>{fmt(soil.bulkDensity, 2)} kg/dm³ {soil.bulkDensity > 1.55 ? "— compaction probable" : ""}</dd>
-            {soil.cec != null && <><dt>CEC</dt><dd>{fmt(soil.cec, 1)} cmol(c)/kg</dd></>}
-          </dl>
-          <p className="small muted">{soil.source}. Estimation cartographique : une analyse de terre au laboratoire reste la référence.</p>
-        </div>
-      )}
-
-      {climate && (
-        <div className="card">
-          <h3><CloudRain size={16} /> Climat {climate.periodLabel}</h3>
-          <div style={{ height: 160 }}>
-            <ResponsiveContainer>
-              <ComposedChart data={climate.monthly.map((m) => ({ m: MONTHS[m.month - 1], pluie: Math.round(m.rainMm), etp: Math.round(m.et0Mm), t: +m.tMean.toFixed(1) }))}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ECE8DF" />
-                <XAxis dataKey="m" tick={{ fontSize: 11 }} />
-                <YAxis yAxisId="mm" tick={{ fontSize: 11 }} width={32} />
-                <YAxis yAxisId="t" orientation="right" tick={{ fontSize: 11 }} width={26} />
-                <Tooltip />
-                <Bar yAxisId="mm" dataKey="pluie" name="Pluie (mm)" fill="#6aa9c9" radius={[3, 3, 0, 0]} />
-                <Line yAxisId="mm" dataKey="etp" name="ETP (mm)" stroke="#d9622b" dot={false} strokeWidth={2} />
-                <Line yAxisId="t" dataKey="t" name="T moy (°C)" stroke="#19170F" dot={false} strokeDasharray="4 3" />
-              </ComposedChart>
-            </ResponsiveContainer>
+      {tab === "apercu" && (
+        <>
+          {frostSoon.length > 0 && (
+            <div className="alert"><Snowflake size={14} /> <span>Gel prévu : {frostSoon.map((d) => `${day(d.date)} (${fmt(d.tmin, 1)} °C)`).join(", ")}</span></div>
+          )}
+          <div className="stats">
+            <div className="stat"><div className="k">Sol</div><div className="v">{soil ? soil.textureClass : "…"}</div></div>
+            <div className="stat"><div className="k">pH</div><div className="v">{soil ? fmt(soil.ph, 1) : "…"}</div></div>
+            <div className="stat"><div className="k">Pluie annuelle</div><div className="v">{climate ? fmt(climate.annualRainMm) : "…"}<small>mm</small></div></div>
+            <div className="stat"><div className="k">Déficit d'été</div><div className="v">{climate ? fmt(climate.summerDeficitMm) : "…"}<small>mm</small></div></div>
+            <div className="stat"><div className="k">Pente</div><div className="v">{relief ? fmt(relief.slopePct, 1) : "…"}<small>%</small></div></div>
+            <div className="stat"><div className="k">Altitude</div><div className="v">{relief ? fmt(relief.elevationM) : "…"}<small>m</small></div></div>
           </div>
-          <dl className="dl">
-            <dt>Pluie annuelle</dt><dd>{fmt(climate.annualRainMm)} mm (avril–sept. : {fmt(climate.growingRainMm)} mm)</dd>
-            <dt>ETP annuelle</dt><dd>{fmt(climate.annualEt0Mm)} mm — déficit estival {fmt(climate.summerDeficitMm)} mm</dd>
-            <dt>Température moyenne</dt><dd>{fmt(climate.meanTempC, 1)} °C</dd>
-            <dt>Gel</dt><dd>{fmt(climate.frostDaysPerYear)} j/an — dernier gel médian {doyToDate(climate.lastSpringFrostDoy)}, premier {doyToDate(climate.firstAutumnFrostDoy)}</dd>
-            <dt>Sommes de T°</dt><dd>{fmt(climate.gddWinterCrops)} °C·j (b0, céréales d'hiver) · {fmt(climate.gddSummerCrops)} °C·j (b6, cultures d'été)</dd>
-            <dt>Fortes chaleurs</dt><dd>{fmt(climate.heatDaysPerYear, 1)} j/an &gt; 32 °C (mai–juillet)</dd>
-            {climate.sunshineHoursPerYear != null && <><dt>Ensoleillement</dt><dd>{fmt(climate.sunshineHoursPerYear)} h/an</dd></>}
-          </dl>
-          <p className="small muted">{climate.source}</p>
+
+          <div className="section">
+            <h3><Sprout size={15} /> Meilleures options</h3>
+            {ranking.slice(0, 3).map(({ crop, suit, ev }) => <CropRow key={crop.id} label={crop.label} color={crop.color} score={suit.score} margin={ev.marginPerHa} />)}
+            <button className="btn sm" style={{ marginTop: 8 }} onClick={() => onTab("cultures")}>Voir toutes les cultures</button>
+          </div>
+
+          <div className="section">
+            <h3><AlertTriangle size={15} /> Risques climatiques</h3>
+            {topRisks.length ? <RiskList risks={topRisks} /> : <span className="muted">Données insuffisantes.</span>}
+          </div>
+          {overviewExtra}
+        </>
+      )}
+
+      {tab === "cultures" && (
+        <div className="section">
+          <p className="hint">Adéquation sol × climat × relief (sur 100) et marge brute estimée par hectare{irrigable ? ", parcelle irrigable" : ""}{CROP_BY_ID[previousCropId ?? ""] ? `, après ${CROP_BY_ID[previousCropId!].label.toLowerCase()}` : ""}. Survolez une culture pour le détail.</p>
+          {ranking.slice(0, 16).map(({ crop, suit, ev }) => (
+            <CropRow
+              key={crop.id}
+              label={crop.label}
+              color={crop.color}
+              score={suit.score}
+              margin={ev.marginPerHa}
+              tag={landEquivalentRatio(crop) ? `LER ${fmt(landEquivalentRatio(crop), 2)}` : undefined}
+              blocked={ev.blocked ?? undefined}
+              title={[...suit.factors.map((f) => `${f.label} : ${f.detail}`), ...ev.notes].filter(Boolean).join("\n")}
+            />
+          ))}
         </div>
       )}
 
-      {relief && (
-        <div className="card">
-          <h3><Mountain size={16} /> Relief</h3>
-          <dl className="dl">
-            <dt>Altitude moyenne</dt><dd>{fmt(relief.elevationM)} m</dd>
-            <dt>Pente</dt><dd>{fmt(relief.slopePct, 1)} %</dd>
-            <dt>Exposition</dt><dd>{relief.aspectLabel}{relief.aspectDeg != null ? ` (${fmt(relief.aspectDeg)}°)` : ""}</dd>
-          </dl>
-          <p className="small muted">{relief.source}</p>
+      {tab === "sol" && (
+        <>
+          {soilExtra}
+          {soil && (
+            <div className="section">
+              <h3><Droplets size={15} /> Sol</h3>
+              <dl className="dl">
+                <dt>Texture</dt><dd>{soil.textureClass}<div className="small muted">argile {fmt(soil.clayPct)} %, limon {fmt(soil.siltPct)} %, sable {fmt(soil.sandPct)} %</div></dd>
+                <dt>pH eau</dt><dd>{fmt(soil.ph, 1)} {soil.ph < 6 ? "(acide)" : soil.ph > 7.5 ? "(basique)" : "(neutre)"}</dd>
+                <dt>Matière organique</dt><dd>≈ {fmt((soil.socGkg * 1.72) / 10, 1)} % <span className="small muted">({fmt(soil.socGkg, 1)} g C/kg)</span></dd>
+                <dt>Azote total</dt><dd>{fmt(soil.nitrogenGkg, 2)} g/kg</dd>
+                <dt>Densité</dt><dd>{fmt(soil.bulkDensity, 2)} kg/dm³{soil.bulkDensity > 1.55 ? " · compaction probable" : ""}</dd>
+                {soil.cec != null && <><dt>CEC</dt><dd>{fmt(soil.cec, 1)} cmol(c)/kg</dd></>}
+              </dl>
+              <p className="src">{soil.source}. Estimation cartographique : une analyse de terre reste la référence.</p>
+            </div>
+          )}
+          {climate && (
+            <div className="section">
+              <h3><CloudRain size={15} /> Climat {climate.periodLabel}</h3>
+              <div style={{ height: 150, marginLeft: -8 }}>
+                <ResponsiveContainer>
+                  <ComposedChart data={climate.monthly.map((m) => ({ m: MONTHS[m.month - 1], pluie: Math.round(m.rainMm), etp: Math.round(m.et0Mm), t: +m.tMean.toFixed(1) }))}>
+                    <CartesianGrid vertical={false} stroke="#eceeea" />
+                    <XAxis dataKey="m" tick={{ fontSize: 11, fill: "#8b918d" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="mm" tick={{ fontSize: 11, fill: "#8b918d" }} width={34} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="t" orientation="right" tick={{ fontSize: 11, fill: "#8b918d" }} width={26} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid #e5e6e3", fontSize: 12 }} />
+                    <Bar yAxisId="mm" dataKey="pluie" name="Pluie (mm)" fill="#7fb3d1" radius={[2, 2, 0, 0]} />
+                    <Line yAxisId="mm" dataKey="etp" name="ETP (mm)" stroke="#d0652a" dot={false} strokeWidth={2} />
+                    <Line yAxisId="t" dataKey="t" name="T moy (°C)" stroke="#111613" dot={false} strokeDasharray="4 3" />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <dl className="dl" style={{ marginTop: 8 }}>
+                <dt>Pluie</dt><dd>{fmt(climate.annualRainMm)} mm/an <span className="small muted">(avr.–sept. {fmt(climate.growingRainMm)} mm)</span></dd>
+                <dt>ETP</dt><dd>{fmt(climate.annualEt0Mm)} mm/an <span className="small muted">(déficit d'été {fmt(climate.summerDeficitMm)} mm)</span></dd>
+                <dt>Température</dt><dd>{fmt(climate.meanTempC, 1)} °C en moyenne</dd>
+                <dt>Gel</dt><dd>{fmt(climate.frostDaysPerYear)} j/an <span className="small muted">(dernier {doyToDate(climate.lastSpringFrostDoy)}, premier {doyToDate(climate.firstAutumnFrostDoy)})</span></dd>
+                <dt>Sommes de T°</dt><dd>{fmt(climate.gddWinterCrops)} °C·j <span className="small muted">(hiver)</span> · {fmt(climate.gddSummerCrops)} °C·j <span className="small muted">(été)</span></dd>
+                <dt>Fortes chaleurs</dt><dd>{fmt(climate.heatDaysPerYear, 1)} j/an au-dessus de 32 °C</dd>
+                {climate.sunshineHoursPerYear != null && <><dt>Ensoleillement</dt><dd>{fmt(climate.sunshineHoursPerYear)} h/an</dd></>}
+              </dl>
+              <p className="src">{climate.source}</p>
+            </div>
+          )}
+          {relief && (
+            <div className="section">
+              <h3><Mountain size={15} /> Relief</h3>
+              <dl className="dl">
+                <dt>Altitude</dt><dd>{fmt(relief.elevationM)} m</dd>
+                <dt>Pente</dt><dd>{fmt(relief.slopePct, 1)} %</dd>
+                <dt>Exposition</dt><dd>{relief.aspectLabel}{relief.aspectDeg != null ? ` (${fmt(relief.aspectDeg)}°)` : ""}</dd>
+              </dl>
+              <p className="src">{relief.source}</p>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "meteo" && (
+        <div className="section">
+          <h3><Thermometer size={15} /> Prévisions à 7 jours</h3>
+          {forecast == null ? (
+            <div className="row muted"><span className="loader" /> Chargement…</div>
+          ) : forecast.length ? (
+            <table className="t">
+              <thead><tr><th>Jour</th><th className="num">Min</th><th className="num">Max</th><th className="num">Pluie</th><th className="num">ETP</th></tr></thead>
+              <tbody>
+                {forecast.map((d) => (
+                  <tr key={d.date}>
+                    <td>{new Date(d.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</td>
+                    <td className="num" style={{ color: d.frost ? "var(--info)" : undefined, fontWeight: d.frost ? 600 : 400 }}>{fmt(d.tmin, 1)}°</td>
+                    <td className="num">{fmt(d.tmax, 1)}°</td>
+                    <td className="num">{fmt(d.rain, 1)} mm</td>
+                    <td className="num">{fmt(d.et0, 1)} mm</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <span className="muted">Prévisions indisponibles pour le moment.</span>
+          )}
+          <p className="src">Open-Meteo (Météo-France AROME/ARPEGE, ECMWF).</p>
         </div>
       )}
 
-      {forecast && forecast.length > 0 && (
-        <div className="card">
-          <h3><Thermometer size={16} /> Prévisions 7 jours</h3>
-          <table className="t">
-            <thead><tr><th>Jour</th><th className="num">Min</th><th className="num">Max</th><th className="num">Pluie</th><th className="num">ETP</th></tr></thead>
-            <tbody>
-              {forecast.map((d) => (
-                <tr key={d.date}>
-                  <td>{new Date(d.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</td>
-                  <td className="num" style={{ color: d.frost ? "#2b6cb0" : undefined, fontWeight: d.frost ? 700 : 400 }}>{fmt(d.tmin, 1)} °C</td>
-                  <td className="num">{fmt(d.tmax, 1)} °C</td>
-                  <td className="num">{fmt(d.rain, 1)} mm</td>
-                  <td className="num">{fmt(d.et0, 1)} mm</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="small muted">Open-Meteo Forecast (modèles Météo-France AROME/ARPEGE, ECMWF).</p>
-        </div>
-      )}
-      <p className="small muted">Diagnostic du {new Date(diag.fetchedAt).toLocaleString("fr-FR")}. {CROP_BY_ID[previousCropId ?? ""] ? `Précédent cultural pris en compte : ${CROP_BY_ID[previousCropId!].label}.` : ""}</p>
+      <p className="small muted" style={{ marginTop: 18 }}>Analyse du {new Date(diag.fetchedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.</p>
+    </div>
+  );
+}
+
+function CropRow({ label, color, score, margin, tag, blocked, title }: { label: string; color: string; score: number; margin: number; tag?: string; blocked?: string; title?: string }) {
+  return (
+    <div className="crop-row" title={title}>
+      <span className="name"><span className="swatch" style={{ background: color }} />{label}{tag && <span className="tag">{tag}</span>}</span>
+      <span className="score" style={{ color: scoreColor(score) }}>{score}</span>
+      <div className="score-bar"><span style={{ width: `${Math.max(3, score)}%`, background: scoreColor(score) }} /></div>
+      <div className="sub"><span>{blocked ? <span style={{ color: "var(--danger)" }}>{blocked}</span> : "Marge brute estimée"}</span><span>{eur(margin)}/ha</span></div>
     </div>
   );
 }
