@@ -159,6 +159,8 @@ export default function App() {
   }
 
   function handleSelectParcel(parcel: RpgFeature) {
+    // Re-cliquer la parcelle déjà sélectionnée (double-clic pour zoomer…) garde le calcul en cours
+    if (selectedParcel && String(selectedParcel.properties.id_parcel) === String(parcel.properties.id_parcel)) return;
     setSelectedParcel(parcel);
     setProfile(null);
     setCalculating(false);

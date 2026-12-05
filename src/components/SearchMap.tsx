@@ -192,6 +192,22 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
   const [touring, setTouring] = useState(false);
   const tourRef = useRef<number | null>(null);
   const hadStripsRef = useRef(false);
+  const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
+
+  /** Cadre toute la parcelle sélectionnée à l'écran, en gardant l'inclinaison de la vue. */
+  const fitSelection = (pitch?: number) => {
+    const m = mapRef.current;
+    const g = selectedGeomRef.current;
+    if (!m || !g) return;
+    const [w, so, e, n] = bboxOf(g);
+    m.fitBounds(
+      [
+        [w, so],
+        [e, n],
+      ],
+      { padding: 80, maxZoom: 17.5, pitch: pitch ?? m.getPitch(), bearing: m.getBearing(), duration: 800 },
+    );
+  };
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(target.zoom ?? 14.5);
   const [loadingRpg, setLoadingRpg] = useState(0);
@@ -436,15 +452,8 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
         geometry: { type: "Point", coordinates: labelPoint(sel.geometry) },
         properties: { label: `${cropLabel(sel.properties.code_cultu)}\n${fmt(ha, 2)} ha` },
       });
-      // Cadre toute la parcelle à l'écran, en gardant l'inclinaison de la vue
-      const [w, so, e, n] = bboxOf(sel.geometry);
-      m.fitBounds(
-        [
-          [w, so],
-          [e, n],
-        ],
-        { padding: 70, maxZoom: 17.5, pitch: m.getPitch(), bearing: m.getBearing(), duration: 700 },
-      );
+      selectedGeomRef.current = sel.geometry;
+      fitSelection();
       onSelectRef.current(sel);
     };
 
@@ -600,7 +609,8 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
         applyMode(m, "3d");
         setMode("3d");
       }
-      m.easeTo({ pitch: PITCH_3D, zoom: Math.max(m.getZoom(), 15.5), duration: 900 });
+      if (selectedGeomRef.current) fitSelection(PITCH_3D);
+      else m.easeTo({ pitch: PITCH_3D, zoom: Math.max(m.getZoom(), 15.5), duration: 900 });
     }
     hadStripsRef.current = has;
   }, [strips, ready]);
@@ -678,6 +688,7 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
         });
         animTimerRef.current = window.setTimeout(() => {
           mapRef.current?.resize();
+          fitSelection();
         }, 350);
       });
     });
@@ -708,7 +719,10 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
       setIsDetached(false);
       setSlotHeight(null);
       setCardStyle(undefined);
-      window.requestAnimationFrame(() => mapRef.current?.resize());
+      window.requestAnimationFrame(() => {
+        mapRef.current?.resize();
+        fitSelection();
+      });
     }, 350);
   };
 
