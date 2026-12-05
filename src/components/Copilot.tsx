@@ -4,10 +4,15 @@ import { useCopilot } from "../lib/copilotStore";
 import { useStore } from "../lib/store";
 import { computeRisks } from "../lib/engine/risks";
 import { profileForParcel } from "../lib/engine/programme2";
+import { compactContext } from "../lib/engine/programme2/simulation";
+import { buildContext as buildPlanContext } from "../lib/planning";
 
 interface Msg { role: "user" | "assistant"; content: string }
 
 const SUGGESTIONS = [
+  "Fais le bilan de mon exploitation : par où commencer ?",
+  "Que semer sur ce champ l'an prochain, et combien d'eau prévoir ?",
+  "Et si le prix du blé baissait de 20 % ?",
   "Quels sont les principaux risques de ma parcelle ?",
   "Quelle association de cultures conviendrait ici ?",
   "Comment réduire ma facture d'électricité d'irrigation ?",
@@ -15,7 +20,7 @@ const SUGGESTIONS = [
 
 export default function Copilot() {
   const { open, toggle, context, consume, pending } = useCopilot();
-  const { parcels, diagnostics, selectedParcelId, farm } = useStore();
+  const { parcels, diagnostics, selectedParcelId, farm, campaigns, assumptions, constraints } = useStore();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,12 +33,28 @@ export default function Copilot() {
   const buildContext = () => {
     const sel = parcels.find((p) => p.id === selectedParcelId);
     const d = sel ? diagnostics[sel.id] : undefined;
+    // Parcelle consultée sur la carte (publiée par la page Explorer) : son profil rejoint ceux de l'exploitation
+    const { parcelleOuverte, ...pageContext } = context as { parcelleOuverte?: { profilEntry?: unknown } & Record<string, unknown> };
+    const { profilEntry: openedProfile, ...opened } = parcelleOuverte ?? {};
+    const ready = parcels.filter((p) => diagnostics[p.id]);
     return {
       exploitation: { nom: farm?.name, parcelles: parcels.map((p) => ({ nom: p.name, ha: +p.areaHa.toFixed(2), culture: p.currentCropId, precedent: p.previousCropId, irrigable: p.irrigable })) },
       parcelleSelectionnee: sel && { nom: sel.name, ha: sel.areaHa, gps: sel.centroid, sol: d?.soil, climat: d?.climate && { ...d.climate, monthly: undefined }, relief: d?.relief, risques: d ? computeRisks(d) : undefined },
       // Profils au format Programme 1 : l'assistant les exploite via les outils du Programme 2 (côté serveur)
-      profils: parcels.flatMap((p) => (diagnostics[p.id] ? [{ id: p.id, nom: p.name, irrigable: p.irrigable, profil: profileForParcel(p, diagnostics[p.id]) }] : [])),
-      ...context,
+      profils: [
+        ...ready.map((p) => ({ id: p.id, nom: p.name, irrigable: p.irrigable, ouverte: !openedProfile && p.id === sel?.id, profil: profileForParcel(p, diagnostics[p.id]) })),
+        ...(openedProfile ? [openedProfile] : []),
+      ],
+      // Contextes du moteur d'optimisation : l'outil « simuler_assolement » relance le calcul côté serveur
+      moteur_simulation: ready.length
+        ? {
+            contextes: ready.map((p) => compactContext(buildPlanContext(p, diagnostics[p.id], campaigns), p.previousCropId)),
+            hypotheses: assumptions,
+            contraintes: constraints,
+          }
+        : undefined,
+      ...pageContext,
+      ...(parcelleOuverte && { parcelleOuverte: opened }),
     };
   };
 

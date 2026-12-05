@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BarChart3, Check, ChevronRight, Layers, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, X } from "lucide-react";
 import MapView from "../components/MapView";
+import { useMapParcelForCopilot } from "../lib/copilotMapParcel";
 import Diagnostic, { PARCEL_TABS, useDiagnostic, type ParcelTab } from "../components/Diagnostic";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 import { cropLabel, fetchRpgHistory, RPG_GROUP_COLORS, RPG_GROUP_LABELS, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
@@ -340,6 +341,10 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
   }, [lon, lat, pr.history, pr.code_cultu]);
   const current = cropFromRpgCode(pr.code_cultu);
   const previous = history && history.length > 1 ? cropFromRpgCode(history[1].code) : undefined;
+  useMapParcelForCopilot(
+    { id: pr.id_parcel, rpgId: pr.id_parcel, name: complement ? `${cropLabel(pr.code_cultu)} (hors PAC)` : `Parcelle ${pr.id_parcel}`, areaHa: area, centroid: [lon, lat], rpgCropCode: pr.code_cultu },
+    diag, history ?? [],
+  );
 
   const add = () =>
     onAdd(
@@ -402,6 +407,7 @@ function DrawnPanel({ geometry, tab, onTab, onAdd, onClose, onHide }: {
   const key = useMemo(() => `drawn-${lon.toFixed(6)}-${lat.toFixed(6)}`, [lon, lat]);
   const { diag, loading, refresh } = useDiagnostic(key, geometry);
   const [name, setName] = useState("Nouvelle parcelle");
+  useMapParcelForCopilot({ id: key, name: "Champ dessiné", areaHa: area, centroid: [lon, lat] }, diag);
   return (
     <>
       <PanelHead

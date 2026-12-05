@@ -1,4 +1,4 @@
-import { CROP_BY_ID, CROPS, type Crop, type CropEconomics } from "./crops";
+import { CROP_BY_ID, CROPS, type Crop, type CropEconomics } from "./crops.js";
 import type { Suitability } from "./suitability";
 
 /** Hypothèses économiques de l'exploitation (modifiables par l'utilisateur). */

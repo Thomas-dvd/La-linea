@@ -57,7 +57,7 @@ Le chanvre et le triticale n'ont pas de fiche EcoCrop exploitable. Ils reçoiven
 
 ## Assistant IA
 
-`assistantTools.ts` expose 4 outils (`classer_cultures`, `evaluer_culture`, `couverts_interculture`, `comparer_parcelles`), et `api/copilot.ts` les exécute côté serveur.
+`assistantTools.ts` expose les outils du copilote, et `api/copilot.ts` les exécute côté serveur. La liste complète et le fonctionnement sont décrits dans [copilote.md](copilote.md).
 
 1. Le navigateur envoie les profils dans `context.profils`. Le serveur les valide.
 2. Le modèle reçoit une synthèse (les 3 meilleures cultures par parcelle) et la liste des parcelles.
