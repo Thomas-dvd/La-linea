@@ -8,6 +8,7 @@ import {
   Repeat,
   Scale,
   Search,
+  ThermometerSun,
   Wrench,
   X,
 } from "lucide-react";
@@ -26,10 +27,11 @@ import SubsidiesCard from "./components/SubsidiesCard";
 import SavedParcelsCard, { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
 import RotationPlannerCard from "./components/RotationPlannerCard";
 import ItineraryCard from "./components/ItineraryCard";
+import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
-type LeftPanel = "info" | "reco" | "rotation" | "itinerary" | "compare" | "subsidies";
+type LeftPanel = "info" | "reco" | "rotation" | "itinerary" | "climate" | "compare" | "subsidies";
 
 const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 
@@ -294,7 +296,11 @@ export default function App() {
     if (!activeParcel) return;
 
     if (
-      (panel === "reco" || panel === "rotation" || panel === "itinerary" || panel === "compare") &&
+      (panel === "reco" ||
+        panel === "rotation" ||
+        panel === "itinerary" ||
+        panel === "climate" ||
+        panel === "compare") &&
       !recommendation
     ) {
       setCalculating(true);
@@ -340,6 +346,7 @@ export default function App() {
     activePanel === "reco" ||
     activePanel === "rotation" ||
     activePanel === "itinerary" ||
+    activePanel === "climate" ||
     activePanel === "compare";
 
   return (
@@ -469,6 +476,20 @@ export default function App() {
 
                   <button
                     type="button"
+                    className={`rail-btn ${activePanel === "climate" ? "is-active" : ""}`}
+                    onClick={() => void openLeftPanel("climate")}
+                    disabled={!activeParcel || calculating}
+                  >
+                    {calculating && activePanel === "climate" ? (
+                      <Loader2 size={16} className="spin" />
+                    ) : (
+                      <ThermometerSun size={16} />
+                    )}
+                    <span>Climat 2050</span>
+                  </button>
+
+                  <button
+                    type="button"
                     className={`rail-btn ${activePanel === "compare" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("compare")}
                     disabled={!activeParcel || calculating}
@@ -529,8 +550,14 @@ export default function App() {
                     <RotationPlannerCard profile={profile} result={recommendation} />
                   ) : activePanel === "itinerary" && recommendation ? (
                     <ItineraryCard profile={profile} result={recommendation} />
-                  ) : activePanel === "compare" && recommendation ? (
-                    <ComparatorCard result={recommendation} surfaceHa={parcelHa} />
+                  ) : activePanel === "climate" && profile ? (
+                    <ClimateProjectionCard profile={profile} />
+                  ) : activePanel === "compare" && recommendation && profile ? (
+                    <ComparatorCard
+                      profile={profile}
+                      result={recommendation}
+                      surfaceHa={parcelHa}
+                    />
                   ) : (
                     parcelCoords && (
                       <SubsidiesCard

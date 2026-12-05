@@ -7,6 +7,19 @@ export {
   type TechnicalItinerary,
   type SeedingDensityItem,
 } from "./itinerary";
+export {
+  estimateAssociationEconomics,
+  agresteRegionalFactor,
+  type AssociationEconomics,
+  type SpeciesEconomicBreakdown,
+} from "./economics";
+export {
+  projectParcelClimate,
+  compareClimateHorizons,
+  type ClimateHorizon,
+  type ClimateProjectionComparison,
+  type ProjectedAssociationDelta,
+} from "./climateProjection";
 export type {
   AssociationRecommendation,
   AssociationRule,

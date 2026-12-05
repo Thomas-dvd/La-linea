@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildMultiYearRotation,
   buildTechnicalItinerary,
+  compareClimateHorizons,
   computeWaterBalance,
   ecocropTrapScore,
+  estimateAssociationEconomics,
   PLANTS,
   recommendCrops,
   scorePlant,
@@ -390,5 +392,35 @@ describe("Recommendation engine (Programme 2)", () => {
     expect(itinerary.sortingAndSeparation.method.length).toBeGreaterThan(5);
     expect(itinerary.nonChemicalWeeding.preSowing.length).toBeGreaterThan(10);
     expect(itinerary.nonChemicalWeeding.mechanicalPasses.length).toBeGreaterThan(10);
+  });
+
+  it("estimates real yield (q/ha) and gross margin from FAO-33 water balance, Agreste and prices", () => {
+    const profile = makeProfile();
+    const recs = recommendCrops(profile, "rendement");
+    const cerealLegume = recs.top_associations.find((a) => a.id === "ble_feverole") ?? recs.top_associations[0];
+    const econ = estimateAssociationEconomics(cerealLegume, profile, 12.2);
+
+    expect(econ.totalYieldQha).toBeGreaterThan(20);
+    expect(econ.grossRevenueEurHa).toBeGreaterThan(500);
+    expect(econ.costs.sortingEurHa).toBeGreaterThan(0);
+    expect(econ.grossMarginTotalEur).toBe(Math.round(econ.grossMarginEurHa * 12.2));
+
+    const frostPartnerAssoc = recs.top_associations.find((a) => a.id === "colza_feverole_trefle");
+    if (frostPartnerAssoc) {
+      const econFrost = estimateAssociationEconomics(frostPartnerAssoc, profile, 10);
+      expect(econFrost.costs.sortingEurHa).toBe(0);
+    }
+  });
+
+  it("projects DRIAS 2050 climate deltas and compares today vs 2050 top associations", () => {
+    const profile = makeProfile();
+    const comp = compareClimateHorizons(profile, "2050");
+
+    expect(comp.horizon).toBe("2050");
+    expect(comp.climateDeltas.futureMeanTempC).toBeGreaterThan(comp.climateDeltas.todayMeanTempC + 1.5);
+    expect(comp.climateDeltas.futureSummerRainMm).toBeLessThan(comp.climateDeltas.todaySummerRainMm);
+    expect(comp.climateDeltas.futureSummerDeficitMm).toBeGreaterThan(comp.climateDeltas.todaySummerDeficitMm);
+    expect(comp.todayTop3).toHaveLength(3);
+    expect(comp.futureTop3).toHaveLength(3);
   });
 });
