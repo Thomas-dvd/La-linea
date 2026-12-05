@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Search, Sprout, X } from "lucide-react";
+import { Download, FileText, Search, Sprout, X } from "lucide-react";
 import MapView from "../components/MapView";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 import { cropLabel, type RpgFeature } from "../lib/data/rpg";
 import { areaHa, centroidOf } from "../lib/geo";
 import { buildParcelProfile } from "../../Soildata/profile";
 import { recommendCrops, type RecommendationObjective } from "../../Recommendation";
+import { downloadReportPdf } from "../../ReportPdf";
 
 type ProfileData = Awaited<ReturnType<typeof buildParcelProfile>>;
 
@@ -107,6 +108,15 @@ export default function ExplorePage() {
     a.download = `recommendations_${recommendations.parcel_id ?? "parcelle"}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPdf = () => {
+    if (!profile || !recommendations) return;
+    downloadReportPdf({
+      profile,
+      recommendations,
+      geometry: selected?.geometry ?? null,
+    });
   };
 
   return (
@@ -348,11 +358,19 @@ export default function ExplorePage() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
                   <button
                     className="btn primary"
+                    onClick={handleDownloadPdf}
+                    disabled={!recommendations}
+                    style={{ width: "100%" }}
+                  >
+                    <FileText size={15} /> {recommendations ? "Télécharger le rapport PDF" : "Calcul en cours…"}
+                  </button>
+                  <button
+                    className="btn ghost"
                     onClick={downloadRecommendations}
                     disabled={!recommendations}
                     style={{ width: "100%" }}
                   >
-                    <Download size={15} /> {recommendations ? "Télécharger recommendations.json" : "Calcul en cours…"}
+                    <Download size={15} /> Télécharger recommendations.json
                   </button>
                   <button
                     className="btn ghost"
