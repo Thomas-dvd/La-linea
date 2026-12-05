@@ -2,6 +2,7 @@ import { CROP_BY_ID, CROPS, cropFromRpgCode } from "../crops.js";
 import { evaluateCrop, recommendCatchCrops, recommendCrops, type CropRecommendation } from "./evaluate.js";
 import type { ParcelProfile } from "./profile";
 import { simulatePlan, type SimulationArgs, type SimulationInput } from "./simulation.js";
+import { checkPac } from "../pac.js";
 
 /**
  * Outils mis à disposition de l'assistant IA : il n'invente pas de recommandations,
@@ -117,6 +118,22 @@ export const TOOL_DEFS = [
   {
     type: "function" as const,
     function: {
+      name: "verifier_pac",
+      description:
+        "Vérifie la conformité PAC (campagne 2026, France) de l'assolement actuel ou du plan proposé par la simulation : BCAE 7 (rotation, diversification), BCAE 8, BCAE 6 (couverture des sols) et points de l'éco-régime (niveau standard ou supérieur). Chaque règle a un statut, un constat chiffré, un conseil et sa source réglementaire. À utiliser pour toute question sur la PAC, les aides, l'éco-régime ou la conformité d'un changement de cultures.",
+      parameters: {
+        type: "object",
+        properties: {
+          plan: { type: "string", enum: ["actuel", "propose"], description: "actuel = cultures en place ; propose = plan calculé par la simulation (mêmes variantes que simuler_assolement)" },
+          variantes: { type: "object", description: "Paramètres de simuler_assolement pour le plan proposé (objectif, imposer, cultures_exclues…)", additionalProperties: true },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "bilan_exploitation",
       description:
         "Fait le point sur toute l'exploitation en un appel : pour chaque parcelle, la culture en place et sa note, la meilleure alternative, le déficit d'eau et le couvert d'interculture conseillé ; puis l'écart entre l'assolement actuel et le plan optimisé. À utiliser quand l'exploitant demande un bilan, des priorités ou « par où commencer ».",
@@ -206,6 +223,41 @@ function farmBriefing(profiles: ProfileEntry[], sim: SimulationInput | null) {
   return { parcelles, assolement: plan };
 }
 
+/**
+ * Conformité PAC d'un assolement : cultures de l'année N (actuelles ou proposées) et précédents connus
+ * (N-1 = culture en place pour un plan proposé, précédent réel sinon).
+ */
+function pacCheck(sim: SimulationInput | null, plan: "actuel" | "propose", variantes: SimulationArgs) {
+  if (!sim) return { erreur: "Pas de données d'exploitation : ajoutez et diagnostiquez vos parcelles." };
+  let crops: (string | undefined)[];
+  if (plan === "propose") {
+    const r = simulatePlan(sim, variantes);
+    if (!r.plan_propose) return { erreur: r.message };
+    crops = r.plan_propose.parcelles.map((p) => p.culture_id);
+  } else {
+    crops = sim.contexts.map((c) => c.currentCropId);
+    const missing = sim.contexts.filter((c) => !c.currentCropId).map((c) => c.name);
+    if (missing.length) return { erreur: `Culture en place non renseignée pour : ${missing.join(", ")}. L'exploitant peut la saisir dans « Mon exploitation ».` };
+  }
+  const res = checkPac({
+    parcels: sim.contexts.map((c, i) => ({
+      id: c.parcelId,
+      name: c.name,
+      areaHa: c.areaHa,
+      cropId: crops[i]!,
+      previousCropIds: (plan === "propose" ? [c.currentCropId, c.actualPreviousCropId] : [c.actualPreviousCropId]).filter((x): x is string => !!x),
+    })),
+  });
+  return {
+    plan,
+    campagne: res.campagne,
+    eco_regime: { niveau: res.ecoRegime.niveau, points: res.ecoRegime.points, detail: res.ecoRegime.detail.filter((d) => d.surfaceHa > 0 || d.points > 0), bonus: res.ecoRegime.bonus, remarques: res.ecoRegime.remarques, source: res.ecoRegime.source },
+    regles: res.regles,
+    avertissements: res.avertissements,
+    rappel: "Contrôle indicatif : la déclaration PAC fait foi (Telepac, DDT). Les cultures secondaires et l'historique au-delà de N-2 ne sont pas connus de TERRA.",
+  };
+}
+
 export function runTool(name: string, args: Record<string, unknown>, profiles: ProfileEntry[], sim: SimulationInput | null = null): unknown {
   const str = (k: string) => (typeof args[k] === "string" ? (args[k] as string) : undefined);
   if (name === "simuler_assolement") {
@@ -213,6 +265,7 @@ export function runTool(name: string, args: Record<string, unknown>, profiles: P
     return simulatePlan(sim, args as SimulationArgs);
   }
   if (name === "bilan_exploitation") return farmBriefing(profiles, sim);
+  if (name === "verifier_pac") return pacCheck(sim, args.plan === "propose" ? "propose" : "actuel", (args.variantes ?? {}) as SimulationArgs);
   if (name === "comparer_parcelles") {
     const crop = str("culture");
     if (!crop || !CROP_BY_ID[crop]) return { erreur: "Culture inconnue." };

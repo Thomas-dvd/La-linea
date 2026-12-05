@@ -35,6 +35,7 @@ Le serveur valide tout : profils filtrés, contextes et hypothèses bornés (`pa
 | `couverts_interculture` | Programme 2, couverts | « quoi entre deux cultures ? » |
 | `comparer_parcelles` | Programme 2 sur toutes les parcelles | « où mettre le colza ? » |
 | `simuler_assolement` | moteur d'optimisation de la page Simulation (`optimize`, `summarize`) | « et si le blé baissait de 20 % ? », « avec 20 000 m³ d'eau ? », « si j'impose du tournesol sur la Mare ? » |
+| `verifier_pac` | moteur PAC campagne 2026 (`src/lib/engine/pac.ts`, voir [pac.md](pac.md)) : BCAE 7, 8, 6, points de l'éco-régime, sur l'assolement actuel ou le plan proposé | « suis-je conforme ? », « ce changement me fait-il perdre l'éco-régime ? » |
 | `bilan_exploitation` | Programme 2 sur chaque parcelle + simulation par défaut | « fais le point », « par où commencer ? » |
 
 Sans parcelle précisée, les outils portent sur la parcelle ouverte à l'écran : « ce champ », « ici ».

@@ -91,3 +91,16 @@ describe("simulation d'assolement pour le copilote", () => {
     expect(c.parcelle).toBe("Parcelle 123");
   });
 });
+
+describe("outil verifier_pac", () => {
+  it("vérifie l'assolement actuel et le plan proposé", () => {
+    const sim = parseSimulation(payload());
+    const actuel = runTool("verifier_pac", { plan: "actuel" }, [], sim) as { regles: { id: string; statut: string }[]; eco_regime: { niveau: string } };
+    expect(actuel.regles.some((r) => r.id.startsWith("bcae7"))).toBe(true);
+    expect(["aucun", "standard", "superieur"]).toContain(actuel.eco_regime.niveau);
+    const propose = runTool("verifier_pac", { plan: "propose", variantes: { objectif: "diversite" } }, [], sim) as { plan: string; regles: unknown[] };
+    expect(propose.plan).toBe("propose");
+    expect(propose.regles.length).toBeGreaterThan(0);
+    expect(runTool("verifier_pac", {}, [], null)).toHaveProperty("erreur");
+  });
+});
