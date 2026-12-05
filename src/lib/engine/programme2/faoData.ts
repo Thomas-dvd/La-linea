@@ -53,6 +53,14 @@ export const ECOCROP: Record<string, EcoCropEntry> = {
   betterave: { sci: "Beta vulgaris", temp: [4, 15, 25, 35], rain: [500, 600, 800, 1000], ph: [5.5, 6, 7, 7.5], killTemp: 0, texture: ["heavy", "medium"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well"], cycleDays: [160, 240] },
   pomme_de_terre: { sci: "Solanum tuberosum", temp: [7, 15, 25, 30], rain: [250, 500, 800, 2000], ph: [4.2, 5, 6.2, 8.5], killTemp: 0, texture: ["medium", "organic"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well", "excessive"], cycleDays: [90, 160] },
   vigne: { sci: "Vitis vinifera", temp: [10, 18, 30, 38], rain: [400, 700, 850, 1200], ph: [4.5, 5.5, 7.5, 8.5], killTemp: -3, texture: ["medium", "organic"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well"], cycleDays: [160, 270] },
+  // Espèces du catalogue de Thomas (Recommendation/data/plants.json), mêmes fiches FAO EcoCrop
+  avoine: { sci: "Avena sativa", temp: [5, 16, 20, 30], rain: [250, 600, 1000, 1500], ph: [4.5, 5, 6, 7.5], killTemp: -1, texture: ["light", "medium", "heavy"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["poorly", "well", "excessive"], cycleDays: [110, 270] },
+  seigle: { sci: "Secale cereale", temp: [1, 9, 22, 31], rain: [400, 600, 1000, 2000], ph: [4.5, 5.5, 6, 8.2], killTemp: -1, texture: ["light", "medium", "heavy"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well", "excessive"], cycleDays: [110, 270] },
+  epeautre: { sci: "Triticum spelta", temp: [2, 9, 22, 24], rain: [300, 700, 1000, 1600], ph: [5, 6.5, 8, 8.5], killTemp: null, texture: ["light"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well", "excessive"], cycleDays: [120, 180] },
+  lin: { sci: "Linum usitatissimum", temp: [5, 16, 24, 30], rain: [250, 500, 800, 1300], ph: [5.5, 6, 6.5, 7], killTemp: -1, texture: ["medium", "heavy"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well", "excessive"], cycleDays: [80, 180] },
+  sarrasin: { sci: "Fagopyrum esculentum", temp: [7, 17, 27, 40], rain: [400, 700, 1000, 1300], ph: [4.4, 5, 6.5, 7.5], killTemp: null, texture: ["medium", "light"], textureAbs: ["medium", "light"], drainage: ["well"], drainageAbs: ["well"], cycleDays: [55, 85] },
+  lupin: { sci: "Lupinus albus", temp: [6, 18, 24, 32], rain: [360, 400, 1000, 1800], ph: [4.8, 5.5, 6.5, 7.3], killTemp: -3, texture: ["light", "medium"], textureAbs: ["medium", "light"], drainage: ["well"], drainageAbs: ["well", "excessive"], cycleDays: [90, 180] },
+  prairie_temporaire: { sci: "Lolium perenne (ray-grass anglais, espèce de base des prairies temporaires)", temp: [2, 10, 24, 35], rain: [500, 700, 1750, 2300], ph: [4.5, 5, 7, 8.4], killTemp: 0, texture: ["medium", "heavy"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["poorly", "well", "excessive"], cycleDays: [90, 270] },
   cc_moutarde: { sci: "Sinapis alba", temp: [5, 10, 25, 30], rain: [500, 700, 1100, 1300], ph: [5.5, 6.5, 7.5, 8.5], killTemp: null, texture: ["medium"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well", "excessive"], cycleDays: [110, 180] },
   cc_avoine: { sci: "Avena sativa", temp: [5, 16, 20, 30], rain: [250, 600, 1000, 1500], ph: [4.5, 5, 6, 7.5], killTemp: -1, texture: ["heavy", "medium", "light"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["well"], cycleDays: [110, 270] },
   cc_seigle: { sci: "Secale cereale", temp: [3, 15, 20, 31], rain: [400, 600, 1000, 2000], ph: [4.5, 5.5, 6, 8.2], killTemp: -1, texture: ["heavy", "medium", "light"], textureAbs: ["heavy", "medium", "light"], drainage: ["well"], drainageAbs: ["poorly", "well", "excessive"], cycleDays: [110, 270] },
@@ -84,6 +92,13 @@ export const FAO56_KC: Record<string, { ini: number; mid: number; end: number; r
   pomme_de_terre: { ini: 0.5, mid: 1.15, end: 0.75, ref: "Potato" },
   chanvre: { ini: 0.35, mid: 1.1, end: 0.25, ref: "Flax (approché)" },
   vigne: { ini: 0.3, mid: 0.7, end: 0.45, ref: "Grapes, wine" },
+  avoine: { ini: 0.3, mid: 1.15, end: 0.25, ref: "Oats" },
+  seigle: { ini: 0.4, mid: 1.15, end: 0.3, ref: "Winter wheat (approché)" },
+  epeautre: { ini: 0.4, mid: 1.15, end: 0.3, ref: "Winter wheat (approché)" },
+  lin: { ini: 0.35, mid: 1.1, end: 0.25, ref: "Flax" },
+  sarrasin: { ini: 0.3, mid: 1.0, end: 0.3, ref: "Millet (approché)" },
+  lupin: { ini: 0.4, mid: 1.15, end: 0.35, ref: "Beans, dry (approché)" },
+  prairie_temporaire: { ini: 0.95, mid: 1.05, end: 1.0, ref: "Rye grass hay, averaged cutting effects" },
 };
 
 /** FAO-33, tableau 24 : Ky saisonnier (Ya/Ym = 1 − Ky·(1 − ETa/ETc)). Légumineuses à graines : valeur des pois. */
@@ -91,6 +106,9 @@ export const FAO33_KY: Record<string, number> = {
   ble_tendre: 1.05, ble_dur: 1.05, orge_hiver: 1.05, orge_printemps: 1.15, triticale: 1.05,
   mais_grain: 1.25, sorgho: 0.9, tournesol: 0.95, soja: 0.85, pois: 1.15, feverole: 1.15,
   pois_chiche: 1.15, lentille: 1.15, luzerne: 1.1, betterave: 1.0, pomme_de_terre: 1.1, vigne: 0.85,
+  avoine: 1.15, seigle: 1.05, epeautre: 1.05, lupin: 1.15,
+  // Prairie : pas de Ky propre dans FAO-33, valeur de la luzerne arrondie (fourrage pluriannuel)
+  prairie_temporaire: 1.0,
 };
 
 /**
@@ -117,6 +135,13 @@ export const CALENDAR: Record<string, { sow: number; harvest: number; active: [n
   pomme_de_terre: { sow: 4, harvest: 9, active: [5, 8] },
   chanvre: { sow: 4, harvest: 9, active: [5, 8] },
   vigne: { sow: 4, harvest: 10, active: [4, 9] },
+  avoine: { sow: 3, harvest: 7, active: [4, 7] },
+  seigle: { sow: 10, harvest: 7, active: [3, 6] },
+  epeautre: { sow: 10, harvest: 7, active: [3, 7] },
+  lin: { sow: 3, harvest: 7, active: [4, 7] },
+  sarrasin: { sow: 6, harvest: 9, active: [6, 9] },
+  lupin: { sow: 3, harvest: 8, active: [4, 8] },
+  prairie_temporaire: { sow: 3, harvest: 10, active: [4, 10] },
 };
 
 /** Couverts d'interculture (fiches EcoCrop ci-dessus, préfixe cc_). */

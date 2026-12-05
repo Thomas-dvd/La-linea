@@ -1,4 +1,4 @@
-import { CROP_BY_ID } from "./crops.js";
+import { CROP_BY_ID, CROPS } from "./crops.js";
 import { evaluateOption, NO_SHOCK, type Assumptions, type OptionEval, type ParcelContext, type Shocks } from "./economics.js";
 
 export type Objective = "marge" | "diversite" | "resilience";
@@ -12,8 +12,19 @@ export interface Constraints {
   minMarginRatio: number;
   /** Score d'adéquation minimal pour proposer une culture */
   minSuitability: number;
-  /** Cultures que l'exploitant accepte de cultiver (débouchés, matériel) */
+  /**
+   * Cultures que l'exploitant accepte de cultiver (débouchés, matériel). Vide = cultures par défaut :
+   * toutes sauf les filières de niche sous contrat, sauf si la parcelle en porte déjà une.
+   */
   allowedCropIds: string[];
+}
+
+/** Cultures proposées quand l'exploitant n'a rien restreint : celles à collecte généralisée. */
+export const DEFAULT_CROP_IDS: string[] = CROPS.filter((c) => !c.market).map((c) => c.id);
+
+/** Cultures envisagées pour une parcelle quand la liste autorisée est vide. */
+export function defaultCropIdsFor(ctx: { suitability: Record<string, unknown>; currentCropId?: string; previousCropId?: string }): string[] {
+  return Object.keys(ctx.suitability).filter((id) => !CROP_BY_ID[id]?.market || id === ctx.currentCropId || id === ctx.previousCropId);
 }
 
 export const DEFAULT_CONSTRAINTS: Constraints = {
@@ -32,8 +43,8 @@ export interface StressScenario {
 
 /** Scénarios de stress-test standard — coefficients explicites, pas des probabilités. */
 export function standardStressScenarios(): StressScenario[] {
-  const cereals = ["ble_tendre", "ble_dur", "orge_hiver", "orge_printemps", "triticale", "mais_grain", "sorgho"];
-  const oilProt = ["colza", "tournesol", "soja", "pois", "feverole", "pois_chiche", "lentille", "chanvre"];
+  const cereals = ["ble_tendre", "ble_dur", "orge_hiver", "orge_printemps", "triticale", "mais_grain", "sorgho", "avoine", "seigle", "epeautre", "sarrasin"];
+  const oilProt = ["colza", "tournesol", "soja", "pois", "feverole", "pois_chiche", "lentille", "chanvre", "lin", "lupin"];
   return [
     { id: "base", label: "Année de référence", shocks: NO_SHOCK },
     { id: "secheresse", label: "Sécheresse sévère (type 2022)", shocks: { ...NO_SHOCK, drought: 0.7 } },
@@ -73,7 +84,7 @@ export interface PlanSummary {
 interface Option { cropId: string; irrigated: boolean; base: OptionEval }
 
 export function parcelOptions(ctx: ParcelContext, a: Assumptions, c: Constraints): Option[] {
-  const ids = ctx.lockedCropId ? [ctx.lockedCropId] : c.allowedCropIds.length ? c.allowedCropIds : Object.keys(ctx.suitability);
+  const ids = ctx.lockedCropId ? [ctx.lockedCropId] : c.allowedCropIds.length ? c.allowedCropIds : defaultCropIdsFor(ctx);
   const out: Option[] = [];
   for (const id of ids) {
     if (!CROP_BY_ID[id]) continue;

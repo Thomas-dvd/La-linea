@@ -1,6 +1,6 @@
 import { CROP_BY_ID } from "../crops.js";
 import { defaultAssumptions, type Assumptions, type ParcelContext } from "../economics.js";
-import { DEFAULT_CONSTRAINTS, optimize, summarize, type Constraints, type Objective, type PlanSummary } from "../optimizer.js";
+import { DEFAULT_CONSTRAINTS, defaultCropIdsFor, optimize, summarize, type Constraints, type Objective, type PlanSummary } from "../optimizer.js";
 import type { Suitability } from "../suitability";
 
 /**
@@ -200,7 +200,7 @@ export function simulatePlan(sim: SimulationInput, args: SimulationArgs = {}) {
   for (const id of askedAllowed ?? []) if (!cropId(id)) ignored.push(`culture inconnue ${id}`);
   let allowed = askedAllowed ? askedAllowed.filter((id) => !!cropId(id)) : c.allowedCropIds;
   const excluded = new Set(Array.isArray(args.cultures_exclues) ? args.cultures_exclues : []);
-  if (excluded.size) allowed = (allowed.length ? allowed : Object.keys(sim.contexts[0].suitability)).filter((id) => !excluded.has(id));
+  if (excluded.size) allowed = (allowed.length ? allowed : [...new Set(sim.contexts.flatMap((x) => defaultCropIdsFor(x)))]).filter((id) => !excluded.has(id));
   // Une liste vide voudrait dire « toutes les cultures » pour l'optimiseur : on refuse plutôt que d'ignorer la demande
   if ((askedAllowed || excluded.size) && !allowed.length) {
     return {

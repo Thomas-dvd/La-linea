@@ -1,6 +1,6 @@
 import { CROP_BY_ID, CROPS, cropFromRpgCode, type Crop } from "../crops.js";
 import { CALENDAR, CATCH_CROPS, ECOCROP, FAO33_KY, FAO56_KC, type EcoCropEntry } from "./faoData.js";
-import type { ParcelProfile } from "./profile";
+import { normalizeProfile, type ParcelProfile } from "./profile";
 
 /**
  * Programme 2 : lit le profil d'une parcelle (JSON du Programme 1) et produit des recommandations
@@ -106,7 +106,8 @@ function kcAt(frac: number, kc: { ini: number; mid: number; end: number }): numb
 
 /* --- FAO-56 : bilan hydrique ---------------------------------------------- */
 
-export function waterBalance(p: ParcelProfile, cropId: string): WaterBalance | null {
+export function waterBalance(profile: ParcelProfile, cropId: string): WaterBalance | null {
+  const p = normalizeProfile(profile);
   const kc = FAO56_KC[cropId];
   const cal = CALENDAR[cropId];
   const et0 = monthlyEt0(p);
@@ -230,6 +231,9 @@ function evaluateEcoCrop(p: ParcelProfile, cropId: string, eco: EcoCropEntry, ir
 
 /* --- Rotation -------------------------------------------------------------- */
 
+/** Cultures de rupture : coupent le cycle des maladies et adventices des céréales à paille. */
+const BREAK_FAMILIES = new Set<Crop["family"]>(["oleagineux", "legumineuse", "racine", "fourrage"]);
+
 function rotationFit(p: ParcelProfile, crop: Crop) {
   const notes: string[] = [];
   let factor = 1;
@@ -238,28 +242,35 @@ function rotationFit(p: ParcelProfile, crop: Crop) {
     .sort((a, b) => b.year - a.year)
     .map((h) => ({ year: h.year, crop: cropFromRpgCode(h.code_cultu) }));
   const prev = hist[0]?.crop;
-  if (prev) {
-    if (prev.id === crop.id && crop.returnYears > 1) {
-      factor *= 0.5;
-      notes.push(`Même culture que l'an dernier : délai de retour conseillé ${crop.returnYears} ans`);
-    } else if (prev.id === crop.id) {
-      factor *= 0.85;
-      notes.push("Monoculture : pression maladies et adventices accrue");
-    } else if (prev.family === crop.family && crop.family !== "association") {
+  const nextYear = hist.length ? hist[0].year + 1 : null;
+  // Délai de retour : année de la dernière présence de la culture sur la parcelle
+  const last = hist.find((h) => h.crop?.id === crop.id);
+  const gap = last && nextYear != null ? nextYear - last.year : null;
+  if (gap != null && crop.returnYears > 1 && gap < crop.returnYears) {
+    factor *= 0.5 + (0.4 * (gap - 1)) / (crop.returnYears - 1);
+    notes.push(
+      gap === 1
+        ? `Même culture que l'an dernier : délai de retour conseillé ${crop.returnYears} ans`
+        : `Retour après ${gap} ans seulement : délai conseillé ${crop.returnYears} ans (maladies et ravageurs spécifiques)`,
+    );
+  } else if (gap === 1) {
+    factor *= 0.85;
+    notes.push("Monoculture : pression maladies et adventices accrue");
+  }
+  if (prev && prev.id !== crop.id) {
+    if (prev.family === crop.family && crop.family !== "association") {
       factor *= 0.85;
       notes.push(`Même famille que le précédent (${prev.label}) : rupture de cycle limitée`);
     }
     if (prev.nFixing && !crop.nFixing) {
       factor *= 1.05;
       notes.push(`Précédent légumineuse (${prev.label}) : arrière-effet azote favorable`);
+    } else if (BREAK_FAMILIES.has(prev.family) && crop.family === "cereale_hiver") {
+      factor *= 1.05;
+      notes.push(`Précédent ${prev.label} : tête de rotation, coupe le cycle des maladies des céréales`);
     }
   }
-  const recent = hist.filter((h) => h.crop?.id === crop.id).length;
-  if (recent >= 2 && crop.returnYears >= 3) {
-    factor *= 0.7;
-    notes.push(`${recent} fois dans l'historique récent : retour trop rapide (${crop.returnYears} ans conseillés)`);
-  }
-  const legumes = hist.filter((h) => h.crop && ["pois", "feverole", "lentille", "pois_chiche"].includes(h.crop.id)).length;
+  const legumes = hist.filter((h) => h.crop && ["pois", "feverole", "lentille", "pois_chiche", "lupin"].includes(h.crop.id)).length;
   if (["pois", "lentille"].includes(crop.id) && legumes >= 1) {
     factor *= 0.8;
     notes.push("Légumineuse récente : risque Aphanomyces, allonger le retour des pois/lentilles");
@@ -268,6 +279,12 @@ function rotationFit(p: ParcelProfile, crop: Crop) {
 }
 
 /* --- Recommandations ------------------------------------------------------ */
+
+/**
+ * Cultures dont la collecte n'existe pas partout (moins de 1 % de la sole nationale, débouché sous
+ * contrat) : à aptitude égale, elles passent après les cultures à collecte généralisée.
+ */
+const MARKET_CONTRACT_FACTOR = 0.85;
 
 function actionsFor(p: ParcelProfile, crop: Crop, eco: ReturnType<typeof evaluateEcoCrop> | null, water: WaterBalance | null, irrigable: boolean): string[] {
   const out: string[] = [];
@@ -302,7 +319,8 @@ export interface RecommendOptions {
   limit?: number;
 }
 
-export function evaluateCrop(p: ParcelProfile, cropId: string, irrigable = false): CropRecommendation | null {
+export function evaluateCrop(profile: ParcelProfile, cropId: string, irrigable = false): CropRecommendation | null {
+  const p = normalizeProfile(profile);
   const crop = CROP_BY_ID[cropId];
   if (!crop || crop.components) return null;
   const ecoRef = ECOCROP[cropId];
@@ -311,7 +329,9 @@ export function evaluateCrop(p: ParcelProfile, cropId: string, irrigable = false
   const eco = ecoRef ? evaluateEcoCrop(p, cropId, ecoRef, irrigated, crop.req.springFrostSensitive, water) : null;
   const rotation = rotationFit(p, crop);
   const base = eco ? eco.score : 60; // sans fiche FAO : neutre, l'évaluation détaillée reste celle du diagnostic
-  const score = Math.round(clamp((base / 100) * rotation.factor) * 100);
+  // Filière de niche : la culture n'a de sens qu'avec un débouché sécurisé (contrat, collecte locale)
+  const market = crop.market === "contrat" ? MARKET_CONTRACT_FACTOR : 1;
+  const score = Math.round(clamp((base / 100) * rotation.factor * market) * 100);
   const yieldT = irrigated ? crop.econ.irrigatedYieldTPerHa ?? crop.econ.yieldTPerHa : crop.econ.yieldTPerHa;
   return {
     cropId,
@@ -322,7 +342,10 @@ export function evaluateCrop(p: ParcelProfile, cropId: string, irrigable = false
     water,
     rotation,
     referenceMarginPerHa: Math.round(yieldT * crop.econ.pricePerT - crop.econ.variableCostPerHa),
-    actions: actionsFor(p, crop, eco, water, irrigable),
+    actions: [
+      ...actionsFor(p, crop, eco, water, irrigable),
+      ...(market < 1 ? ["Filière de niche : sécuriser le débouché (contrat, organisme collecteur) avant de semer"] : []),
+    ],
     sources: [
       ecoRef ? `FAO EcoCrop (${ecoRef.sci})` : "Pas de fiche FAO EcoCrop : référentiel TERRA",
       FAO56_KC[cropId] ? `FAO-56 tableau 12 (${FAO56_KC[cropId].ref})` : "",
