@@ -5,7 +5,7 @@ import type { GeoJSONSource, LngLatBoundsLike, StyleSpecification } from "maplib
 // Worker servi tel quel depuis /public (copié à l'installation) : évite sa transformation par Vite.
 maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Orbit, Pause } from "lucide-react";
+import { Box, Map as MapIcon, Orbit, Pause, Satellite } from "lucide-react";
 import type { Parcel } from "../lib/types";
 import { fetchRpgInBbox, RPG_GROUP_COLORS, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 
@@ -42,6 +42,7 @@ const STYLE: StyleSpecification = {
 
 export type ViewMode = "plan" | "satellite" | "3d";
 const VIEW_LABELS: Record<ViewMode, string> = { plan: "Plan", satellite: "Satellite", "3d": "3D" };
+const VIEW_ICONS = { plan: MapIcon, satellite: Satellite, "3d": Box } as const;
 const SKY = {
   "sky-color": "#a9c8e8",
   "horizon-color": "#eef3f6",
@@ -73,10 +74,14 @@ export interface MapViewProps {
   strips?: GeoJSON.FeatureCollection | null;
   /** Parcelles affichées à plat (contour seul) */
   flatParcels?: boolean;
+  /** Largeur (px) masquée à droite par un panneau : la carte se recentre sur la partie visible */
+  insetRight?: number;
+  /** Boutons ajoutés à la barre d'outils en haut à droite */
+  tools?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export default function MapView({ parcels, colors, labels, selectedId, showRpg = true, focus, fitToParcels, onSelectRpg, onSelectMine, onPick, draft, strips, flatParcels, children }: MapViewProps) {
+export default function MapView({ parcels, colors, labels, selectedId, showRpg = true, focus, fitToParcels, onSelectRpg, onSelectMine, onPick, draft, strips, flatParcels, insetRight = 0, tools, children }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const rpgFeatures = useRef(new Map<string, RpgFeature>());
@@ -107,6 +112,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
     });
     map.current = m;
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, fitBoundsOptions: { maxZoom: 16 } }), "bottom-right");
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
     m.on("load", () => {
       applyMode(m, "3d");
@@ -124,7 +130,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
         id: "mine-3d", type: "fill-extrusion", source: "mine",
         paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": ["case", ["get", "selected"], 2.5, 1], "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.55 },
       });
-      m.addLayer({ id: "mine-line", type: "line", source: "mine", paint: { "line-color": ["case", ["get", "selected"], "#1DA57C", "#FFFFFF"], "line-width": ["case", ["get", "selected"], 3.5, 1.6] } });
+      m.addLayer({ id: "mine-line", type: "line", source: "mine", paint: { "line-color": ["case", ["get", "selected"], "#3fb37f", "#FFFFFF"], "line-width": ["case", ["get", "selected"], 3.5, 1.6] } });
       m.addLayer({
         id: "mine-label", type: "symbol", source: "mine", minzoom: 13,
         layout: { "text-field": ["get", "label"], "text-size": 12, "text-font": ["Noto Sans Regular"], "text-allow-overlap": false },
@@ -333,31 +339,42 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
     setTouring(true);
   };
 
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    m.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: insetRight }, duration: 300 });
+  }, [insetRight]);
+
   return (
     <div className="map-wrap">
       <div ref={el} className="map" />
-      <div className="map-overlay map-tools">
-        <div className="seg" role="radiogroup" aria-label="Type de vue">
-          {(Object.keys(VIEW_LABELS) as ViewMode[]).map((v) => (
-            <button key={v} role="radio" aria-checked={mode === v} className={mode === v ? "active" : ""} onClick={() => changeMode(v)}>
-              {VIEW_LABELS[v]}
-            </button>
-          ))}
-        </div>
+      <div className="map-overlay map-tools no-print">
         {zoom >= 12 && (
-          <button className={`btn sm ${touring ? "primary" : ""}`} onClick={toggleTour} title="Faire tourner la vue autour du centre de la carte">
-            {touring ? <Pause size={14} /> : <Orbit size={14} />} {touring ? "Arrêter" : "Faire le tour"}
+          <button className={`float tool-btn${touring ? " on" : ""}`} onClick={toggleTour} title={touring ? "Arrêter la rotation" : "Tourner autour du centre de la carte"}>
+            {touring ? <Pause size={15} /> : <Orbit size={15} />}
+            <span className="label">{touring ? "Arrêter" : "Visite 3D"}</span>
           </button>
         )}
+        <div className="float seg" role="radiogroup" aria-label="Type de vue">
+          {(Object.keys(VIEW_LABELS) as ViewMode[]).map((v) => {
+            const Icon = VIEW_ICONS[v];
+            return (
+              <button key={v} role="radio" aria-checked={mode === v} className={mode === v ? "active" : ""} onClick={() => changeMode(v)} title={VIEW_LABELS[v]}>
+                <Icon size={14} /> <span className="label">{VIEW_LABELS[v]}</span>
+              </button>
+            );
+          })}
+        </div>
+        {tools}
       </div>
-      {three && zoom >= 13 && !touring && (
-        <div className="map-overlay map-help no-print">Clic droit + glisser pour pivoter et incliner · molette pour zoomer</div>
-      )}
-      {showRpg && zoom < MIN_RPG_ZOOM && <div className="map-overlay map-hint">Zoomez sur votre commune pour voir les champs déclarés ({RPG_LATEST})</div>}
+      {showRpg && zoom < MIN_RPG_ZOOM && <div className="map-overlay map-status float no-print">Zoomez sur une commune pour afficher les parcelles déclarées ({RPG_LATEST})</div>}
       {showRpg && zoom >= MIN_RPG_ZOOM && loadingRpg > 0 && (
-        <div className="map-overlay map-hint"><span className="loader" style={{ verticalAlign: "-3px", marginRight: 8 }} />Chargement des champs…</div>
+        <div className="map-overlay map-status float no-print"><span className="loader" /> Chargement des parcelles…</div>
       )}
-      {rpgError && <div className="map-overlay map-hint" style={{ background: "#7a2a1b" }}>{rpgError} — déplacez la carte pour réessayer</div>}
+      {rpgError && <div className="map-overlay map-status float err">{rpgError}. Déplacez la carte pour réessayer.</div>}
+      {three && zoom >= 13 && !touring && !draft && (
+        <div className="map-overlay map-help float no-print">Clic droit et glisser pour pivoter · molette pour zoomer</div>
+      )}
       {children}
     </div>
   );

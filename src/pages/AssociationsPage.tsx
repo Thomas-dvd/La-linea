@@ -77,21 +77,26 @@ export default function AssociationsPage() {
   }
 
   return (
-    <div className="map-layout">
-      <MapView parcels={parcel ? [parcel] : []} colors={{}} showRpg={false} strips={strips} flatParcels fitToParcels={1} key={parcelId}>
+    <div className="map-layout inspector-open">
+      <MapView parcels={parcel ? [parcel] : []} colors={{}} showRpg={false} strips={strips} flatParcels fitToParcels={1} key={parcelId} insetRight={424}>
         {assoc && (
-          <div className="map-overlay legend">
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>{assoc.label}</div>
-            {assoc.members.map((m) => <div key={m.name}><span className="swatch" style={{ background: m.color }} />{m.name} · {fmt(m.heightM, 1)} m{areas[m.name] ? ` · ${fmt(areas[m.name], 2)} ha` : ""}</div>)}
-            <div className="muted" style={{ marginTop: 4 }}>Hauteurs ×4 pour la lisibilité</div>
+          <div className="map-overlay legend-wrap">
+            <div className="float legend">
+              <div className="head">{assoc.label}</div>
+              {assoc.members.map((m) => <div key={m.name} className="item"><span className="swatch" style={{ background: m.color }} />{m.name} · {fmt(m.heightM, 1)} m{areas[m.name] ? ` · ${fmt(areas[m.name], 2)} ha` : ""}</div>)}
+              <div className="muted" style={{ marginTop: 6 }}>Hauteurs ×4 pour la lisibilité</div>
+            </div>
           </div>
         )}
       </MapView>
-      <aside className="side stack">
-        <div>
-          <h2 style={{ marginBottom: 4 }}>Cultures associées</h2>
-          <p className="small muted" style={{ margin: 0 }}>Associations de cultures classées selon le sol, le climat et le relief réels de votre parcelle, avec leur niveau de preuve scientifique.</p>
+      <aside className="inspector" aria-label="Cultures associées">
+        <div className="inspector-head flat">
+          <div className="top"><div className="title">
+            <h2>Cultures associées</h2>
+            <div className="meta">Classées selon le sol, le climat et le relief de la parcelle, avec leur niveau de preuve.</div>
+          </div></div>
         </div>
+        <div className="inspector-body stack">
         <div className="grid c2">
           <div className="field">
             <label>Parcelle</label>
@@ -193,7 +198,7 @@ export default function AssociationsPage() {
                       ...assoc.members.map((m) => [m.name, pattern.find((p) => p.name === m.name)?.widthM ?? 0, areas[m.name] ?? parcel?.areaHa ?? 0, m.sowMonths.map((x) => MONTHS[x - 1]).join(" "), m.harvestMonths.map((x) => MONTHS[x - 1]).join(" ")]),
                       [], ["Sources", assoc.sources],
                     ]))}><Download size={14} /> Plan CSV</button>
-                    <button className="btn" onClick={() => ask(`Pour ma parcelle « ${parcel?.name} », explique-moi comment mettre en place l'association ${assoc.label} : densités de semis, matériel, récolte et tri, et les risques à surveiller.`)}><MessageCircle size={14} /> Mode d'emploi (copilote)</button>
+                    <button className="btn" onClick={() => ask(`Pour ma parcelle « ${parcel?.name} », explique-moi comment mettre en place l'association ${assoc.label} : densités de semis, matériel, récolte et tri, et les risques à surveiller.`)}><MessageCircle size={14} /> Mode d'emploi (assistant)</button>
                   </div>
                 </div>
               </>
@@ -214,6 +219,7 @@ export default function AssociationsPage() {
             </div>
           </>
         )}
+        </div>
       </aside>
     </div>
   );
