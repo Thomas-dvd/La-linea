@@ -59,6 +59,7 @@ export default function ExplorePage() {
         id_parc: selected.properties.id_parcel,
         lat,
         lon,
+        geometry: selected.geometry,
         surface_ha: ha,
         surface_m2: Math.round(ha * 10000),
         culture: cropLabel(selected.properties.code_cultu),

@@ -2,11 +2,14 @@ import { fetchClimate } from "./climate";
 import { fetchRelief } from "./relief";
 import { fetchSoil } from "./soil";
 import { fetchRpgHistory, cropLabel } from "../src/lib/data/rpg";
+import { sampleInside } from "../src/lib/geo";
+import type { ParcelGeometry } from "../src/lib/types";
 
 export interface ParcelInput {
   id_parc: string | null;
   lat: number;
   lon: number;
+  geometry?: ParcelGeometry | null;
   surface_ha?: number | null;
   surface_m2?: number | null;
   commune_insee?: string | null;
@@ -37,6 +40,18 @@ function photoperiodBounds(latDeg: number): { minWinter: number; maxSummer: numb
   };
 }
 
+function fallbackReliefGrid(lon: number, lat: number): [number, number][] {
+  const dLat = 35 / 110540;
+  const dLon = 35 / (111320 * Math.cos((lat * Math.PI) / 180));
+  const pts: [number, number][] = [];
+  for (const dx of [-1, 0, 1]) {
+    for (const dy of [-1, 0, 1]) {
+      pts.push([lon + dx * dLon, lat + dy * dLat]);
+    }
+  }
+  return pts;
+}
+
 /**
  * Programme 1 (Soildata) : prend les coordonnées/infos de la parcelle en entrée
  * et génère le JSON complet `parcel_profile` pour le Programme 2.
@@ -47,6 +62,7 @@ export async function buildParcelProfile(
   onProgress?: (partial: any, pending: string[]) => void,
 ) {
   const { lat, lon } = input;
+  const reliefSamples = input.geometry ? sampleInside(input.geometry, 36) : fallbackReliefGrid(lon, lat);
   const photo = photoperiodBounds(lat);
   const pending = new Set(["soil", "climate", "relief", "history"]);
 
@@ -217,7 +233,7 @@ export async function buildParcelProfile(
       .then((v) => { climate = v; })
       .catch(() => {})
       .finally(() => { pending.delete("climate"); emit(); }),
-    fetchRelief([[lon, lat]])
+    fetchRelief(reliefSamples)
       .then((v) => { relief = v; })
       .catch(() => {})
       .finally(() => { pending.delete("relief"); emit(); }),

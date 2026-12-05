@@ -20,8 +20,8 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 ### A. Exigences pédoclimatiques (`plants.json`)
 * **FAO EcoCrop (`EcoCrop_DB.csv`)** via [OpenCLIM/ecocrop](https://github.com/OpenCLIM/ecocrop) :
-  * **59 espèces sur 64** sont matchées directement par nom scientifique pour les plages `[abs_min, opt_min, opt_max, abs_max]` de **pH**, **température**, **pluviométrie**, ainsi que **texture**, **drainage** et **durée de cycle**.
-  * Les **5 espèces restantes** utilisent des valeurs agronomiques de repli issues de **PFAF** et de l'**ITAB**.
+  * **61 espèces sur 64** sont matchées directement par nom scientifique (y compris synonymes FAO) pour les plages `[abs_min, opt_min, opt_max, abs_max]` de **pH**, **température**, **pluviométrie**, ainsi que **texture**, **drainage** et **durée de cycle**.
+  * Les **3 espèces restantes** (`mache`, `phacelie`, `oeillet_d_inde`) utilisent des valeurs calibrées issues de **PFAF** et de l'**ITAB**.
   * Le script de génération reproductible est conservé dans [`legacy/build_plants_from_ecocrop.py`](legacy/build_plants_from_ecocrop.py).
 
 ### B. Traits morphologiques, interactions & LER (`plants.json` & `associations.json`)
@@ -36,11 +36,14 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 1. **Aptitude pédoclimatique ([`suitability.ts`](Recommendation/suitability.ts)) :**
    * Courbe trapézoïdale EcoCrop (`100` dans la plage optimale, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà).
+   * **Température sur la vraie saison de croissance** (moyenne de `monthly_mean_c` entre semis et récolte).
+   * **Loi du minimum de Liebig** : un facteur bloquant (< 25/100 sur pH, T°, pluie, gel ou hydromorphie) plafonne la note globale.
    * Pondération : **Sol (35 %)** + **Climat (40 %)** + **Relief / pente (10 %)** + **Rotation (15 %)**.
    * Pénalité automatique si la culture appartient à la même famille botanique que le précédent cultural (`history.previous_crop`).
    * Les champs `null` du `parcel_profile.json` sont ignorés proprement sans produire de `NaN`.
 2. **Synergies & classement ([`matcher.ts`](Recommendation/matcher.ts)) :**
    * Exclut toute paire présentant une incompatibilité allélopathique ou de famille (ex. Alliacées × Fabacées).
+   * Tient compte de la **surface de la parcelle** (`surface_ha >= 2 ha` déclasse le maraîchage pur hors objectif `maraichage`).
    * Score 4 mécanismes : complémentarité des niches (racines + strates), facilitation azotée, protection *push-pull*, résilience.
    * Adapte le classement à l'objectif choisi (`rendement`, `resilience_secheresse`, `zero_intrant`, `maraichage`).
 

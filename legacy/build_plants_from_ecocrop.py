@@ -19,6 +19,32 @@ from typing import Any
 ECOCROP_URL = "https://raw.githubusercontent.com/OpenCLIM/ecocrop/main/EcoCrop_DB.csv"
 OUT_PATH = Path(__file__).resolve().parents[1] / "Recommendation" / "data" / "plants.json"
 
+ECOCROP_SYNONYMS: dict[str, str] = {
+    "solanum lycopersicum": "lycopersicon esculentum",
+    "allium porrum": "allium ampeloprasum",
+}
+
+CALIBRATED_FALLBACKS: dict[str, dict[str, Any]] = {
+    "mache": {
+        "ph": {"abs_min": 5.5, "opt_min": 6.2, "opt_max": 7.5, "abs_max": 8.0},
+        "temp_c": {"abs_min": 1.0, "opt_min": 6.0, "opt_max": 16.0, "abs_max": 24.0, "killing_temp_c": -10.0},
+        "rain_mm": {"abs_min": 350.0, "opt_min": 550.0, "opt_max": 950.0, "abs_max": 1400.0},
+        "cycle_days": {"min": 50, "max": 90},
+    },
+    "phacelie": {
+        "ph": {"abs_min": 5.5, "opt_min": 6.0, "opt_max": 7.8, "abs_max": 8.3},
+        "temp_c": {"abs_min": 4.0, "opt_min": 12.0, "opt_max": 22.0, "abs_max": 32.0, "killing_temp_c": -4.0},
+        "rain_mm": {"abs_min": 300.0, "opt_min": 450.0, "opt_max": 850.0, "abs_max": 1300.0},
+        "cycle_days": {"min": 45, "max": 75},
+    },
+    "oeillet_d_inde": {
+        "ph": {"abs_min": 5.5, "opt_min": 6.0, "opt_max": 7.5, "abs_max": 8.0},
+        "temp_c": {"abs_min": 8.0, "opt_min": 18.0, "opt_max": 28.0, "abs_max": 36.0, "killing_temp_c": 0.0},
+        "rain_mm": {"abs_min": 350.0, "opt_min": 500.0, "opt_max": 900.0, "abs_max": 1300.0},
+        "cycle_days": {"min": 60, "max": 120},
+    },
+}
+
 # ~35 cultures clés en France (grandes cultures, protéagineux, maraîchage, couverts)
 # Traits agronomiques complémentaires issus de Paramètres plantes.md (PFAF / ReMIX / ITAB / Terres Inovia)
 SPECIES_CATALOG: list[dict[str, Any]] = [
@@ -1559,7 +1585,7 @@ def main() -> None:
     matched = 0
 
     for spec in SPECIES_CATALOG:
-        sci_key = spec["scientific_name"].lower()
+        sci_key = ECOCROP_SYNONYMS.get(spec["scientific_name"].lower(), spec["scientific_name"].lower())
         ec = by_sci.get(sci_key)
         if not ec:
             # Recherche souple par préfixe (ex: Tagetes patula / Tagetes)
@@ -1597,13 +1623,14 @@ def main() -> None:
             }
             source = f"FAO EcoCrop (code {ec.get('EcoPortCode') or sci_key}) + traits agronomiques"
         else:
-            ph_range = {"abs_min": 5.5, "opt_min": 6.0, "opt_max": 7.5, "abs_max": 8.0}
-            temp_range = {"abs_min": 4.0, "opt_min": 14.0, "opt_max": 24.0, "abs_max": 34.0, "killing_temp_c": -2.0}
-            rain_range = {"abs_min": 350.0, "opt_min": 550.0, "opt_max": 900.0, "abs_max": 1400.0}
+            cal = CALIBRATED_FALLBACKS.get(spec["id"])
+            ph_range = cal["ph"] if cal else {"abs_min": 5.5, "opt_min": 6.0, "opt_max": 7.5, "abs_max": 8.0}
+            temp_range = cal["temp_c"] if cal else {"abs_min": 4.0, "opt_min": 14.0, "opt_max": 24.0, "abs_max": 34.0, "killing_temp_c": -2.0}
+            rain_range = cal["rain_mm"] if cal else {"abs_min": 350.0, "opt_min": 550.0, "opt_max": 900.0, "abs_max": 1400.0}
             textures = ["leger", "equilibre", "lourd"]
             drainages = ["filtrant", "modere"]
-            cycle_days = {"min": 60, "max": 120}
-            source = "Référentiel agronomique (PFAF / ITAB)"
+            cycle_days = cal["cycle_days"] if cal else {"min": 60, "max": 120}
+            source = "Référentiel agronomique calibré (PFAF / ITAB)"
 
         plants.append(
             {

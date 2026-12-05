@@ -131,14 +131,35 @@ export function recommendCrops(
 
     const indivScores = specs.map((s) => scoreById.get(s.id)!);
     const meanSuitability = indivScores.reduce((acc, s) => acc + s.score, 0) / indivScores.length;
+    const minMemberScore = Math.min(...indivScores.map((s) => s.score));
     const synergy = scoreSynergies(specs);
     const meanSynergy =
       (synergy.niche_complementarity + synergy.nitrogen_facilitation + synergy.pest_protection + synergy.resilience) / 4;
 
     const boost = objectiveBoost(specs, synergy, objective);
-    const finalScore = Math.max(0, Math.min(100, Math.round(meanSuitability * 0.6 + meanSynergy * 0.25 + boost)));
+
+    // Cohérence avec la taille de la parcelle (grandes cultures vs maraîchage)
+    const areaHa = profile.parcel.surface_ha;
+    const isMarketGarden = specs.every((s) =>
+      ["legume_fruit", "legume_racine", "legume_feuille", "aromatique", "legumineuse", "couvert"].includes(s.category),
+    );
+    let areaAdjustment = 0;
+    if (areaHa != null && areaHa >= 2 && isMarketGarden && objective !== "maraichage") {
+      areaAdjustment = -28;
+    } else if (areaHa != null && areaHa < 0.3 && isMarketGarden) {
+      areaAdjustment = 10;
+    }
+
+    let finalScore = Math.max(
+      0,
+      Math.min(100, Math.round(meanSuitability * 0.6 + meanSynergy * 0.25 + boost + areaAdjustment)),
+    );
 
     const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
+    if (minMemberScore < 35) {
+      finalScore = Math.min(finalScore, minMemberScore + 10);
+      warnings.unshift("Espèce limitante dans l'association sur ce terrain");
+    }
     const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
     const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
 

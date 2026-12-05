@@ -1317,39 +1317,37 @@
     "season": "ete",
     "ecocrop": {
       "ph": {
-        "abs_min": 5.5,
-        "opt_min": 6.0,
-        "opt_max": 7.5,
-        "abs_max": 8.0
+        "abs_min": 5.0,
+        "opt_min": 5.5,
+        "opt_max": 6.8,
+        "abs_max": 7.5
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 14.0,
-        "opt_max": 24.0,
-        "abs_max": 34.0,
-        "killing_temp_c": -2.0
+        "abs_min": 7.0,
+        "opt_min": 20.0,
+        "opt_max": 27.0,
+        "abs_max": 35.0,
+        "killing_temp_c": null
       },
       "rain_mm": {
-        "abs_min": 350.0,
-        "opt_min": 550.0,
-        "opt_max": 900.0,
-        "abs_max": 1400.0
+        "abs_min": 400.0,
+        "opt_min": 600.0,
+        "opt_max": 1300.0,
+        "abs_max": 1800.0
       },
       "preferred_textures": [
-        "leger",
-        "equilibre",
-        "lourd"
+        "equilibre"
       ],
       "accepted_drainage": [
         "filtrant",
         "modere"
       ],
       "cycle_days": {
-        "min": 60,
-        "max": 120
+        "min": 70,
+        "max": 150
       }
     },
-    "source": "Référentiel agronomique (PFAF / ITAB)"
+    "source": "FAO EcoCrop (code 1379) + traits agronomiques"
   },
   {
     "id": "courge",
@@ -1601,39 +1599,37 @@
     "season": "hiver",
     "ecocrop": {
       "ph": {
-        "abs_min": 5.5,
+        "abs_min": 4.5,
         "opt_min": 6.0,
-        "opt_max": 7.5,
-        "abs_max": 8.0
+        "opt_max": 6.5,
+        "abs_max": 7.5
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 14.0,
+        "abs_min": 6.0,
+        "opt_min": 18.0,
         "opt_max": 24.0,
-        "abs_max": 34.0,
-        "killing_temp_c": -2.0
+        "abs_max": 27.0,
+        "killing_temp_c": -5.0
       },
       "rain_mm": {
         "abs_min": 350.0,
-        "opt_min": 550.0,
-        "opt_max": 900.0,
-        "abs_max": 1400.0
+        "opt_min": 750.0,
+        "opt_max": 1000.0,
+        "abs_max": 2800.0
       },
       "preferred_textures": [
-        "leger",
-        "equilibre",
-        "lourd"
+        "equilibre"
       ],
       "accepted_drainage": [
         "filtrant",
         "modere"
       ],
       "cycle_days": {
-        "min": 60,
-        "max": 120
+        "min": 120,
+        "max": 150
       }
     },
-    "source": "Référentiel agronomique (PFAF / ITAB)"
+    "source": "FAO EcoCrop (code 363) + traits agronomiques"
   },
   {
     "id": "ail",
@@ -2094,17 +2090,17 @@
         "abs_max": 8.0
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 14.0,
-        "opt_max": 24.0,
-        "abs_max": 34.0,
-        "killing_temp_c": -2.0
+        "abs_min": 8.0,
+        "opt_min": 18.0,
+        "opt_max": 28.0,
+        "abs_max": 36.0,
+        "killing_temp_c": 0.0
       },
       "rain_mm": {
         "abs_min": 350.0,
-        "opt_min": 550.0,
+        "opt_min": 500.0,
         "opt_max": 900.0,
-        "abs_max": 1400.0
+        "abs_max": 1300.0
       },
       "preferred_textures": [
         "leger",
@@ -2120,7 +2116,7 @@
         "max": 120
       }
     },
-    "source": "Référentiel agronomique (PFAF / ITAB)"
+    "source": "Référentiel agronomique calibré (PFAF / ITAB)"
   },
   {
     "id": "phacelie",
@@ -2158,21 +2154,21 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.0,
-        "opt_max": 7.5,
-        "abs_max": 8.0
+        "opt_max": 7.8,
+        "abs_max": 8.3
       },
       "temp_c": {
         "abs_min": 4.0,
-        "opt_min": 14.0,
-        "opt_max": 24.0,
-        "abs_max": 34.0,
-        "killing_temp_c": -2.0
+        "opt_min": 12.0,
+        "opt_max": 22.0,
+        "abs_max": 32.0,
+        "killing_temp_c": -4.0
       },
       "rain_mm": {
-        "abs_min": 350.0,
-        "opt_min": 550.0,
-        "opt_max": 900.0,
-        "abs_max": 1400.0
+        "abs_min": 300.0,
+        "opt_min": 450.0,
+        "opt_max": 850.0,
+        "abs_max": 1300.0
       },
       "preferred_textures": [
         "leger",
@@ -2184,11 +2180,11 @@
         "modere"
       ],
       "cycle_days": {
-        "min": 60,
-        "max": 120
+        "min": 45,
+        "max": 75
       }
     },
-    "source": "Référentiel agronomique (PFAF / ITAB)"
+    "source": "Référentiel agronomique calibré (PFAF / ITAB)"
   },
   {
     "id": "ble_dur",
@@ -3899,21 +3895,21 @@
     "ecocrop": {
       "ph": {
         "abs_min": 5.5,
-        "opt_min": 6.0,
+        "opt_min": 6.2,
         "opt_max": 7.5,
         "abs_max": 8.0
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 14.0,
-        "opt_max": 24.0,
-        "abs_max": 34.0,
-        "killing_temp_c": -2.0
+        "abs_min": 1.0,
+        "opt_min": 6.0,
+        "opt_max": 16.0,
+        "abs_max": 24.0,
+        "killing_temp_c": -10.0
       },
       "rain_mm": {
         "abs_min": 350.0,
         "opt_min": 550.0,
-        "opt_max": 900.0,
+        "opt_max": 950.0,
         "abs_max": 1400.0
       },
       "preferred_textures": [
@@ -3926,11 +3922,11 @@
         "modere"
       ],
       "cycle_days": {
-        "min": 60,
-        "max": 120
+        "min": 50,
+        "max": 90
       }
     },
-    "source": "Référentiel agronomique (PFAF / ITAB)"
+    "source": "Référentiel agronomique calibré (PFAF / ITAB)"
   },
   {
     "id": "fraise",

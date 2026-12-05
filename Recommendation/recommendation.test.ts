@@ -36,7 +36,7 @@ function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
         growing_degree_days_base10: 1200,
         gdd_winter_crops: 2800,
         heat_days_per_year: 5,
-        monthly_mean_c: [],
+        monthly_mean_c: [4.2, 5.1, 8.2, 11.0, 14.8, 18.2, 20.5, 20.3, 16.9, 12.6, 7.8, 4.9],
       },
       frost: {
         last_spring_frost_mm_dd: "04-10",
@@ -138,5 +138,44 @@ describe("Recommendation engine (Programme 2)", () => {
     const resField = recommendCrops(profile, "rendement");
     const resGarden = recommendCrops(profile, "maraichage");
     expect(resGarden.top_associations[0].id).not.toBe(resField.top_associations[0].id);
+  });
+
+  it("uses growing-season monthly temperature so summer crops are not penalized by winter months", () => {
+    const profile = makeProfile();
+    const maize = PLANTS.find((p) => p.id === "mais")!;
+    const s = scorePlant(maize, profile);
+    expect(s.subscores.climate).toBeGreaterThanOrEqual(80);
+  });
+
+  it("applies Liebig minimum law when pH is blocking", () => {
+    const alkaline = makeProfile({
+      soil: {
+        ...makeProfile().soil,
+        ph: 8.5,
+      },
+    });
+    const lupin = PLANTS.find((p) => p.id === "lupin_blanc")!;
+    const s = scorePlant(lupin, alkaline);
+    expect(s.score).toBeLessThanOrEqual(25);
+    const res = recommendCrops(alkaline, "rendement");
+    expect(res.top_associations.some((a) => a.id === "avoine_lupin")).toBe(false);
+  });
+
+  it("excludes pure market gardening from Top 3 on large 25 ha field unless objective is maraichage", () => {
+    const largeField = makeProfile({
+      parcel: { ...makeProfile().parcel, surface_ha: 25, surface_m2: 250000 },
+    });
+    const resField = recommendCrops(largeField, "rendement");
+    const marketIds = new Set(["tomate_basilic_oeillet", "carotte_poireau", "chou_laitue_trefle", "carotte_radis"]);
+    expect(resField.top_associations.some((a) => marketIds.has(a.id))).toBe(false);
+  });
+
+  it("penalizes non-cover crops on steep slopes", () => {
+    const steep = makeProfile({
+      relief_and_environment: { ...makeProfile().relief_and_environment, slope_pct: 12 },
+    });
+    const wheat = PLANTS.find((p) => p.id === "ble_tendre")!;
+    const clover = PLANTS.find((p) => p.id === "trefle_blanc")!;
+    expect(scorePlant(clover, steep).subscores.relief).toBeGreaterThan(scorePlant(wheat, steep).subscores.relief);
   });
 });

@@ -29,15 +29,56 @@ function avg(nums: number[]): number {
   return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 70;
 }
 
+/**
+ * Calcule la température moyenne sur les mois actifs de la culture (semis -> récolte)
+ * à partir de `monthly_mean_c` (12 valeurs jan..déc). Repli sur `annual_mean_c`.
+ */
+export function growingSeasonMeanTemp(
+  plant: PlantSpec,
+  monthlyMeanC: (number | null)[] | undefined,
+  annualMeanC: number | null,
+): number | null {
+  if (!monthlyMeanC || monthlyMeanC.length < 12 || !plant.sowing_months.length || !plant.harvest_months.length) {
+    return annualMeanC;
+  }
+
+  let start = plant.sowing_months[0];
+  let end = plant.harvest_months[plant.harvest_months.length - 1];
+  if (plant.season === "ete") {
+    start = Math.min(...plant.sowing_months);
+    end = Math.max(...plant.harvest_months);
+  } else if (plant.season === "hiver") {
+    start = Math.max(...plant.sowing_months);
+    end = Math.min(...plant.harvest_months);
+  }
+
+  const activeMonths: number[] = [];
+  let m = start;
+  for (let i = 0; i < 12; i++) {
+    activeMonths.push(m);
+    if (m === end) break;
+    m = (m % 12) + 1;
+  }
+
+  const temps = activeMonths
+    .map((mo) => monthlyMeanC[mo - 1])
+    .filter((v): v is number => v != null && Number.isFinite(v));
+
+  if (!temps.length) return annualMeanC;
+  return Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10;
+}
+
 /** Évalue l'aptitude pédoclimatique d'une plante sur un profil de parcelle (0–100). */
 export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore {
   const warnings: string[] = [];
+  const criticalScores: number[] = [];
 
   // 1. Sol
   const soilParts: number[] = [];
   if (profile.soil.ph != null) {
     const sPh = ecocropTrapScore(profile.soil.ph, plant.ecocrop.ph);
     soilParts.push(sPh);
+    criticalScores.push(sPh);
     if (sPh < 45) warnings.push(`pH (${profile.soil.ph}) peu adapté`);
   }
 
@@ -50,8 +91,12 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
 
   if (profile.soil.drainage.class) {
     const ok = plant.ecocrop.accepted_drainage.includes(profile.soil.drainage.class);
-    soilParts.push(ok ? 100 : profile.soil.drainage.hydromorphic ? 25 : 60);
-    if (!ok && profile.soil.drainage.hydromorphic) warnings.push("Sensible à l'hydromorphie");
+    const sDrain = ok ? 100 : profile.soil.drainage.hydromorphic ? 20 : 60;
+    soilParts.push(sDrain);
+    if (!ok && profile.soil.drainage.hydromorphic) {
+      criticalScores.push(sDrain);
+      warnings.push("Sensible à l'hydromorphie");
+    }
   }
 
   if (profile.soil.depth_and_stoniness.coarse_fragments_pct != null) {
@@ -61,17 +106,24 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
 
   const soilScore = avg(soilParts);
 
-  // 2. Climat
+  // 2. Climat (température sur la vraie saison de croissance)
   const climateParts: number[] = [];
-  if (profile.climate.temperatures.annual_mean_c != null) {
-    const sTemp = ecocropTrapScore(profile.climate.temperatures.annual_mean_c, plant.ecocrop.temp_c);
+  const seasonTemp = growingSeasonMeanTemp(
+    plant,
+    profile.climate.temperatures.monthly_mean_c,
+    profile.climate.temperatures.annual_mean_c,
+  );
+  if (seasonTemp != null) {
+    const sTemp = ecocropTrapScore(seasonTemp, plant.ecocrop.temp_c);
     climateParts.push(sTemp);
-    if (sTemp < 45) warnings.push(`Température moyenne (${profile.climate.temperatures.annual_mean_c} °C) limite`);
+    criticalScores.push(sTemp);
+    if (sTemp < 45) warnings.push(`Température de saison (${seasonTemp} °C) limite`);
   }
 
   if (profile.climate.precipitation.annual_mm != null) {
     const sRain = ecocropTrapScore(profile.climate.precipitation.annual_mm, plant.ecocrop.rain_mm);
     climateParts.push(sRain);
+    criticalScores.push(sRain);
     if (sRain < 45) warnings.push(`Pluviométrie (${profile.climate.precipitation.annual_mm} mm) limite`);
   }
 
@@ -90,7 +142,8 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
   if (profile.climate.frost.frost_days_per_year != null) {
     const fd = profile.climate.frost.frost_days_per_year;
     if (fd > 35 && plant.season === "hiver" && plant.frost_tolerance === "sensible") {
-      climateParts.push(30);
+      climateParts.push(25);
+      criticalScores.push(25);
       warnings.push("Risque de gel hivernal");
     } else {
       climateParts.push(95);
@@ -126,11 +179,19 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
   if (samePoaceae || (prevFamily && prevFamily === plant.botanical_family)) {
     rotationScore = 45;
     warnings.push(`Même famille botanique que le précédent (${profile.history.previous_crop.label ?? prevFamily})`);
-  } else if (plant.nitrogen_fixer && samePoaceae === false && prevLabel) {
+  } else if (plant.nitrogen_fixer && !samePoaceae && prevLabel) {
     rotationScore = 100;
   }
 
-  const globalScore = Math.round(soilScore * 0.35 + climateScore * 0.4 + reliefScore * 0.1 + rotationScore * 0.15);
+  let globalScore = Math.round(soilScore * 0.35 + climateScore * 0.4 + reliefScore * 0.1 + rotationScore * 0.15);
+
+  // Loi du minimum de Liebig : un facteur bloquant (< 25) plafonne la note globale
+  if (criticalScores.length > 0) {
+    const minCritical = Math.min(...criticalScores);
+    if (minCritical < 25) {
+      globalScore = Math.min(globalScore, minCritical + 15);
+    }
+  }
 
   return {
     id: plant.id,
