@@ -77,7 +77,7 @@ export default function AccountPage() {
         )}
 
         <div className="card small muted">
-          <b>Vos données</b> : elles vous appartiennent et ne sont visibles que par vous (sécurité au niveau des lignes). Les sources publiques utilisées : RPG (ASP/IGN), SoilGrids (ISRIC), Open-Meteo / ERA5 (Copernicus), NASA POWER, RGE ALTI (IGN), Géoplateforme IGN. Les questions posées au copilote sont transmises, avec le contexte de l'exploitation, à notre prestataire d'intelligence artificielle, qui ne les utilise pas pour entraîner ses modèles.
+          <b>Vos données</b> : elles vous appartiennent et ne sont visibles que par vous (sécurité au niveau des lignes). Les sources publiques utilisées : RPG (ASP/IGN), SoilGrids (ISRIC), Open-Meteo / ERA5 (Copernicus), NASA POWER, RGE ALTI (IGN), Géoplateforme IGN. Les questions posées à l'assistant sont transmises, avec le contexte de l'exploitation, à notre prestataire d'intelligence artificielle, qui ne les utilise pas pour entraîner ses modèles.
         </div>
       </div>
     </div>

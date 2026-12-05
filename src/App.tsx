@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, NavLink, Route, Routes, Link } from "react-router-dom";
-import { BarChart3, Cloud, Flower2, HardDrive, Map, Sprout, Tractor, User } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
+import { BarChart3, Cloud, Flower2, HardDrive, Map, PanelLeftClose, PanelLeftOpen, Sparkles, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
 import { useStore } from "./lib/store";
+import { useCopilot } from "./lib/copilotStore";
 import Copilot from "./components/Copilot";
 
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
@@ -11,49 +12,86 @@ const AssociationsPage = lazy(() => import("./pages/AssociationsPage"));
 const TrackingPage = lazy(() => import("./pages/TrackingPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
 
+const RAIL_KEY = "terra.rail";
+
 function Loading() {
   return <div className="page row" style={{ justifyContent: "center" }}><span className="loader" /></div>;
 }
 
+export function Logo({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
+      <rect width="32" height="32" rx="8" fill="#111613" />
+      <path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#3fb37f" />
+      <path d="M9 22.5l8.4-7.2" stroke="#111613" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Item({ to, icon: Icon, label, count, end }: { to: string; icon: typeof Map; label: string; count?: number; end?: boolean }) {
+  return (
+    <NavLink to={to} end={end} className="rail-item" title={label}>
+      <Icon size={17} strokeWidth={1.75} />
+      <span className="label">{label}</span>
+      {count ? <span className="count">{count}</span> : null}
+    </NavLink>
+  );
+}
+
 export default function App() {
-  const { ready, init, repo, session, syncError } = useStore();
+  const { ready, init, repo, session, syncError, parcels } = useStore();
+  const copilotOpen = useCopilot((s) => s.open);
+  const toggleCopilot = useCopilot((s) => s.toggle);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
   useEffect(() => {
     void init();
   }, [init]);
+  useEffect(() => {
+    localStorage.setItem(RAIL_KEY, collapsed ? "1" : "0");
+  }, [collapsed]);
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-      <div className="app">
-        <aside className="sidebar">
+      <div className={`app${collapsed ? " rail-collapsed" : ""}`}>
+        <aside className="rail" aria-label="Navigation principale">
           <Link to="/" className="brand" aria-label="TERRA, accueil">
-            <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="9" fill="#19170F" /><path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#1DA57C" /><path d="M9 22.5l8.4-7.2" stroke="#19170F" strokeWidth="1.5" strokeLinecap="round" /></svg>
-            <span>
-              <div className="brand-name">TERRA</div>
-              <div className="brand-sub">par Helix</div>
-            </span>
+            <Logo />
+            <b>TERRA</b>
           </Link>
-          <nav className="nav" aria-label="Navigation principale">
-            <NavLink to="/" end><Map size={17} strokeWidth={1.75} /> Carte</NavLink>
-            <NavLink to="/exploitation"><Tractor size={17} strokeWidth={1.75} /> Mes parcelles</NavLink>
-            <div className="nav-label">Décider</div>
-            <NavLink to="/simulation"><Sprout size={17} strokeWidth={1.75} /> Simulation</NavLink>
-            <NavLink to="/culture-mixte"><Flower2 size={17} strokeWidth={1.75} /> Cultures associées</NavLink>
-            <div className="nav-label">Suivre</div>
-            <NavLink to="/suivi"><BarChart3 size={17} strokeWidth={1.75} /> Résultats</NavLink>
-          </nav>
+          <Item to="/" end icon={Map} label="Carte" />
+          <Item to="/exploitation" icon={Tractor} label="Mes parcelles" count={parcels.length} />
+          <div className="rail-section">Décider</div>
+          <Item to="/simulation" icon={Sprout} label="Assolement" />
+          <Item to="/culture-mixte" icon={Flower2} label="Cultures associées" />
+          <div className="rail-section">Suivre</div>
+          <Item to="/suivi" icon={BarChart3} label="Résultats" />
           <span className="spacer" />
-          {syncError && <span className="pill err" title={syncError}>Synchronisation interrompue</span>}
-          <NavLink to="/compte" className="account-chip">
-            <span className="avatar">{session?.user.email ? session.user.email[0].toUpperCase() : <User size={15} strokeWidth={1.75} />}</span>
-            <span className="meta">
-              <b>{session?.user.email ?? "Mon compte"}</b>
-              <span className="row" style={{ gap: 5 }}>
-                {repo.kind === "cloud" ? <Cloud size={12} /> : <HardDrive size={12} />}
-                {repo.kind === "cloud" ? "Synchronisé" : "Sur cet appareil"}
-              </span>
+          <button className={`rail-item${copilotOpen ? " active" : ""}`} onClick={() => toggleCopilot()} title="Assistant">
+            <Sparkles size={17} strokeWidth={1.75} />
+            <span className="label">Assistant</span>
+          </button>
+          {syncError && (
+            <span className="rail-item sync-err" title={syncError}>
+              <TriangleAlert size={17} strokeWidth={1.75} />
+              <span className="label">Synchronisation interrompue</span>
             </span>
-          </NavLink>
-          <div className="sidebar-foot">Données ouvertes IGN, ISRIC, NASA</div>
+          )}
+          <div className="rail-foot">
+            <NavLink to="/compte" className="account" title={session?.user.email ?? "Mon compte"}>
+              <span className="avatar">{session?.user.email ? session.user.email[0].toUpperCase() : <User size={14} strokeWidth={2} />}</span>
+              <span className="meta">
+                <b>{session?.user.email ?? "Mon compte"}</b>
+                <span>
+                  {repo.kind === "cloud" ? <Cloud size={11} /> : <HardDrive size={11} />}
+                  {repo.kind === "cloud" ? "Synchronisé" : "Sur cet appareil"}
+                </span>
+              </span>
+            </NavLink>
+            <span className="spacer" />
+            <button className="btn ghost icon sm collapse" onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Déplier le menu" : "Replier le menu"} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}>
+              {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </button>
+          </div>
         </aside>
         <main className="main">
           {!ready ? (
