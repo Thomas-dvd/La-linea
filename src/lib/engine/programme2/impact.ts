@@ -53,14 +53,14 @@ export const IMPACT_REFS = {
     "SSP – Agreste, Enquête Pratiques culturales en grandes cultures 2021, Chiffres et Données n° 13 (sept. 2024), p. 9",
 
   /**
-   * ESTIMATION : légumineuses absentes de l'enquête Agreste 2021 (lentille, pois chiche, luzerne).
+   * ESTIMATION : légumineuses absentes de l'enquête Agreste 2021 (lentille, pois chiche, luzerne, lupin).
    * Elles fixent l'azote de l'air et ne reçoivent pas d'engrais azoté en conduite normale ; on leur
    * attribue 0 kg N/ha, cohérent avec les légumineuses mesurées par l'enquête (pois 1,2 ; féverole 0,8 ;
    * soja 2,7 kg N/ha). Le guide Terres Inovia du pois (2025) indique que « le pois […] ne demande donc
    * pas d'apport d'engrais azoté ». Signalé comme estimation dans les résultats.
    * Chanvre, vigne et jachère : aucune référence nationale retenue, l'indicateur azote n'est pas calculé.
    */
-  legumeNoNEstimate: ["lentille", "pois_chiche", "luzerne"] as string[],
+  legumeNoNEstimate: ["lentille", "pois_chiche", "luzerne", "lupin"] as string[],
 
   /**
    * Arrière-effet d'une légumineuse à graines (pois, féverole, soja, lentille, pois chiche) sur la
@@ -373,7 +373,7 @@ export function compareImpact(
     }
     if (nextYear > 0) parts.push(`Légumineuse : la céréale à paille ou le colza de l'année suivante économise environ ${nProp.nextCropCredit} kg N/ha (arrière-effet, Terres Inovia).`);
     if (nextYear < 0) parts.push(`La légumineuse actuelle procurait ${nCur.nextCropCredit} kg N/ha d'économie à la culture suivante, perdue avec ${propName}.`);
-    if (nEstimate) parts.push("Lentille, pois chiche et luzerne absents de l'enquête Agreste : 0 kg N/ha retenu (estimation, légumineuses non fertilisées).");
+    if (nEstimate) parts.push("Lentille, pois chiche, luzerne et lupin absents de l'enquête Agreste : 0 kg N/ha retenu (estimation, légumineuses non fertilisées).");
   } else {
     parts.push("Pas de dose nationale de référence pour l'une des cultures (chanvre, vigne, jachère ou culture inconnue) : non chiffré.");
   }

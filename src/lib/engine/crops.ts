@@ -75,6 +75,8 @@ export interface Crop {
   color: string;
   /** Pour les associations : composantes et rendement relatif de chacune vs culture pure */
   components?: { cropId: string; relativeYield: number }[];
+  /** « contrat » : filière de niche, débouché à sécuriser avant semis (moins de 1 % de la sole nationale) */
+  market?: "contrat";
   notes?: string;
 }
 
@@ -154,12 +156,14 @@ export const CROPS: Crop[] = [
   {
     id: "pois_chiche", label: "Pois chiche", family: "legumineuse", season: "printemps",
     rpgCodes: ["PCH"], nFixing: true, returnYears: 4, droughtSensitivity: 0.2, color: "#b5e48c",
+    market: "contrat",
     econ: { yieldTPerHa: 1.8, pricePerT: 600, variableCostPerHa: 420 },
     req: { phMin: 6.5, phMax: 8.5, clayMax: 40, sandMax: 70, growingRainMin: 150, droughtTolerance: 0.8, springFrostSensitive: false, waterloggingTolerance: 0.1, slopeMax: 10 },
   },
   {
     id: "lentille", label: "Lentille", family: "legumineuse", season: "printemps",
-    rpgCodes: ["LEC", "LDH", "LDP"], nFixing: true, returnYears: 5, droughtSensitivity: 0.25, color: "#a3b18a",
+    rpgCodes: ["LEC"], nFixing: true, returnYears: 5, droughtSensitivity: 0.25, color: "#a3b18a",
+    market: "contrat",
     econ: { yieldTPerHa: 1.5, pricePerT: 750, variableCostPerHa: 380 },
     req: { phMin: 6.5, phMax: 8.5, clayMax: 35, sandMax: 65, growingRainMin: 160, droughtTolerance: 0.7, springFrostSensitive: false, waterloggingTolerance: 0.1, slopeMax: 10 },
   },
@@ -185,9 +189,66 @@ export const CROPS: Crop[] = [
   {
     id: "chanvre", label: "Chanvre", family: "oleagineux", season: "printemps",
     rpgCodes: ["CHV", "CHA"], nFixing: false, returnYears: 3, droughtSensitivity: 0.3, color: "#606c38",
+    market: "contrat",
     econ: { yieldTPerHa: 7.5, pricePerT: 150, variableCostPerHa: 520 },
     req: { phMin: 6.0, phMax: 8.0, clayMax: 40, sandMax: 65, growingRainMin: 280, droughtTolerance: 0.45, springFrostSensitive: true, waterloggingTolerance: 0.2, slopeMax: 10 },
     notes: "Paille + chènevis valorisés en contrat ; vérifier la présence d'un débouché local.",
+  },
+  // --- Espèces reprises du catalogue de Thomas (Recommendation/data/plants.json, fiches FAO EcoCrop) ---
+  {
+    id: "avoine", label: "Avoine", family: "cereale_hiver", season: "printemps",
+    rpgCodes: ["AVH", "AVP"], nFixing: false, returnYears: 2, droughtSensitivity: 0.3, color: "#e9d8a6",
+    market: "contrat",
+    econ: { yieldTPerHa: 4.6, pricePerT: 195, variableCostPerHa: 420 },
+    req: { phMin: 5.0, phMax: 7.8, clayMax: 45, sandMax: 80, growingRainMin: 230, droughtTolerance: 0.45, springFrostSensitive: false, waterloggingTolerance: 0.5, slopeMax: 12 },
+    notes: "Rustique, tolère les sols acides et un peu humides ; bonne céréale de diversification (avoine nue ou floconnerie sous contrat).",
+  },
+  {
+    id: "seigle", label: "Seigle", family: "cereale_hiver", season: "hiver",
+    rpgCodes: ["SGH", "SGP"], nFixing: false, returnYears: 1, droughtSensitivity: 0.15, color: "#cbb279",
+    market: "contrat",
+    econ: { yieldTPerHa: 4.8, pricePerT: 180, variableCostPerHa: 380 },
+    req: { phMin: 4.8, phMax: 8.2, clayMax: 40, sandMax: 90, growingRainMin: 180, droughtTolerance: 0.7, springFrostSensitive: false, waterloggingTolerance: 0.3, slopeMax: 14 },
+    notes: "Céréale des sols pauvres, sableux ou acides, et de l'altitude.",
+  },
+  {
+    id: "epeautre", label: "Épeautre", family: "cereale_hiver", season: "hiver",
+    rpgCodes: ["EPE"], nFixing: false, returnYears: 2, droughtSensitivity: 0.2, color: "#d6b88a",
+    market: "contrat",
+    econ: { yieldTPerHa: 4.0, pricePerT: 300, variableCostPerHa: 380 },
+    req: { phMin: 5.5, phMax: 8.3, clayMax: 40, sandMax: 80, growingRainMin: 200, droughtTolerance: 0.6, springFrostSensitive: false, waterloggingTolerance: 0.3, slopeMax: 14 },
+    notes: "Blé vêtu rustique, peu d'intrants ; prix lié au décorticage et à la filière.",
+  },
+  {
+    id: "lin", label: "Lin oléagineux", family: "oleagineux", season: "printemps",
+    rpgCodes: ["LIH", "LIP"], nFixing: false, returnYears: 6, droughtSensitivity: 0.3, color: "#8fb8de",
+    market: "contrat",
+    econ: { yieldTPerHa: 1.9, pricePerT: 500, variableCostPerHa: 400 },
+    req: { phMin: 5.5, phMax: 7.8, clayMax: 40, sandMax: 65, growingRainMin: 200, droughtTolerance: 0.45, springFrostSensitive: false, waterloggingTolerance: 0.2, slopeMax: 10 },
+    notes: "Retour sur la même parcelle tous les 6 à 7 ans (fusariose).",
+  },
+  {
+    id: "sarrasin", label: "Sarrasin", family: "cereale_ete", season: "ete",
+    rpgCodes: ["SRS"], nFixing: false, returnYears: 2, droughtSensitivity: 0.35, color: "#b07d62",
+    market: "contrat",
+    econ: { yieldTPerHa: 1.5, pricePerT: 600, variableCostPerHa: 250 },
+    req: { phMin: 4.5, phMax: 7.5, clayMax: 35, sandMax: 85, growingRainMin: 250, droughtTolerance: 0.35, gddSummerMin: 900, springFrostSensitive: true, waterloggingTolerance: 0.2, slopeMax: 12 },
+    notes: "Cycle court (moins de 100 jours), sans engrais ni traitement ; sensible au gel et à la sécheresse à la floraison.",
+  },
+  {
+    id: "lupin", label: "Lupin blanc", family: "legumineuse", season: "printemps",
+    rpgCodes: ["LDH", "LDP"], nFixing: true, returnYears: 5, droughtSensitivity: 0.35, color: "#c7d59f",
+    market: "contrat",
+    econ: { yieldTPerHa: 2.6, pricePerT: 340, variableCostPerHa: 420 },
+    req: { phMin: 5.0, phMax: 7.0, clayMax: 35, sandMax: 80, growingRainMin: 230, droughtTolerance: 0.4, springFrostSensitive: false, waterloggingTolerance: 0.2, slopeMax: 10 },
+    notes: "Calcifuge : à éviter au-dessus de pH 7 ou en présence de calcaire actif.",
+  },
+  {
+    id: "prairie_temporaire", label: "Prairie temporaire (ray-grass, trèfle, dactyle)", family: "fourrage", season: "printemps",
+    rpgCodes: ["PTR", "RGA", "FET", "MLG", "TRE", "PRL"], nFixing: false, returnYears: 1, droughtSensitivity: 0.3, color: "#74c69d",
+    econ: { yieldTPerHa: 8.5, pricePerT: 110, variableCostPerHa: 280 },
+    req: { phMin: 5.0, phMax: 8.4, clayMax: 60, sandMax: 85, growingRainMin: 300, droughtTolerance: 0.45, springFrostSensitive: false, waterloggingTolerance: 0.6, slopeMax: 35 },
+    notes: "Rendement en tonnes de matière sèche, valorisé au prix de l'herbe sur pied : la marge réelle dépend de l'élevage. Couvre le sol toute l'année, restaure la matière organique.",
   },
   // --- Cultures associées (intercropping) ---
   {

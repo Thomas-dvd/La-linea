@@ -5,7 +5,7 @@ import { Download, MessageCircle, Play, Printer, RotateCcw, Save, Trash2, Zap } 
 import MapView from "../components/MapView";
 import { CROPS, CROP_BY_ID } from "../lib/engine/crops";
 import { defaultAssumptions, type Assumptions } from "../lib/engine/economics";
-import { optimize, standardStressScenarios, summarize, type Objective, type OptimizeResult, type PlanSummary, type StressScenario } from "../lib/engine/optimizer";
+import { DEFAULT_CROP_IDS, optimize, standardStressScenarios, summarize, type Objective, type OptimizeResult, type PlanSummary, type StressScenario } from "../lib/engine/optimizer";
 import { runDiagnostic } from "../../Soildata/diagnostic";
 import { buildBaselineContext, buildContext, download, toCsv } from "../lib/planning";
 import { eur, fmt } from "../lib/geo";
@@ -189,18 +189,20 @@ export default function SimulationPage() {
             </div>
           </div>
           <details style={{ marginTop: 12 }}>
-            <summary className="small" style={{ cursor: "pointer" }}>Cultures possibles sur l'exploitation (débouchés, matériel) — {constraints.allowedCropIds.length || "toutes"}</summary>
+            <summary className="small" style={{ cursor: "pointer" }}>Cultures possibles sur l'exploitation (débouchés, matériel) — {constraints.allowedCropIds.length || "toutes sauf filières de niche"}</summary>
+            <p className="small muted" style={{ margin: "8px 0 0" }}>Les filières de niche (contrat ou collecte locale) ne sont proposées que si une parcelle les porte déjà : cochez-les si vous avez un débouché.</p>
             <div className="row wrap" style={{ marginTop: 8 }}>
               {CROPS.map((c) => {
-                const on = !constraints.allowedCropIds.length || constraints.allowedCropIds.includes(c.id);
+                const on = constraints.allowedCropIds.length ? constraints.allowedCropIds.includes(c.id) : DEFAULT_CROP_IDS.includes(c.id);
                 return (
                   <label key={c.id} className="tag" style={{ cursor: "pointer", opacity: on ? 1 : 0.5 }}>
                     <input type="checkbox" checked={on} onChange={() => {
-                      const all = constraints.allowedCropIds.length ? constraints.allowedCropIds : CROPS.map((x) => x.id);
+                      const all = constraints.allowedCropIds.length ? constraints.allowedCropIds : DEFAULT_CROP_IDS;
                       const next = on ? all.filter((x) => x !== c.id) : [...all, c.id];
-                      setConstraints({ ...constraints, allowedCropIds: next.length === CROPS.length ? [] : next });
+                      const isDefault = next.length === DEFAULT_CROP_IDS.length && DEFAULT_CROP_IDS.every((x) => next.includes(x));
+                      setConstraints({ ...constraints, allowedCropIds: isDefault ? [] : next });
                     }} />
-                    <span className="swatch" style={{ background: c.color }} />{c.label}
+                    <span className="swatch" style={{ background: c.color }} />{c.label}{c.market ? <span className="muted"> · contrat</span> : null}
                   </label>
                 );
               })}
