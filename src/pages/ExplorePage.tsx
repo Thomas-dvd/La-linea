@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, Check, ChevronRight, Layers, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, X } from "lucide-react";
+import { BarChart3, Check, ChevronRight, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, X } from "lucide-react";
+import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import MapView from "../components/MapView";
 import Diagnostic, { PARCEL_TABS, useDiagnostic, type ParcelTab } from "../components/Diagnostic";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
-import { cropLabel, fetchRpgHistory, RPG_GROUP_COLORS, RPG_GROUP_LABELS, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
+import { cropLabel, fetchRpgHistory, fetchRpgInBbox, RPG_GROUP_COLORS, type RpgFeature } from "../lib/data/rpg";
+import { computeRisks } from "../lib/engine/risks";
 import { areaHa, centroidOf, fmt } from "../lib/geo";
 import { CROP_BY_ID, cropFromRpgCode } from "../lib/engine/crops";
 import { newId, useStore } from "../lib/store";
@@ -18,8 +20,27 @@ type Selection =
   | { kind: "drawn"; geometry: ParcelGeometry }
   | null;
 
-const LEGEND_GROUPS = ["1", "2", "3", "5", "6", "8", "15", "16", "18", "19", "21", "25", "28"];
 const PANEL_KEY = "terra.panel";
+const SEARCH_RADIUS_KM = 2;
+
+function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
+  if (booleanPointInPolygon([place.lon, place.lat], geometry)) return 0;
+  const xScale = 111.32 * Math.cos(place.lat * Math.PI / 180);
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  let nearest = Infinity;
+  for (const polygon of polygons) for (const ring of polygon) {
+    for (let i = 1; i < ring.length; i++) {
+      const ax = (ring[i - 1][0] - place.lon) * xScale;
+      const ay = (ring[i - 1][1] - place.lat) * 111.32;
+      const dx = (ring[i][0] - ring[i - 1][0]) * xScale;
+      const dy = (ring[i][1] - ring[i - 1][1]) * 111.32;
+      const lengthSquared = dx * dx + dy * dy;
+      const t = lengthSquared ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared)) : 0;
+      nearest = Math.min(nearest, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return nearest;
+}
 
 function useWide() {
   const q = "(min-width: 761px)";
@@ -43,7 +64,9 @@ export default function ExplorePage() {
   const [draft, setDraft] = useState<[number, number][] | undefined>(undefined);
   const [fit] = useState(() => (parcels.length && !selectedParcelId ? Date.now() : 0));
   const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) !== "0");
-  const [legend, setLegend] = useState(false);
+  const [place, setPlace] = useState<GeocodeResult | null>(null);
+  const [nearby, setNearby] = useState<{ place: GeocodeResult; matches: RpgFeature[]; failed?: boolean } | null>(null);
+  const [searchStatus, setSearchStatus] = useState("");
   const [tab, setTab] = useState<ParcelTab>("apercu");
   const wide = useWide();
 
@@ -59,22 +82,33 @@ export default function ExplorePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const skipSearch = useRef(false);
+  const searchRequest = useRef(0);
   useEffect(() => {
-    if (skipSearch.current) {
-      skipSearch.current = false;
-      return;
-    }
-    if (query.trim().length < 3) {
-      setResults([]);
-      return;
-    }
-    const t = setTimeout(() => {
-      setSearching(true);
-      geocode(query).then(setResults).catch(() => setResults([])).finally(() => setSearching(false));
-    }, 300);
+    if (place || query.trim().length < 3) return;
+    const request = searchRequest.current;
+    const t = setTimeout(() => { if (request === searchRequest.current) void searchAddress(query); }, 300);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, place]);
+
+  useEffect(() => {
+    if (!place) return;
+    const latDelta = SEARCH_RADIUS_KM / 111.32;
+    const lonDelta = latDelta / Math.max(0.1, Math.cos(place.lat * Math.PI / 180));
+    let active = true;
+    fetchRpgInBbox([place.lon - lonDelta, place.lat - latDelta, place.lon + lonDelta, place.lat + latDelta])
+      .then((features) => {
+        const unique = [...new Map(features.map((f) => [f.properties.id_parcel, f])).values()];
+        const matches = unique
+          .map((feature) => ({ feature, distance: distanceToParcelKm(place, feature.geometry) }))
+          .filter(({ distance }) => distance <= SEARCH_RADIUS_KM)
+          .sort((a, b) => a.distance - b.distance)
+          .slice(0, 3)
+          .map(({ feature }) => feature);
+        if (active) setNearby({ place, matches });
+      })
+      .catch(() => { if (active) setNearby({ place, matches: [], failed: true }); });
+    return () => { active = false; };
+  }, [place]);
 
   const colors = useMemo(
     () => Object.fromEntries(parcels.map((p) => [p.id, CROP_BY_ID[p.currentCropId ?? ""]?.color ?? "#3fb37f"])),
@@ -82,10 +116,41 @@ export default function ExplorePage() {
   );
 
   const goTo = (r: GeocodeResult) => {
+    searchRequest.current++;
+    setSearching(false);
+    setSearchStatus("");
+    clear();
+    setPlace(r);
     setFocus({ lon: r.lon, lat: r.lat, zoom: r.type === "municipality" ? 14 : 16, key: Date.now() });
     setResults([]);
-    skipSearch.current = true;
     setQuery(r.label);
+  };
+
+  async function searchAddress(value: string, confirm = false) {
+    const request = ++searchRequest.current;
+    setSearching(true);
+    setSearchStatus("");
+    try {
+      const matches = await geocode(value);
+      if (request !== searchRequest.current) return;
+      if (confirm && matches[0]) goTo(matches[0]);
+      else setResults(matches);
+      if (!matches.length) setSearchStatus("Adresse introuvable. Essayez avec le code postal ou le nom de la commune.");
+    } catch {
+      if (request === searchRequest.current) setSearchStatus("La recherche est momentanément indisponible. Vous pouvez choisir votre champ sur la carte.");
+    } finally {
+      if (request === searchRequest.current) setSearching(false);
+    }
+  }
+
+  const changeQuery = (value: string) => {
+    searchRequest.current++;
+    setQuery(value);
+    setPlace(null);
+    setNearby(null);
+    setResults([]);
+    setSearchStatus("");
+    setSearching(false);
   };
 
   const choose = (s: Selection) => {
@@ -115,11 +180,13 @@ export default function ExplorePage() {
 
   const selectedMine = sel?.kind === "mine" ? parcels.find((p) => p.id === sel.id) : undefined;
   const totalHa = parcels.reduce((s, p) => s + p.areaHa, 0);
-  const panelOpen = panel && !draft;
+  const firstUse = parcels.length === 0;
+  const intro = firstUse && !place && !sel && !draft;
+  const panelOpen = panel && !draft && (!firstUse || !!sel);
   const hide = () => setPanel(false);
 
   return (
-    <div className={`map-layout${panelOpen ? " inspector-open" : ""}`}>
+    <div className={`map-layout${panelOpen ? " inspector-open" : ""}${firstUse ? " first-use" : ""}${intro ? " map-intro" : ""}${place && !sel && !draft ? " map-picking" : ""}`}>
       <MapView
         parcels={parcels}
         colors={colors}
@@ -139,38 +206,46 @@ export default function ExplorePage() {
         onPick={(lon, lat) => {
           if (draft) setDraft([...draft, [lon, lat]]);
         }}
-        tools={!panelOpen && !draft && (
+        tools={!panelOpen && !draft && (!firstUse || !!sel) && (
           <button className="float tool-btn" onClick={() => setPanel(true)} title="Afficher le panneau" aria-label="Afficher le panneau">
             <PanelRightOpen size={16} />
           </button>
         )}
       >
         <div className="map-overlay searchbox no-print" role="search" aria-label="Recherche de parcelles">
+          {intro && (
+            <div className="search-intro">
+              <h1>Trouvez votre parcelle</h1>
+              <p>Indiquez où se trouve votre champ pour savoir ce qui y pousse le mieux et par quoi commencer.</p>
+            </div>
+          )}
           <div className="field-wrap">
             <Search size={18} className="ico" aria-hidden="true" />
-            <label htmlFor="parcel-search">Rechercher une parcelle</label>
+            <label htmlFor="parcel-search">Adresse de votre champ</label>
             <input
               id="parcel-search"
               enterKeyHint="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => changeQuery(e.target.value)}
               placeholder="Commune, adresse ou GPS"
               onKeyDown={(e) => {
-                if (e.key === "Escape") setResults([]);
+                if (e.key === "Escape") {
+                  searchRequest.current++;
+                  setResults([]);
+                  setSearching(false);
+                }
                 if (e.key !== "Enter" || query.trim().length < 3) return;
                 if (results[0]) goTo(results[0]);
-                else {
-                  setSearching(true);
-                  geocode(query).then((r) => r[0] && goTo(r[0])).catch(() => undefined).finally(() => setSearching(false));
-                }
+                else if (!place) void searchAddress(query, true);
               }}
             />
             <span className="end">
               {searching ? <span className="loader" role="status" aria-label="Recherche en cours" /> : query && (
-                <button className="btn ghost icon sm" onClick={() => { setQuery(""); setResults([]); }} aria-label="Effacer la recherche"><X size={14} /></button>
+                <button className="btn ghost icon sm" onClick={() => changeQuery("")} aria-label="Effacer la recherche"><X size={14} /></button>
               )}
             </span>
           </div>
+          {searchStatus && <p className="search-feedback" role="status">{searchStatus}</p>}
           {results.length > 0 && (
             <div className="float search-results">
               {results.map((r, i) => (
@@ -181,6 +256,34 @@ export default function ExplorePage() {
               ))}
             </div>
           )}
+          {place && !sel && !draft && (
+            <section className="float parcel-choices" aria-label="Parcelles à proximité">
+              <h2>Choisissez votre parcelle</h2>
+              <p>Cliquez sur votre champ sur la carte ou choisissez un contour proche ci-dessous.</p>
+              {nearby?.place !== place ? <p role="status">Recherche des parcelles proches…</p> : nearby.failed ? (
+                <p role="status">La liste est indisponible. Vous pouvez continuer sur la carte.</p>
+              ) : nearby.matches.length === 0 ? <p role="status">Aucune parcelle trouvée dans un rayon de 2 km.</p> : (
+                <div className="list">
+                  {nearby.matches.map((feature) => (
+                    <button className="list-item" key={feature.properties.id_parcel} onClick={() => {
+                      const [lon, lat] = centroidOf(feature.geometry);
+                      setFocus({ lon, lat, zoom: 16, key: Date.now() });
+                      choose({ kind: "rpg", feature });
+                      select(null);
+                    }}>
+                      <span className="grow">
+                        <span className="name">{cropLabel(feature.properties.code_cultu)} · {fmt(areaHa(feature.geometry), 1)} ha</span>
+                        <span className="sub">Parcelle {feature.properties.id_parcel}</span>
+                      </span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button className="btn ghost" onClick={startDraw}><Pencil size={14} /> Tracer mon champ</button>
+            </section>
+          )}
+          {intro && <button className="btn ghost draw-fallback" onClick={startDraw}>Tracer mon champ sur la carte</button>}
         </div>
 
         {draft && (
@@ -196,22 +299,9 @@ export default function ExplorePage() {
           </div>
         )}
 
-        <div className="map-overlay legend-wrap no-print">
-          {legend ? (
-            <div className="float legend">
-              <div className="head">Cultures déclarées en {RPG_LATEST}<button className="btn ghost icon sm" onClick={() => setLegend(false)} aria-label="Fermer la légende"><X size={14} /></button></div>
-              {LEGEND_GROUPS.map((g) => (
-                <div key={g} className="item"><span className="swatch" style={{ background: RPG_GROUP_COLORS[g] }} />{RPG_GROUP_LABELS[g]}</div>
-              ))}
-              <div className="item" style={{ marginTop: 8 }}><span className="swatch" style={{ background: "#3fb37f", outline: "2px solid #fff" }} />Mes parcelles</div>
-            </div>
-          ) : (
-            <button className="float tool-btn" onClick={() => setLegend(true)}><Layers size={15} /> <span className="label">Légende</span></button>
-          )}
-        </div>
       </MapView>
 
-      <aside className={`inspector${panelOpen ? "" : " closed"}${!sel && !parcels.length ? " inspector-welcome" : ""}`} aria-label="Panneau de la parcelle" inert={!panelOpen}>
+      <aside className={`inspector${panelOpen ? "" : " closed"}`} aria-label="Panneau de la parcelle" aria-hidden={!panelOpen} inert={!panelOpen}>
         {sel?.kind === "rpg" ? (
           <RpgPanel key={sel.feature.properties.id_parcel} feature={sel.feature} tab={tab} onTab={setTab}
             owned={parcels.some((p) => p.rpgId === sel.feature.properties.id_parcel)}
@@ -229,6 +319,54 @@ export default function ExplorePage() {
 }
 
 /* --- En-tête commun des panneaux ------------------------------------------ */
+
+function ParcelAnalysis(props: ComponentProps<typeof Diagnostic>) {
+  const { diag, loading, tab } = props;
+  if (tab !== "apercu" || !diag) return <Diagnostic {...props} />;
+
+  const { soil, climate, relief } = diag;
+  const nextSteps = {
+    secheresse: "Avant le prochain semis, comparez les cultures moins sensibles au manque d’eau. En saison, mesurez l’humidité du sol avant de décider d’irriguer.",
+    erosion: "Avant les fortes pluies, gardez le sol couvert. Après une pluie, repérez les zones où l’eau ruisselle pour placer un couvert ou une bande enherbée.",
+    engorgement: "Après une pluie, repérez les zones où l’eau stagne. Attendez que le sol se ressue avant de passer avec un engin.",
+    gel: "Avant le semis, vérifiez les prévisions locales et évitez d’exposer les cultures sensibles aux dernières gelées.",
+    chaleur: "Avant le semis, comparez les cultures et variétés dont la floraison évite au mieux les fortes chaleurs.",
+    concentration: "",
+  };
+  const risk = computeRisks(diag).filter((item) => item.score >= 25 && item.id !== "concentration")
+    .sort((a, b) => b.score - a.score)[0];
+  const phNeedsCheck = soil && (soil.ph < 6 || soil.ph > 7.5);
+
+  return (
+    <>
+      <section className="parcel-summary" aria-label="L’essentiel de votre parcelle">
+        <h3>L’essentiel</h3>
+        <dl>
+          <div><dt>Sol</dt><dd>{soil ? `${soil.textureClass} · pH ${fmt(soil.ph, 1)}` : loading ? "Analyse en cours" : "Donnée indisponible"}</dd></div>
+          <div><dt>Eau en été</dt><dd>{climate ? (climate.summerDeficitMm > 0 ? `Déficit moyen : ${fmt(climate.summerDeficitMm)} mm` : "Pas de déficit climatique moyen") : loading ? "Analyse en cours" : "Donnée indisponible"}</dd></div>
+          {relief && <div><dt>Pente</dt><dd>{fmt(relief.slopePct, 1)} %</dd></div>}
+        </dl>
+        {risk ? (
+          <div className="parcel-next">
+            <h4>Par quoi commencer</h4>
+            <p><strong>{risk.label}</strong> · risque {risk.level}</p>
+            <p>{nextSteps[risk.id]}</p>
+            <button className="btn sm" onClick={() => props.onTab("cultures")}>Comparer les cultures</button>
+          </div>
+        ) : phNeedsCheck ? (
+          <div className="parcel-next"><h4>Par quoi commencer</h4><p>Avant de modifier vos apports, confirmez le pH par une analyse de sol et vérifiez les besoins de la culture prévue.</p></div>
+        ) : !loading && (soil || climate || relief) ? (
+          <div className="parcel-next"><h4>Par quoi commencer</h4><p>Comparez les cultures que les données disponibles indiquent comme adaptées à cette parcelle.</p><button className="btn sm" onClick={() => props.onTab("cultures")}>Comparer les cultures</button></div>
+        ) : null}
+        <p className="hint">Les données disponibles aident à choisir une action. Elles ne mesurent pas l’humidité actuelle du sol et ne chiffrent pas le gain possible.</p>
+      </section>
+      <details className="parcel-details">
+        <summary>Voir les données et le diagnostic complet</summary>
+        <Diagnostic {...props} />
+      </details>
+    </>
+  );
+}
 
 function PanelHead({ title, meta, actions, tab, onTab, onHide, onClose }: {
   title: React.ReactNode; meta?: React.ReactNode; actions?: React.ReactNode;
@@ -264,20 +402,12 @@ function HomePanel({ parcels, colors, totalHa, onHide, onDraw, onOpen }: {
   return (
     <>
       <PanelHead
-        title={parcels.length ? "Mon exploitation" : "Mieux choisir quoi cultiver"}
-        meta={parcels.length ? `${parcels.length} parcelle${parcels.length > 1 ? "s" : ""} · ${fmt(totalHa, 1)} ha` : "Comprenez vos terres et comparez des plans de cultures adaptés à votre exploitation."}
+        title="Mon exploitation"
+        meta={`${parcels.length} parcelle${parcels.length > 1 ? "s" : ""} · ${fmt(totalHa, 1)} ha`}
         onHide={onHide}
       />
       <div className="inspector-body">
-        {parcels.length === 0 ? (
-          <div className="section">
-            <ol className="onboard">
-              <li><div><b>Localiser</b><span>Cherchez une commune ou une adresse, puis sélectionnez votre champ sur la carte.</span></div></li>
-              <li><div><b>Analyser</b><span>Consultez les données sur le sol, le climat et le relief de la parcelle.</span></div></li>
-              <li><div><b>Optimiser</b><span>Ajoutez la parcelle à votre exploitation, puis comparez vos options dans « Plan de cultures ».</span></div></li>
-            </ol>
-          </div>
-        ) : (
+        {parcels.length > 0 && (
           <div className="section">
             <h3>Parcelles</h3>
             <div className="list">
@@ -368,7 +498,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
       <div className="inspector-body">
-        <Diagnostic
+        <ParcelAnalysis
           diag={diag} loading={loading} geometry={feature.geometry} irrigable={false} previousCropId={current?.id} onRefresh={refresh} tab={tab} onTab={onTab}
           overviewExtra={
             <div className="section">
@@ -414,7 +544,7 @@ function DrawnPanel({ geometry, tab, onTab, onAdd, onClose, onHide }: {
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
       <div className="inspector-body">
-        <Diagnostic
+        <ParcelAnalysis
           diag={diag} loading={loading} geometry={geometry} irrigable={false} onRefresh={refresh} tab={tab} onTab={onTab}
         />
       </div>
@@ -447,7 +577,7 @@ function MinePanel({ parcel, cached, tab, onTab, onClose, onHide }: {
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
       <div className="inspector-body">
-        <Diagnostic
+        <ParcelAnalysis
           diag={diag ? effectiveDiagnostic(parcel, diag) : null} loading={loading} geometry={parcel.geometry} irrigable={parcel.irrigable}
           previousCropId={parcel.previousCropId} onRefresh={refresh} tab={tab} onTab={onTab}
           soilExtra={<div className="section"><SoilAnalysisForm parcel={parcel} /></div>}

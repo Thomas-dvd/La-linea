@@ -42,13 +42,14 @@ export default function App() {
   const { ready, init, repo, session, syncError, parcels } = useStore();
   const copilotOpen = useCopilot((s) => s.open);
   const toggleCopilot = useCopilot((s) => s.toggle);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
+  const [railPreference, setRailPreference] = useState(() => localStorage.getItem(RAIL_KEY));
+  const collapsed = railPreference == null ? parcels.length === 0 : railPreference === "1";
   useEffect(() => {
     void init();
   }, [init]);
   useEffect(() => {
-    localStorage.setItem(RAIL_KEY, collapsed ? "1" : "0");
-  }, [collapsed]);
+    if (railPreference != null) localStorage.setItem(RAIL_KEY, railPreference);
+  }, [railPreference]);
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
@@ -87,7 +88,7 @@ export default function App() {
               </span>
             </NavLink>
             <span className="spacer" />
-            <button className="btn ghost icon sm collapse" onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Déplier le menu" : "Replier le menu"} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}>
+            <button className="btn ghost icon sm collapse" onClick={() => setRailPreference(collapsed ? "0" : "1")} aria-expanded={!collapsed} title={collapsed ? "Déplier le menu" : "Replier le menu"} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}>
               {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
           </div>
