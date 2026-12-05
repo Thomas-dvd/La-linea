@@ -15,6 +15,8 @@ import AidesCard from "./components/AidesCard";
 import ComparatorCard from "./components/ComparatorCard";
 import SubsidiesCard from "./components/SubsidiesCard";
 import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
+import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
+import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
 export default function App() {
   const [query, setQuery] = useState("");
@@ -267,7 +269,12 @@ export default function App() {
   }
 
   return (
-    <div className={`page-flow ${target ? "has-map" : ""}`}>
+    <>
+      <header className="site-header">
+        <img src={terraLogo} alt="Terra" className="header-logo header-logo-terra" />
+        <img src={byLaLineaLogo} alt="by La Linea" className="header-logo header-logo-linea" />
+      </header>
+      <div className={`page-flow ${target ? "has-map" : ""}`}>
       <div className="search-stage" ref={searchStageRef}>
         <div className="search-wrap" ref={searchBoxRef}>
           <form className="search-bar" role="search" onSubmit={handleSubmit}>
@@ -465,5 +472,6 @@ export default function App() {
         })()}
       </div>
     </div>
+    </>
   );
 }
