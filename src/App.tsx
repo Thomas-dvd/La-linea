@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
-import { Calculator, Loader2, Map as MapIcon, MapPin, Search, X } from "lucide-react";
+import { Calculator, Landmark, Loader2, MapPin, Scale, Search, X } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { downloadReportPdf } from "../ReportPdf";
@@ -12,9 +12,9 @@ import ParcelCard from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import Plan3DCard from "./components/Plan3DCard";
 import AidesCard from "./components/AidesCard";
+import ComparatorCard from "./components/ComparatorCard";
+import SubsidiesCard from "./components/SubsidiesCard";
 import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
-import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
-import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
 export default function App() {
   const [query, setQuery] = useState("");
@@ -24,7 +24,7 @@ export default function App() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [target, setTarget] = useState<MapTarget | null>(null);
 
-  // État parcelle sélectionnée + Soildata + Recommandations
+  // État parcelle sélectionnée + Soildata + Recommandations + Comparatif
   const [selectedParcel, setSelectedParcel] = useState<RpgFeature | null>(null);
   const [profile, setProfile] = useState<ParcelProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -34,10 +34,15 @@ export default function App() {
   const [strips, setStrips] = useState<FeatureCollection | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
   const handleStripsChange = useCallback((fc: FeatureCollection | null) => setStrips(fc), []);
+  const [comparatorOpen, setComparatorOpen] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [subsidiesOpen, setSubsidiesOpen] = useState(false);
 
   const searchStageRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const recoRef = useRef<HTMLDivElement | null>(null);
+  const compRef = useRef<HTMLDivElement | null>(null);
+  const subsidiesRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
@@ -94,7 +99,7 @@ export default function App() {
 
   // Scroll auto vers le bloc Prédictions & Recommandations (cache le bouton "Faire le calcul")
   useEffect(() => {
-    if (!recommendation) return;
+    if (!recommendation || comparatorOpen) return;
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
@@ -105,7 +110,37 @@ export default function App() {
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
     };
-  }, [recommendation]);
+  }, [recommendation, comparatorOpen]);
+
+  // Scroll auto vers le comparatif à son ouverture
+  useEffect(() => {
+    if (!comparatorOpen || !recommendation) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        compRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [comparatorOpen, recommendation]);
+
+  // Scroll auto vers les aides à leur ouverture
+  useEffect(() => {
+    if (!subsidiesOpen) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        subsidiesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [subsidiesOpen]);
 
   function selectResult(res: GeocodeResult) {
     setQuery(res.label);
@@ -145,19 +180,6 @@ export default function App() {
     }
   }
 
-  function handleOpenMapDirectly() {
-    setDropdownOpen(false);
-    setError(null);
-    setTarget({
-      label: "France",
-      context: "",
-      lon: 2.35,
-      lat: 46.6,
-      zoom: 5.5,
-      hideMarker: true,
-    });
-  }
-
   function handleSelectParcel(parcel: RpgFeature) {
     // Re-cliquer la parcelle déjà sélectionnée (double-clic pour zoomer…) garde le calcul en cours
     if (selectedParcel && String(selectedParcel.properties.id_parcel) === String(parcel.properties.id_parcel)) return;
@@ -166,6 +188,9 @@ export default function App() {
     setCalculating(false);
     setRecommendation(null);
     setPlanChoice(null);
+    setComparatorOpen(false);
+    setComparing(false);
+    setSubsidiesOpen(false);
     profilePromiseRef.current = null;
     void ensureProfile(parcel);
   }
@@ -226,13 +251,23 @@ export default function App() {
     }
   }
 
+  async function handleCompare() {
+    if (!selectedParcel) return;
+    setComparing(true);
+    try {
+      if (!recommendation) {
+        const fullProfile = await ensureProfile(selectedParcel);
+        const res = recommendCrops(fullProfile);
+        setRecommendation(res);
+      }
+      setComparatorOpen(true);
+    } finally {
+      setComparing(false);
+    }
+  }
+
   return (
-    <>
-      <header className="site-header">
-        <img src={terraLogo} alt="Terra" className="header-logo header-logo-terra" />
-        <img src={byLaLineaLogo} alt="by La Linea" className="header-logo header-logo-linea" />
-      </header>
-      <div className={`page-flow ${target ? "has-map" : ""}`}>
+    <div className={`page-flow ${target ? "has-map" : ""}`}>
       <div className="search-stage" ref={searchStageRef}>
         <div className="search-wrap" ref={searchBoxRef}>
           <form className="search-bar" role="search" onSubmit={handleSubmit}>
@@ -293,17 +328,6 @@ export default function App() {
           {error && <p className="search-error">{error}</p>}
         </div>
 
-        {!target && (
-          <button
-            type="button"
-            className="map-direct-btn"
-            onClick={handleOpenMapDirectly}
-          >
-            <MapIcon size={15} aria-hidden="true" />
-            <span>ou chercher sur la carte</span>
-          </button>
-        )}
-
         {target && (
           <div className={`workspace-row ${selectedParcel ? "has-parcel" : ""}`}>
             <section className="map-section" aria-label="Carte des parcelles">
@@ -327,7 +351,7 @@ export default function App() {
               type="button"
               className="btn-primary"
               onClick={handleCalculate}
-              disabled={calculating}
+              disabled={calculating || comparing}
             >
               {calculating ? (
                 <Loader2 size={15} className="spin" />
@@ -335,6 +359,29 @@ export default function App() {
                 <Calculator size={15} />
               )}
               <span>{calculating ? "Calcul…" : "Faire le calcul"}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleCompare}
+              disabled={calculating || comparing}
+            >
+              {comparing ? (
+                <Loader2 size={15} className="spin" />
+              ) : (
+                <Scale size={15} />
+              )}
+              <span>{comparing ? "Préparation…" : "Faire un comparatif"}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`btn-secondary ${subsidiesOpen ? "is-active" : ""}`}
+              onClick={() => setSubsidiesOpen((v) => !v)}
+            >
+              <Landmark size={15} />
+              <span>Aides & Subventions</span>
             </button>
           </div>
         )}
@@ -385,8 +432,38 @@ export default function App() {
             }
           />
         )}
+
+        {comparatorOpen && recommendation && selectedParcel && (
+          <div ref={compRef} className="reco-anchor">
+            <ComparatorCard
+              result={recommendation}
+              surfaceHa={
+                selectedParcel.properties.surf_parc > 0
+                  ? selectedParcel.properties.surf_parc
+                  : areaHa(selectedParcel.geometry)
+              }
+            />
+          </div>
+        )}
+
+        {subsidiesOpen && selectedParcel && (() => {
+          const [lon, lat] = centroidOf(selectedParcel.geometry);
+          const ha =
+            selectedParcel.properties.surf_parc > 0
+              ? selectedParcel.properties.surf_parc
+              : areaHa(selectedParcel.geometry);
+          return (
+            <div ref={subsidiesRef} className="reco-anchor">
+              <SubsidiesCard
+                lat={lat}
+                lon={lon}
+                surfaceHa={ha}
+                onClose={() => setSubsidiesOpen(false)}
+              />
+            </div>
+          );
+        })()}
       </div>
     </div>
-    </>
   );
 }

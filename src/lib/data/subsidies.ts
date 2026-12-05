@@ -1,0 +1,403 @@
+export type SubsidyScope = "europe" | "france" | "region";
+
+export interface SubsidyItem {
+  id: string;
+  scope: SubsidyScope;
+  regionCode?: string;
+  regionName?: string;
+  title: string;
+  operator: string;
+  amountLabel: string;
+  /** Montant indicatif annuel €/ha (uniquement pour les aides surfaciques estimables). */
+  perHaEur?: [number, number];
+  mixedCropLink: string;
+  conditions: string;
+  url: string;
+  urlLabel: string;
+}
+
+export interface DetectedRegion {
+  commune: string;
+  departmentCode: string;
+  regionCode: string;
+  regionName: string;
+}
+
+export const FRENCH_REGIONS: { code: string; name: string }[] = [
+  { code: "84", name: "Auvergne-Rhône-Alpes" },
+  { code: "27", name: "Bourgogne-Franche-Comté" },
+  { code: "53", name: "Bretagne" },
+  { code: "24", name: "Centre-Val de Loire" },
+  { code: "94", name: "Corse" },
+  { code: "44", name: "Grand Est" },
+  { code: "32", name: "Hauts-de-France" },
+  { code: "11", name: "Île-de-France" },
+  { code: "28", name: "Normandie" },
+  { code: "75", name: "Nouvelle-Aquitaine" },
+  { code: "76", name: "Occitanie" },
+  { code: "52", name: "Pays de la Loire" },
+  { code: "93", name: "Provence-Alpes-Côte d'Azur" },
+];
+
+export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
+  {
+    id: "pac-couplee-graines",
+    scope: "europe",
+    title: "Aide couplée légumineuses à graines & mélanges céréales-protéagineux",
+    operator: "PAC 2023–2027 (1er pilier · FEAGA)",
+    amountLabel: "~131 à 138 €/ha/an",
+    perHaEur: [131, 138],
+    mixedCropLink:
+      "Couvre les associations céréales + protéagineux (pois, féverole, lupin, soja, lentille, pois chiche) récoltées en grain.",
+    conditions:
+      "Part de protéagineux > 50 % du mélange implanté, éligible l'année du semis, récolte après maturité laiteuse (déclaration Telepac).",
+    url: "https://www.telepac.agriculture.gouv.fr/",
+    urlLabel: "Portail Telepac",
+  },
+  {
+    id: "pac-couplee-fourrageres",
+    scope: "europe",
+    title: "Aide couplée légumineuses fourragères & méteils",
+    operator: "PAC 2023–2027 (1er pilier · FEAGA)",
+    amountLabel: "~124 à 134 €/ha/an (plaine) · ~154 €/ha (montagne)",
+    perHaEur: [124, 134],
+    mixedCropLink:
+      "Soutient les méteils et mélanges légumineuses (trèfle, luzerne, vesce, pois fourrager) + céréales ou graminées.",
+    conditions:
+      "Éligible l'année du semis dès 5 % de légumineuses dans le mélange ; réservé aux éleveurs (≥ 5 UGB) ou via contrat direct avec un éleveur.",
+    url: "https://agriculture.gouv.fr/la-pac-2023-2027-en-un-coup-doeil",
+    urlLabel: "PAC 2023–2027",
+  },
+  {
+    id: "pac-ecoregime",
+    scope: "europe",
+    title: "Écorégime — Voie des pratiques (diversification des cultures)",
+    operator: "PAC 2023–2027 (1er pilier · FEAGA)",
+    amountLabel: "~46–48 €/ha (base) · ~63–66 €/ha (supérieur) · ~93–110 €/ha (AB)",
+    perHaEur: [46, 66],
+    mixedCropLink:
+      "Les cultures associées et fixatrices d'azote rapportent des points clés dans le barème de diversification des terres arables (et +20 €/ha en bonus haies).",
+    conditions:
+      "Versé sur l'ensemble de la SAU de l'exploitation selon le nombre de points atteints (ou via certification HVE / AB).",
+    url: "https://agriculture.gouv.fr/tout-savoir-sur-lecoregime",
+    urlLabel: "Barème Écorégime",
+  },
+  {
+    id: "pac-maec",
+    scope: "europe",
+    title: "MAEC — Mesures Agro-Environnementales et Climatiques",
+    operator: "PAC 2023–2027 (2e pilier · FEADER + État / Agences de l'eau)",
+    amountLabel: "Forfait pluriannuel sur 5 ans (selon territoire PAEC)",
+    mixedCropLink:
+      "Rémunère l'allongement des rotations, les systèmes polyculture-élevage, la réduction d'IFT et l'implantation de couverts ou cultures associées.",
+    conditions:
+      "Engagement de 5 ans ouvert uniquement sur les territoires couverts par un PAEC (vérification auprès de la Chambre d'agriculture ou DDT).",
+    url: "https://agriculture.gouv.fr/les-mesures-agro-environnementales-et-climatiques-maec",
+    urlLabel: "Dispositif MAEC",
+  },
+  {
+    id: "pac-bcae7",
+    scope: "europe",
+    title: "Conditionnalité BCAE 7 — Rotation & diversification",
+    operator: "PAC 2023–2027 (Conditionnalité obligatoire)",
+    amountLabel: "Condition d'accès aux aides PAC",
+    mixedCropLink:
+      "L'intégration de cultures associées et secondaires facilite le respect des exigences annuelles et pluriannuelles de rotation sur terres arables.",
+    conditions:
+      "Applicable aux exploitations de plus de 10 ha de terres arables (hors exemptions bio ou forte part de prairies).",
+    url: "https://agriculture.gouv.fr/la-conditionnalite-des-aides-pac",
+    urlLabel: "Règles BCAE",
+  },
+];
+
+export const NATIONAL_SUBSIDIES: SubsidyItem[] = [
+  {
+    id: "fr-plan-proteines-materiel",
+    scope: "france",
+    title: "Plan Protéines Végétales — Aides aux agroéquipements",
+    operator: "FranceAgriMer / Planification écologique",
+    amountLabel: "30 % HT (+10 pts JA, CUMA, Bio ou HVE)",
+    mixedCropLink:
+      "Finance les équipements spécifiques aux cultures associées : semoirs double trémie, trieurs-séparateurs de graines, séchoirs et matériel de récolte adapté.",
+    conditions:
+      "Selon ouverture des guichets FranceAgriMer ; plafonds majorés pour les CUMA et projets collectifs.",
+    url: "https://www.franceagrimer.fr/",
+    urlLabel: "Guichets FranceAgriMer",
+  },
+  {
+    id: "fr-filieres-legumineuses",
+    scope: "france",
+    title: "Appels à projets « Projets territoriaux filières légumineuses »",
+    operator: "FranceAgriMer / France 2030",
+    amountLabel: "Cofinancement d'investissements collectifs (amont/aval)",
+    mixedCropLink:
+      "Soutient la structuration locale du stockage, du triage et de l'allotement, indispensables pour valoriser les récoltes issues de mélanges céréales-légumineuses.",
+    conditions:
+      "Portage collectif (coopératives, GIEE, associations de producteurs, opérateurs aval) sur appels à projets.",
+    url: "https://agriculture.gouv.fr/strategie-nationale-en-faveur-des-proteines-vegetales",
+    urlLabel: "Stratégie protéines",
+  },
+  {
+    id: "fr-credits-impot",
+    scope: "france",
+    title: "Crédits d'impôt Agriculture Biologique & HVE",
+    operator: "État (DGFiP / Ministère de l'Agriculture)",
+    amountLabel: "Jusqu'à 4 500 €/an (Bio) · 2 500 € (HVE, cumul plafonné)",
+    mixedCropLink:
+      "Les cultures associées réduisent les intrants azotés et phytosanitaires, facilitant l'atteinte de la certification HVE niveau 3 ou la conversion AB.",
+    conditions:
+      "AB : ≥ 40 % des recettes issues du bio. HVE : certification niveau 3 valide (transparence GAEC applicable).",
+    url: "https://entreprendre.service-public.fr/",
+    urlLabel: "Service-Public Pro",
+  },
+  {
+    id: "fr-pse-eau",
+    scope: "france",
+    title: "PSE (Paiements pour Services Environnementaux) & Agences de l'Eau",
+    operator: "Agences de l'Eau & Collectivités locales",
+    amountLabel: "Rémunération annuelle sur contrat 5 ans",
+    mixedCropLink:
+      "Valorise la couverture permanente, la baisse des fuites de nitrates et la diversification des assolements par associations de cultures.",
+    conditions:
+      "Déployé sur territoires prioritaires (notamment Aires d'Alimentation de Captage) via un opérateur territorial.",
+    url: "https://www.lesagencesdeleau.fr/",
+    urlLabel: "Agences de l'Eau",
+  },
+];
+
+export const REGIONAL_SUBSIDIES: SubsidyItem[] = [
+  {
+    id: "reg-32-hdf",
+    scope: "region",
+    regionCode: "32",
+    regionName: "Hauts-de-France",
+    title: "PCAE / FEADER & Filières de diversification végétale (Hauts-de-France)",
+    operator: "Région Hauts-de-France (FEADER)",
+    amountLabel: "Subventions investissements + bonifications Bio / agroenvironnement",
+    mixedCropLink:
+      "Aides à l'équipement de triage, stockage et transformation à la ferme, et appels à projets amont-aval pour réintroduire pois, féveroles et lentilles dans les rotations céréalières.",
+    conditions:
+      "Dépôt sur le portail des aides de la Région Hauts-de-France lors des fenêtres d'appels à projets.",
+    url: "https://guide-aides.hautsdefrance.fr/",
+    urlLabel: "Aides Hauts-de-France",
+  },
+  {
+    id: "reg-53-bretagne",
+    scope: "region",
+    regionCode: "53",
+    regionName: "Bretagne",
+    title: "Transition agroécologique, autonomie protéique & désherbage mécanique",
+    operator: "Région Bretagne (FEADER)",
+    amountLabel: "Aides aux investissements matériels & contrats de transition",
+    mixedCropLink:
+      "Soutien au matériel de semis direct, désherbage mécanique, stockage et triage des méteils et protéagineux (pois, féverole, lupin) pour l'autonomie des élevages.",
+    conditions:
+      "Critères régionaux de performance environnementale et d'économie d'intrants ; guichet Europe en Bretagne.",
+    url: "https://www.bretagne.bzh/aides/",
+    urlLabel: "Aides Bretagne",
+  },
+  {
+    id: "reg-76-occitanie",
+    scope: "region",
+    regionCode: "76",
+    regionName: "Occitanie",
+    title: "Contrat d'Agriculture Durable (CAD) & Dispositif Unique (DU)",
+    operator: "Région Occitanie (Pacte Vert / FEADER)",
+    amountLabel: "Diagnostic financé + taux bonifiés sur investissements (5 ans)",
+    mixedCropLink:
+      "Le CAD bonifie les investissements matériels agroécologiques et soutient la diversification des cultures (légumineuses, associations résilientes à la sécheresse).",
+    conditions:
+      "Engagement dans un CAD de 5 ans ou dépôt sur le Dispositif Unique d'investissement de la Région Occitanie.",
+    url: "https://www.laregion.fr/aides-et-appels-a-projets",
+    urlLabel: "Aides Occitanie",
+  },
+  {
+    id: "reg-75-na",
+    scope: "region",
+    regionCode: "75",
+    regionName: "Nouvelle-Aquitaine",
+    title: "PCAE / PVE & Diversification des productions végétales",
+    operator: "Région Nouvelle-Aquitaine (FEADER)",
+    amountLabel: "Subventions matériels de diversification & projets collectifs",
+    mixedCropLink:
+      "Finance les équipements de désherbage mécanique, semis adapté aux associations, et la structuration de filières protéagineuses locales.",
+    conditions:
+      "Appels à projets FEADER / Région Nouvelle-Aquitaine ; priorité aux démarches agroécologiques et bas-carbone.",
+    url: "https://les-aides.nouvelle-aquitaine.fr/",
+    urlLabel: "Aides Nouvelle-Aquitaine",
+  },
+  {
+    id: "reg-44-ge",
+    scope: "region",
+    regionCode: "44",
+    regionName: "Grand Est",
+    title: "Investissements agroécologiques & filières protéines territoriales",
+    operator: "Région Grand Est (FEADER)",
+    amountLabel: "Aides matériels de précision, triage/stockage & conseil stratégique",
+    mixedCropLink:
+      "Soutient la réduction des phytosanitaires, les outils collectifs de triage/stockage des légumineuses et les diagnostics agroécologiques en polyculture-élevage.",
+    conditions:
+      "Ouverture par appels à projets sur le portail Grand Est (FEADER 2023–2027).",
+    url: "https://www.grandest.fr/aides/",
+    urlLabel: "Aides Grand Est",
+  },
+  {
+    id: "reg-84-aura",
+    scope: "region",
+    regionCode: "84",
+    regionName: "Auvergne-Rhône-Alpes",
+    title: "Plan régional filière grandes cultures & stockage/allotement",
+    operator: "Région Auvergne-Rhône-Alpes (FEADER)",
+    amountLabel: "Diagnostics transition + aides triage, stockage & diversification",
+    mixedCropLink:
+      "Volet dédié au triage et à l'allotement (clé pour séparer et valoriser les cultures associées) et à l'introduction de légumineuses dans les rotations.",
+    conditions:
+      "Exploitations et collectifs agricoles situés en Auvergne-Rhône-Alpes via le portail régional.",
+    url: "https://www.auvergnerhonealpes.fr/aides",
+    urlLabel: "Aides AURA",
+  },
+  {
+    id: "reg-28-normandie",
+    scope: "region",
+    regionCode: "28",
+    regionName: "Normandie",
+    title: "PCAE Normandie — Autonomie protéique & transition végétale",
+    operator: "Région Normandie (FEADER)",
+    amountLabel: "Subventions agroéquipements & bâtiments de stockage",
+    mixedCropLink:
+      "Aides aux investissements favorisant les méteils, protéagineux et la réduction d'intrants en polyculture-élevage.",
+    conditions:
+      "Appels à projets FEADER sur le portail des aides de la Région Normandie.",
+    url: "https://aides.normandie.fr/",
+    urlLabel: "Aides Normandie",
+  },
+  {
+    id: "reg-52-pdl",
+    scope: "region",
+    regionCode: "52",
+    regionName: "Pays de la Loire",
+    title: "PCAE & Plan régional agroécologie / protéines végétales",
+    operator: "Région Pays de la Loire (FEADER)",
+    amountLabel: "Aides aux équipements agroécologiques & filières locales",
+    mixedCropLink:
+      "Finance les matériels de semis combiné, désherbage mécanique et valorisation des légumineuses en circuits locaux ou élevage.",
+    conditions:
+      "Appels à projets régionaux ouverts aux exploitations individuelles et CUMA.",
+    url: "https://www.paysdelaloire.fr/les-aides",
+    urlLabel: "Aides Pays de la Loire",
+  },
+  {
+    id: "reg-24-cvl",
+    scope: "region",
+    regionCode: "24",
+    regionName: "Centre-Val de Loire",
+    title: "CAP Filières & PCAE — Diversification des grandes cultures",
+    operator: "Région Centre-Val de Loire (FEADER)",
+    amountLabel: "Aides aux matériels économes en intrants & diversification",
+    mixedCropLink:
+      "Encourage la réintroduction de protéagineux, légumes secs et associations dans les grandes cultures céréalières.",
+    conditions:
+      "Dépôt sur le portail Nos Aides en Centre-Val de Loire lors des sessions PCAE.",
+    url: "https://www.centre-valdeloire.fr/nos-aides",
+    urlLabel: "Aides Centre-Val de Loire",
+  },
+  {
+    id: "reg-27-bfc",
+    scope: "region",
+    regionCode: "27",
+    regionName: "Bourgogne-Franche-Comté",
+    title: "PCAE & Plan protéines Bourgogne-Franche-Comté",
+    operator: "Région Bourgogne-Franche-Comté (FEADER)",
+    amountLabel: "Subventions matériels de diversification & autonomie fourragère",
+    mixedCropLink:
+      "Soutien aux équipements de semis/récolte/triage pour mélanges céréales-protéagineux et méteils fourragers.",
+    conditions:
+      "Guichets FEADER / Région Bourgogne-Franche-Comté (taux bonifiés JA / Bio).",
+    url: "https://www.bourgognefranchecomte.fr/aides",
+    urlLabel: "Aides BFC",
+  },
+  {
+    id: "reg-11-idf",
+    scope: "region",
+    regionCode: "11",
+    regionName: "Île-de-France",
+    title: "Pacte agricole & PCAE Diversification végétale",
+    operator: "Région Île-de-France (FEADER)",
+    amountLabel: "Subventions matériel bas-intrants & transformation locale",
+    mixedCropLink:
+      "Appels à projets diversification pour intégrer légumineuses, cultures associées et filières courtes franciliennes.",
+    conditions:
+      "Dépôt dématérialisé sur la plateforme Mes Démarches Île-de-France.",
+    url: "https://www.iledefrance.fr/aides-et-appels-a-projets",
+    urlLabel: "Aides Île-de-France",
+  },
+  {
+    id: "reg-93-paca",
+    scope: "region",
+    regionCode: "93",
+    regionName: "Provence-Alpes-Côte d'Azur",
+    title: "FEADER / PCAE — Résilience climatique & diversification",
+    operator: "Région Sud PACA (FEADER)",
+    amountLabel: "Aides aux investissements agroécologiques & économie d'eau",
+    mixedCropLink:
+      "Soutient la diversification des assolements (légumineuses rustiques, associations économes en eau) et la réduction des phytosanitaires.",
+    conditions:
+      "Appels à projets FEADER sur le portail Europe en Région Sud.",
+    url: "https://www.maregionsud.fr/aides-et-appels-a-projets",
+    urlLabel: "Aides Région Sud",
+  },
+  {
+    id: "reg-94-corse",
+    scope: "region",
+    regionCode: "94",
+    regionName: "Corse",
+    title: "FEADER / ODARC — Autonomie fourragère & diversification",
+    operator: "Collectivité de Corse / ODARC (FEADER)",
+    amountLabel: "Aides investissements matériels & autonomie alimentaire",
+    mixedCropLink:
+      "Appui aux cultures fourragères associées (méteils) et à la diversification végétale pour l'autonomie des exploitations insulaires.",
+    conditions:
+      "Dossiers instruits par l'ODARC dans le cadre du FEADER Corse.",
+    url: "https://www.odarc.fr/",
+    urlLabel: "Portail ODARC",
+  },
+];
+
+const regionCache = new Map<string, DetectedRegion | null>();
+
+export async function detectParcelRegion(
+  lat: number,
+  lon: number,
+): Promise<DetectedRegion | null> {
+  const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  if (regionCache.has(key)) return regionCache.get(key) ?? null;
+
+  try {
+    const url = `https://geo.api.gouv.fr/communes?lat=${lat}&lon=${lon}&fields=nom,codeDepartement,codeRegion,region&format=json`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{
+      nom?: string;
+      codeDepartement?: string;
+      codeRegion?: string;
+      region?: { code?: string; nom?: string };
+    }>;
+    const first = data[0];
+    const regionCode = first?.codeRegion ?? first?.region?.code;
+    const regionName = first?.region?.nom;
+    if (!regionCode || !regionName) {
+      regionCache.set(key, null);
+      return null;
+    }
+    const detected: DetectedRegion = {
+      commune: first.nom ?? "",
+      departmentCode: first.codeDepartement ?? "",
+      regionCode,
+      regionName,
+    };
+    regionCache.set(key, detected);
+    return detected;
+  } catch {
+    return null;
+  }
+}
