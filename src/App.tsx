@@ -93,6 +93,8 @@ export default function App() {
   const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
 
   const [profile, setProfile] = useState<ParcelProfile | null>(null);
+  const [baseProfile, setBaseProfile] = useState<ParcelProfile | null>(null);
+  const [isProfileEdited, setIsProfileEdited] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
   const [pendingSources, setPendingSources] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
@@ -207,6 +209,8 @@ export default function App() {
   function applySelection(nextList: RpgFeature[]) {
     setSelectedParcels(nextList);
     setProfile(null);
+    setBaseProfile(null);
+    setIsProfileEdited(false);
     setCalculating(false);
     setRecommendation(null);
     setActivePanel("info");
@@ -280,7 +284,9 @@ export default function App() {
       },
     ).then((full) => {
       if (profilePromiseRef.current?.id === id) {
+        setBaseProfile(full);
         setProfile(full);
+        setIsProfileEdited(false);
         setPendingSources([]);
         setProfileLoading(false);
       }
@@ -289,6 +295,23 @@ export default function App() {
 
     profilePromiseRef.current = { id, promise };
     return promise;
+  }
+
+  function handleUpdateProfile(updated: ParcelProfile) {
+    setProfile(updated);
+    setIsProfileEdited(true);
+    if (recommendation) {
+      setRecommendation(recommendCrops(updated));
+    }
+  }
+
+  function handleResetProfile() {
+    if (!baseProfile) return;
+    setProfile(baseProfile);
+    setIsProfileEdited(false);
+    if (recommendation) {
+      setRecommendation(recommendCrops(baseProfile));
+    }
   }
 
   async function openLeftPanel(panel: LeftPanel) {
@@ -305,8 +328,9 @@ export default function App() {
     ) {
       setCalculating(true);
       try {
-        const fullProfile = await ensureProfile(activeParcel);
-        const res = recommendCrops(fullProfile);
+        const activeProfile =
+          isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+        const res = recommendCrops(activeProfile);
         setRecommendation(res);
       } finally {
         setCalculating(false);
@@ -526,6 +550,9 @@ export default function App() {
                       profile={profile}
                       profileLoading={profileLoading}
                       pendingSources={pendingSources}
+                      onUpdateProfile={handleUpdateProfile}
+                      onResetProfile={handleResetProfile}
+                      isEdited={isProfileEdited}
                     />
                   ) : needsReco && (!recommendation || !profile) ? (
                     <section className="block-card empty-left-card">

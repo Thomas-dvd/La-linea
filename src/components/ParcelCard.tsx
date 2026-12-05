@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
-import { aspectLabel } from "../../Soildata";
+import { aspectLabel, textureClass } from "../../Soildata";
 import { areaHa, fmt } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
@@ -136,23 +136,207 @@ export function ParcelSummaryCard({
   );
 }
 
+interface EditDraft {
+  clayPct: string;
+  siltPct: string;
+  sandPct: string;
+  ph: string;
+  organicMatterPct: string;
+  cec: string;
+  drainageClass: "filtrant" | "modere" | "hydromorphe";
+  awcMm: string;
+  coarsePct: string;
+  meanTempC: string;
+  annualRainMm: string;
+  annualEtpMm: string;
+  summerDeficitMm: string;
+  frostDays: string;
+  altitudeM: string;
+  slopePct: string;
+}
+
+function makeDraft(profile: ParcelProfile): EditDraft {
+  const s = profile.soil;
+  const c = profile.climate;
+  const r = profile.relief_and_environment;
+  return {
+    clayPct: s.texture.clay_pct != null ? String(s.texture.clay_pct) : "",
+    siltPct: s.texture.silt_pct != null ? String(s.texture.silt_pct) : "",
+    sandPct: s.texture.sand_pct != null ? String(s.texture.sand_pct) : "",
+    ph: s.ph != null ? String(s.ph) : "",
+    organicMatterPct:
+      s.fertility.organic_matter_pct != null ? String(s.fertility.organic_matter_pct) : "",
+    cec: s.fertility.cec_cmol_kg != null ? String(s.fertility.cec_cmol_kg) : "",
+    drainageClass:
+      (s.drainage.class as "filtrant" | "modere" | "hydromorphe" | null) ?? "modere",
+    awcMm:
+      s.drainage.available_water_capacity_mm != null
+        ? String(s.drainage.available_water_capacity_mm)
+        : "",
+    coarsePct:
+      s.depth_and_stoniness.coarse_fragments_pct != null
+        ? String(s.depth_and_stoniness.coarse_fragments_pct)
+        : "",
+    meanTempC: c.temperatures.annual_mean_c != null ? String(c.temperatures.annual_mean_c) : "",
+    annualRainMm: c.precipitation.annual_mm != null ? String(c.precipitation.annual_mm) : "",
+    annualEtpMm:
+      c.evapotranspiration.annual_etp_mm != null ? String(c.evapotranspiration.annual_etp_mm) : "",
+    summerDeficitMm:
+      c.evapotranspiration.summer_deficit_mm != null
+        ? String(c.evapotranspiration.summer_deficit_mm)
+        : "",
+    frostDays: c.frost.frost_days_per_year != null ? String(c.frost.frost_days_per_year) : "",
+    altitudeM: r.altitude_m != null ? String(r.altitude_m) : "",
+    slopePct: r.slope_pct != null ? String(r.slope_pct) : "",
+  };
+}
+
+function parseNum(raw: string, fallback: number | null): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  const n = Number(trimmed.replace(",", "."));
+  return Number.isFinite(n) ? n : fallback;
+}
+
 interface ParcelCardProps {
   parcel: RpgFeature;
   profile: ParcelProfile | null;
   profileLoading: boolean;
   pendingSources: string[];
+  onUpdateProfile?: (next: ParcelProfile) => void;
+  onResetProfile?: () => void;
+  isEdited?: boolean;
 }
 
-/** Bloc complet Soildata affiché à gauche quand l'onglet Informations est actif. */
+/** Bloc complet Soildata affiché à gauche quand l'onglet Informations est actif (éditable). */
 export default function ParcelCard({
   parcel,
   profile,
   profileLoading,
   pendingSources,
+  onUpdateProfile,
+  onResetProfile,
+  isEdited = false,
 }: ParcelCardProps) {
   const [expandedHelp, setExpandedHelp] = useState<Record<string, boolean>>({});
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<EditDraft | null>(null);
+
+  useEffect(() => {
+    setEditing(false);
+    setDraft(null);
+  }, [parcel.properties.id_parcel]);
+
   const toggleHelp = (key: string) =>
     setExpandedHelp((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const startEdit = () => {
+    if (!profile) return;
+    setDraft(makeDraft(profile));
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setEditing(false);
+    setDraft(null);
+  };
+
+  const saveEdit = () => {
+    if (!profile || !draft || !onUpdateProfile) return;
+
+    const clay = parseNum(draft.clayPct, profile.soil.texture.clay_pct);
+    const silt = parseNum(draft.siltPct, profile.soil.texture.silt_pct);
+    const sand = parseNum(draft.sandPct, profile.soil.texture.sand_pct);
+    const computedTexture =
+      clay != null && sand != null && silt != null
+        ? textureClass(clay, sand, silt)
+        : profile.soil.texture.texture_class;
+
+    const ph = parseNum(draft.ph, profile.soil.ph);
+    const mo = parseNum(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct);
+    const cec = parseNum(draft.cec, profile.soil.fertility.cec_cmol_kg);
+    const awc = parseNum(draft.awcMm, profile.soil.drainage.available_water_capacity_mm);
+    const coarse = parseNum(
+      draft.coarsePct,
+      profile.soil.depth_and_stoniness.coarse_fragments_pct,
+    );
+
+    const meanT = parseNum(draft.meanTempC, profile.climate.temperatures.annual_mean_c);
+    const annualRain = parseNum(draft.annualRainMm, profile.climate.precipitation.annual_mm);
+    const annualEtp = parseNum(
+      draft.annualEtpMm,
+      profile.climate.evapotranspiration.annual_etp_mm,
+    );
+    const summerDeficit = parseNum(
+      draft.summerDeficitMm,
+      profile.climate.evapotranspiration.summer_deficit_mm,
+    );
+    const frostDays = parseNum(draft.frostDays, profile.climate.frost.frost_days_per_year);
+
+    const alt = parseNum(draft.altitudeM, profile.relief_and_environment.altitude_m);
+    const slope = parseNum(draft.slopePct, profile.relief_and_environment.slope_pct);
+
+    const updated: ParcelProfile = {
+      ...profile,
+      soil: {
+        ...profile.soil,
+        ph,
+        texture: {
+          clay_pct: clay,
+          silt_pct: silt,
+          sand_pct: sand,
+          texture_class: computedTexture,
+        },
+        drainage: {
+          class: draft.drainageClass,
+          available_water_capacity_mm: awc,
+          hydromorphic: draft.drainageClass === "hydromorphe",
+        },
+        depth_and_stoniness: {
+          ...profile.soil.depth_and_stoniness,
+          coarse_fragments_pct: coarse,
+        },
+        fertility: {
+          ...profile.soil.fertility,
+          organic_matter_pct: mo,
+          cec_cmol_kg: cec,
+        },
+      },
+      climate: {
+        ...profile.climate,
+        temperatures: {
+          ...profile.climate.temperatures,
+          annual_mean_c: meanT,
+        },
+        frost: {
+          ...profile.climate.frost,
+          frost_days_per_year: frostDays,
+        },
+        precipitation: {
+          ...profile.climate.precipitation,
+          annual_mm: annualRain,
+        },
+        evapotranspiration: {
+          ...profile.climate.evapotranspiration,
+          annual_etp_mm: annualEtp,
+          water_balance_mm:
+            annualRain != null && annualEtp != null
+              ? Math.round(annualRain - annualEtp)
+              : profile.climate.evapotranspiration.water_balance_mm,
+          summer_deficit_mm: summerDeficit,
+        },
+      },
+      relief_and_environment: {
+        ...profile.relief_and_environment,
+        altitude_m: alt,
+        slope_pct: slope,
+      },
+    };
+
+    onUpdateProfile(updated);
+    setEditing(false);
+    setDraft(null);
+  };
 
   const title = cropLabel(parcel.properties.code_cultu);
   const soil = profile?.soil;
@@ -162,9 +346,61 @@ export default function ParcelCard({
 
   return (
     <section className="block-card parcel-info-panel" aria-label="Informations Soildata">
-      <div className="reco-head">
-        <h2 className="reco-title">Informations · {title}</h2>
-        <p className="reco-sub">Données pédoclimatiques et historique de la parcelle</p>
+      <div className="info-panel-head">
+        <div>
+          <div className="info-title-row">
+            <h2 className="reco-title">Informations · {title}</h2>
+            {isEdited && !editing && <span className="edited-badge">Modifié</span>}
+          </div>
+          <p className="reco-sub">Données pédoclimatiques et historique de la parcelle</p>
+        </div>
+
+        {profile && onUpdateProfile && (
+          <div className="info-edit-actions">
+            {!editing ? (
+              <>
+                {isEdited && onResetProfile && (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={onResetProfile}
+                    title="Revenir aux données initiales de l'API"
+                  >
+                    <RotateCcw size={13} />
+                    <span>Réinitialiser</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={startEdit}
+                >
+                  <Pencil size={13} />
+                  <span>Modifier</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={cancelEdit}
+                >
+                  <X size={13} />
+                  <span>Annuler</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={saveEdit}
+                >
+                  <Check size={13} />
+                  <span>Enregistrer</span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {profileLoading && pendingSources.length > 0 && (
@@ -184,51 +420,177 @@ export default function ParcelCard({
                 <dd>{soil?.texture.texture_class ?? "—"}</dd>
               </div>
               <div>
-                <dt>Argile / Limon / Sable</dt>
+                <dt>Argile / Limon / Sable (%)</dt>
                 <dd>
-                  {soil?.texture.clay_pct != null
-                    ? `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
-                    : "—"}
+                  {editing && draft ? (
+                    <div className="kv-triple">
+                      <input
+                        type="number"
+                        className="kv-input"
+                        step="0.5"
+                        min={0}
+                        max={100}
+                        value={draft.clayPct}
+                        onChange={(e) => setDraft({ ...draft, clayPct: e.target.value })}
+                        aria-label="Argile (%)"
+                        placeholder="Arg."
+                      />
+                      <input
+                        type="number"
+                        className="kv-input"
+                        step="0.5"
+                        min={0}
+                        max={100}
+                        value={draft.siltPct}
+                        onChange={(e) => setDraft({ ...draft, siltPct: e.target.value })}
+                        aria-label="Limon (%)"
+                        placeholder="Lim."
+                      />
+                      <input
+                        type="number"
+                        className="kv-input"
+                        step="0.5"
+                        min={0}
+                        max={100}
+                        value={draft.sandPct}
+                        onChange={(e) => setDraft({ ...draft, sandPct: e.target.value })}
+                        aria-label="Sable (%)"
+                        placeholder="Sab."
+                      />
+                    </div>
+                  ) : soil?.texture.clay_pct != null ? (
+                    `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>
                 <dt>pH</dt>
-                <dd>{fmt(soil?.ph, 2)}</dd>
-              </div>
-              <div>
-                <dt>Matière organique</dt>
                 <dd>
-                  {soil?.fertility.organic_matter_pct != null
-                    ? `${fmt(soil.fertility.organic_matter_pct, 1)} %`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="0.1"
+                      min={3.5}
+                      max={9.5}
+                      value={draft.ph}
+                      onChange={(e) => setDraft({ ...draft, ph: e.target.value })}
+                      aria-label="pH"
+                    />
+                  ) : (
+                    fmt(soil?.ph, 2)
+                  )}
                 </dd>
               </div>
               <div>
-                <dt>CEC</dt>
+                <dt>Matière organique (%)</dt>
                 <dd>
-                  {soil?.fertility.cec_cmol_kg != null
-                    ? `${fmt(soil.fertility.cec_cmol_kg, 1)} cmol/kg`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="0.1"
+                      min={0}
+                      max={40}
+                      value={draft.organicMatterPct}
+                      onChange={(e) =>
+                        setDraft({ ...draft, organicMatterPct: e.target.value })
+                      }
+                      aria-label="Matière organique (%)"
+                    />
+                  ) : soil?.fertility.organic_matter_pct != null ? (
+                    `${fmt(soil.fertility.organic_matter_pct, 1)} %`
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>CEC (cmol/kg)</dt>
+                <dd>
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="0.5"
+                      min={0}
+                      value={draft.cec}
+                      onChange={(e) => setDraft({ ...draft, cec: e.target.value })}
+                      aria-label="CEC"
+                    />
+                  ) : soil?.fertility.cec_cmol_kg != null ? (
+                    `${fmt(soil.fertility.cec_cmol_kg, 1)} cmol/kg`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>
                 <dt>Drainage</dt>
-                <dd>{soil?.drainage.class ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Réserve utile</dt>
                 <dd>
-                  {soil?.drainage.available_water_capacity_mm != null
-                    ? `${fmt(soil.drainage.available_water_capacity_mm, 0)} mm`
-                    : "—"}
+                  {editing && draft ? (
+                    <select
+                      className="kv-input"
+                      value={draft.drainageClass}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          drainageClass: e.target.value as "filtrant" | "modere" | "hydromorphe",
+                        })
+                      }
+                      aria-label="Drainage"
+                    >
+                      <option value="filtrant">filtrant</option>
+                      <option value="modere">modere</option>
+                      <option value="hydromorphe">hydromorphe</option>
+                    </select>
+                  ) : (
+                    soil?.drainage.class ?? "—"
+                  )}
                 </dd>
               </div>
               <div>
-                <dt>Cailloux</dt>
+                <dt>Réserve utile (mm)</dt>
                 <dd>
-                  {soil?.depth_and_stoniness.coarse_fragments_pct != null
-                    ? `${fmt(soil.depth_and_stoniness.coarse_fragments_pct, 0)} %`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="5"
+                      min={10}
+                      max={350}
+                      value={draft.awcMm}
+                      onChange={(e) => setDraft({ ...draft, awcMm: e.target.value })}
+                      aria-label="Réserve utile (mm)"
+                    />
+                  ) : soil?.drainage.available_water_capacity_mm != null ? (
+                    `${fmt(soil.drainage.available_water_capacity_mm, 0)} mm`
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Cailloux (%)</dt>
+                <dd>
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="1"
+                      min={0}
+                      max={100}
+                      value={draft.coarsePct}
+                      onChange={(e) => setDraft({ ...draft, coarsePct: e.target.value })}
+                      aria-label="Cailloux (%)"
+                    />
+                  ) : soil?.depth_and_stoniness.coarse_fragments_pct != null ? (
+                    `${fmt(soil.depth_and_stoniness.coarse_fragments_pct, 0)} %`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
             </dl>
@@ -252,11 +614,22 @@ export default function ParcelCard({
             <h3>Climat</h3>
             <dl className="kv-list">
               <div>
-                <dt>Température moyenne</dt>
+                <dt>Température moyenne (°C)</dt>
                 <dd>
-                  {climate?.temperatures.annual_mean_c != null
-                    ? `${fmt(climate.temperatures.annual_mean_c, 1)} °C`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="0.1"
+                      value={draft.meanTempC}
+                      onChange={(e) => setDraft({ ...draft, meanTempC: e.target.value })}
+                      aria-label="Température moyenne"
+                    />
+                  ) : climate?.temperatures.annual_mean_c != null ? (
+                    `${fmt(climate.temperatures.annual_mean_c, 1)} °C`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>
@@ -268,32 +641,85 @@ export default function ParcelCard({
                 </dd>
               </div>
               <div>
-                <dt>Précipitations / an</dt>
+                <dt>Précipitations / an (mm)</dt>
                 <dd>
-                  {climate?.precipitation.annual_mm != null
-                    ? `${fmt(climate.precipitation.annual_mm, 0)} mm`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="10"
+                      min={0}
+                      value={draft.annualRainMm}
+                      onChange={(e) => setDraft({ ...draft, annualRainMm: e.target.value })}
+                      aria-label="Précipitations annuelles"
+                    />
+                  ) : climate?.precipitation.annual_mm != null ? (
+                    `${fmt(climate.precipitation.annual_mm, 0)} mm`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>
-                <dt>ETP / Bilan hydrique</dt>
+                <dt>ETP annuelle (mm)</dt>
                 <dd>
-                  {climate?.evapotranspiration.annual_etp_mm != null
-                    ? `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="10"
+                      min={0}
+                      value={draft.annualEtpMm}
+                      onChange={(e) => setDraft({ ...draft, annualEtpMm: e.target.value })}
+                      aria-label="ETP annuelle"
+                    />
+                  ) : climate?.evapotranspiration.annual_etp_mm != null ? (
+                    `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>
-                <dt>Déficit estival</dt>
+                <dt>Déficit estival (mm)</dt>
                 <dd>
-                  {climate?.evapotranspiration.summer_deficit_mm != null
-                    ? `${fmt(climate.evapotranspiration.summer_deficit_mm, 0)} mm`
-                    : "—"}
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="5"
+                      min={0}
+                      value={draft.summerDeficitMm}
+                      onChange={(e) =>
+                        setDraft({ ...draft, summerDeficitMm: e.target.value })
+                      }
+                      aria-label="Déficit estival"
+                    />
+                  ) : climate?.evapotranspiration.summer_deficit_mm != null ? (
+                    `${fmt(climate.evapotranspiration.summer_deficit_mm, 0)} mm`
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>
                 <dt>Jours de gel / an</dt>
-                <dd>{fmt(climate?.frost.frost_days_per_year, 0)}</dd>
+                <dd>
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="1"
+                      min={0}
+                      max={365}
+                      value={draft.frostDays}
+                      onChange={(e) => setDraft({ ...draft, frostDays: e.target.value })}
+                      aria-label="Jours de gel"
+                    />
+                  ) : (
+                    fmt(climate?.frost.frost_days_per_year, 0)
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Séquence sèche max</dt>
@@ -332,12 +758,43 @@ export default function ParcelCard({
             <h3>Relief & Historique</h3>
             <dl className="kv-list">
               <div>
-                <dt>Altitude</dt>
-                <dd>{relief?.altitude_m != null ? `${fmt(relief.altitude_m, 0)} m` : "—"}</dd>
+                <dt>Altitude (m)</dt>
+                <dd>
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="1"
+                      value={draft.altitudeM}
+                      onChange={(e) => setDraft({ ...draft, altitudeM: e.target.value })}
+                      aria-label="Altitude"
+                    />
+                  ) : relief?.altitude_m != null ? (
+                    `${fmt(relief.altitude_m, 0)} m`
+                  ) : (
+                    "—"
+                  )}
+                </dd>
               </div>
               <div>
-                <dt>Pente</dt>
-                <dd>{relief?.slope_pct != null ? `${fmt(relief.slope_pct, 1)} %` : "—"}</dd>
+                <dt>Pente (%)</dt>
+                <dd>
+                  {editing && draft ? (
+                    <input
+                      type="number"
+                      className="kv-input"
+                      step="0.5"
+                      min={0}
+                      value={draft.slopePct}
+                      onChange={(e) => setDraft({ ...draft, slopePct: e.target.value })}
+                      aria-label="Pente"
+                    />
+                  ) : relief?.slope_pct != null ? (
+                    `${fmt(relief.slope_pct, 1)} %`
+                  ) : (
+                    "—"
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Exposition</dt>
