@@ -434,6 +434,7 @@ export default function App() {
       : areaHa(activeParcel.geometry)
     : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
+  const dataReady = Boolean(activeParcel && profile && !profileLoading);
   const needsReco =
     activePanel === "reco" ||
     activePanel === "rotation" ||
@@ -550,7 +551,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "reco" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("reco")}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                   >
                     {calculating && activePanel === "reco" ? (
                       <Loader2 size={16} className="spin" />
@@ -564,7 +565,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "rotation" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("rotation")}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                   >
                     {calculating && activePanel === "rotation" ? (
                       <Loader2 size={16} className="spin" />
@@ -578,7 +579,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "itinerary" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("itinerary")}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                   >
                     {calculating && activePanel === "itinerary" ? (
                       <Loader2 size={16} className="spin" />
@@ -592,7 +593,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "climate" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("climate")}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                   >
                     {calculating && activePanel === "climate" ? (
                       <Loader2 size={16} className="spin" />
@@ -606,7 +607,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "compare" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("compare")}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                   >
                     {calculating && activePanel === "compare" ? (
                       <Loader2 size={16} className="spin" />
@@ -620,7 +621,7 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "subsidies" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("subsidies")}
-                    disabled={!activeParcel}
+                    disabled={!dataReady}
                   >
                     <Landmark size={16} />
                     <span>Aides</span>
@@ -658,7 +659,7 @@ export default function App() {
                     type="button"
                     className="rail-btn rail-btn-export"
                     onClick={() => void handleExportPdf()}
-                    disabled={!activeParcel || exportingPdf}
+                    disabled={!dataReady || exportingPdf}
                   >
                     {exportingPdf ? (
                       <Loader2 size={16} className="spin" />
