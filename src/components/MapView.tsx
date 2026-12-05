@@ -5,9 +5,15 @@ import type { GeoJSONSource, LngLatBoundsLike, StyleSpecification } from "maplib
 // Worker servi tel quel depuis /public (copié à l'installation) : évite sa transformation par Vite.
 maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 import "maplibre-gl/dist/maplibre-gl.css";
+import { Protocol } from "pmtiles";
 import { Box, Map as MapIcon, Orbit, Pause, Satellite } from "lucide-react";
 import type { Parcel } from "../lib/types";
 import { fetchRpgInBbox, RPG_GROUP_COLORS, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
+import { complementFeature, RPGC_LABEL, RPGC_SOURCE_LAYER, RPGC_URL } from "../lib/data/rpgComplement";
+
+// Tuiles PMTiles (parcelles hors PAC) lues par plages HTTP, sans serveur de tuiles.
+const pmtiles = new Protocol();
+maplibregl.addProtocol("pmtiles", pmtiles.tile);
 
 const WMTS = (layer: string, fmt: string, style = "normal") =>
   `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=PM&FORMAT=${fmt}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
@@ -125,6 +131,19 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
         },
       });
       m.addLayer({ id: "rpg-line", type: "line", source: "rpg", minzoom: MIN_RPG_ZOOM - 0.5, paint: { "line-color": "#FFFFFF", "line-width": 0.8, "line-opacity": 0.8 } });
+      // Parcelles hors PAC : même palette, contour pointillé pour les distinguer
+      m.addSource("rpgc", { type: "vector", url: `pmtiles://${RPGC_URL}`, promoteId: { [RPGC_SOURCE_LAYER]: "id" }, attribution: `${RPGC_LABEL} © INRAE` });
+      m.addLayer({
+        id: "rpgc-fill", type: "fill", source: "rpgc", "source-layer": RPGC_SOURCE_LAYER, minzoom: MIN_RPG_ZOOM - 0.5,
+        paint: {
+          "fill-color": ["coalesce", ["get", ["to-string", ["get", "grp"]], ["literal", RPG_GROUP_COLORS]], "#adb5bd"],
+          "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.55, 0.28],
+        },
+      });
+      m.addLayer({
+        id: "rpgc-line", type: "line", source: "rpgc", "source-layer": RPGC_SOURCE_LAYER, minzoom: MIN_RPG_ZOOM - 0.5,
+        paint: { "line-color": "#FFFFFF", "line-width": 1, "line-opacity": 0.9, "line-dasharray": [2, 1.5] },
+      });
       m.addSource("mine", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
       m.addLayer({
         id: "mine-3d", type: "fill-extrusion", source: "mine",
@@ -150,19 +169,26 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
       setReady(true);
     });
 
-    let hovered: string | number | null = null;
-    m.on("mousemove", "rpg-fill", (e) => {
-      m.getCanvas().style.cursor = "pointer";
-      const id = e.features?.[0]?.id;
-      if (hovered != null) m.setFeatureState({ source: "rpg", id: hovered }, { hover: false });
-      hovered = id ?? null;
-      if (hovered != null) m.setFeatureState({ source: "rpg", id: hovered }, { hover: true });
-    });
-    m.on("mouseleave", "rpg-fill", () => {
-      m.getCanvas().style.cursor = "";
-      if (hovered != null) m.setFeatureState({ source: "rpg", id: hovered }, { hover: false });
-      hovered = null;
-    });
+    // Survol : RPG officiel (GeoJSON) et complément hors PAC (tuiles vectorielles)
+    const hoverTargets = [
+      { layer: "rpg-fill", target: { source: "rpg" } },
+      { layer: "rpgc-fill", target: { source: "rpgc", sourceLayer: RPGC_SOURCE_LAYER } },
+    ];
+    for (const { layer, target } of hoverTargets) {
+      let hovered: string | number | null = null;
+      m.on("mousemove", layer, (e) => {
+        m.getCanvas().style.cursor = "pointer";
+        const id = e.features?.[0]?.id;
+        if (hovered != null) m.setFeatureState({ ...target, id: hovered }, { hover: false });
+        hovered = id ?? null;
+        if (hovered != null) m.setFeatureState({ ...target, id: hovered }, { hover: true });
+      });
+      m.on("mouseleave", layer, () => {
+        m.getCanvas().style.cursor = "";
+        if (hovered != null) m.setFeatureState({ ...target, id: hovered }, { hover: false });
+        hovered = null;
+      });
+    }
     m.on("mouseenter", "mine-3d", () => (m.getCanvas().style.cursor = "pointer"));
     m.on("mouseleave", "mine-3d", () => (m.getCanvas().style.cursor = ""));
     m.on("click", (e) => {
@@ -178,6 +204,18 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
       const rpg = m.getLayer("rpg-fill") ? m.queryRenderedFeatures(e.point, { layers: ["rpg-fill"] }) : [];
       if (rpg.length && cbs.current.onSelectRpg) {
         const f = rpgFeatures.current.get(String(rpg[0].properties.id_parcel));
+        if (f) {
+          (m.getSource("sel-rpg") as GeoJSONSource).setData(f);
+          cbs.current.onSelectRpg(f);
+          return;
+        }
+      }
+      const comp = m.getLayer("rpgc-fill") ? m.queryRenderedFeatures(e.point, { layers: ["rpgc-fill"] }) : [];
+      if (comp.length && cbs.current.onSelectRpg) {
+        // Une parcelle peut être découpée sur plusieurs tuiles : on rassemble ses morceaux.
+        const id = comp[0].properties.id;
+        const pieces = m.querySourceFeatures("rpgc", { sourceLayer: RPGC_SOURCE_LAYER, filter: ["==", ["get", "id"], id] });
+        const f = complementFeature(pieces.length ? pieces : comp);
         if (f) {
           (m.getSource("sel-rpg") as GeoJSONSource).setData(f);
           cbs.current.onSelectRpg(f);
@@ -249,7 +287,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
-    ["rpg-fill", "rpg-line"].forEach((l) => m.setLayoutProperty(l, "visibility", showRpg ? "visible" : "none"));
+    ["rpg-fill", "rpg-line", "rpgc-fill", "rpgc-line"].forEach((l) => m.setLayoutProperty(l, "visibility", showRpg ? "visible" : "none"));
   }, [showRpg, ready]);
 
   // Parcelles de l'exploitation

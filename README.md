@@ -74,7 +74,7 @@
 
 | Espace | Fonction | Données |
 |---|---|---|
-| **Carte** | Recherche adresse / commune / GPS, vues Plan / Satellite / 3D (photo aérienne IGN drapée sur le relief, bâtiments BD TOPO en 3D, visite orbitale), parcelles agricoles déclarées (RPG), clic → diagnostic, dessin de parcelle hors RPG | Géoplateforme IGN, RPG (API Carto), relief Mapzen/Copernicus, RGE ALTI |
+| **Carte** | Recherche adresse / commune / GPS, vues Plan / Satellite / 3D (photo aérienne IGN drapée sur le relief, bâtiments BD TOPO en 3D, visite orbitale), parcelles agricoles déclarées (RPG) et hors PAC (RPG complété : vignes, vergers, maraîchage…), clic → diagnostic, dessin de parcelle hors RPG | Géoplateforme IGN, RPG (API Carto), RPG complété 2023 INRAE (tuiles PMTiles), relief Mapzen/Copernicus, RGE ALTI |
 | **Diagnostic** | Sol (pH, texture, MO, N, densité, CEC), climat 10 ans (pluie, ETP, gel, degrés-jours, chaleur), relief (altitude, pente, exposition), risques (sécheresse, gel, échaudage, érosion, hydromorphie), cultures adaptées + marge/ha, prévisions 7 j | SoilGrids (ISRIC), Open-Meteo ERA5 → repli NASA POWER, RGE ALTI IGN → repli Copernicus DEM |
 | **Exploitation** | Parcelles, cultures actuelles/précédentes, irrigation, cultures imposées, import GeoJSON, analyse de sol de laboratoire (prime sur SoilGrids) | Saisies utilisateur |
 | **Simulation** | Optimisation sous contraintes (marge / diversité / résilience), part max par culture, volume d'eau, débouchés ; avant/après sur carte ; stress-tests (sécheresse, prix, électricité) ; export CSV / PDF ; scénarios enregistrés | Moteur TypeScript déterministe |
@@ -120,7 +120,7 @@ src/lib/           store (zustand), repo (Supabase | localStorage), strips (plan
 src/pages/         Carte, Exploitation, Simulation, Culture mixte, Suivi, Compte
 api/copilot.ts     relais du copilote (clé côté serveur, contrôle d'origine, validation, limitation de débit)
 supabase/          schéma + RLS (chaque ligne appartient à son propriétaire)
-scripts/           déploiement Vercel, téléchargement RPG complété (INRAE)
+scripts/           déploiement Vercel, RPG complété (INRAE) : téléchargement et tuiles PMTiles
 integrations/      intégration au site Helix (réécritures, CSP, page de présentation)
 ```
 
@@ -140,7 +140,7 @@ integrations/      intégration au site Helix (réécritures, CSP, page de prés
 
 ## Sources et licences des données
 
-RPG © ASP/IGN (Licence Ouverte) · Géoplateforme, ortho-photos, Plan IGN, RGE ALTI © IGN · SoilGrids © ISRIC (CC-BY 4.0) · Open-Meteo (CC-BY 4.0, ERA5 Copernicus) · NASA POWER · Libellés cultures : EuroCrops (CC-BY 4.0) · Références agronomiques citées dans `src/lib/engine/crops.ts` et `associations.ts`.
+RPG © ASP/IGN (Licence Ouverte) · RPG complété 2023 © INRAE US ODR (Licence Ouverte) · Géoplateforme, ortho-photos, Plan IGN, RGE ALTI © IGN · SoilGrids © ISRIC (CC-BY 4.0) · Open-Meteo (CC-BY 4.0, ERA5 Copernicus) · NASA POWER · Libellés cultures : EuroCrops (CC-BY 4.0) · Références agronomiques citées dans `src/lib/engine/crops.ts` et `associations.ts`.
 
 ## Équipe
 
