@@ -7,8 +7,14 @@ import Diagnostic, { PARCEL_TABS, useDiagnostic, type ParcelTab } from "../compo
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 import { cropLabel, fetchRpgHistory, fetchRpgInBbox, RPG_GROUP_COLORS, type RpgFeature } from "../lib/data/rpg";
 import { computeRisks } from "../lib/engine/risks";
-import { areaHa, centroidOf, fmt } from "../lib/geo";
-import { CROP_BY_ID, cropFromRpgCode } from "../lib/engine/crops";
+import { areaHa, centroidOf, eur, fmt } from "../lib/geo";
+import { CROPS, CROP_BY_ID, cropFromRpgCode, landEquivalentRatio } from "../lib/engine/crops";
+import { evaluateOption, type ParcelContext } from "../lib/engine/economics";
+import { assessCrop } from "../lib/engine/suitability";
+import { standardStressScenarios } from "../lib/engine/optimizer";
+import { ASSOCIATIONS } from "../lib/engine/associations";
+import { buildContext } from "../lib/planning";
+import { fetchForecast, type ForecastDay } from "../../Soildata/climate";
 import { newId, useStore } from "../lib/store";
 import type { Parcel, ParcelGeometry, SiteDiagnostic } from "../lib/types";
 import SoilAnalysisForm from "../components/SoilAnalysisForm";
@@ -218,7 +224,7 @@ export default function ExplorePage() {
           </button>
         )}
       >
-        {intro && <img className="welcome-landscape" src={`${import.meta.env.BASE_URL}images/terra-champs.jpg`} alt="" fetchPriority="high" />}
+        {intro && <img className="welcome-landscape" src={`${import.meta.env.BASE_URL}images/terra-champs-clairs.jpg`} alt="" fetchPriority="high" />}
         <div className="map-overlay searchbox no-print" role="search" aria-label="Recherche de parcelles">
           <div className="search-shell">
             {intro && (
@@ -330,10 +336,14 @@ export default function ExplorePage() {
 
 /* --- En-tête commun des panneaux ------------------------------------------ */
 
-function ParcelAnalysis(props: ComponentProps<typeof Diagnostic>) {
+type ParcelAnalysisProps = ComponentProps<typeof Diagnostic> & { parcel?: Parcel };
+
+function ParcelAnalysis(props: ParcelAnalysisProps) {
   const { diag, loading, tab } = props;
-  if (tab !== "apercu") return <Diagnostic {...props} />;
-  if (!diag) return <p className="parcel-wait" role="status"><span className="loader" /> Nous vérifions les données de votre champ…</p>;
+  if (tab === "meteo") return <FieldWeather geometry={props.geometry} />;
+  if (!diag) return <div className="parcel-wait" role="status"><strong>Le sol, la pluie et le relief</strong><span>Les premières données du champ arrivent.</span><span className="parcel-progress" aria-hidden="true" /></div>;
+  if (tab === "cultures") return <SowingDecision {...props} diag={diag} />;
+  if (tab === "sol") return <FieldConditions {...props} diag={diag} />;
 
   const { soil, climate, relief } = diag;
   const phNeedsCheck = soil && (soil.ph < 6 || soil.ph > 7.5);
@@ -378,8 +388,7 @@ function ParcelAnalysis(props: ComponentProps<typeof Diagnostic>) {
     <>
       <section className="parcel-summary" aria-label="Conseils pour votre champ">
         <div className="parcel-next">
-          <div className="parcel-next-icon"><Sprout size={19} aria-hidden="true" /></div>
-          <h3>{mainAdvice?.title ?? (loading ? "Nous vérifions les données" : (soil || climate || relief) ? "Regardez ce que vous pourriez semer" : "Pas encore de conseil pour ce champ")}</h3>
+          <h3>{mainAdvice?.title ?? (loading ? "Premières données du champ" : (soil || climate || relief) ? "Regardez ce que vous pourriez semer" : "Pas encore de conseil pour ce champ")}</h3>
           {mainAdvice ? (
             <>
               <p>{mainAdvice.why}</p>
@@ -407,6 +416,118 @@ function ParcelAnalysis(props: ComponentProps<typeof Diagnostic>) {
         <Diagnostic {...props} />
       </details>
     </>
+  );
+}
+
+function SowingDecision(props: ParcelAnalysisProps & { diag: SiteDiagnostic }) {
+  const { diag, geometry, irrigable, previousCropId, loading, parcel } = props;
+  const assumptions = useStore((s) => s.assumptions);
+  const campaigns = useStore((s) => s.campaigns);
+  if (!diag.soil && !diag.climate) {
+    return <p className="field-note">{loading ? "Les options s’afficheront avec les premières données de sol ou de climat." : "Il manque des données de sol et de climat pour comparer les cultures sur ce champ."}</p>;
+  }
+  const hectares = parcel?.areaHa ?? areaHa(geometry);
+  const context: ParcelContext = parcel ? buildContext(parcel, diag, campaigns) : {
+    parcelId: "preview",
+    name: "Parcelle",
+    areaHa: hectares,
+    previousCropId,
+    irrigable,
+    suitability: Object.fromEntries(CROPS.map((crop) => [crop.id, assessCrop(crop, diag, irrigable)])),
+  };
+  const options = CROPS.filter((crop) => crop.id !== "jachere_mellifere").map((crop) => ({
+    crop,
+    result: evaluateOption(context, crop.id, irrigable && !!(assumptions.crops[crop.id] ?? crop.econ).irrigationMm, assumptions),
+  })).filter(({ result }) => !result.blocked && result.products.length > 0)
+    .sort((a, b) => b.result.marginPerHa - a.result.marginPerHa);
+  const solo = options.find(({ crop }) => !crop.components);
+  const mix = options.find(({ crop }) => crop.components);
+  const best = options[0];
+  if (!best) return <><p className="field-note">Aucune option ne ressort avec les contraintes connues de cette parcelle.</p><details className="parcel-details"><summary>Voir les cultures écartées</summary><Diagnostic {...props} /></details></>;
+
+  const difference = mix && solo ? (mix.result.marginPerHa - solo.result.marginPerHa) * hectares : null;
+  const ler = mix ? landEquivalentRatio(mix.crop) : null;
+  const practice = mix && ASSOCIATIONS.find((association) => association.economicCropId === mix.crop.id);
+  const sharedSowingMonths = practice ? practice.members[0]?.sowMonths.filter((month) =>
+    practice.members.every((member) => member.sowMonths.includes(month))) ?? [] : [];
+  const months = sharedSowingMonths.map((month) => new Date(2024, month - 1, 15).toLocaleDateString("fr-FR", { month: "long" }));
+  const drought = standardStressScenarios().find((scenario) => scenario.id === "secheresse");
+  const dryMargin = drought && evaluateOption(context, best.crop.id, best.result.irrigated, assumptions, drought.shocks).marginPerHa * hectares;
+  const name = (crop: typeof best.crop) => crop.label.replace(/^Association /, "");
+  const money = (amount: number) => eur(amount);
+
+  return (
+    <div className="decision-sheet">
+      <p className="decision-context">Prochain semis · {fmt(hectares, 1)} ha</p>
+      <h3>{name(best.crop)}</h3>
+      <p>La meilleure marge brute estimée parmi les options testées sur ce champ.</p>
+      <dl className="decision-totals">
+        <div><dt>Année de référence</dt><dd>{money(best.result.marginPerHa * hectares)}</dd></div>
+        {dryMargin != null && <div><dt>Si l’année est très sèche</dt><dd>{money(dryMargin)}</dd></div>}
+      </dl>
+      <section className="decision-comparison">
+        <h4>Est-ce que le mélange vaut le coup ?</h4>
+        {mix ? (
+          <>
+            <p><strong>{name(mix.crop)}</strong> {solo && difference != null ? (Math.abs(difference) < 0.5 ? <>est au même niveau que <strong>{name(solo.crop)}</strong> seul.</> : <>rapporterait environ <strong>{money(Math.abs(difference))} de {difference > 0 ? "plus" : "moins"}</strong> que <strong>{name(solo.crop)}</strong> seul, en marge brute sur le champ.</>) : <>donne une marge brute estimée à <strong>{money(mix.result.marginPerHa * hectares)}</strong> sur le champ. Aucune culture seule n’est comparable parmi les options retenues.</>}</p>
+            {practice && months.length > 0 && <p><strong>Semis {practice.layout === "mélange" ? "ensemble" : practice.layout === "bandes" ? "en bandes" : "en rangs alternés"}</strong> · {months.join(" ou ")} selon la fiche de référence. Adaptez la date aux conditions du champ.</p>}
+            <dl className="decision-harvest">
+              {mix.result.products.map((product) => <div key={product.cropId}><dt>{CROP_BY_ID[product.cropId]?.label ?? product.cropId}</dt><dd>{fmt(product.yieldTPerHa, 1)} t/ha estimées</dd></div>)}
+            </dl>
+            {ler != null && <p>Dans les références du modèle, 1 ha de ce mélange produit autant qu’environ <strong>{fmt(ler, 2)} ha</strong> des mêmes cultures semées séparément.</p>}
+            <p className="hint">{practice?.watchouts ?? "Vérifiez le débouché et les besoins de tri avant de commander les semences."} <Link to="/culture-mixte">Voir les fiches des associations</Link>.</p>
+          </>
+        ) : <p>Aucun mélange ne passe les contraintes connues de cette parcelle.</p>}
+      </section>
+      <p className="hint">Marge brute estimée après charges variables et irrigation éventuelle, hors charges fixes. {(!diag.soil || !diag.climate) && "Estimation provisoire : il manque des données sur le champ. "}{!irrigable && "Scénarios calculés sans irrigation."}</p>
+      <details className="parcel-details"><summary>Comparer toutes les cultures et les hypothèses</summary><Diagnostic {...props} /></details>
+    </div>
+  );
+}
+
+function FieldConditions(props: ParcelAnalysisProps & { diag: SiteDiagnostic }) {
+  const { soil, climate, relief } = props.diag;
+  return (
+    <div className="decision-sheet">
+      <h3>Ce que le champ vous demande</h3>
+      <div className="field-readings">
+        <section><h4>{soil ? `Sol ${soil.textureClass.toLowerCase()} · pH ${fmt(soil.ph, 1)}` : "Sol à vérifier"}</h4>
+          <p>{!soil ? "Une analyse de terre permettra de choisir vos apports et de vérifier si le sol convient à la culture envisagée." : soil.ph < 6 || soil.ph > 7.5 ? "Avant tout apport, confirmez le pH par une analyse de terre et comparez-le aux besoins de la culture prévue." : "Vérifiez les besoins de la culture visée : le pH seul ne dit pas si le champ manque d’éléments nutritifs."}</p></section>
+        {climate && <section><h4>{climate.summerDeficitMm > 0 ? `Il manque en moyenne ${fmt(climate.summerDeficitMm)} mm d’eau l’été` : "Pas de déficit d’eau estival en moyenne"}</h4><p>{climate.summerDeficitMm > 0 ? "Si vous semez une culture d’été, comparez sa tolérance au sec. En saison, mesurez l’humidité avant d’irriguer." : "Une année sèche peut s’écarter de cette moyenne. Vérifiez l’humidité du sol avant toute décision d’irrigation."}</p></section>}
+        {relief && <section><h4>Pente d’environ {fmt(relief.slopePct, 1)} %</h4><p>Après une forte pluie, regardez où l’eau se concentre. Les rigoles indiquent où un couvert peut aider à retenir la terre.</p></section>}
+      </div>
+      <details className="parcel-details"><summary>Voir les analyses et les sources</summary><Diagnostic {...props} /></details>
+    </div>
+  );
+}
+
+function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
+  const [lon, lat] = centroidOf(geometry);
+  const [forecast, setForecast] = useState<ForecastDay[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetchForecast(lon, lat).then(
+      (days) => { if (active) setForecast(days); },
+      () => { if (active) setForecast([]); },
+    );
+    return () => { active = false; };
+  }, [lon, lat]);
+  const label = (day: ForecastDay) => new Date(`${day.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  if (!forecast) return <p className="field-note" role="status">Les prévisions du champ arrivent.</p>;
+  if (!forecast.length) return <p className="field-note">Les prévisions sont indisponibles. Consultez votre bulletin local avant une intervention.</p>;
+  const frost = forecast.find((day) => day.frost);
+  const wettest = forecast.reduce((a, b) => a.rain >= b.rain ? a : b);
+  return (
+    <div className="decision-sheet">
+      <h3>{frost ? "Surveillez le gel" : wettest.rain >= 1 ? "Prévoyez vos passages autour de la pluie" : "Peu de pluie prévue"}</h3>
+      <p>{frost ? `Premier gel prévu ${label(frost)} (${fmt(frost.tmin, 1)} °C). Vérifiez la sensibilité de la culture et son stade avant un semis.` : wettest.rain >= 1 ? `Le jour le plus arrosé serait ${label(wettest)}, avec ${fmt(wettest.rain, 1)} mm. Vérifiez que le sol porte avant de passer avec un engin.` : "Avant d’arroser, vérifiez l’humidité à la profondeur des racines : la météo seule ne mesure pas l’eau disponible dans le sol."}</p>
+      <div className="weather-strip" aria-label="Prévisions des trois prochains jours">
+        {forecast.slice(0, 3).map((day) => <div key={day.date}><strong>{label(day)}</strong><span>{fmt(day.tmin)}° à {fmt(day.tmax)}°</span><span>{fmt(day.rain, 1)} mm de pluie</span></div>)}
+      </div>
+      <details className="parcel-details"><summary>Voir les 7 jours</summary><dl className="decision-harvest">
+        {forecast.map((day) => <div key={day.date}><dt>{label(day)}</dt><dd>{fmt(day.tmin)}° à {fmt(day.tmax)}° · {fmt(day.rain, 1)} mm de pluie · {fmt(day.et0, 1)} mm d’ETP</dd></div>)}
+      </dl><p className="hint">Prévisions Open-Meteo. Vérifiez leur mise à jour avant de partir au champ.</p></details>
+    </div>
   );
 }
 
@@ -621,6 +742,7 @@ function MinePanel({ parcel, cached, tab, onTab, onClose, onHide }: {
       <div className="inspector-body">
         <ParcelAnalysis
           diag={diag ? effectiveDiagnostic(parcel, diag) : null} loading={loading} geometry={parcel.geometry} irrigable={parcel.irrigable}
+          parcel={parcel}
           previousCropId={parcel.previousCropId} onRefresh={refresh} tab={tab} onTab={onTab}
           soilExtra={<div className="section"><SoilAnalysisForm parcel={parcel} /></div>}
           overviewExtra={
