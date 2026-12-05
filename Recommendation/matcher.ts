@@ -8,6 +8,7 @@ import type {
   ParcelProfile,
   PlantSpec,
   RecommendationObjective,
+  RecommendationOptions,
   RecommendationResult,
 } from "./types";
 
@@ -15,6 +16,7 @@ export const PLANTS = plantsData as PlantSpec[];
 export const ASSOCIATIONS = associationsData as unknown as AssociationRule[];
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
+const NICHE_ASSOCIATION_IDS = new Set(["chanvre_trefle_blanc", "cameline_lentille"]);
 
 function detectConstraints(profile: ParcelProfile): string[] {
   const out: string[] = [];
@@ -107,10 +109,20 @@ function computeWeightedSynergy(
  * des cultures et le Top 3 des associations mixtes adaptées.
  */
 export function recommendCrops(
-  profile: ParcelProfile,
+  rawProfile: ParcelProfile,
   objective: RecommendationObjective = "rendement",
+  options: RecommendationOptions = {},
 ): RecommendationResult {
-  const cropScores: CropScore[] = PLANTS.map((p) => scorePlant(p, profile)).sort((a, b) => b.score - a.score);
+  const irrigated = Boolean(options.irrigated);
+  const includeNiche = Boolean(options.includeNiche);
+  const profile: ParcelProfile =
+    options.phOverride != null && Number.isFinite(options.phOverride)
+      ? { ...rawProfile, soil: { ...rawProfile.soil, ph: options.phOverride } }
+      : rawProfile;
+
+  const cropScores: CropScore[] = PLANTS.map((p) => scorePlant(p, profile, { irrigated })).sort(
+    (a, b) => b.score - a.score,
+  );
   const scoreById = new Map<string, CropScore>(cropScores.map((c) => [c.id, c]));
 
   const areaHa = profile.parcel.surface_ha;
@@ -147,7 +159,8 @@ export function recommendCrops(
     // Typologie stricte des associations
     const hasVegetable = specs.some((s) => ["legume_fruit", "legume_racine", "legume_feuille"].includes(s.category));
     const hasFieldCerealOrOilseed = specs.some((s) => ["cereale", "oleagineux"].includes(s.category) && s.id !== "mais");
-    const isPureCoverOrForage = specs.every((s) => s.category === "couvert");
+    const isPureCoverOrForage =
+      specs.every((s) => s.category === "couvert") || rule.id === "sarrasin_phacelie_trefle";
     const isMarketGardenAssoc = hasVegetable && !hasFieldCerealOrOilseed;
 
     if (objective === "maraichage") {
@@ -167,9 +180,13 @@ export function recommendCrops(
       }
     }
 
-    if (objective === "resilience_secheresse" && summerDeficit > 200) {
+    if (objective === "resilience_secheresse" && !irrigated && summerDeficit > 200) {
       const hasWaterDemandingSummer = specs.some((s) => s.season === "ete" && s.drought_tolerance === "faible");
       if (hasWaterDemandingSummer) rawScore -= 18;
+    }
+
+    if (!includeNiche && NICHE_ASSOCIATION_IDS.has(rule.id)) {
+      rawScore -= objective === "rendement" ? 7 : objective === "zero_intrant" ? 4 : 3;
     }
 
     const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
@@ -218,11 +235,17 @@ export function recommendCrops(
     return a.rec.id.localeCompare(b.rec.id);
   });
 
+  const constraints = detectConstraints(profile);
+  if (irrigated) constraints.push("Irrigation disponible");
+  if (options.phOverride != null && Number.isFinite(options.phOverride)) {
+    constraints.push(`pH terrain saisi (${options.phOverride})`);
+  }
+
   return {
     parcel_id: profile.parcel.id_parc ?? null,
     generated_at: new Date().toISOString(),
     objective,
-    site_constraints: detectConstraints(profile),
+    site_constraints: constraints,
     top_crops: cropScores.slice(0, 8),
     top_associations: scoredList.slice(0, 3).map((x) => x.rec),
   };

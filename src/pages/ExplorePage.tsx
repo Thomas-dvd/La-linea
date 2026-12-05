@@ -18,11 +18,19 @@ export default function ExplorePage() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [pending, setPending] = useState<string[]>([]);
   const [objective, setObjective] = useState<RecommendationObjective>("rendement");
+  const [irrigated, setIrrigated] = useState(false);
+  const [includeNiche, setIncludeNiche] = useState(false);
+  const [phInput, setPhInput] = useState("");
+
+  const phOverride = useMemo(() => {
+    const v = parseFloat(phInput.replace(",", "."));
+    return Number.isFinite(v) && v >= 3 && v <= 10 ? v : null;
+  }, [phInput]);
 
   const recommendations = useMemo(() => {
     if (!profile || pending.length > 0) return null;
-    return recommendCrops(profile, objective);
-  }, [profile, pending, objective]);
+    return recommendCrops(profile, objective, { irrigated, includeNiche, phOverride });
+  }, [profile, pending, objective, irrigated, includeNiche, phOverride]);
 
   const skipSearch = useRef(false);
   useEffect(() => {
@@ -207,6 +215,14 @@ export default function ExplorePage() {
                 <div className="kv-section">
                   <h3>Climat (10 ans) {pending.includes("climate") ? "· chargement…" : ""}</h3>
                   <div className="kv"><span>Température moyenne</span><b>{pending.includes("climate") ? "…" : `${profile.climate.temperatures.annual_mean_c ?? "—"} °C`}</b></div>
+                  <div className="kv">
+                    <span>Extrêmes min / max</span>
+                    <b>
+                      {pending.includes("climate")
+                        ? "…"
+                        : `${profile.climate.temperatures.min_extreme_c ?? "—"} °C / ${profile.climate.temperatures.max_extreme_c ?? "—"} °C`}
+                    </b>
+                  </div>
                   <div className="kv"><span>Degrés-jours été (base 10)</span><b>{pending.includes("climate") ? "…" : (profile.climate.temperatures.growing_degree_days_base10 ?? "—")}</b></div>
                   <div className="kv"><span>Degrés-jours hiver</span><b>{pending.includes("climate") ? "…" : (profile.climate.temperatures.gdd_winter_crops ?? "—")}</b></div>
                   <div className="kv"><span>Jours chauds (&gt; 32 °C)</span><b>{pending.includes("climate") ? "…" : `${profile.climate.temperatures.heat_days_per_year ?? "—"} j/an`}</b></div>
@@ -228,7 +244,10 @@ export default function ExplorePage() {
                   <div className="kv"><span>ETP annuelle</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.annual_etp_mm ?? "—"} mm`}</b></div>
                   <div className="kv"><span>Bilan hydrique</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.water_balance_mm ?? "—"} mm`}</b></div>
                   <div className="kv"><span>Déficit estival</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.summer_deficit_mm ?? "—"} mm`}</b></div>
+                  <div className="kv"><span>Séquence sèche max</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.max_consecutive_dry_days ?? "—"} j/an`}</b></div>
                   <div className="kv"><span>Ensoleillement</span><b>{pending.includes("climate") ? "…" : `${profile.climate.sunshine.annual_hours ?? "—"} h/an`}</b></div>
+                  <div className="kv"><span>Rayonnement solaire</span><b>{pending.includes("climate") ? "…" : `${profile.climate.sunshine.solar_radiation_mj_m2_day ?? "—"} MJ/m²/j`}</b></div>
+                  <div className="kv"><span>Vent moyen / rafales</span><b>{pending.includes("climate") ? "…" : `${profile.climate.wind.mean_speed_kmh ?? "—"} / ${profile.climate.wind.max_gust_kmh ?? "—"} km/h`}</b></div>
                   <div className="kv"><span>Photopériode (hiver / été)</span><b>{profile.climate.sunshine.photoperiod_min_winter_hours} h / {profile.climate.sunshine.photoperiod_max_summer_hours} h</b></div>
                 </div>
 
@@ -270,6 +289,35 @@ export default function ExplorePage() {
                     <option value="zero_intrant">Objectif : Zéro intrant (azote &amp; push-pull)</option>
                     <option value="maraichage">Objectif : Maraîchage diversifié</option>
                   </select>
+
+                  <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 10, fontSize: 12.5, color: "#d1d5db" }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+                      <input type="checkbox" checked={irrigated} onChange={(e) => setIrrigated(e.target.checked)} />
+                      Irrigué
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+                      <input type="checkbox" checked={includeNiche} onChange={(e) => setIncludeNiche(e.target.checked)} />
+                      Filières niche
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                      pH labo :
+                      <input
+                        type="text"
+                        value={phInput}
+                        onChange={(e) => setPhInput(e.target.value)}
+                        placeholder={profile.soil.ph != null ? String(profile.soil.ph) : "ex. 6.8"}
+                        style={{
+                          width: 56,
+                          padding: "3px 6px",
+                          borderRadius: 6,
+                          background: "rgba(255,255,255,0.06)",
+                          border: "1px solid rgba(255,255,255,0.14)",
+                          color: "#f3f4f6",
+                          fontSize: 12,
+                        }}
+                      />
+                    </label>
+                  </div>
 
                   {pending.length > 0 ? (
                     <div className="muted" style={{ marginTop: 8 }}>Calcul après chargement des données…</div>

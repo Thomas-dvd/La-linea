@@ -9,6 +9,10 @@ export interface DailySeries {
   rain: number[];
   et0: number[];
   sunshineS?: (number | null)[];
+  radiationMj?: (number | null)[];
+  windSpeedKmh?: (number | null)[];
+  windGustKmh?: (number | null)[];
+  windDirDeg?: (number | null)[];
 }
 
 const END_YEAR = new Date().getFullYear() - 1;
@@ -37,6 +41,12 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
   const n = fullYears.length || 1;
   let rain = 0, et0 = 0, tsum = 0, tcount = 0, frost = 0, heat = 0, heavy = 0, sun = 0, sunCount = 0;
   let gddW = 0, gddS = 0, deficit = 0;
+  let minExt = Infinity, maxExt = -Infinity;
+  let radSum = 0, radCount = 0;
+  let windSum = 0, windCount = 0, windMaxGust = -Infinity;
+  let sinDir = 0, cosDir = 0, dirCount = 0;
+  let droughtEvents = 0;
+  const maxDryByYear: number[] = [];
   const growingRainByYear: number[] = [];
   const lastFrost: number[] = [];
   const firstFrost: number[] = [];
@@ -44,34 +54,62 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
 
   for (const [, idx] of fullYears) {
     let gr = 0, lf: number | null = null, ff: number | null = null;
+    let curDry = 0, maxDry = 0;
     for (const i of idx) {
       const d = s.dates[i];
       const m = +d.slice(5, 7);
       const doy = doyOf(d);
-      const r = s.rain[i] ?? 0, e = s.et0[i] ?? 0, tm = s.tmean[i], tn = s.tmin[i], tx = s.tmax[i];
+      const r = Number.isFinite(s.rain[i]) ? s.rain[i] : 0;
+      const e = Number.isFinite(s.et0[i]) ? s.et0[i] : 0;
+      const tm = s.tmean[i], tn = s.tmin[i], tx = s.tmax[i];
       rain += r; et0 += e;
-      if (tm != null) { tsum += tm; tcount++; monthly[m - 1].tMean += tm; monthly[m - 1].c++; }
+      if (Number.isFinite(tm)) { tsum += tm; tcount++; monthly[m - 1].tMean += tm; monthly[m - 1].c++; }
+      if (Number.isFinite(tn) && tn < minExt) minExt = tn;
+      if (Number.isFinite(tx) && tx > maxExt) maxExt = tx;
       monthly[m - 1].rainMm += r; monthly[m - 1].et0Mm += e;
-      if (tn != null && tn < 0) {
+      if (r < 1.0) {
+        curDry++;
+        if (curDry > maxDry) maxDry = curDry;
+        if (curDry === 14) droughtEvents++;
+      } else {
+        curDry = 0;
+      }
+      if (Number.isFinite(tn) && tn < 0) {
         frost++;
         if (doy < 182) lf = doy;
         else if (ff == null) ff = doy;
       }
-      if (tx != null && tx > 32 && m >= 5 && m <= 7) heat++;
+      if (Number.isFinite(tx) && tx > 32 && m >= 5 && m <= 7) heat++;
       if (r > 30) heavy++;
       if (m >= 4 && m <= 9) gr += r;
       if (m >= 6 && m <= 8) deficit += e - r;
-      if (tm != null && (m >= 10 || m <= 7)) gddW += Math.max(0, tm);
-      if (tm != null && m >= 4 && m <= 9) gddS += Math.max(0, tm - 6);
+      if (Number.isFinite(tm) && (m >= 10 || m <= 7)) gddW += Math.max(0, tm);
+      if (Number.isFinite(tm) && m >= 4 && m <= 9) gddS += Math.max(0, tm - 6);
       const ss = s.sunshineS?.[i];
-      if (ss != null) { sun += ss / 3600; sunCount++; }
+      if (ss != null && Number.isFinite(ss)) { sun += ss / 3600; sunCount++; }
+      const rad = s.radiationMj?.[i];
+      if (rad != null && Number.isFinite(rad)) { radSum += rad; radCount++; }
+      const ws = s.windSpeedKmh?.[i];
+      if (ws != null && Number.isFinite(ws)) { windSum += ws; windCount++; }
+      const wg = s.windGustKmh?.[i];
+      if (wg != null && Number.isFinite(wg) && wg > windMaxGust) windMaxGust = wg;
+      const wd = s.windDirDeg?.[i];
+      if (wd != null && Number.isFinite(wd)) {
+        const radDeg = (wd * Math.PI) / 180;
+        sinDir += Math.sin(radDeg);
+        cosDir += Math.cos(radDeg);
+        dirCount++;
+      }
     }
+    maxDryByYear.push(maxDry);
     growingRainByYear.push(gr);
     if (lf != null) lastFrost.push(lf);
     if (ff != null) firstFrost.push(ff);
   }
   const meanGr = growingRainByYear.reduce((a, b) => a + b, 0) / (growingRainByYear.length || 1);
   const sdGr = Math.sqrt(growingRainByYear.reduce((a, b) => a + (b - meanGr) ** 2, 0) / (growingRainByYear.length || 1));
+  const meanMaxDry = maxDryByYear.length ? maxDryByYear.reduce((a, b) => a + b, 0) / maxDryByYear.length : null;
+  const dominantDir = dirCount > 0 ? Math.round(((Math.atan2(sinDir, cosDir) * 180) / Math.PI + 360) % 360) : null;
   const yrs = fullYears.map(([y]) => y);
   return {
     years: fullYears.length,
@@ -90,6 +128,14 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
     heavyRainDaysPerYear: heavy / n,
     sunshineHoursPerYear: sunCount > 300 * n ? sun / n : null,
     rainVariability: meanGr ? sdGr / meanGr : 0,
+    minExtremeC: Number.isFinite(minExt) ? Math.round(minExt * 10) / 10 : null,
+    maxExtremeC: Number.isFinite(maxExt) ? Math.round(maxExt * 10) / 10 : null,
+    droughtEventsPerYear: Math.round((droughtEvents / n) * 10) / 10,
+    maxConsecutiveDryDays: meanMaxDry != null ? Math.round(meanMaxDry) : null,
+    solarRadiationMjM2Day: radCount > 300 * n ? Math.round((radSum / radCount) * 10) / 10 : null,
+    windMeanSpeedKmh: windCount > 300 * n ? Math.round((windSum / windCount) * 10) / 10 : null,
+    windMaxGustKmh: Number.isFinite(windMaxGust) ? Math.round(windMaxGust * 10) / 10 : null,
+    windDominantDirDeg: dominantDir,
     monthly: monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : NaN })),
     source,
   };
@@ -99,14 +145,25 @@ async function fromOpenMeteo(lon: number, lat: number): Promise<ClimateSummary> 
   const url =
     `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
     `&start_date=${START_YEAR}-01-01&end_date=${END_YEAR}-12-31&timezone=Europe%2FParis` +
-    `&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,et0_fao_evapotranspiration,sunshine_duration`;
+    `&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,et0_fao_evapotranspiration,sunshine_duration,shortwave_radiation_sum,wind_speed_10m_mean,wind_gusts_10m_max,wind_direction_10m_dominant`;
   const d = await fetchJson<{ daily: Record<string, (number | null)[]> & { time: string[] } }>(url, {
     label: "Open-Meteo (ERA5)", timeoutMs: 45000, ttlMs: 1000 * 60 * 60 * 24 * 30,
   });
-  const n = (k: string) => d.daily[k].map((v) => (v == null ? NaN : v));
+  const n = (k: string) => (d.daily[k] ?? []).map((v) => (v == null ? NaN : v));
   return summarizeClimate(
-    { dates: d.daily.time, tmax: n("temperature_2m_max"), tmin: n("temperature_2m_min"), tmean: n("temperature_2m_mean"),
-      rain: n("precipitation_sum"), et0: n("et0_fao_evapotranspiration"), sunshineS: d.daily.sunshine_duration },
+    {
+      dates: d.daily.time,
+      tmax: n("temperature_2m_max"),
+      tmin: n("temperature_2m_min"),
+      tmean: n("temperature_2m_mean"),
+      rain: n("precipitation_sum"),
+      et0: n("et0_fao_evapotranspiration"),
+      sunshineS: d.daily.sunshine_duration,
+      radiationMj: d.daily.shortwave_radiation_sum,
+      windSpeedKmh: d.daily.wind_speed_10m_mean,
+      windGustKmh: d.daily.wind_gusts_10m_max,
+      windDirDeg: d.daily.wind_direction_10m_dominant,
+    },
     `Open-Meteo Historical API (réanalyse ERA5 / ERA5-Land, Copernicus), ${START_YEAR}–${END_YEAR}`,
   );
 }

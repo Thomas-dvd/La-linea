@@ -8,5 +8,6 @@ export type {
   ParcelProfile,
   PlantSpec,
   RecommendationObjective,
+  RecommendationOptions,
   RecommendationResult,
 } from "./types";

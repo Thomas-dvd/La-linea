@@ -8,6 +8,12 @@ export type RecommendationObjective =
   | "zero_intrant"
   | "maraichage";
 
+export interface RecommendationOptions {
+  irrigated?: boolean;
+  includeNiche?: boolean;
+  phOverride?: number | null;
+}
+
 export interface EcoCropRange {
   abs_min: number;
   opt_min: number;

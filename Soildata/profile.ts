@@ -127,8 +127,8 @@ export async function buildParcelProfile(
       climate: {
         temperatures: {
           annual_mean_c: climate && Number.isFinite(climate.meanTempC) ? Math.round(climate.meanTempC * 10) / 10 : null,
-          min_extreme_c: null,
-          max_extreme_c: null,
+          min_extreme_c: climate?.minExtremeC ?? null,
+          max_extreme_c: climate?.maxExtremeC ?? null,
           growing_degree_days_base10: climate ? Math.round(climate.gddSummerCrops) : null,
           gdd_winter_crops: climate ? Math.round(climate.gddWinterCrops) : null,
           heat_days_per_year: climate ? Math.round(climate.heatDaysPerYear * 10) / 10 : null,
@@ -159,19 +159,19 @@ export async function buildParcelProfile(
           annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
           water_balance_mm: climate ? Math.round(climate.annualRainMm - climate.annualEt0Mm) : null,
           summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
-          drought_events_per_year: null,
-          max_consecutive_dry_days: null,
+          drought_events_per_year: climate?.droughtEventsPerYear ?? null,
+          max_consecutive_dry_days: climate?.maxConsecutiveDryDays ?? null,
         },
         sunshine: {
           annual_hours: climate?.sunshineHoursPerYear != null ? Math.round(climate.sunshineHoursPerYear) : null,
-          solar_radiation_mj_m2_day: null,
+          solar_radiation_mj_m2_day: climate?.solarRadiationMjM2Day ?? null,
           photoperiod_min_winter_hours: photo.minWinter,
           photoperiod_max_summer_hours: photo.maxSummer,
         },
         wind: {
-          mean_speed_kmh: null,
-          max_gust_kmh: null,
-          dominant_direction_deg: null,
+          mean_speed_kmh: climate?.windMeanSpeedKmh ?? null,
+          max_gust_kmh: climate?.windMaxGustKmh ?? null,
+          dominant_direction_deg: climate?.windDominantDirDeg ?? null,
         },
       },
       relief_and_environment: {

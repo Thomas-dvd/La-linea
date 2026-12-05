@@ -262,4 +262,52 @@ describe("Recommendation engine (Programme 2)", () => {
     const res = recommendCrops(afterRapeseed, "rendement");
     expect(res.top_associations[0].id).not.toBe("colza_feverole_trefle");
   });
+
+  it("applies N-2 rotation warning for sensitive families (Fabaceae)", () => {
+    const profile = makeProfile({
+      history: {
+        previous_crop: { year: 2024, code_cultu: "BTH", label: "Blé tendre", botanical_family: "Poaceae", catch_crops: [] },
+        rotation_history: [
+          { year: 2024, code_cultu: "BTH", label: "Blé tendre" },
+          { year: 2023, code_cultu: "POI", label: "Pois protéagineux" },
+        ],
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    });
+    const soy = PLANTS.find((p) => p.id === "soja")!;
+    const s = scorePlant(soy, profile);
+    expect(s.subscores.rotation).toBe(60);
+    expect(s.warnings.some((w) => w.includes("Retour rapide"))).toBe(true);
+  });
+
+  it("lifts drought penalty when irrigated=true and applies phOverride cleanly", () => {
+    const dryProvence = makeProfile({
+      soil: { ...makeProfile().soil, ph: 7.0 },
+      climate: {
+        ...makeProfile().climate,
+        precipitation: { ...makeProfile().climate.precipitation, annual_mm: 480 },
+        evapotranspiration: {
+          ...makeProfile().climate.evapotranspiration,
+          summer_deficit_mm: 340,
+          max_consecutive_dry_days: 35,
+        },
+      },
+    });
+    const maize = PLANTS.find((p) => p.id === "mais")!;
+    const rainfed = scorePlant(maize, dryProvence, { irrigated: false });
+    const irrigated = scorePlant(maize, dryProvence, { irrigated: true });
+    expect(irrigated.score).toBeGreaterThan(rainfed.score + 30);
+
+    const resAcidOverride = recommendCrops(makeProfile(), "rendement", { phOverride: 5.4 });
+    expect(resAcidOverride.site_constraints.some((c) => c.includes("5.4"))).toBe(true);
+    expect(resAcidOverride.top_associations.some((a) => a.id === "avoine_lupin")).toBe(true);
+  });
+
+  it("deprioritizes niche crops in rendement unless includeNiche=true", () => {
+    const beauce = makeProfile({ parcel: { ...makeProfile().parcel, surface_ha: 20, surface_m2: 200000 } });
+    const standard = recommendCrops(beauce, "rendement", { includeNiche: false });
+    const withNiche = recommendCrops(beauce, "rendement", { includeNiche: true });
+    expect(standard.top_associations[0].id).toBe("tournesol_soja");
+    expect(withNiche.top_associations[0].id).toBe("chanvre_trefle_blanc");
+  });
 });

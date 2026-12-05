@@ -79,12 +79,11 @@ const XEROPHYTIC_ASPHYXIA_SENSITIVE = new Set([
   "orge",
 ]);
 
-function inferPreviousFamily(profile: ParcelProfile): string | null {
-  const fam = profile.history.previous_crop.botanical_family;
-  if (fam) return fam;
-  const code = (profile.history.previous_crop.code_cultu ?? "").trim().toUpperCase();
-  if (code && RPG_CODE_FAMILY[code]) return RPG_CODE_FAMILY[code];
-  const lbl = (profile.history.previous_crop.label ?? "").toLowerCase();
+function inferFamilyFromCrop(code?: string | null, label?: string | null, explicit?: string | null): string | null {
+  if (explicit) return explicit;
+  const c = (code ?? "").trim().toUpperCase();
+  if (c && RPG_CODE_FAMILY[c]) return RPG_CODE_FAMILY[c];
+  const lbl = (label ?? "").toLowerCase();
   if (!lbl) return null;
   if (lbl.includes("blé") || lbl.includes("orge") || lbl.includes("maïs") || lbl.includes("seigle") || lbl.includes("avoine")) {
     return "Poaceae";
@@ -96,6 +95,8 @@ function inferPreviousFamily(profile: ParcelProfile): string | null {
   }
   return null;
 }
+
+const SENSITIVE_RETURN_FAMILIES = new Set(["Fabaceae", "Brassicaceae", "Solanaceae", "Asteraceae"]);
 
 /**
  * Calcule la température moyenne sur les mois actifs de la culture (semis -> récolte)
@@ -140,7 +141,12 @@ export function growingSeasonMeanTemp(
 }
 
 /** Évalue l'aptitude pédoclimatique d'une plante sur un profil de parcelle (0–100). */
-export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore {
+export function scorePlant(
+  plant: PlantSpec,
+  profile: ParcelProfile,
+  opts: { irrigated?: boolean } = {},
+): CropScore {
+  const irrigated = Boolean(opts.irrigated);
   const warnings: string[] = [];
   const criticalScores: number[] = [];
 
@@ -209,7 +215,10 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
   }
 
   if (profile.climate.precipitation.annual_mm != null) {
-    const sRain = ecocropTrapScore(profile.climate.precipitation.annual_mm, plant.ecocrop.rain_mm);
+    let sRain = ecocropTrapScore(profile.climate.precipitation.annual_mm, plant.ecocrop.rain_mm);
+    if (irrigated && profile.climate.precipitation.annual_mm < plant.ecocrop.rain_mm.opt_min) {
+      sRain = Math.max(sRain, 85);
+    }
     climateParts.push(sRain);
     criticalScores.push(sRain);
     if (sRain < 45) warnings.push(`Pluviométrie (${profile.climate.precipitation.annual_mm} mm) limite`);
@@ -217,14 +226,16 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
 
   if (profile.climate.evapotranspiration.summer_deficit_mm != null) {
     const def = profile.climate.evapotranspiration.summer_deficit_mm;
+    const maxDry = profile.climate.evapotranspiration.max_consecutive_dry_days ?? 0;
     const isSummerExposed = plant.season === "ete" || (plant.season === "vivace" && plant.drought_tolerance === "faible");
-    if (def > 150 && isSummerExposed) {
+    if (!irrigated && def > 150 && isSummerExposed) {
       let sDrought = 95;
       if (plant.drought_tolerance === "faible") {
         const t = Math.min(1, Math.max(0, (def - 150) / (320 - 150)));
         sDrought = Math.round(75 - t * (75 - 12));
+        if (maxDry > 25) sDrought = Math.min(sDrought, 24);
         if (sDrought < 30) criticalScores.push(sDrought);
-        if (sDrought < 55) warnings.push("Sensible au déficit hydrique estival");
+        if (sDrought < 55) warnings.push("Sensible au déficit hydrique estival (sans irrigation)");
       } else if (plant.drought_tolerance === "moderee") {
         if (def > 180) {
           const t = Math.min(1, Math.max(0, (def - 180) / (350 - 180)));
@@ -277,21 +288,33 @@ export function scorePlant(plant: PlantSpec, profile: ParcelProfile): CropScore 
     }
   }
 
-  // 4. Rotation (pénalité si même famille que le précédent cultural, bonus si alternance céréale <-> légumineuse)
+  // 4. Rotation multi-annuelle (N-1 et retour sensible N-2)
   let rotationScore = 85;
-  const prevFamily = inferPreviousFamily(profile);
-  if (prevFamily) {
-    if (prevFamily === plant.botanical_family) {
-      rotationScore = 35;
-      warnings.push(`Même famille botanique que le précédent (${profile.history.previous_crop.label ?? prevFamily})`);
-    } else if (
-      (prevFamily === "Poaceae" && plant.nitrogen_fixer) ||
-      (prevFamily === "Fabaceae" && plant.botanical_family === "Poaceae")
-    ) {
-      rotationScore = 100;
-    } else {
-      rotationScore = 90;
-    }
+  const prevFamily = inferFamilyFromCrop(
+    profile.history.previous_crop.code_cultu,
+    profile.history.previous_crop.label,
+    profile.history.previous_crop.botanical_family,
+  );
+  const olderHist = profile.history.rotation_history.slice(1, 3);
+  const olderSameSensitive = olderHist.find((h) => {
+    const fam = inferFamilyFromCrop(h.code_cultu, h.label, null);
+    return fam === plant.botanical_family && SENSITIVE_RETURN_FAMILIES.has(fam);
+  });
+
+  if (prevFamily && prevFamily === plant.botanical_family) {
+    rotationScore = 35;
+    warnings.push(`Même famille botanique que le précédent (${profile.history.previous_crop.label ?? prevFamily})`);
+  } else if (olderSameSensitive) {
+    rotationScore = 60;
+    warnings.push(`Retour rapide (< 3 ans) après ${olderSameSensitive.label} (${olderSameSensitive.year})`);
+  } else if (
+    prevFamily &&
+    ((prevFamily === "Poaceae" && plant.nitrogen_fixer) ||
+      (prevFamily === "Fabaceae" && plant.botanical_family === "Poaceae"))
+  ) {
+    rotationScore = 100;
+  } else if (prevFamily) {
+    rotationScore = 90;
   }
 
   let globalScore = Math.round(soilScore * 0.35 + climateScore * 0.4 + reliefScore * 0.1 + rotationScore * 0.15);
