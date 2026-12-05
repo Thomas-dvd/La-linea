@@ -32,21 +32,38 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 ---
 
-## 3. Comment fonctionne le calcul (`Recommendation/`)
+## 3. Processus complet de sélection (`Recommendation/`)
 
-1. **Aptitude pédoclimatique ([`suitability.ts`](Recommendation/suitability.ts) & [`waterBalance.ts`](Recommendation/waterBalance.ts)) :**
-   * Courbe trapézoïdale EcoCrop (`100` dans la plage optimale, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà).
-   * **Bilan hydrique mensuel FAO-56 / FAO-33** ($ET_c = K_c \times ET_0$, pluie efficace USDA/CROPWAT, réserve utile du sol $0{,}5 \times RU$, besoin net d'irrigation en mm et perte de rendement $K_y$).
-   * **Température sur la vraie saison de croissance** (moyenne de `monthly_mean_c` entre semis et récolte).
-   * **Loi du minimum de Liebig** : un facteur bloquant (< 25/100 sur pH, T°, pluie, gel ou hydromorphie) plafonne la note globale.
-   * Pondération : **Sol (35 %)** + **Climat (40 %)** + **Relief / pente (10 %)** + **Rotation (15 %)**.
-   * Pénalité automatique si la culture appartient à la même famille botanique que le précédent cultural (`history.previous_crop`).
-   * Les champs `null` du `parcel_profile.json` sont ignorés proprement sans produire de `NaN`.
-2. **Synergies & classement ([`matcher.ts`](Recommendation/matcher.ts)) :**
-   * Exclut toute paire présentant une incompatibilité allélopathique ou de famille (ex. Alliacées × Fabacées).
-   * Tient compte de la **surface de la parcelle** (`surface_ha >= 2 ha` déclasse le maraîchage pur hors objectif `maraichage`, et le mode `maraichage` exclut grandes cultures et prairies fourragères).
-   * Score 4 mécanismes pondérés par l'objectif + LER sourcé sans saturation artificielle à `100/100`.
-   * Applique également la loi du minimum de Liebig au niveau de l'association si un membre est limitant (`<= 42/100`).
+### Étape 1 — Évaluation individuelle de chaque espèce ([`suitability.ts`](Recommendation/suitability.ts) & [`waterBalance.ts`](Recommendation/waterBalance.ts))
+Pour chacune des **64 espèces**, le moteur calcule une note de `0` à `100` à partir du `parcel_profile.json` :
+* **Sol (35 %) :**
+  * **pH** via courbe trapézoïdale FAO EcoCrop (`100` dans `[opt_min, opt_max]`, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà), avec calibration française (tolérance sols calcaires jusqu'à pH `8,1`, calcifuges stricts comme le lupin blanc plafonnés à `7,3`).
+  * **Texture** (argile / limon / sable), **drainage / hydromorphie** (tolérance explicite pour ray-grass, trèfles, lotier, avoine, vesce, féverole…) et **pierrosité**.
+* **Climat (40 %) :**
+  * **Température active de saison :** moyenne de `monthly_mean_c` sur les mois actifs (mars → récolte pour les cultures d'hiver ; semis → récolte pour les cultures d'été).
+  * **Bilan hydrique mensuel FAO-56 / FAO-33 :** $ET_c = K_c \times ET_0$, pluie efficace **USDA/CROPWAT**, réserve facilement utilisable ($0{,}5 \times RU$), besoin net d'irrigation en `mm` et rétention de rendement $Y_a/Y_m = 1 - K_y \cdot (\text{déficit}/ET_c)$.
+  * **Gel & sécheresse :** jours de gel, saison sans gel, et séquences sèches consécutives (`max_consecutive_dry_days`).
+* **Relief (10 %) :** pente (`slope_pct > 8 %` pénalise les cultures non couvrantes et favorise les couverts/prairies).
+* **Rotation multi-annuelle (15 %) :**
+  * Même famille botanique à **N-1** → forte pénalité (`35/100`).
+  * Retour trop rapide à **N-2** pour les familles sensibles (`Fabaceae`, `Brassicaceae`, `Solanaceae`, `Asteraceae`) → pénalité modérée (`60/100`).
+  * Alternance céréale ↔ légumineuse → bonus (`100/100`).
+* **Loi du minimum de Liebig continue :** si un facteur critique (pH, T°, eau, gel, hydromorphie) tombe sous `45/100`, la note globale est plafonnée à `minCritical × 0,85 + 12` (un facteur bloquant ne peut pas être masqué par une moyenne).
+* Les champs `null` du JSON sont ignorés proprement sans produire de `NaN`.
+
+### Étape 2 — Filtrage & classement des associations ([`matcher.ts`](Recommendation/matcher.ts))
+Pour chacune des **28 associations documentées** :
+1. **Exclusion allélopathique :** rejette toute paire incompatible (ex. Alliacées × Fabacées).
+2. **Aptitude du groupe (`74 %`) :** `0,65 × moyenne_espèces + 0,35 × espèce_la_plus_faible` + plafond de Liebig si un membre est `<= 42/100`.
+3. **Synergies & LER (`26 %`) :** 4 mécanismes (complémentarité racinaire/strates, facilitation azotée, protection *push-pull*, résilience) + LER sourcé, pondérés selon l'objectif choisi (`rendement`, `resilience_secheresse`, `zero_intrant`, `maraichage`).
+4. **Cohérence terrain & options utilisateur :**
+   * **Surface (`surface_ha`) :** déclasse le maraîchage pur sur les parcelles `>= 2 ha` hors objectif `maraichage`, et exclut grandes cultures/prairies en mode `maraichage`.
+   * **Irrigation (`irrigated`) :** lève la pénalité de déficit hydrique estival tout en conservant l'estimation du besoin en `mm`.
+   * **Filières de niche (`includeNiche`) :** déclasse par défaut les filières spécialisées (chanvre, cameline) en `rendement` au profit des filières courantes.
+   * **pH laboratoire (`phOverride`) :** permet de remplacer l'estimation SoilGrids par une analyse terrain.
+
+### Validation
+* Couvert par **16 tests automatisés Vitest** ([`Recommendation/recommendation.test.ts`](Recommendation/recommendation.test.ts)) et validé sur 14 scénarios agronomiques français contrastés.
 
 ---
 
