@@ -353,7 +353,9 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
       const rings = p.geometry.type === "Polygon" ? [p.geometry.coordinates] : p.geometry.coordinates;
       for (const poly of rings) for (const [x, y] of poly[0]) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
     }
-    m.fitBounds([[w, s], [e, n]] as LngLatBoundsLike, { padding: { top: 80, bottom: 80, left: 80, right: 80 + inset.current }, pitch: three ? 50 : 0, duration: 1500, maxZoom: 16.5 });
+    // Le décalage du panneau est porté par le padding de la carte ; fitBounds y ajoute sa marge de 80 px
+    m.setPadding({ top: 0, bottom: 0, left: 0, right: inset.current });
+    m.fitBounds([[w, s], [e, n]] as LngLatBoundsLike, { padding: 80, pitch: three ? 50 : 0, duration: 1500, maxZoom: 16.5 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitToParcels, ready]);
 

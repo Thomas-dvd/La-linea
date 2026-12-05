@@ -239,9 +239,9 @@ export default function SimulationPage() {
                   <div style={{ position: "absolute", inset: 0, display: "flex" }}>
                     <MapView parcels={ready} colors={colors} labels={labels} showRpg={false} fitToParcels={1}>
                       <div className="map-overlay" style={{ top: 14, left: 14 }}>
-                        <div className="row" style={{ background: "var(--paper)", borderRadius: 999, padding: 4, boxShadow: "var(--shadow)" }}>
-                          <button className={`btn sm ${view === "avant" ? "dark" : "ghost"}`} onClick={() => setView("avant")} disabled={!baselineComplete}>Avant</button>
-                          <button className={`btn sm ${view === "apres" ? "dark" : "ghost"}`} onClick={() => setView("apres")}>Après</button>
+                        <div className="float seg" role="radiogroup" aria-label="Assolement affiché">
+                          <button role="radio" aria-checked={view === "avant"} className={view === "avant" ? "active" : ""} onClick={() => setView("avant")} disabled={!baselineComplete}>Avant</button>
+                          <button role="radio" aria-checked={view === "apres"} className={view === "apres" ? "active" : ""} onClick={() => setView("apres")}>Après</button>
                         </div>
                       </div>
                     </MapView>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Sparkles, X } from "lucide-react";
+import { ArrowUp, MessageSquareText, X } from "lucide-react";
 import { useCopilot } from "../lib/copilotStore";
 import { useStore } from "../lib/store";
 import { computeRisks } from "../lib/engine/risks";
@@ -106,10 +106,10 @@ export default function Copilot() {
   return (
     <aside className="sheet" aria-label="Assistant">
       <header>
-        <Sparkles size={18} strokeWidth={1.75} />
+        <MessageSquareText size={17} strokeWidth={1.75} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>Assistant</b>
-          <span className="sub">Explique vos chiffres, n'en invente pas</span>
+          <span className="sub">Répond à partir de vos parcelles et de vos calculs</span>
         </div>
         {msgs.length > 0 && <button className="btn ghost sm" onClick={() => setMsgs([])} disabled={busy}>Nouvelle conversation</button>}
         <button className="btn ghost icon sm" onClick={() => toggle(false)} aria-label="Fermer l'assistant"><X size={16} /></button>
@@ -117,7 +117,8 @@ export default function Copilot() {
       <div className="msgs" ref={box}>
         {msgs.length === 0 && (
           <>
-            <p className="muted" style={{ margin: "0 0 4px" }}>Posez une question sur votre exploitation : l'assistant lit vos diagnostics, votre plan d'assolement et vos résultats.</p>
+            <p className="muted small" style={{ margin: "0 0 4px" }}>L'assistant s'appuie sur vos diagnostics, votre plan d'assolement et vos résultats. Chaque chiffre vient d'un calcul TERRA.</p>
+            <span className="eyebrow" style={{ marginTop: 8 }}>Questions fréquentes</span>
             <div className="suggest">
               {SUGGESTIONS.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}
             </div>

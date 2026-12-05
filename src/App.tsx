@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
-import { BarChart3, Cloud, Flower2, HardDrive, Map, PanelLeftClose, PanelLeftOpen, Sparkles, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
+import { BarChart3, Cloud, Flower2, HardDrive, Map, PanelLeftClose, PanelLeftOpen, MessageSquareText, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
 import { useStore } from "./lib/store";
 import { useCopilot } from "./lib/copilotStore";
 import Copilot from "./components/Copilot";
@@ -66,7 +66,7 @@ export default function App() {
           <Item to="/suivi" icon={BarChart3} label="Suivi" />
           <span className="spacer" />
           <button className={`rail-item${copilotOpen ? " active" : ""}`} onClick={() => toggleCopilot()} title="Assistant" aria-label="Assistant" aria-expanded={copilotOpen}>
-            <Sparkles size={17} strokeWidth={1.75} />
+            <MessageSquareText size={17} strokeWidth={1.75} />
             <span className="label">Assistant</span>
           </button>
           {syncError && (
