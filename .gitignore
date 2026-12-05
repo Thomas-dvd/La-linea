@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Downloaded & generated geospatial data
+data/
+*.zip
+*.part
+*.gpkg
+*.parquet
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
