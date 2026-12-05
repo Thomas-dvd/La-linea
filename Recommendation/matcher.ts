@@ -69,7 +69,10 @@ function scoreSynergies(specs: PlantSpec[]): {
   const pest = Math.min(100, 40 + (families.size - 1) * 25 + (hasPushPull ? 30 : 0));
 
   const droughtLevels = new Set(specs.map((s) => s.drought_tolerance));
-  const resilience = Math.min(100, 55 + (droughtLevels.size - 1) * 20 + (specs.some((s) => s.drought_tolerance === "elevee") ? 20 : 0));
+  const resilience = Math.min(
+    100,
+    55 + (droughtLevels.size - 1) * 20 + (specs.some((s) => s.drought_tolerance === "elevee") ? 20 : 0),
+  );
 
   return {
     niche_complementarity: niche,
@@ -79,26 +82,22 @@ function scoreSynergies(specs: PlantSpec[]): {
   };
 }
 
-function objectiveBoost(
-  specs: PlantSpec[],
+function computeWeightedSynergy(
   synergy: ReturnType<typeof scoreSynergies>,
+  lerMid: number,
   objective: RecommendationObjective,
 ): number {
-  const isMarketGarden = specs.every((s) =>
-    ["legume_fruit", "legume_racine", "legume_feuille", "aromatique", "legumineuse", "couvert"].includes(s.category),
-  );
-  const isFieldCrop = specs.some((s) => ["cereale", "oleagineux"].includes(s.category));
-
+  const lerScore = Math.max(0, Math.min(100, ((lerMid - 1.05) / 0.35) * 100));
   switch (objective) {
     case "resilience_secheresse":
-      return synergy.resilience * 0.25 + (specs.every((s) => s.drought_tolerance !== "faible") ? 10 : -10);
+      return 0.45 * synergy.resilience + 0.25 * synergy.niche_complementarity + 0.15 * synergy.nitrogen_facilitation + 0.15 * lerScore;
     case "zero_intrant":
-      return synergy.nitrogen_facilitation * 0.25 + synergy.pest_protection * 0.2;
+      return 0.4 * synergy.nitrogen_facilitation + 0.35 * synergy.pest_protection + 0.15 * synergy.niche_complementarity + 0.1 * lerScore;
     case "maraichage":
-      return isMarketGarden ? 22 : isFieldCrop ? -20 : 0;
+      return 0.3 * synergy.pest_protection + 0.3 * synergy.niche_complementarity + 0.2 * synergy.nitrogen_facilitation + 0.2 * lerScore;
     case "rendement":
     default:
-      return synergy.niche_complementarity * 0.2 + synergy.nitrogen_facilitation * 0.15;
+      return 0.3 * synergy.niche_complementarity + 0.25 * synergy.nitrogen_facilitation + 0.15 * synergy.pest_protection + 0.3 * lerScore;
   }
 }
 
@@ -114,7 +113,12 @@ export function recommendCrops(
   const cropScores: CropScore[] = PLANTS.map((p) => scorePlant(p, profile)).sort((a, b) => b.score - a.score);
   const scoreById = new Map<string, CropScore>(cropScores.map((c) => [c.id, c]));
 
-  const assocRecs: AssociationRecommendation[] = [];
+  const areaHa = profile.parcel.surface_ha;
+  const slopePct = profile.relief_and_environment.slope_pct ?? 0;
+  const isHydromorphic = Boolean(profile.soil.drainage.hydromorphic);
+  const summerDeficit = profile.climate.evapotranspiration.summer_deficit_mm ?? 0;
+
+  const scoredList: { rec: AssociationRecommendation; rawScore: number; meanSuitability: number }[] = [];
 
   for (const rule of ASSOCIATIONS) {
     const specs = rule.species_ids.map((id) => PLANT_BY_ID.get(id)).filter((x): x is PlantSpec => Boolean(x));
@@ -132,61 +136,87 @@ export function recommendCrops(
     const indivScores = specs.map((s) => scoreById.get(s.id)!);
     const meanSuitability = indivScores.reduce((acc, s) => acc + s.score, 0) / indivScores.length;
     const minMemberScore = Math.min(...indivScores.map((s) => s.score));
+
+    const assocSuitability = 0.65 * meanSuitability + 0.35 * minMemberScore;
     const synergy = scoreSynergies(specs);
-    const meanSynergy =
-      (synergy.niche_complementarity + synergy.nitrogen_facilitation + synergy.pest_protection + synergy.resilience) / 4;
+    const lerMid = (rule.estimated_ler.min + rule.estimated_ler.max) / 2;
+    const weightedSynergy = computeWeightedSynergy(synergy, lerMid, objective);
 
-    const boost = objectiveBoost(specs, synergy, objective);
+    let rawScore = 0.74 * assocSuitability + 0.26 * weightedSynergy;
 
-    // Cohérence avec la taille de la parcelle (grandes cultures vs maraîchage)
-    const areaHa = profile.parcel.surface_ha;
-    const isMarketGarden = specs.every((s) =>
-      ["legume_fruit", "legume_racine", "legume_feuille", "aromatique", "legumineuse", "couvert"].includes(s.category),
-    );
-    let areaAdjustment = 0;
-    if (areaHa != null && areaHa >= 2 && isMarketGarden && objective !== "maraichage") {
-      areaAdjustment = -28;
-    } else if (areaHa != null && areaHa < 0.3 && isMarketGarden) {
-      areaAdjustment = 10;
+    // Typologie stricte des associations
+    const hasVegetable = specs.some((s) => ["legume_fruit", "legume_racine", "legume_feuille"].includes(s.category));
+    const hasFieldCerealOrOilseed = specs.some((s) => ["cereale", "oleagineux"].includes(s.category) && s.id !== "mais");
+    const isPureCoverOrForage = specs.every((s) => s.category === "couvert");
+    const isMarketGardenAssoc = hasVegetable && !hasFieldCerealOrOilseed;
+
+    if (objective === "maraichage") {
+      if (!isMarketGardenAssoc) rawScore -= 35;
+    } else {
+      if (areaHa != null && areaHa >= 2 && isMarketGardenAssoc) {
+        rawScore -= 35;
+      } else if (areaHa != null && areaHa < 0.35 && isMarketGardenAssoc) {
+        rawScore += 6;
+      }
+
+      if (objective === "rendement" && (areaHa == null || areaHa >= 2) && slopePct < 6 && !isHydromorphic) {
+        if (isPureCoverOrForage) rawScore -= 5;
+      }
+      if (isPureCoverOrForage && (slopePct >= 8 || isHydromorphic)) {
+        rawScore += 4;
+      }
     }
 
-    let finalScore = Math.max(
-      0,
-      Math.min(100, Math.round(meanSuitability * 0.6 + meanSynergy * 0.25 + boost + areaAdjustment)),
-    );
+    if (objective === "resilience_secheresse" && summerDeficit > 200) {
+      const hasWaterDemandingSummer = specs.some((s) => s.season === "ete" && s.drought_tolerance === "faible");
+      if (hasWaterDemandingSummer) rawScore -= 18;
+    }
 
     const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
-    if (minMemberScore < 35) {
-      finalScore = Math.min(finalScore, minMemberScore + 10);
+    if (minMemberScore <= 42) {
+      rawScore = Math.min(rawScore, minMemberScore + 8);
       warnings.unshift("Espèce limitante dans l'association sur ce terrain");
     }
+
+    rawScore = Math.max(0, Math.min(100, rawScore));
+    const finalScore = Math.round(rawScore);
+
     const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
     const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
 
-    assocRecs.push({
-      id: rule.id,
-      name: rule.name,
-      score: finalScore,
-      estimated_ler: rule.estimated_ler,
-      species: specs.map((s, idx) => ({
-        id: s.id,
-        common_name: s.common_name,
-        role: rule.roles[s.id] ?? s.category,
-        individual_score: indivScores[idx].score,
-      })),
-      synergy_breakdown: synergy,
-      layout_suggestion: rule.layout_suggestion,
-      calendar: {
-        sowing_months: sowingMonths,
-        harvest_months: harvestMonths,
+    scoredList.push({
+      rawScore,
+      meanSuitability,
+      rec: {
+        id: rule.id,
+        name: rule.name,
+        score: finalScore,
+        estimated_ler: rule.estimated_ler,
+        species: specs.map((s, idx) => ({
+          id: s.id,
+          common_name: s.common_name,
+          role: rule.roles[s.id] ?? s.category,
+          individual_score: indivScores[idx].score,
+        })),
+        synergy_breakdown: synergy,
+        layout_suggestion: rule.layout_suggestion,
+        calendar: {
+          sowing_months: sowingMonths,
+          harvest_months: harvestMonths,
+        },
+        reasons: rule.reasons,
+        warnings,
+        sources: rule.sources,
       },
-      reasons: rule.reasons,
-      warnings,
-      sources: rule.sources,
     });
   }
 
-  assocRecs.sort((a, b) => b.score - a.score);
+  scoredList.sort((a, b) => {
+    if (b.rec.score !== a.rec.score) return b.rec.score - a.rec.score;
+    if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
+    if (b.meanSuitability !== a.meanSuitability) return b.meanSuitability - a.meanSuitability;
+    return a.rec.id.localeCompare(b.rec.id);
+  });
 
   return {
     parcel_id: profile.parcel.id_parc ?? null,
@@ -194,6 +224,6 @@ export function recommendCrops(
     objective,
     site_constraints: detectConstraints(profile),
     top_crops: cropScores.slice(0, 8),
-    top_associations: assocRecs.slice(0, 3),
+    top_associations: scoredList.slice(0, 3).map((x) => x.rec),
   };
 }

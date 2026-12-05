@@ -427,5 +427,38 @@
       "Protection croisée Apiacée / Amaryllidacée."
     ],
     "sources": ["ITAB Maraîchage"]
+  },
+  {
+    "id": "lotier_ray_grass_trefle",
+    "name": "Ray-grass anglais + Lotier + Trèfle blanc",
+    "species_ids": ["ray_grass", "lotier", "trefle_blanc"],
+    "roles": {
+      "ray_grass": "graminée tolérante aux sols frais/hydromorphes",
+      "lotier": "légumineuse rustique adaptée aux sols acides et humides",
+      "trefle_blanc": "couvre-sol fixateur d'azote"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "layout_suggestion": "Mélange prairial multi-espèces pour parcelles hydromorphes ou acides",
+    "reasons": [
+      "Tolère les sols acides et les excès d'eau hivernaux sans asphyxie.",
+      "Autonomie azotée et excellente portance du sol."
+    ],
+    "sources": ["Arvalis", "ITAB"]
+  },
+  {
+    "id": "seigle_vesce",
+    "name": "Seigle + Vesce commune",
+    "species_ids": ["seigle", "vesce"],
+    "roles": {
+      "seigle": "céréale rustique résistante au froid et aux sols acides",
+      "vesce": "légumineuse grimpante fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "layout_suggestion": "Semis d'automne en mélange sur le rang",
+    "reasons": [
+      "Excellente tenue au gel hivernal et aux sols acides ou froids.",
+      "Le seigle sert de tuteur à la vesce et limite l'érosion."
+    ],
+    "sources": ["ITAB", "ReMIX H2020"]
   }
 ]

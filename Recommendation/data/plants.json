@@ -33,7 +33,7 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.0,
-        "opt_max": 7.0,
+        "opt_max": 8.0,
         "abs_max": 8.5
       },
       "temp_c": {
@@ -97,8 +97,8 @@
       "ph": {
         "abs_min": 6.0,
         "opt_min": 6.5,
-        "opt_max": 7.5,
-        "abs_max": 8.0
+        "opt_max": 8.1,
+        "abs_max": 8.6
       },
       "temp_c": {
         "abs_min": 2.0,
@@ -185,7 +185,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 110,
@@ -231,9 +232,9 @@
         "abs_max": 8.2
       },
       "temp_c": {
-        "abs_min": 3.0,
-        "opt_min": 15.0,
-        "opt_max": 20.0,
+        "abs_min": 1.0,
+        "opt_min": 9.0,
+        "opt_max": 22.0,
         "abs_max": 31.0,
         "killing_temp_c": -1.0
       },
@@ -429,7 +430,7 @@
       "ph": {
         "abs_min": 4.5,
         "opt_min": 6.0,
-        "opt_max": 7.0,
+        "opt_max": 8.0,
         "abs_max": 8.6
       },
       "temp_c": {
@@ -450,7 +451,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 100,
@@ -570,8 +572,8 @@
       "ph": {
         "abs_min": 4.5,
         "opt_min": 5.5,
-        "opt_max": 7.5,
-        "abs_max": 8.2
+        "opt_max": 8.1,
+        "abs_max": 8.6
       },
       "temp_c": {
         "abs_min": 5.0,
@@ -777,9 +779,9 @@
     "season": "vivace",
     "ecocrop": {
       "ph": {
-        "abs_min": 4.3,
-        "opt_min": 6.5,
-        "opt_max": 7.5,
+        "abs_min": 5.6,
+        "opt_min": 6.3,
+        "opt_max": 8.1,
         "abs_max": 8.7
       },
       "temp_c": {
@@ -870,7 +872,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 90,
@@ -915,8 +918,8 @@
       "ph": {
         "abs_min": 4.9,
         "opt_min": 6.0,
-        "opt_max": 7.0,
-        "abs_max": 8.2
+        "opt_max": 8.0,
+        "abs_max": 8.5
       },
       "temp_c": {
         "abs_min": 4.0,
@@ -928,15 +931,16 @@
       "rain_mm": {
         "abs_min": 350.0,
         "opt_min": 600.0,
-        "opt_max": 800.0,
-        "abs_max": 1160.0
+        "opt_max": 1150.0,
+        "abs_max": 1600.0
       },
       "preferred_textures": [
         "equilibre"
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 80,
@@ -1049,8 +1053,8 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.5,
-        "opt_max": 7.6,
-        "abs_max": 8.0
+        "opt_max": 8.0,
+        "abs_max": 8.5
       },
       "temp_c": {
         "abs_min": 5.0,
@@ -1115,8 +1119,8 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.0,
-        "opt_max": 7.5,
-        "abs_max": 8.0
+        "opt_max": 8.0,
+        "abs_max": 8.5
       },
       "temp_c": {
         "abs_min": 5.0,
@@ -1605,8 +1609,8 @@
         "abs_max": 7.5
       },
       "temp_c": {
-        "abs_min": 6.0,
-        "opt_min": 18.0,
+        "abs_min": 2.0,
+        "opt_min": 10.0,
         "opt_max": 24.0,
         "abs_max": 27.0,
         "killing_temp_c": -5.0
@@ -1622,7 +1626,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 120,
@@ -1765,7 +1770,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 60,
@@ -1978,7 +1984,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 40,
@@ -2220,8 +2227,8 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.0,
-        "opt_max": 7.0,
-        "abs_max": 8.5
+        "opt_max": 8.1,
+        "abs_max": 8.6
       },
       "temp_c": {
         "abs_min": 6.0,
@@ -2285,13 +2292,13 @@
       "ph": {
         "abs_min": 5.0,
         "opt_min": 6.5,
-        "opt_max": 7.5,
-        "abs_max": 8.3
+        "opt_max": 8.0,
+        "abs_max": 8.5
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 10.0,
-        "opt_max": 17.0,
+        "abs_min": 2.0,
+        "opt_min": 9.0,
+        "opt_max": 22.0,
         "abs_max": 24.0,
         "killing_temp_c": null
       },
@@ -2348,8 +2355,8 @@
       "ph": {
         "abs_min": 5.0,
         "opt_min": 5.5,
-        "opt_max": 7.5,
-        "abs_max": 8.0
+        "opt_max": 8.0,
+        "abs_max": 8.5
       },
       "temp_c": {
         "abs_min": 8.0,
@@ -2544,8 +2551,8 @@
       "ph": {
         "abs_min": 4.8,
         "opt_min": 5.5,
-        "opt_max": 6.4,
-        "abs_max": 8.2
+        "opt_max": 6.5,
+        "abs_max": 7.3
       },
       "temp_c": {
         "abs_min": 6.0,
@@ -2683,9 +2690,9 @@
         "abs_max": 8.2
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 18.0,
-        "opt_max": 25.0,
+        "abs_min": 2.0,
+        "opt_min": 11.0,
+        "opt_max": 24.0,
         "abs_max": 40.0,
         "killing_temp_c": 0.0
       },
@@ -2744,10 +2751,10 @@
     "season": "vivace",
     "ecocrop": {
       "ph": {
-        "abs_min": 4.9,
-        "opt_min": 6.5,
-        "opt_max": 7.5,
-        "abs_max": 8.2
+        "abs_min": 5.6,
+        "opt_min": 6.3,
+        "opt_max": 8.2,
+        "abs_max": 8.8
       },
       "temp_c": {
         "abs_min": 4.0,
@@ -2818,9 +2825,9 @@
         "abs_max": 8.2
       },
       "temp_c": {
-        "abs_min": 3.0,
-        "opt_min": 15.0,
-        "opt_max": 25.0,
+        "abs_min": 2.0,
+        "opt_min": 11.0,
+        "opt_max": 24.0,
         "abs_max": 30.0,
         "killing_temp_c": -1.0
       },
@@ -2836,7 +2843,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 90,
@@ -2882,7 +2890,7 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.5,
-        "opt_max": 7.5,
+        "opt_max": 8.0,
         "abs_max": 8.5
       },
       "temp_c": {
@@ -2954,9 +2962,9 @@
         "abs_max": 8.4
       },
       "temp_c": {
-        "abs_min": 4.0,
-        "opt_min": 14.0,
-        "opt_max": 25.0,
+        "abs_min": 2.0,
+        "opt_min": 10.0,
+        "opt_max": 24.0,
         "abs_max": 35.0,
         "killing_temp_c": 0.0
       },
@@ -2972,7 +2980,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 90,
@@ -3147,7 +3156,7 @@
       "ph": {
         "abs_min": 5.0,
         "opt_min": 6.0,
-        "opt_max": 7.5,
+        "opt_max": 8.0,
         "abs_max": 8.5
       },
       "temp_c": {
@@ -3919,7 +3928,8 @@
       ],
       "accepted_drainage": [
         "filtrant",
-        "modere"
+        "modere",
+        "hydromorphe"
       ],
       "cycle_days": {
         "min": 50,

@@ -1568,6 +1568,54 @@ def _map_drainage(val: str | None) -> list[str]:
     return out or ["filtrant", "modere"]
 
 
+HYDROMORPHIC_TOLERANT_IDS = {
+    "ray_grass",
+    "trefle_violet",
+    "trefle_blanc",
+    "lotier",
+    "avoine",
+    "feverole",
+    "vesce",
+    "celeri",
+    "chou",
+    "poireau",
+    "epinard",
+    "mache",
+}
+
+PH_FRENCH_OVERRIDES: dict[str, dict[str, float]] = {
+    "lupin_blanc": {"opt_max": 6.5, "abs_max": 7.3},
+    "sarrasin": {"opt_max": 6.5, "abs_max": 7.5},
+    "luzerne": {"abs_min": 5.6, "opt_min": 6.3, "opt_max": 8.1, "abs_max": 8.7},
+    "sainfoin": {"abs_min": 5.6, "opt_min": 6.3, "opt_max": 8.2, "abs_max": 8.8},
+    "ble_dur": {"opt_max": 8.1, "abs_max": 8.6},
+    "ble_tendre": {"opt_max": 8.0, "abs_max": 8.5},
+    "orge": {"opt_max": 8.1, "abs_max": 8.6},
+    "epeautre": {"opt_max": 8.0, "abs_max": 8.5},
+    "lentille": {"opt_max": 8.1, "abs_max": 8.6},
+    "tournesol": {"opt_max": 8.0, "abs_max": 8.5},
+    "sorgho": {"opt_max": 8.0, "abs_max": 8.5},
+    "colza": {"opt_max": 8.0, "abs_max": 8.5},
+    "cameline": {"opt_max": 8.0, "abs_max": 8.5},
+    "moutarde_blanche": {"opt_max": 8.0, "abs_max": 8.5},
+    "vesce": {"opt_max": 8.0, "abs_max": 8.5},
+    "feverole": {"opt_max": 8.0, "abs_max": 8.6},
+}
+
+TEMP_FRENCH_OVERRIDES: dict[str, dict[str, float]] = {
+    "poireau": {"abs_min": 2.0, "opt_min": 10.0, "opt_max": 24.0},
+    "seigle": {"abs_min": 1.0, "opt_min": 9.0, "opt_max": 22.0},
+    "epeautre": {"abs_min": 2.0, "opt_min": 9.0, "opt_max": 22.0},
+    "ray_grass": {"abs_min": 2.0, "opt_min": 10.0, "opt_max": 24.0},
+    "trefle_violet": {"abs_min": 2.0, "opt_min": 11.0, "opt_max": 24.0},
+    "lotier": {"abs_min": 2.0, "opt_min": 11.0, "opt_max": 24.0},
+}
+
+RAIN_FRENCH_OVERRIDES: dict[str, dict[str, float]] = {
+    "vesce": {"opt_max": 1150.0, "abs_max": 1600.0},
+}
+
+
 def main() -> None:
     print(f"Téléchargement de {ECOCROP_URL}...")
     req = urllib.request.Request(ECOCROP_URL, headers={"User-Agent": "LaLinea-EcoCrop/1.0"})
@@ -1631,6 +1679,21 @@ def main() -> None:
             drainages = ["filtrant", "modere"]
             cycle_days = cal["cycle_days"] if cal else {"min": 60, "max": 120}
             source = "Référentiel agronomique calibré (PFAF / ITAB)"
+
+        if spec["id"] in HYDROMORPHIC_TOLERANT_IDS and "hydromorphe" not in drainages:
+            drainages.append("hydromorphe")
+
+        ph_override = PH_FRENCH_OVERRIDES.get(spec["id"])
+        if ph_override:
+            ph_range = {**ph_range, **ph_override}
+
+        temp_override = TEMP_FRENCH_OVERRIDES.get(spec["id"])
+        if temp_override:
+            temp_range = {**temp_range, **temp_override}
+
+        rain_override = RAIN_FRENCH_OVERRIDES.get(spec["id"])
+        if rain_override:
+            rain_range = {**rain_range, **rain_override}
 
         plants.append(
             {

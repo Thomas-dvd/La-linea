@@ -178,4 +178,88 @@ describe("Recommendation engine (Programme 2)", () => {
     const clover = PLANTS.find((p) => p.id === "trefle_blanc")!;
     expect(scorePlant(clover, steep).subscores.relief).toBeGreaterThan(scorePlant(wheat, steep).subscores.relief);
   });
+
+  it("handles Brittany hydromorphic acid soil without waterlogging-sensitive crops", () => {
+    const brittany = makeProfile({
+      parcel: { ...makeProfile().parcel, surface_ha: 8, surface_m2: 80000 },
+      soil: {
+        ...makeProfile().soil,
+        ph: 5.4,
+        texture: { clay_pct: 42, silt_pct: 38, sand_pct: 20, texture_class: "Argile" },
+        drainage: { class: "hydromorphe", available_water_capacity_mm: 160, hydromorphic: true },
+      },
+      climate: {
+        ...makeProfile().climate,
+        precipitation: { ...makeProfile().climate.precipitation, annual_mm: 1150 },
+        evapotranspiration: { ...makeProfile().climate.evapotranspiration, summer_deficit_mm: 50 },
+      },
+      history: {
+        previous_crop: { year: null, code_cultu: null, label: null, botanical_family: null, catch_crops: [] },
+        rotation_history: [],
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    });
+    const res = recommendCrops(brittany, "rendement");
+    const ids = res.top_associations.map((a) => a.id);
+    expect(ids[0]).toBe("ray_grass_trefle_violet");
+    expect(ids).not.toContain("trois_soeurs");
+    expect(ids).not.toContain("ble_dur_pois_chiche");
+  });
+
+  it("recommends drought-tolerant calcareous mixes in dry Provence without water-demanding maize", () => {
+    const provence = makeProfile({
+      parcel: { ...makeProfile().parcel, surface_ha: 10, surface_m2: 100000 },
+      soil: {
+        ...makeProfile().soil,
+        ph: 8.1,
+        texture: { clay_pct: 18, silt_pct: 32, sand_pct: 50, texture_class: "Limon sableux" },
+        drainage: { class: "filtrant", available_water_capacity_mm: 90, hydromorphic: false },
+      },
+      climate: {
+        ...makeProfile().climate,
+        temperatures: {
+          ...makeProfile().climate.temperatures,
+          annual_mean_c: 15.2,
+          monthly_mean_c: [7, 8, 11, 14, 18, 22, 25, 25, 21, 16, 11, 8],
+        },
+        precipitation: { ...makeProfile().climate.precipitation, annual_mm: 520 },
+        evapotranspiration: { ...makeProfile().climate.evapotranspiration, summer_deficit_mm: 340 },
+      },
+      history: {
+        previous_crop: { year: null, code_cultu: null, label: null, botanical_family: null, catch_crops: [] },
+        rotation_history: [],
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    });
+    const res = recommendCrops(provence, "resilience_secheresse");
+    const ids = res.top_associations.map((a) => a.id);
+    expect(ids).toContain("ble_dur_pois_chiche");
+    expect(ids).not.toContain("trois_soeurs");
+    expect(ids).not.toContain("avoine_lupin");
+  });
+
+  it("excludes forage covers from Top 3 in maraichage objective", () => {
+    const garden = makeProfile({
+      parcel: { ...makeProfile().parcel, surface_ha: 0.15, surface_m2: 1500 },
+      soil: { ...makeProfile().soil, ph: 6.6 },
+    });
+    const res = recommendCrops(garden, "maraichage");
+    const ids = res.top_associations.map((a) => a.id);
+    expect(ids).not.toContain("luzerne_dactyle");
+    expect(ids).not.toContain("ray_grass_trefle_violet");
+    expect(res.top_associations.every((a) => a.score <= 100 && a.score >= 70)).toBe(true);
+  });
+
+  it("penalizes rapeseed association when previous crop was rapeseed (CZH)", () => {
+    const afterRapeseed = makeProfile({
+      parcel: { ...makeProfile().parcel, surface_ha: 15, surface_m2: 150000 },
+      history: {
+        previous_crop: { year: 2024, code_cultu: "CZH", label: "Colza d'hiver", botanical_family: null, catch_crops: [] },
+        rotation_history: [],
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    });
+    const res = recommendCrops(afterRapeseed, "rendement");
+    expect(res.top_associations[0].id).not.toBe("colza_feverole_trefle");
+  });
 });

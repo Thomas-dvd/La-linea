@@ -12,7 +12,7 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
   * Oléagineux & fibres (colza, tournesol, lin)
   * Maraîchage & tubercules (pomme de terre, tomate, courge, carotte, oignon, poireau, ail, chou, laitue, radis, épinard)
   * Plantes compagnes & couverts (basilic, œillet d'Inde, phacélie)
-* **Associations documentées :** **26 associations** ([`Recommendation/data/associations.json`](Recommendation/data/associations.json)) couvrant les grandes cultures (blé/féverole, orge/pois, colza associé, seigle/pois, tournesol/soja, avoine/vesce, blé/lentille, blé dur/pois chiche, épeautre/lentille, sorgho/soja, avoine/lupin, cameline/lentille, prairies multi-espèces) et le maraîchage/agroécologie (Trois Sœurs, tomate/basilic/œillet d'Inde, carotte/poireau, chou/laitue/trèfle blanc, carotte/radis, fraisier/bourrache/ail, panais/poireau/mâche, etc.).
+* **Associations documentées :** **28 associations** ([`Recommendation/data/associations.json`](Recommendation/data/associations.json)) couvrant les grandes cultures (blé/féverole, orge/pois, colza associé, seigle/pois, seigle/vesce, tournesol/soja, avoine/vesce, blé/lentille, blé dur/pois chiche, épeautre/lentille, sorgho/soja, avoine/lupin, cameline/lentille, prairies multi-espèces dont ray-grass/lotier/trèfle) et le maraîchage/agroécologie (Trois Sœurs, tomate/basilic/œillet d'Inde, carotte/poireau, chou/laitue/trèfle blanc, carotte/radis, fraisier/bourrache/ail, panais/poireau/mâche, etc.).
 
 ---
 
@@ -43,9 +43,9 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
    * Les champs `null` du `parcel_profile.json` sont ignorés proprement sans produire de `NaN`.
 2. **Synergies & classement ([`matcher.ts`](Recommendation/matcher.ts)) :**
    * Exclut toute paire présentant une incompatibilité allélopathique ou de famille (ex. Alliacées × Fabacées).
-   * Tient compte de la **surface de la parcelle** (`surface_ha >= 2 ha` déclasse le maraîchage pur hors objectif `maraichage`).
-   * Score 4 mécanismes : complémentarité des niches (racines + strates), facilitation azotée, protection *push-pull*, résilience.
-   * Adapte le classement à l'objectif choisi (`rendement`, `resilience_secheresse`, `zero_intrant`, `maraichage`).
+   * Tient compte de la **surface de la parcelle** (`surface_ha >= 2 ha` déclasse le maraîchage pur hors objectif `maraichage`, et le mode `maraichage` exclut grandes cultures et prairies fourragères).
+   * Score 4 mécanismes pondérés par l'objectif + LER sourcé sans saturation artificielle à `100/100`.
+   * Applique également la loi du minimum de Liebig au niveau de l'association si un membre est limitant (`<= 42/100`).
 
 ---
 
