@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
-import { BarChart3, Cloud, Flower2, HardDrive, Map, PanelLeftClose, PanelLeftOpen, MessageSquareText, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
+import { BarChart3, CalendarRange, Cloud, Flower2, HardDrive, Map, PanelLeftClose, PanelLeftOpen, MessageSquareText, Sprout, Tractor, TriangleAlert, User } from "lucide-react";
 import { useStore } from "./lib/store";
 import { useCopilot } from "./lib/copilotStore";
 import Copilot from "./components/Copilot";
@@ -9,6 +9,7 @@ const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 const FarmPage = lazy(() => import("./pages/FarmPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const AssociationsPage = lazy(() => import("./pages/AssociationsPage"));
+const ProjectPage = lazy(() => import("./pages/ProjectPage"));
 const TrackingPage = lazy(() => import("./pages/TrackingPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
 
@@ -63,6 +64,7 @@ export default function App() {
           <Item to="/exploitation" icon={Tractor} label="Mes parcelles" count={parcels.length} />
           <Item to="/simulation" icon={Sprout} label="Plan de cultures" />
           <Item to="/culture-mixte" icon={Flower2} label="Cultures associées" />
+          <Item to="/projet" icon={CalendarRange} label="Projet" />
           <Item to="/suivi" icon={BarChart3} label="Suivi" />
           <span className="spacer" />
           <button className={`rail-item${copilotOpen ? " active" : ""}`} onClick={() => toggleCopilot()} title="Assistant" aria-label="Assistant" aria-expanded={copilotOpen}>
@@ -103,6 +105,7 @@ export default function App() {
                 <Route path="/exploitation" element={<FarmPage />} />
                 <Route path="/simulation" element={<SimulationPage />} />
                 <Route path="/culture-mixte" element={<AssociationsPage />} />
+                <Route path="/projet" element={<ProjectPage />} />
                 <Route path="/suivi" element={<TrackingPage />} />
                 <Route path="/compte" element={<AccountPage />} />
                 <Route path="*" element={<div className="page"><div className="empty">Cette page n&apos;existe pas. <Link to="/">Retour à la carte</Link></div></div>} />

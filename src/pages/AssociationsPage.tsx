@@ -13,6 +13,8 @@ import { eur, fmt } from "../lib/geo";
 import { useStore } from "../lib/store";
 import { useCopilot } from "../lib/copilotStore";
 import { useWide } from "../lib/useWide";
+import { useProjectModel } from "../lib/useProjectModel";
+import { rankMixes } from "../lib/engine/projet";
 
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 const EVIDENCE_COLOR = { forte: "#1DA57C", modérée: "#c98a12", empirique: "#8a7f6a" } as const;
@@ -31,7 +33,19 @@ export default function AssociationsPage() {
   const [widths, setWidths] = useState<Record<string, number>>({});
   const [bearing, setBearing] = useState<number | null>(null);
 
-  const ranking = useMemo(() => (diag && parcel ? rankAssociations(diag, parcel.irrigable, scale === "toutes" ? undefined : scale) : []), [diag, parcel, scale]);
+  const { model, firstHarvestYear } = useProjectModel(parcel, rawDiag);
+  // Grandes cultures : chaque espèce passe par le Programme 2 avec la météo réelle des dix dernières années
+  const predicted = useMemo(() => (model ? Object.fromEntries(rankMixes(model, firstHarvestYear).map((r) => [r.spec.id, r])) : {}), [model, firstHarvestYear]);
+  const ranking = useMemo(() => {
+    if (!diag || !parcel) return [];
+    return rankAssociations(diag, parcel.irrigable, scale === "toutes" ? undefined : scale)
+      .map((r) => {
+        const p = predicted[r.assoc.id];
+        return p ? { ...r, score: p.result.score, blockers: p.result.blocked ? [p.result.blocked] : r.blockers } : r;
+      })
+      // Associations simulées espèce par espèce d'abord ; les autres (maraîchage, agroforesterie) ont une note simplifiée
+      .sort((x, y) => Number(x.blockers.length > 0) - Number(y.blockers.length > 0) || Number(!predicted[x.assoc.id]) - Number(!predicted[y.assoc.id]) || y.score - x.score || (predicted[y.assoc.id]?.result.margin.mean ?? -1e9) - (predicted[x.assoc.id]?.result.margin.mean ?? -1e9));
+  }, [diag, parcel, scale, predicted]);
   const current = ranking.find((r) => r.assoc.id === chosen) ?? ranking[0];
   const assoc: Association | undefined = current?.assoc;
 
@@ -126,6 +140,9 @@ export default function AssociationsPage() {
                       <td>
                         <button type="button" className="row-pick" aria-pressed={r.assoc.id === assoc?.id} onClick={(e) => { e.stopPropagation(); setChosen(r.assoc.id); }} style={{ fontWeight: i < 3 ? 600 : 400 }}>{i < 3 && !r.blockers.length ? `${i + 1}. ` : ""}{r.assoc.label}</button>
                         <div className="small" style={{ color: EVIDENCE_COLOR[r.assoc.evidence] }}>preuve {r.assoc.evidence} · {r.assoc.scale}</div>
+                        <div className="small muted">{predicted[r.assoc.id]
+                          ? <>Marge prévue <b style={{ color: "var(--ink)" }}>{eur(predicted[r.assoc.id].result.margin.p50)}/ha</b> ({eur(predicted[r.assoc.id].result.margin.p10)} à {eur(predicted[r.assoc.id].result.margin.p90)})</>
+                          : <span title="Pas de références de rendement : note simplifiée (pH, pluie, chaleur, gel), non comparable aux associations simulées">Évaluation simplifiée, sans marge prévue</span>}</div>
                         {r.blockers.length > 0 && <div className="small" style={{ color: "var(--danger)" }}>{r.blockers.join(" ; ")}</div>}
                       </td>
                       <td className="num small">{fmt(r.assoc.ler[0], 2)}–{fmt(r.assoc.ler[1], 2)}</td>
@@ -145,7 +162,21 @@ export default function AssociationsPage() {
                   <p className="small" style={{ margin: 0 }}><b>Points de vigilance :</b> {assoc.watchouts}</p>
                   <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{current.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
                   <p className="small muted" style={{ margin: 0 }}><BookOpen size={12} style={{ verticalAlign: -1 }} /> {assoc.sources}</p>
-                  {econ && (
+                  {predicted[assoc.id] && (() => {
+                    const p = predicted[assoc.id];
+                    return (
+                      <div className="alert ok">
+                        <div>Récolte {p.result.harvestYear}, simulée avec la météo réelle des dix dernières années :</div>
+                        <ul className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
+                          {p.result.products.map((x) => <li key={x.cropId}>{x.label} : <b>{fmt(x.yield.p50, 1)} t/ha</b> ({fmt(x.yield.p10, 1)} à {fmt(x.yield.p90, 1)} t selon l'année) · aptitude {p.members.find((m) => m.cropId === x.cropId)?.score ?? "—"}/100</li>)}
+                        </ul>
+                        Marge prévue <b>{eur(p.result.margin.p50)}/ha</b> (de {eur(p.result.margin.p10)} une mauvaise année à {eur(p.result.margin.p90)} une bonne).
+                        {p.result.limiting && <> Facteur limitant : {p.result.limiting.toLowerCase()}.</>}
+                        {" "}<Link to="/projet">Voir le projet sur plusieurs années</Link>.
+                      </div>
+                    );
+                  })()}
+                  {!predicted[assoc.id] && econ && (
                     <div className="alert ok">
                       Marge estimée : <b>{eur(econ.ev.marginPerHa)}/ha</b> ({econ.ev.products.map((p) => `${CROP_BY_ID[p.cropId].label} ${fmt(p.yieldTPerHa, 1)} t`).join(" + ")})
                       {econ.mono && <> — contre {eur(econ.mono.marginPerHa)}/ha pour {CROP_BY_ID[econ.mono.cropId].label} seul.</>}
