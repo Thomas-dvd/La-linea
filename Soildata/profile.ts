@@ -245,7 +245,7 @@ export async function buildParcelProfile(
     });
 
   await Promise.all([
-    withTimeout(fetchSoil(lon, lat), 3000, "SoilGrids")
+    withTimeout(fetchSoil(lon, lat), 10000, "SoilGrids")
       .then((v) => { soil = v; })
       .catch((e) => {
         soil = fallbackData.soil as ExtendedSoilProfile;
