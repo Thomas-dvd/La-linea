@@ -21,16 +21,16 @@ function Loading() {
 export function Logo({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <rect width="32" height="32" rx="8" fill="#111613" />
-      <path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#3fb37f" />
-      <path d="M9 22.5l8.4-7.2" stroke="#111613" strokeWidth="1.5" strokeLinecap="round" />
+      <rect width="32" height="32" rx="8" fill="#F6F5EC" />
+      <path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#193B2D" />
+      <path d="M9 22.5l8.4-7.2" stroke="#F6F5EC" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }
 
 function Item({ to, icon: Icon, label, count, end }: { to: string; icon: typeof Map; label: string; count?: number; end?: boolean }) {
   return (
-    <NavLink to={to} end={end} className="rail-item" title={label}>
+    <NavLink to={to} end={end} className="rail-item" title={label} aria-label={count ? `${label} (${count})` : label}>
       <Icon size={17} strokeWidth={1.75} />
       <span className="label">{label}</span>
       {count ? <span className="count">{count}</span> : null}
@@ -42,31 +42,30 @@ export default function App() {
   const { ready, init, repo, session, syncError, parcels } = useStore();
   const copilotOpen = useCopilot((s) => s.open);
   const toggleCopilot = useCopilot((s) => s.toggle);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
+  const [railPreference, setRailPreference] = useState(() => localStorage.getItem(RAIL_KEY));
+  const collapsed = railPreference == null ? parcels.length === 0 : railPreference === "1";
   useEffect(() => {
     void init();
   }, [init]);
   useEffect(() => {
-    localStorage.setItem(RAIL_KEY, collapsed ? "1" : "0");
-  }, [collapsed]);
+    if (railPreference != null) localStorage.setItem(RAIL_KEY, railPreference);
+  }, [railPreference]);
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <div className={`app${collapsed ? " rail-collapsed" : ""}`}>
-        <aside className="rail" aria-label="Navigation principale">
+        <nav className="rail" aria-label="Navigation principale">
           <Link to="/" className="brand" aria-label="TERRA, accueil">
             <Logo />
             <b>TERRA</b>
           </Link>
           <Item to="/" end icon={Map} label="Carte" />
           <Item to="/exploitation" icon={Tractor} label="Mes parcelles" count={parcels.length} />
-          <div className="rail-section">Décider</div>
-          <Item to="/simulation" icon={Sprout} label="Assolement" />
+          <Item to="/simulation" icon={Sprout} label="Plan de cultures" />
           <Item to="/culture-mixte" icon={Flower2} label="Cultures associées" />
-          <div className="rail-section">Suivre</div>
-          <Item to="/suivi" icon={BarChart3} label="Résultats" />
+          <Item to="/suivi" icon={BarChart3} label="Suivi" />
           <span className="spacer" />
-          <button className={`rail-item${copilotOpen ? " active" : ""}`} onClick={() => toggleCopilot()} title="Assistant">
+          <button className={`rail-item${copilotOpen ? " active" : ""}`} onClick={() => toggleCopilot()} title="Assistant" aria-label="Assistant" aria-expanded={copilotOpen}>
             <Sparkles size={17} strokeWidth={1.75} />
             <span className="label">Assistant</span>
           </button>
@@ -77,8 +76,9 @@ export default function App() {
             </span>
           )}
           <div className="rail-foot">
-            <NavLink to="/compte" className="account" title={session?.user.email ?? "Mon compte"}>
+            <NavLink to="/compte" className="account" title={session?.user.email ?? "Mon compte"} aria-label="Mon compte">
               <span className="avatar">{session?.user.email ? session.user.email[0].toUpperCase() : <User size={14} strokeWidth={2} />}</span>
+              <span className="account-label">Compte</span>
               <span className="meta">
                 <b>{session?.user.email ?? "Mon compte"}</b>
                 <span>
@@ -88,11 +88,11 @@ export default function App() {
               </span>
             </NavLink>
             <span className="spacer" />
-            <button className="btn ghost icon sm collapse" onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Déplier le menu" : "Replier le menu"} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}>
+            <button className="btn ghost icon sm collapse" onClick={() => setRailPreference(collapsed ? "0" : "1")} aria-expanded={!collapsed} title={collapsed ? "Déplier le menu" : "Replier le menu"} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}>
               {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
           </div>
-        </aside>
+        </nav>
         <main className="main">
           {!ready ? (
             <Loading />
