@@ -81,7 +81,7 @@
 | **Culture mixte** | Associations classées pour la parcelle (LER, niveau de preuve, mécanismes), plan en bandes 3D découpé sur le contour réel et orienté selon la pente, calendrier, incompatibilités | Base de connaissances sourcée |
 | **Suivi** | Campagnes réelles : rendement, prix, charges, électricité kWh/€, eau, aides → marge réelle, évolution avant/après ; les rendements mesurés remplacent les références | Saisies utilisateur |
 | **Programme 2** | Lit le profil JSON de chaque parcelle et recommande : cultures classées (facteur limitant), irrigation nette mois par mois (mm, m³/ha), pertes de rendement en sec, rotation, couverts d'interculture, actions concrètes (chaulage, date de semis…) | FAO EcoCrop, FAO-56 (Kc), FAO-33 (Ky) |
-| **Assistant IA** | Interroge le Programme 2 par appels d'outils (classer, évaluer, couverts, comparer les parcelles) puis explique ; n'invente aucun chiffre | API OpenAI, via une fonction serverless (clé côté serveur) |
+| **Assistant IA** | Copilote qui calcule avant de répondre : il interroge le Programme 2 et le moteur d'assolement par appels d'outils (classer, évaluer, couverts, comparer, simuler un plan « et si… », bilan de l'exploitation), connaît la parcelle ouverte sur la carte, et n'invente aucun chiffre (voir docs/copilote.md) | API OpenAI, via une fonction serverless (clé côté serveur) |
 
 ## Démarrer
 

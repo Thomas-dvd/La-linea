@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type { ChatCompletionMessageParam, ChatCompletionMessageFunctionToolCall } from "openai/resources/chat/completions";
 import { parseProfiles, programme2Summary, runTool, TOOL_DEFS } from "../src/lib/engine/programme2/assistantTools.js";
+import { parseSimulation } from "../src/lib/engine/programme2/simulation.js";
 
 /**
  * Copilote TERRA : fonction serverless qui relaie les questions vers le modèle de langage configuré.
@@ -9,6 +10,8 @@ import { parseProfiles, programme2Summary, runTool, TOOL_DEFS } from "../src/lib
  * à partir des données calculées par la plateforme ; il ne produit pas de chiffres nouveaux.
  * Pour les choix de cultures, l'eau et les couverts, il interroge le Programme 2 (références FAO)
  * par appels d'outils, exécutés ici côté serveur sur les profils des parcelles.
+ * Pour le plan de cultures de l'exploitation (« et si… »), il relance le moteur d'optimisation
+ * de la page Simulation sur les contextes de parcelles envoyés par le navigateur.
  */
 
 const SYSTEM = `Tu es le copilote agronomique de TERRA, une plateforme française d'aide à la décision pour exploitants agricoles et conseillers.
@@ -19,6 +22,11 @@ Tu disposes d'outils qui interrogent le Programme 2 de TERRA : il croise le prof
 - Dès qu'une question porte sur le choix d'une culture, l'irrigation, les besoins en eau, la rotation ou les couverts, appelle l'outil adapté AVANT de répondre, puis appuie ta réponse sur ses résultats.
 - Donne des réponses actionnables : quelle culture, sur quelle parcelle, quels volumes d'eau (mm et m³/ha), quel mois critique, quelles interventions (chaulage, date de semis, couvert…). Cite brièvement la source (« FAO EcoCrop », « FAO-56 »…).
 - La synthèse « programme2 » du contexte donne déjà les 3 meilleures cultures par parcelle.
+- Pour le plan de cultures de toute l'exploitation, la marge, l'eau disponible ou une question « et si… » (prix, sécheresse, culture imposée ou exclue), appelle « simuler_assolement » : il relance le moteur d'optimisation de TERRA et compare à l'assolement actuel.
+- Pour l'impact environnemental (eau, engrais azoté, émissions, nitrates, couverture du sol), appelle « chiffrer_impact » : pour une parcelle et une culture, ou pour tout le plan proposé (portée « exploitation »). Donne les chiffres avec leur unité et leur source, et signale ceux marqués comme estimation.
+- Pour toute question sur la PAC, l'éco-régime, les aides ou la conformité d'un changement d'assolement, appelle « verifier_pac » (plan « actuel » ou « propose ») et cite la règle (BCAE 7, éco-régime…) et sa source. Rappelle que la déclaration Telepac fait foi.
+- Quand l'exploitant demande un bilan, ses priorités ou par où commencer, appelle « bilan_exploitation » et classe les actions par impact.
+- Une parcelle marquée « ouverte_sur_la_carte » est celle que l'exploitant regarde en ce moment : c'est elle dont il parle par défaut (« ce champ », « ici »). Elle ne fait pas forcément partie de son exploitation.
 
 Règles :
 - Appuie-toi uniquement sur les chiffres du contexte et des outils. Si une donnée manque, dis-le et indique comment l'obtenir (analyse de sol, relevé de rendement, devis…). N'invente jamais de chiffre, de prix, de subvention ou de référence réglementaire.
@@ -129,6 +137,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Les profils complets restent côté serveur (outils) ; le modèle reçoit une synthèse et la liste des parcelles.
   const rawCtx = (parsed.context && typeof parsed.context === "object" ? parsed.context : {}) as Record<string, unknown>;
   const profiles = parseProfiles(rawCtx.profils);
+  const sim = parseSimulation(rawCtx.moteur_simulation);
   let ctx: string;
   try {
     let summary: unknown = [];
@@ -137,7 +146,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch {
       summary = [];
     }
-    ctx = JSON.stringify({ ...rawCtx, profils: undefined, parcelles_disponibles: profiles.map((p) => p.nom), programme2: summary }).slice(0, MAX_CONTEXT_CHARS);
+    ctx = JSON.stringify({ ...rawCtx, profils: undefined, moteur_simulation: undefined, parcelles_disponibles: profiles.map((p) => p.nom), programme2: summary }).slice(0, MAX_CONTEXT_CHARS);
   } catch {
     ctx = "{}";
   }
@@ -178,7 +187,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       for (const call of toolCalls) {
         let result: unknown;
         try {
-          result = runTool(call.function.name, JSON.parse(call.function.arguments || "{}"), profiles);
+          result = runTool(call.function.name, JSON.parse(call.function.arguments || "{}"), profiles, sim);
         } catch {
           result = { erreur: "Arguments invalides." };
         }

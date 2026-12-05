@@ -1,5 +1,5 @@
-import { CROP_BY_ID } from "./crops";
-import { evaluateOption, NO_SHOCK, type Assumptions, type OptionEval, type ParcelContext, type Shocks } from "./economics";
+import { CROP_BY_ID } from "./crops.js";
+import { evaluateOption, NO_SHOCK, type Assumptions, type OptionEval, type ParcelContext, type Shocks } from "./economics.js";
 
 export type Objective = "marge" | "diversite" | "resilience";
 
