@@ -140,7 +140,7 @@ export default function SimulationPage() {
       <div className="page-narrow stack">
         <div className="page-head">
           <div>
-            <h1>Simulation</h1>
+            <h1>Assolement</h1>
             <div className="sub">Quelle culture mettre sur chaque parcelle la saison prochaine ? TERRA compare les options et chiffre le résultat. {ready.length} parcelle(s) prête(s), {fmt(ready.reduce((s, p) => s + p.areaHa, 0), 1)} ha.</div>
           </div>
           <div className="row wrap no-print">
@@ -212,7 +212,7 @@ export default function SimulationPage() {
         {tab === "resultats" && (
           <>
             {result && <div className={`alert ${result.ok ? "ok" : "err"}`}>{result.message}</div>}
-            {!result && <div className="empty">Choisissez un objectif et cliquez sur <b>Optimiser</b>. Le calcul est déterministe et reproductible ; chaque hypothèse est modifiable.</div>}
+            {!result && <div className="empty">Choisissez un objectif et cliquez sur <b>Lancer la simulation</b>. Le calcul est déterministe et reproductible ; chaque hypothèse est modifiable.</div>}
             {plan && (
               <>
                 <div className="grid c4">
@@ -325,7 +325,7 @@ export default function SimulationPage() {
                   }}><Save size={15} /> Enregistrer</button>
                   <button className="btn" onClick={exportCsv}><Download size={15} /> Export CSV</button>
                   <button className="btn" onClick={() => window.print()}><Printer size={15} /> Imprimer / PDF</button>
-                  <button className="btn" onClick={() => ask("Explique-moi ce plan d'assolement : pourquoi ces changements, quels compromis et quels risques, et par quoi commencer concrètement cette campagne ?")}><MessageCircle size={15} /> Expliquer avec le copilote</button>
+                  <button className="btn" onClick={() => ask("Explique-moi ce plan d'assolement : pourquoi ces changements, quels compromis et quels risques, et par quoi commencer concrètement cette campagne ?")}><MessageCircle size={15} /> Expliquer avec l’assistant</button>
                 </div>
                 <p className="small muted">
                   Hypothèses : références économiques nationales indicatives (modifiables), rendements ajustés par l'adéquation sol × climat × relief, ou vos rendements mesurés quand ils existent. Effets du précédent cultural inclus. Marge brute hors charges de structure et aides PAC. À valider avec votre conseiller avant toute décision.
