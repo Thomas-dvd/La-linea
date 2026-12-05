@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Calendar,
   CloudSun,
+  Download,
   Droplets,
   Flower2,
   Layers,
@@ -20,6 +21,7 @@ import {
 
 interface RecommendationCardProps {
   result: RecommendationResult;
+  onDownloadPdf?: () => void;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -187,7 +189,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
-export default function RecommendationCard({ result }: RecommendationCardProps) {
+export default function RecommendationCard({ result, onDownloadPdf }: RecommendationCardProps) {
   const top3 = result.top_associations.slice(0, 3);
   const [selectedIdx, setSelectedIdx] = useState(0);
 
@@ -339,6 +341,15 @@ export default function RecommendationCard({ result }: RecommendationCardProps) 
               Sources : {selected.sources.join(" · ")}
             </p>
           )}
+        </div>
+      )}
+
+      {onDownloadPdf && (
+        <div className="reco-footer">
+          <button type="button" className="btn-primary" onClick={onDownloadPdf}>
+            <Download size={15} />
+            <span>Télécharger le rapport détaillé</span>
+          </button>
         </div>
       )}
     </section>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Calculator, Loader2, Map as MapIcon, MapPin, Search, X } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
+import { downloadReportPdf } from "../ReportPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import type { RpgFeature } from "./lib/data/rpg";
@@ -330,7 +331,19 @@ export default function App() {
 
         {recommendation && (
           <div ref={recoRef} className="reco-anchor">
-            <RecommendationCard result={recommendation} />
+            <RecommendationCard
+              result={recommendation}
+              onDownloadPdf={
+                profile
+                  ? () =>
+                      downloadReportPdf({
+                        profile,
+                        recommendations: recommendation,
+                        geometry: selectedParcel?.geometry,
+                      })
+                  : undefined
+              }
+            />
           </div>
         )}
       </div>
