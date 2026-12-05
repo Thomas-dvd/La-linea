@@ -120,3 +120,37 @@ describe("outil chiffrer_impact", () => {
     expect(r.totaux.nitrogenKg).toBeGreaterThan(0);
   });
 });
+
+describe("correctifs de l'audit des moteurs", () => {
+  const profiles = () =>
+    parseProfiles(["Grands Champs", "La Mare", "Le Bois"].map((n, i) => ({ id: n, nom: n, irrigable: false, ouverte: i === 0, profil: profileFromDiagnostic(diag, undefined, [{ year: 2025, code: "BTH" }]) })));
+
+  it("refuse une restriction qui ne laisse aucune culture au lieu de tout autoriser", () => {
+    const sim = parseSimulation(payload())!;
+    const r = simulatePlan(sim, { cultures_autorisees: ["truffe"] });
+    expect(r.admissible).toBe(false);
+    expect(r.plan_propose).toBeNull();
+    expect(r.remarques.join(" ")).toMatch(/truffe/);
+  });
+
+  it("signale une part maximale donnée en fraction et tolère un imposer mal formé", () => {
+    const sim = parseSimulation(payload())!;
+    const r = simulatePlan(sim, { part_max_culture_pct: 0.4, imposer: {} as never });
+    expect(r.remarques.join(" ")).toMatch(/part_max_culture_pct/);
+    expect(r.plan_propose).not.toBeNull();
+  });
+
+  it("l'impact sur l'eau reprend l'irrigation du plan (aucune ici)", () => {
+    const sim = parseSimulation(payload());
+    const plan = runTool("simuler_assolement", {}, profiles(), sim) as { plan_propose: { eau_irrigation_m3: number } };
+    const r = runTool("chiffrer_impact", { portee: "exploitation" }, profiles(), sim) as { totaux: { irrigationWaterM3: number } };
+    expect(plan.plan_propose.eau_irrigation_m3).toBe(0);
+    expect(r.totaux.irrigationWaterM3).toBe(0);
+  });
+
+  it("refuse une association dans comparer_parcelles et un nom de parcelle ambigu", () => {
+    expect(runTool("comparer_parcelles", { culture: "assoc_ble_pois" }, profiles(), null)).toHaveProperty("erreur");
+    const amb = runTool("classer_cultures", { parcelle: "a" }, profiles(), null) as { erreur?: string };
+    expect(amb.erreur).toMatch(/Plusieurs parcelles/);
+  });
+});

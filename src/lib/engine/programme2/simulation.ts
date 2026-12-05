@@ -130,6 +130,8 @@ const round = (x: number) => Math.round(x);
 
 /** Résumé d'un plan pour le modèle de langage (libellés lisibles, montants arrondis). */
 function describePlan(p: PlanSummary, contexts: SimContext[]) {
+  // Au-delà de 8 parcelles, les notes par parcelle sont omises pour tenir dans la réponse d'outil
+  const withNotes = contexts.length <= 8;
   return {
     marge_totale_eur: round(p.marginEUR),
     chiffre_affaires_eur: round(p.revenueEUR),
@@ -146,8 +148,9 @@ function describePlan(p: PlanSummary, contexts: SimContext[]) {
       culture: CROP_BY_ID[a.cropId]?.label ?? a.cropId,
       culture_id: a.cropId,
       irriguee: a.irrigated,
+      eau_m3_ha: round(a.eval.waterM3PerHa),
       marge_eur_ha: round(a.eval.marginPerHa),
-      notes: a.eval.notes,
+      ...(withNotes ? { notes: a.eval.notes } : {}),
     })),
     stress_tests: p.stress.map((s) => ({ scenario: s.label, marge_eur: round(s.marginEUR) })),
     pire_cas_eur: round(p.worstCaseMarginEUR),
@@ -191,13 +194,25 @@ export function simulatePlan(sim: SimulationInput, args: SimulationArgs = {}) {
   if (share != null) c.maxCropShare = share / 100;
   if (args.eau_max_m3 === null) c.maxWaterM3 = null;
   else if (num(args.eau_max_m3, 0, 1e9) != null) c.maxWaterM3 = args.eau_max_m3!;
-  let allowed = Array.isArray(args.cultures_autorisees) ? args.cultures_autorisees.filter((id) => !!cropId(id)) : c.allowedCropIds;
+  const ignored: string[] = [];
+  if (args.part_max_culture_pct != null && share == null) ignored.push(`part_max_culture_pct ${args.part_max_culture_pct} (attendu en %, entre 5 et 100)`);
+  const askedAllowed = Array.isArray(args.cultures_autorisees) ? args.cultures_autorisees : null;
+  for (const id of askedAllowed ?? []) if (!cropId(id)) ignored.push(`culture inconnue ${id}`);
+  let allowed = askedAllowed ? askedAllowed.filter((id) => !!cropId(id)) : c.allowedCropIds;
   const excluded = new Set(Array.isArray(args.cultures_exclues) ? args.cultures_exclues : []);
   if (excluded.size) allowed = (allowed.length ? allowed : Object.keys(sim.contexts[0].suitability)).filter((id) => !excluded.has(id));
+  // Une liste vide voudrait dire « toutes les cultures » pour l'optimiseur : on refuse plutôt que d'ignorer la demande
+  if ((askedAllowed || excluded.size) && !allowed.length) {
+    return {
+      objectif: objective, contraintes_appliquees: null, admissible: false,
+      message: "Aucune culture restante après les restrictions et exclusions demandées : rien n'a été simulé.",
+      remarques: ignored.length ? [`Ignoré (inconnu ou hors bornes) : ${ignored.join(", ")}`] : [],
+      plan_propose: null, assolement_actuel: null, ecart_vs_actuel: null, hypotheses: "",
+    };
+  }
   c.allowedCropIds = allowed;
 
   const a: Assumptions = { ...sim.assumptions, crops: { ...sim.assumptions.crops } };
-  const ignored: string[] = [];
   for (const [id, m] of Object.entries(args.prix ?? {})) {
     const k = num(m, 0.2, 3);
     if (a.crops[id] && k != null) a.crops[id] = { ...a.crops[id], pricePerT: a.crops[id].pricePerT * k };
@@ -205,7 +220,7 @@ export function simulatePlan(sim: SimulationInput, args: SimulationArgs = {}) {
   }
 
   const contexts = sim.contexts.map((x) => ({ ...x }));
-  for (const f of args.imposer ?? []) {
+  for (const f of Array.isArray(args.imposer) ? args.imposer : []) {
     const n = norm(String(f?.parcelle ?? ""));
     const target = contexts.find((x) => x.parcelId === f?.parcelle || norm(x.name) === n) ?? contexts.find((x) => n && norm(x.name).includes(n));
     if (target && cropId(f?.culture)) target.lockedCropId = f.culture;

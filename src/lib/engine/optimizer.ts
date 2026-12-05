@@ -263,13 +263,14 @@ export function optimize(
   if (objective === "resilience") {
     result = run((e) => e.worst + 0.15 * e.base - e.penalty);
   } else if (objective === "diversite") {
-    const floor = marginRun.e.base * c.minMarginRatio;
+    // Plancher de marge : base − |base| × (1 − ratio), juste aussi quand la marge est négative
+    const floor = marginRun.e.base - Math.abs(marginRun.e.base) * (1 - c.minMarginRatio);
     result = run((e) => e.simpson * 1e6 - e.penalty - Math.max(0, floor - e.base) * 50);
   }
   const choice = result.pick.map((oi, pi) => ({ cropId: options[pi][oi].cropId, irrigated: options[pi][oi].irrigated }));
   const plan = summarize(contexts, choice, a, scenarios, c);
   const feasible = result.e.penalty === 0;
-  const floorOk = objective !== "diversite" || plan.marginEUR >= marginRun.e.base * c.minMarginRatio - 1;
+  const floorOk = objective !== "diversite" || plan.marginEUR >= marginRun.e.base - Math.abs(marginRun.e.base) * (1 - c.minMarginRatio) - 1;
   return {
     ok: feasible && floorOk,
     plan,

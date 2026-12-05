@@ -172,7 +172,9 @@ export function parseProfiles(raw: unknown): ProfileEntry[] {
       const p = (e as ProfileEntry)?.profil;
       return (
         !!p && typeof (e as ProfileEntry).nom === "string" &&
-        typeof p === "object" && !!p.soil && !!p.climate?.temperatures && !!p.climate?.precipitation &&
+        typeof p === "object" && !!p.soil && typeof p.soil.texture === "object" && !!p.climate?.temperatures && !!p.climate?.precipitation &&
+        Array.isArray(p.climate.temperatures.monthly_mean_c) && typeof p.climate.frost === "object" && !!p.climate.frost &&
+        typeof p.climate.evapotranspiration === "object" && !!p.climate.evapotranspiration && Number.isFinite(p.parcel?.lat) &&
         Array.isArray(p.climate.precipitation.monthly_mm) && Array.isArray(p.history?.rotation_history)
       );
     })
@@ -183,13 +185,18 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 
 function findParcel(profiles: ProfileEntry[], q?: string): ProfileEntry | string {
   if (!profiles.length) return "Aucune parcelle avec diagnostic : l'exploitant doit d'abord ajouter une parcelle depuis la carte.";
-  if (!q) {
+  if (!q || !norm(q)) {
     const opened = profiles.find((p) => p.ouverte);
     if (opened) return opened;
     return profiles.length === 1 ? profiles[0] : `Préciser la parcelle parmi : ${profiles.map((p) => p.nom).join(", ")}`;
   }
   const n = norm(q);
-  return profiles.find((p) => p.id === q || norm(p.nom) === n) ?? profiles.find((p) => norm(p.nom).includes(n)) ?? `Parcelle « ${q} » introuvable. Parcelles : ${profiles.map((p) => p.nom).join(", ")}`;
+  const exact = profiles.find((p) => p.id === q || norm(p.nom) === n);
+  if (exact) return exact;
+  const partial = profiles.filter((p) => norm(p.nom).includes(n));
+  if (partial.length === 1) return partial[0];
+  if (partial.length > 1) return `Plusieurs parcelles correspondent à « ${q} » : ${partial.map((p) => p.nom).join(", ")}. Préciser laquelle.`;
+  return `Parcelle « ${q} » introuvable. Parcelles : ${profiles.map((p) => p.nom).join(", ")}`;
 }
 
 /** Version compacte d'une recommandation pour le modèle (moins de jetons). */
@@ -303,14 +310,28 @@ function impactTool(args: Record<string, unknown>, profiles: ProfileEntry[], sim
       const c = sim.contexts[i];
       const prof = profiles.find((x) => x.id === c.parcelId);
       if (!prof) return skipped.push(p.parcelle);
-      entries.push({ name: p.parcelle, profil: prof.profil, areaHa: c.areaHa, currentCropId: c.currentCropId ?? null, proposedCropId: p.culture_id, irrigable: c.irrigable });
+      // Eau : celle que le plan prévoit réellement (irrigué ou non, dose du plan), pour que les deux outils concordent
+      const cur = r.assolement_actuel?.parcelles[i];
+      entries.push({
+        name: p.parcelle, profil: prof.profil, areaHa: c.areaHa, currentCropId: c.currentCropId ?? null, proposedCropId: p.culture_id, irrigable: c.irrigable,
+        proposedIrrigationMm: p.irriguee ? p.eau_m3_ha / 10 : 0,
+        currentIrrigationMm: cur ? (cur.irriguee ? cur.eau_m3_ha / 10 : 0) : undefined,
+      });
     });
     if (!entries.length) return { erreur: "Aucun profil de parcelle disponible pour chiffrer l'impact." };
     const f = farmImpactSummary(entries);
+    // Réponse compacte : explications et sources une seule fois, au plus 10 parcelles détaillées
+    const first = f.parcels[0]?.impact;
+    const MAX = 10;
     return {
       synthese: f.sentence,
       totaux: f.totals,
-      parcelles: f.parcels.map((p) => ({ parcelle: p.name, ...compactImpact(p.impact) })),
+      methode: first ? first.indicators.map((i) => ({ indicateur: i.label, sources: i.sources })) : [],
+      parcelles: f.parcels.slice(0, MAX).map((p) => ({
+        parcelle: p.name, actuel: p.impact.current?.label ?? null, propose: p.impact.proposed.label,
+        indicateurs: p.impact.indicators.map((i) => ({ indicateur: i.label, par_ha: i.perHa, unite: i.unit, total: i.total })),
+      })),
+      ...(f.parcels.length > MAX ? { autres_parcelles: f.parcels.length - MAX } : {}),
       notes: [...f.notes, ...(skipped.length ? [`Sans profil (non chiffrées) : ${skipped.join(", ")}`] : [])],
       plan: r.plan_propose.parts_pct,
     };
@@ -338,9 +359,15 @@ export function runTool(name: string, args: Record<string, unknown>, profiles: P
   if (name === "comparer_parcelles") {
     const crop = str("culture");
     if (!crop || !CROP_BY_ID[crop]) return { erreur: "Culture inconnue." };
+    if (CROP_BY_ID[crop].components) return { erreur: "Association de cultures : utiliser la page Cultures associées." };
     if (!profiles.length) return { erreur: "Aucune parcelle avec diagnostic." };
     return profiles
-      .map((p) => ({ parcelle: p.horsExploitation ? `${p.nom} (consultée sur la carte, hors exploitation)` : p.nom, ...compact(evaluateCrop(p.profil, crop, p.irrigable)!) }))
+      .flatMap((p) => {
+        const r = evaluateCrop(p.profil, crop, p.irrigable);
+        if (!r) return [];
+        const { actions: _a, rotation: _r, ...rest } = compact(r) as ReturnType<typeof compact> & { actions?: unknown; rotation?: unknown };
+        return [{ parcelle: p.horsExploitation ? `${p.nom} (consultée sur la carte, hors exploitation)` : p.nom, ...rest }];
+      })
       .sort((a, b) => b.note - a.note);
   }
   const parcel = findParcel(profiles, str("parcelle"));

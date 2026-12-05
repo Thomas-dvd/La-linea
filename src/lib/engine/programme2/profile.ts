@@ -31,7 +31,8 @@ export interface ParcelProfile {
   };
 }
 
-const r1 = (x: number) => Math.round(x * 10) / 10;
+/** Arrondi au dixième ; valeur absente ou non numérique (NaN, null après persistance) : null, jamais 0 */
+const r1 = (x: number | null | undefined): number | null => (typeof x === "number" && Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
 const mmdd = (doy: number | null) => {
   if (doy == null) return null;
   const d = new Date(Date.UTC(2023, 0, doy));
@@ -87,11 +88,11 @@ export function profileFromDiagnostic(
         first_autumn_frost_mm_dd: mmdd(climate?.firstAutumnFrostDoy ?? null),
         frost_days_per_year: climate?.frostDaysPerYear ?? null,
       },
-      precipitation: { annual_mm: climate ? Math.round(climate.annualRainMm) : null, monthly_mm: climate?.monthly.map((m) => r1(m.rainMm)) ?? [] },
+      precipitation: { annual_mm: climate ? Math.round(climate.annualRainMm) : null, monthly_mm: climate?.monthly.map((m) => r1(m.rainMm) ?? 0) ?? [] },
       evapotranspiration: {
         annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
         summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
-        monthly_et0_mm: climate?.monthly.map((m) => r1(m.et0Mm)),
+        monthly_et0_mm: climate?.monthly.map((m) => r1(m.et0Mm) ?? 0),
       },
     },
     relief_and_environment: { altitude_m: relief ? Math.round(relief.elevationM) : null, slope_pct: relief ? r1(relief.slopePct) : null },
