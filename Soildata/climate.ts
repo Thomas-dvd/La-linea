@@ -1,4 +1,4 @@
-import type { ClimateSummary } from "../types";
+import type { ClimateSummary } from "../src/lib/types";
 import { fetchJson } from "./http";
 
 export interface DailySeries {

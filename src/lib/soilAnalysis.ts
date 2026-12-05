@@ -1,5 +1,5 @@
 import type { Parcel, SiteDiagnostic, SoilProfile } from "./types";
-import { textureClass } from "./data/soil";
+import { textureClass } from "../../Soildata/soil";
 
 /** Diagnostic effectif : l'analyse de sol de l'exploitant remplace les estimations SoilGrids champ par champ. */
 export function effectiveDiagnostic(parcel: Parcel, d: SiteDiagnostic): SiteDiagnostic {

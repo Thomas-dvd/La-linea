@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import type { ParcelGeometry } from "../types";
-import { fetchJson } from "./http";
+import { fetchJson } from "../../../Soildata/http";
 import { RPG_CROP_LABELS } from "./rpgCodes";
 
 /** Registre Parcellaire Graphique — API Carto IGN (module RPG v2). */

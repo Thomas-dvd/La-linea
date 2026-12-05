@@ -6,7 +6,7 @@ import MapView from "../components/MapView";
 import { CROPS, CROP_BY_ID } from "../lib/engine/crops";
 import { defaultAssumptions, type Assumptions } from "../lib/engine/economics";
 import { optimize, standardStressScenarios, summarize, type Objective, type OptimizeResult, type PlanSummary, type StressScenario } from "../lib/engine/optimizer";
-import { runDiagnostic } from "../lib/data/diagnostic";
+import { runDiagnostic } from "../../Soildata/diagnostic";
 import { buildBaselineContext, buildContext, download, toCsv } from "../lib/planning";
 import { eur, fmt } from "../lib/geo";
 import { newId, useStore } from "../lib/store";

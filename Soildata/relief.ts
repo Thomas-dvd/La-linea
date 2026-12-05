@@ -1,4 +1,4 @@
-import type { ReliefSummary } from "../types";
+import type { ReliefSummary } from "../src/lib/types";
 import { fetchJson } from "./http";
 
 const ASPECTS = ["Nord", "Nord-Est", "Est", "Sud-Est", "Sud", "Sud-Ouest", "Ouest", "Nord-Ouest"];

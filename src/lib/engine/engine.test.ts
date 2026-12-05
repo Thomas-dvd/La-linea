@@ -4,9 +4,9 @@ import { CROPS } from "./crops";
 import { defaultAssumptions, evaluateOption, type ParcelContext } from "./economics";
 import { optimize, summarize, DEFAULT_CONSTRAINTS } from "./optimizer";
 import { assessCrop } from "./suitability";
-import { fitPlane } from "../data/relief";
-import { summarizeClimate, hargreavesEt0 } from "../data/climate";
-import { textureClass } from "../data/soil";
+import { fitPlane } from "../../../Soildata/relief";
+import { summarizeClimate, hargreavesEt0 } from "../../../Soildata/climate";
+import { textureClass } from "../../../Soildata/soil";
 
 const diag: SiteDiagnostic = {
   soil: { ph: 7.6, clayPct: 30, sandPct: 25, siltPct: 45, socGkg: 12, nitrogenGkg: 1.2, bulkDensity: 1.4, textureClass: "Limon argileux", source: "test" },

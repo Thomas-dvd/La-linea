@@ -1,4 +1,4 @@
-import type { SoilProfile } from "../types";
+import type { SoilProfile } from "../src/lib/types";
 import { fetchJson } from "./http";
 
 /** SoilGrids 2.0 (ISRIC) — prédictions à 250 m, moyenne pondérée 0–30 cm. */

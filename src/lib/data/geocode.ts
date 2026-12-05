@@ -1,4 +1,4 @@
-import { fetchJson } from "./http";
+import { fetchJson } from "../../../Soildata/http";
 
 export interface GeocodeResult {
   label: string;

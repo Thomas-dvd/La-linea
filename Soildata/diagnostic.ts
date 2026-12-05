@@ -1,5 +1,5 @@
-import type { ParcelGeometry, SiteDiagnostic } from "../types";
-import { centroidOf, sampleInside } from "../geo";
+import type { ParcelGeometry, SiteDiagnostic } from "../src/lib/types";
+import { centroidOf, sampleInside } from "../src/lib/geo";
 import { fetchClimate } from "./climate";
 import { fetchRelief } from "./relief";
 import { fetchSoil } from "./soil";

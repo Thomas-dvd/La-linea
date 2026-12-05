@@ -5,7 +5,7 @@ import type { FeatureCollection } from "geojson";
 import { CROPS, CROP_BY_ID, FAMILY_LABELS } from "../lib/engine/crops";
 import { concentrationRisk } from "../lib/engine/risks";
 import { cropLabel } from "../lib/data/rpg";
-import { runDiagnostic } from "../lib/data/diagnostic";
+import { runDiagnostic } from "../../Soildata/diagnostic";
 import { areaHa, centroidOf, fmt } from "../lib/geo";
 import { newId, useStore } from "../lib/store";
 import type { ParcelGeometry } from "../lib/types";
