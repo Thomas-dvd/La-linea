@@ -149,7 +149,7 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
                 <td>
                   <b>{r.quantite}</b>
                 </td>
-                <td>{r.depthCm != null ? `${fmt(r.depthCm, 1)} cm` : "—"}</td>
+                <td>{r.profondeur}</td>
                 <td>{monthsLabel(r.semis)}</td>
               </tr>
             ))}
@@ -163,7 +163,7 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
         </ol>
         <p className="impl-note">
           {mixed && spec.members.length > 1
-            ? "Mélange en substitution : chaque espèce à sa dose pure divisée par le nombre d'espèces. "
+            ? "Doses du mélange en % de la dose pure, reprises de l'itinéraire technique ; quantités calculées pour la surface de la parcelle. "
             : ""}
           Doses repères des guides techniques (Arvalis, Terres Inovia, ITAB), à ajuster avec votre semencier selon le
           poids de mille grains et la date de semis.

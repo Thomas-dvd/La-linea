@@ -39,11 +39,11 @@ describe("Fiche d'implantation", () => {
     const choice = mixte("sarrasin_phacelie_trefle");
     const fiche = implantation(choice, planSpec(choice), true, {}, 30);
     const kg = Object.fromEntries(fiche.rows.map((r) => [r.id, r.kg]));
-    // Dose pure divisée par 3 espèces, sur 30 ha
-    expect(kg.sarrasin).toBe(500);
-    expect(kg.phacelie).toBe(100);
-    expect(kg.trefle_incarnat).toBe(200);
-    expect(fiche.totalKg).toBe(800);
+    // % de la dose pure de l'itinéraire technique (céréale 60–70 %, couvert 25–35 %), sur 30 ha
+    expect(kg.sarrasin).toBe(975);
+    expect(kg.phacelie).toBe(90);
+    expect(kg.trefle_incarnat).toBe(180);
+    expect(fiche.totalKg).toBe(1245);
     expect(fiche.couvert).toBe(true);
     expect(fiche.etapes.some((e) => e.includes("un passage"))).toBe(true);
   });

@@ -21,6 +21,7 @@ import { recommendCrops, type ParcelProfile, type RecommendationResult } from ".
 import { downloadReportPdf } from "../ReportPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
+import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { ParcelGeometry } from "./lib/types";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
@@ -36,7 +37,7 @@ import ItineraryCard from "./components/ItineraryCard";
 import SyntheseCard from "./components/SyntheseCard";
 import ExploitationCard from "./components/ExploitationCard";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
-import { recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
+import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -121,6 +122,19 @@ export default function App() {
   const [strips, setStrips] = useState<FeatureCollection | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
   const handleStripsChange = useCallback((fc: FeatureCollection | null) => setStrips(fc), []);
+
+  // Dès que les prédictions sont prêtes, l'association n°1 est retenue (et dessinée sur la carte) ;
+  // après un recalcul, l'association choisie est conservée si elle est toujours proposée.
+  useEffect(() => {
+    if (!recommendation) return;
+    const top = recommendation.top_associations;
+    if (!top.length) return;
+    setPlanChoice((prev) => {
+      const kept = prev?.kind === "mixte" ? top.find((a) => a.id === prev.item.id) : undefined;
+      const item = kept ?? top[0];
+      return { kind: "mixte", score: item.score, item };
+    });
+  }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>("info");
 
   // Parcelles sauvegardées (localStorage)
@@ -351,7 +365,8 @@ export default function App() {
         panel === "climate" ||
         panel === "compare" ||
         panel === "synthese" ||
-        panel === "exploitation") &&
+        panel === "exploitation" ||
+        panel === "subsidies") &&
       !recommendation
     ) {
       setCalculating(true);
@@ -370,15 +385,22 @@ export default function App() {
     if (!activeParcel) return;
     setExportingPdf(true);
     try {
-      const activeProfile =
-        isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+      const [lon, lat] = centroidOf(activeParcel.geometry);
+      const [activeProfile, detectedRegion] = await Promise.all([
+        isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
+        detectParcelRegion(lat, lon).catch(() => null),
+      ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
       if (!recommendation) setRecommendation(recs);
       downloadReportPdf({
         profile: activeProfile,
         recommendations: recs,
         geometry: activeParcel.geometry,
+        surfaceHa: parcelHa,
+        detectedRegion,
       });
+    } catch (err) {
+      console.error("Erreur lors de l'export PDF :", err);
     } finally {
       setExportingPdf(false);
     }
@@ -425,6 +447,21 @@ export default function App() {
   const chosenAssoc =
     planChoice?.kind === "mixte" ? planChoice.item : (recommendation?.top_associations[0] ?? null);
   const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
+
+  // Plan dessiné sur la carte : celui réglé dans l'onglet Prédictions, sinon le plan par défaut
+  // de l'association retenue (bandes perpendiculaires à la pente au-delà de 2 %)
+  const defaultStrips = useMemo(() => {
+    if (!planChoice || !activeParcel) return null;
+    const aspect = profile?.relief_and_environment.aspect_deg ?? null;
+    const slope = profile?.relief_and_environment.slope_pct ?? 0;
+    const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
+    return buildPlan(activeParcel.geometry, planSpec(planChoice), {}, bearing);
+  }, [planChoice, activeParcel, profile]);
+  const mapStrips: FeatureCollection | null = planChoice
+    ? activePanel === "reco" && strips
+      ? strips
+      : defaultStrips
+    : null;
 
   return (
     <>
@@ -659,16 +696,7 @@ export default function App() {
                       <RecommendationCard
                         result={recommendation}
                         onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
-                        onDownloadPdf={
-                          profile
-                            ? () =>
-                                downloadReportPdf({
-                                  profile,
-                                  recommendations: recommendation,
-                                  geometry: activeParcel.geometry,
-                                })
-                            : undefined
-                        }
+                        onDownloadPdf={profile ? () => void handleExportPdf() : undefined}
                       />
                       {planChoice && (
                         <Plan3DCard
@@ -688,17 +716,9 @@ export default function App() {
                       assoc={chosenAssoc}
                       profile={profile}
                       parcelHa={parcelHa}
+                      plan={defaultStrips}
                       onVoirPlan={() => void openLeftPanel("reco")}
-                      onDownloadPdf={
-                        profile
-                          ? () =>
-                              downloadReportPdf({
-                                profile,
-                                recommendations: recommendation,
-                                geometry: activeParcel.geometry,
-                              })
-                          : undefined
-                      }
+                      onDownloadPdf={profile ? () => void handleExportPdf() : undefined}
                     />
                   ) : activePanel === "exploitation" && recommendation && chosenAssoc ? (
                     <ExploitationCard
@@ -706,6 +726,7 @@ export default function App() {
                       assoc={chosenAssoc}
                       parcelHa={parcelHa}
                       savedHa={savedHa}
+                      profile={profile}
                     />
                   ) : activePanel === "rotation" && recommendation && profile ? (
                     <RotationPlannerCard profile={profile} result={recommendation} />
@@ -721,10 +742,10 @@ export default function App() {
                     />
                   ) : (
                     <>
-                      {planChoice?.kind === "mixte" && (
+                      {chosenAssoc && (
                         <AidesCard
-                          key={`${activeParcel.properties.id_parcel}-${planChoice.item.id}`}
-                          assoc={planChoice.item}
+                          key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+                          assoc={chosenAssoc}
                           parcelHa={parcelHa}
                         />
                       )}
@@ -750,7 +771,7 @@ export default function App() {
                     onToggleMultiMode={() => setMultiMode((v) => !v)}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
-                    strips={planChoice ? strips : null}
+                    strips={mapStrips}
                   />
                 </section>
 

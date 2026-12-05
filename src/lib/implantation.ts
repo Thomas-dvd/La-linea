@@ -1,4 +1,4 @@
-import { PLANTS, type PlantSpec } from "../../Recommendation";
+import { buildTechnicalItinerary, PLANTS, type PlantSpec } from "../../Recommendation";
 import type { PlanSpec, UnifiedRecommendation } from "./plan3d";
 import { plantsPerHa, SOWING } from "./sowing";
 
@@ -19,6 +19,8 @@ export interface ImplantationRow {
   /** Quantité numérique en kg (null pour des plants) */
   kg: number | null;
   depthCm: number | null;
+  /** Profondeur affichée : fourchette de l'itinéraire technique, sinon valeur repère */
+  profondeur: string;
   semis: number[];
   recolte: number[];
 }
@@ -31,6 +33,13 @@ export interface Implantation {
   etapes: string[];
   /** Couvert d'interculture ou jachère (détruit, pas récolté) */
   couvert: boolean;
+}
+
+/** Milieu d'une fourchette « 60–70 % » ou « 1,5–2,5 cm » ; null si illisible. */
+export function milieuFourchette(txt: string): number | null {
+  const nums = (txt.match(/\d+(?:,\d+)?/g) ?? []).map((x) => Number(x.replace(",", ".")));
+  if (!nums.length) return null;
+  return nums.length > 1 ? (nums[0] + nums[1]) / 2 : nums[0];
 }
 
 const fmt = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -53,7 +62,7 @@ function intersect(lists: number[][]): number[] {
 /**
  * Fiche d'implantation concrète pour la parcelle : quantités de semences ou de plants par espèce,
  * profondeur, fenêtre de semis et étapes de travail.
- * - Mélange : semis en substitution, chaque espèce à sa dose pure divisée par le nombre d'espèces.
+ * - Mélange : chaque espèce au pourcentage de sa dose pure donné par l'itinéraire technique.
  * - Bandes : chaque espèce à sa dose pure sur la surface de ses bandes.
  */
 export function implantation(
@@ -64,18 +73,27 @@ export function implantation(
   parcelHa: number,
 ): Implantation {
   const n = spec.members.length;
+  // Doses et profondeurs du mélange : celles de l'itinéraire technique (module Recommendation)
+  const itin =
+    choice.kind === "mixte" && mixed && n > 1
+      ? new Map(buildTechnicalItinerary(choice.item, null).seedingDensities.map((d) => [d.speciesId, d]))
+      : null;
   const rows: ImplantationRow[] = spec.members.map((m) => {
     const plant = PLANT_BY_ID.get(m.id);
     const ref = SOWING[m.id];
+    const it = itin?.get(m.id);
     const surfaceHa = mixed ? parcelHa : (areas[m.name] ?? 0);
-    const factor = mixed && n > 1 ? 1 / n : 1;
+    const pctItin = it ? milieuFourchette(it.pureDosePct) : null;
+    const factor = mixed && n > 1 ? (pctItin != null ? pctItin / 100 : 1 / n) : 1;
+    const depthItin = it ? milieuFourchette(it.sowingDepthCm) : null;
+    const depthCm = depthItin ?? ref?.depthCm ?? null;
     let dose = "—";
     let quantite = "—";
     let kg: number | null = null;
     if (ref?.mode === "kg") {
       const d = ref.doseKgHa * factor;
       kg = roundKg(d * surfaceHa);
-      dose = `${fmt(roundKg(d), 1)} kg/ha`;
+      dose = `${fmt(roundKg(d), 1)} kg/ha${pctItin != null ? ` (${it!.pureDosePct} de la dose pure)` : ""}`;
       quantite = `${fmt(kg, 1)} kg`;
     } else if (ref?.mode === "plants") {
       const per = plantsPerHa(ref.rowCm, ref.plantCm) * factor;
@@ -90,7 +108,8 @@ export function implantation(
       dose,
       quantite,
       kg,
-      depthCm: ref?.depthCm ?? null,
+      depthCm,
+      profondeur: it ? it.sowingDepthCm : depthCm != null ? `${fmt(depthCm, 1)} cm` : "—",
       semis: plant?.sowing_months ?? [],
       recolte: plant?.harvest_months ?? [],
     };

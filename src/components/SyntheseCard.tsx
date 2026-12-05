@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { FeatureCollection } from "geojson";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,6 +19,7 @@ import type { AssociationRecommendation, ParcelProfile } from "../../Recommendat
 import { ANNEES, aidesCulturesMixtes, decision, economie, resilience, type Annee } from "../lib/decision";
 import { implantation, monthsLabel } from "../lib/implantation";
 import { planSpec, type UnifiedRecommendation } from "../lib/plan3d";
+import { stripAreas } from "../lib/strips";
 import { eur, fmt } from "../lib/geo";
 import "./SyntheseCard.css";
 
@@ -25,24 +27,30 @@ interface SyntheseCardProps {
   assoc: AssociationRecommendation;
   profile: ParcelProfile | null;
   parcelHa: number;
+  /** Plan dessiné sur la carte, pour mesurer la surface réelle de chaque bande */
+  plan?: FeatureCollection | null;
   onVoirPlan?: () => void;
   onDownloadPdf?: () => void;
 }
 
 const ANNEE_ICONS: Record<Annee, typeof Sun> = { normale: CloudSun, seche: Sun, tres_seche: Droplets };
 
-export default function SyntheseCard({ assoc, profile, parcelHa, onVoirPlan, onDownloadPdf }: SyntheseCardProps) {
+export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPlan, onDownloadPdf }: SyntheseCardProps) {
   const choice: UnifiedRecommendation = useMemo(() => ({ kind: "mixte", score: assoc.score, item: assoc }), [assoc]);
-  const eco = useMemo(() => economie(assoc), [assoc]);
+  const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa), [assoc, parcelHa]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
   const fiche = useMemo(() => {
     const spec = planSpec(choice);
     const mixed = spec.members.every((m) => m.defaultWidthM === 0);
-    const areas = mixed ? {} : Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
+    const areas = mixed
+      ? {}
+      : plan?.features.length
+        ? stripAreas(plan as Parameters<typeof stripAreas>[0])
+        : Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
     return implantation(choice, spec, mixed, areas, parcelHa);
-  }, [choice, parcelHa]);
+  }, [choice, parcelHa, plan]);
 
   const [annee, setAnnee] = useState<Annee>("tres_seche");
   const [reponses, setReponses] = useState<Record<number, boolean | undefined>>({});
@@ -78,7 +86,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa, onVoirPlan, onD
           </strong>
           <span>
             {eco.gainHa >= 0 ? "+" : ""}
-            {fmt(eco.gainHa)} €/ha · LER {fmt(eco.lerMoyen, 2)}
+            {fmt(eco.gainHa)} €/ha · marge {fmt(eco.margeMixteHa)} €/ha contre {fmt(eco.margeActuelleHa)}
           </span>
         </div>
         <div className="syn-kpi">
@@ -242,8 +250,9 @@ export default function SyntheseCard({ assoc, profile, parcelHa, onVoirPlan, onD
       </div>
 
       <p className="syn-note">
-        Repères : marge actuelle 450 €/ha, engrais 180 €/ha, phytos 140 €/ha (modifiables dans le Comparatif), azote de référence 160 kg N/ha,
-        5,6 kg CO₂e par kg d'azote minéral évité. Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
+        Même calcul que le Comparatif : marge de la culture mixte {eco.zone ? `(${eco.zone}, rendements et cours de référence) ` : ""}
+        comparée à une marge actuelle de {fmt(eco.margeActuelleHa)} €/ha. Azote de référence 160 kg N/ha, 5,6 kg CO₂e par kg d'azote
+        minéral évité. Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
         votre conseiller et sur telepac.
       </p>
     </section>

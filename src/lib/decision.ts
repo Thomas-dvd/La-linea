@@ -1,4 +1,11 @@
-import { computeWaterBalance, PLANTS, type AssociationRecommendation, type ParcelProfile, type PlantSpec } from "../../Recommendation";
+import {
+  computeWaterBalance,
+  estimateAssociationEconomics,
+  PLANTS,
+  type AssociationRecommendation,
+  type ParcelProfile,
+  type PlantSpec,
+} from "../../Recommendation";
 import { computeAides } from "./aides";
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -37,14 +44,45 @@ export interface Economie {
   tauxPhytos: number;
   azoteEviteKgHa: number;
   co2eEviteKgHa: number;
+  /** Rendement total estimé de l'association (q/ha), quand le profil est connu */
+  rendementQha: number | null;
+  /** Zone Agreste utilisée pour les rendements */
+  zone: string | null;
 }
 
 /**
- * Bilan économique d'une association, avec les mêmes formules que le comparatif :
- * gain de productivité (LER) + économies d'intrants − surcoût semences et tri.
+ * Bilan économique d'une association, aligné sur le comparatif :
+ * - avec le profil de la parcelle : marge brute du module Recommendation (rendements Agreste,
+ *   bilan hydrique FAO-33, cours FranceAgriMer), comparée à la marge actuelle saisie ;
+ * - sans profil : gain de productivité (LER) + économies d'intrants − surcoût semences et tri.
  */
-export function economie(assoc: AssociationRecommendation, h: Hypotheses = HYPOTHESES_DEFAUT): Economie {
+export function economie(
+  assoc: AssociationRecommendation,
+  h: Hypotheses = HYPOTHESES_DEFAUT,
+  profile: ParcelProfile | null = null,
+): Economie {
   const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
+
+  if (profile) {
+    const econ = estimateAssociationEconomics(assoc, profile, 1);
+    const tauxAzote = econ.nSavingRatePct / 100;
+    const azoteEviteKgHa = Math.round(AZOTE_REF_KG_HA * tauxAzote);
+    return {
+      lerMoyen,
+      margeActuelleHa: h.profitHa,
+      margeMixteHa: Math.round(econ.grossMarginEurHa),
+      gainHa: Math.round(econ.grossMarginEurHa - h.profitHa),
+      engraisEconomiseHa: Math.round(h.engraisHa - econ.costs.fertilizerEurHa),
+      phytosEconomiseHa: Math.round(h.phytosHa - econ.costs.phytoEurHa),
+      tauxAzote,
+      tauxPhytos: econ.pSavingRatePct / 100,
+      azoteEviteKgHa,
+      co2eEviteKgHa: Math.round(azoteEviteKgHa * CO2E_PAR_KG_N),
+      rendementQha: econ.totalYieldQha,
+      zone: econ.agresteZone,
+    };
+  }
+
   const gainLer = Math.max(0, lerMoyen - 1);
   const tauxAzote = Math.min(0.65, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.6);
   const tauxPhytos = Math.min(0.55, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
@@ -67,6 +105,8 @@ export function economie(assoc: AssociationRecommendation, h: Hypotheses = HYPOT
     tauxPhytos,
     azoteEviteKgHa,
     co2eEviteKgHa: Math.round(azoteEviteKgHa * CO2E_PAR_KG_N),
+    rendementQha: null,
+    zone: null,
   };
 }
 
@@ -271,9 +311,10 @@ export function exploitation(
   terresArablesHa: number,
   part: number,
   h: Hypotheses = HYPOTHESES_DEFAUT,
+  profile: ParcelProfile | null = null,
 ): PalierExploitation {
   const surfaceHa = Math.max(0.01, terresArablesHa * part);
-  const eco = economie(assoc, h);
+  const eco = economie(assoc, h, profile);
   const aides = aidesCulturesMixtes(assoc, surfaceHa, terresArablesHa);
   return {
     part,

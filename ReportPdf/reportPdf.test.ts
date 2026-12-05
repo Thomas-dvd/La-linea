@@ -87,25 +87,32 @@ const sampleProfile: ParcelProfile = {
 };
 
 describe("ReportPdf generator", () => {
-  it("generates a valid 2-page PDF document with polygon silhouette", () => {
+  it("generates a valid 4-page PDF summarizing all 7 tabs with polygon silhouette and region", () => {
     const recs = recommendCrops(sampleProfile, "rendement");
     const doc = buildReportPdf({
       profile: sampleProfile,
       recommendations: recs,
+      surfaceHa: 4.54,
+      detectedRegion: {
+        commune: "Libourne",
+        departmentCode: "33",
+        regionCode: "75",
+        regionName: "Nouvelle-Aquitaine",
+      },
       geometry: {
         type: "Polygon",
         coordinates: [[[-0.156, 44.894], [-0.154, 44.894], [-0.154, 44.896], [-0.156, 44.896], [-0.156, 44.894]]],
       },
     });
-    expect(doc.getNumberOfPages()).toBe(2);
+    expect(doc.getNumberOfPages()).toBe(4);
     const raw = doc.output("datauristring");
     expect(raw.startsWith("data:application/pdf")).toBe(true);
-    expect(raw.length).toBeGreaterThan(2000);
+    expect(raw.length).toBeGreaterThan(5000);
   });
 
-  it("handles missing geometry gracefully", () => {
+  it("handles missing geometry and region gracefully", () => {
     const recs = recommendCrops(sampleProfile, "zero_intrant");
     const doc = buildReportPdf({ profile: sampleProfile, recommendations: recs, geometry: null });
-    expect(doc.getNumberOfPages()).toBe(2);
+    expect(doc.getNumberOfPages()).toBe(4);
   });
 });

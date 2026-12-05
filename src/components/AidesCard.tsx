@@ -36,7 +36,7 @@ export default function AidesCard({ assoc, parcelHa }: AidesCardProps) {
       <div className="reco-head">
         <div>
           <h2 className="reco-title">
-            <Landmark size={18} /> Aides de l'État et de l'Europe
+            <Landmark size={18} /> Vos aides pour cette culture mixte
           </h2>
           <p className="reco-sub">
             {assoc.name} · {res.typeMelange}. Aides de la PAC (Union européenne) et de l'État ou de la
