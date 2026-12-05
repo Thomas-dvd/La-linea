@@ -19,7 +19,7 @@ import { ASSOCIATIONS, rankAssociations } from "../lib/engine/associations";
 import { profileForParcel, profileFromDiagnostic, recommendCatchCrops, recommendCrops } from "../lib/engine/programme2";
 import { buildContext } from "../lib/planning";
 import { fetchForecast, type ForecastDay } from "../../Soildata/climate";
-import { newId, useStore } from "../lib/store";
+import { campaignMarginPerHa, newId, useStore } from "../lib/store";
 import type { Parcel, ParcelGeometry, SiteDiagnostic } from "../lib/types";
 import SoilAnalysisForm from "../components/SoilAnalysisForm";
 import { effectiveDiagnostic } from "../lib/soilAnalysis";
@@ -460,7 +460,8 @@ export function FarmDashboard() {
 }
 
 function DashboardField({ field }: { field: Parcel }) {
-  const { farm, parcels, diagnostics, select, setDiagnostic } = useStore();
+  const { farm, parcels, campaigns, diagnostics, select, setDiagnostic } = useStore();
+  const history = campaigns.filter(c => c.parcelId === field.id).sort((a, b) => b.year - a.year);
   const cached = diagnostics[field.id];
   const { diag: live, loading } = useDiagnostic(field.id, field.geometry, cached, d => setDiagnostic(field.id, d));
   const stored = live?.soil || live?.climate ? live : cached ?? live;
@@ -486,6 +487,27 @@ function DashboardField({ field }: { field: Parcel }) {
       </section>
       <section className="dashboard-field"><h2>{field.name}</h2><Link to="/carte?fiche=1" onClick={() => select(field.id)} aria-label={`Situer ${field.name} sur la carte`}><ParcelAerial geometry={field.geometry}/></Link>
         <p>{fmt(field.areaHa, 1)} ha · {CROP_BY_ID[field.currentCropId ?? ""]?.label ?? "Culture non renseignée"}</p></section>
+    </div>
+    <div className="pilot-grid">
+      <section className="pilot-panel"><h2>Récolte prévisionnelle</h2>
+        {best ? <><p className="pilot-caption">{plantingName(best.crop)} · scénario en année type</p>
+          <table className="pilot-table"><thead><tr><th>Produit</th><th>Rendement</th><th>Sur {fmt(field.areaHa, 1)} ha</th></tr></thead><tbody>
+            {best.result.products.map(p => <tr key={p.cropId}><th>{CROP_BY_ID[p.cropId]?.label ?? p.cropId}</th><td>{fmt(p.yieldTPerHa, 1)} t/ha</td><td>{fmt(p.yieldTPerHa * field.areaHa, 1)} t</td></tr>)}
+          </tbody></table>
+          <dl className="pilot-ledger"><div><dt>Ventes estimées</dt><dd>{eur(best.result.revenuePerHa)}/ha</dd></div>
+          <div><dt>Marge brute estimée</dt><dd>{eur(best.result.marginPerHa)}/ha</dd></div>
+          {best.dryMargin != null && <div><dt>Marge en cas de forte sécheresse</dt><dd>{eur(best.dryMargin / field.areaHa)}/ha</dd></div>}</dl>
+          {(!diag?.soil || !diag?.climate) && <small>Estimation provisoire · données incomplètes</small>}</>
+          : <p>{loading ? "Calcul du rendement en cours…" : "Données insuffisantes pour prévoir la récolte."}</p>}
+      </section>
+      <section className="pilot-panel"><h2>Météo de la parcelle</h2><FieldWeather geometry={field.geometry} dashboard /></section>
+      <section className="pilot-panel pilot-history"><div className="pilot-heading"><h2>Récoltes enregistrées</h2>
+        <Link className="btn" to={`/suivi?parcelle=${encodeURIComponent(field.id)}`}><Plus size={15}/> Saisir une récolte</Link></div>
+        {history.length ? <><table className="pilot-table"><thead><tr><th>Campagne</th><th>Culture</th><th>Rendement</th><th>Marge brute</th></tr></thead>
+          <tbody>{history.slice(0, 5).map(c => <tr key={c.id}><th>{c.year}</th><td>{CROP_BY_ID[c.cropId]?.label ?? c.cropId}</td><td>{fmt(c.yieldTPerHa, 1)} t/ha</td><td>{eur(campaignMarginPerHa(c))}/ha</td></tr>)}</tbody></table>
+          <small>Calculé à partir de vos saisies · jusqu’aux cinq dernières récoltes.</small></>
+          : <p>Aucune récolte saisie pour ce champ. Enregistrez votre rendement pour le retrouver ici d’une campagne à l’autre.</p>}
+      </section>
     </div>
     <section className="dashboard-actions"><h2>Préparer la campagne</h2>
       <Link to="/simulation"><BarChart3/><span><strong>Simuler mon assolement</strong><small>Comparer la marge et les besoins en eau à l’échelle de l’exploitation.</small></span><ChevronRight/></Link>
@@ -730,16 +752,18 @@ function FieldConditions(props: ParcelAnalysisProps & { diag: SiteDiagnostic }) 
   );
 }
 
-function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
+function FieldWeather({ geometry, dashboard = false }: { geometry: ParcelGeometry; dashboard?: boolean }) {
   const [lon, lat] = centroidOf(geometry);
   const [forecast, setForecast] = useState<ForecastDay[] | null>(null);
   useEffect(() => {
     let active = true;
-    fetchForecast(lon, lat).then(
-      (days) => { if (active) setForecast(days); },
+    const refresh = () => fetchForecast(lon, lat).then(
+      (days) => { if (active) setForecast(days.filter(day => [day.rain, day.tmin, day.tmax].every(Number.isFinite))); },
       () => { if (active) setForecast([]); },
     );
-    return () => { active = false; };
+    void refresh();
+    const timer = window.setInterval(refresh, 3 * 60 * 60 * 1000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [lon, lat]);
   const label = (day: ForecastDay) => new Date(`${day.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   if (!forecast) return <p className="field-note" role="status">Les prévisions du champ arrivent.</p>;
@@ -750,9 +774,13 @@ function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
     <div className="decision-sheet">
       <h3>{frost ? "Surveillez le gel" : wettest.rain >= 1 ? "Prévoyez vos passages autour de la pluie" : "Peu de pluie prévue"}</h3>
       <p>{frost ? `Gel prévu ${label(frost)} (${fmt(frost.tmin, 1)} °C). Vérifiez le risque pour vos semis sensibles.` : wettest.rain >= 1 ? `${fmt(wettest.rain, 1)} mm prévus ${label(wettest)}. Vérifiez que le sol porte avant de passer.` : "Mesurez l’humidité à la profondeur des racines avant d’arroser."}</p>
-      <div className="weather-strip" aria-label="Prévisions des trois prochains jours">
+      {dashboard ? <figure className="pilot-rain"><figcaption>Pluie prévue · mm par jour</figcaption><div>
+        {forecast.map(d => <div key={d.date} className="pilot-day"><b>{fmt(d.rain, 1)}</b><span aria-hidden="true"><i style={{ height: `${100 * d.rain / Math.max(1, ...forecast.map(x => x.rain))}%` }} /></span>
+          <small>{new Date(`${d.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</small></div>)}
+      </div></figure> :       <div className="weather-strip" aria-label="Prévisions des trois prochains jours">
         {forecast.slice(0, 3).map((day) => <div key={day.date}><strong>{label(day)}</strong><span>{fmt(day.tmin)}° à {fmt(day.tmax)}°</span><span>{fmt(day.rain, 1)} mm de pluie</span></div>)}
       </div>
+      }
       <details className="parcel-details"><summary>Voir les 7 jours</summary><dl className="decision-harvest">
         {forecast.map((day) => <div key={day.date}><dt>{label(day)}</dt><dd>{fmt(day.tmin)}° à {fmt(day.tmax)}° · {fmt(day.rain, 1)} mm de pluie · {fmt(day.et0, 1)} mm d’ETP</dd></div>)}
       </dl><p className="hint">Prévisions Open-Meteo. Vérifiez leur mise à jour avant de partir au champ.</p></details>
