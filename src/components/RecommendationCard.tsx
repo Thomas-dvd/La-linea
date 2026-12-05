@@ -1,29 +1,30 @@
-import { AlertTriangle, Sparkles } from "lucide-react";
-import type {
-  AssociationRecommendation,
-  CropScore,
-  RecommendationResult,
-} from "../../Recommendation";
+import { AlertTriangle, Box, Sparkles } from "lucide-react";
+import type { RecommendationResult } from "../../Recommendation";
+import { recommendationKey, topRecommendations, type UnifiedRecommendation } from "../lib/plan3d";
 
 interface RecommendationCardProps {
   result: RecommendationResult;
+  /** Recommandation affichée en 3D sur la parcelle */
+  selectedKey?: string | null;
+  onSelect?: (entry: UnifiedRecommendation) => void;
 }
 
-type UnifiedRecommendation =
-  | { kind: "mixte"; score: number; item: AssociationRecommendation }
-  | { kind: "simple"; score: number; item: CropScore };
+function View3DButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`view3d-btn${active ? " is-active" : ""}`}
+      onClick={onClick}
+      aria-pressed={active}
+    >
+      <Box size={13} />
+      <span>{active ? "Affiché en 3D" : "Voir en 3D"}</span>
+    </button>
+  );
+}
 
-export default function RecommendationCard({ result }: RecommendationCardProps) {
-  const top3: UnifiedRecommendation[] = [
-    ...result.top_associations.map(
-      (item): UnifiedRecommendation => ({ kind: "mixte", score: item.score, item }),
-    ),
-    ...result.top_crops.map(
-      (item): UnifiedRecommendation => ({ kind: "simple", score: item.score, item }),
-    ),
-  ]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+export default function RecommendationCard({ result, selectedKey, onSelect }: RecommendationCardProps) {
+  const top3 = topRecommendations(result);
 
   return (
     <section className="block-card reco-card" aria-label="Prédictions et recommandations">
@@ -56,7 +57,10 @@ export default function RecommendationCard({ result }: RecommendationCardProps) 
         <div className="assoc-list">
           {top3.map((entry, idx) =>
             entry.kind === "mixte" ? (
-              <div key={`mixte-${entry.item.id}`} className="assoc-item">
+              <div
+                key={`mixte-${entry.item.id}`}
+                className={`assoc-item${selectedKey === recommendationKey(entry) ? " is-3d" : ""}`}
+              >
                 <div className="assoc-top">
                   <div className="reco-rank-title">
                     <span className="rank-num">#{idx + 1}</span>
@@ -68,6 +72,12 @@ export default function RecommendationCard({ result }: RecommendationCardProps) 
                       LER {entry.item.estimated_ler.min}–{entry.item.estimated_ler.max}
                     </span>
                     <span className="score-pill">{entry.score}/100</span>
+                    {onSelect && (
+                      <View3DButton
+                        active={selectedKey === recommendationKey(entry)}
+                        onClick={() => onSelect(entry)}
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -90,7 +100,10 @@ export default function RecommendationCard({ result }: RecommendationCardProps) 
                 )}
               </div>
             ) : (
-              <div key={`simple-${entry.item.id}`} className="assoc-item">
+              <div
+                key={`simple-${entry.item.id}`}
+                className={`assoc-item${selectedKey === recommendationKey(entry) ? " is-3d" : ""}`}
+              >
                 <div className="assoc-top">
                   <div className="reco-rank-title">
                     <span className="rank-num">#{idx + 1}</span>
@@ -100,6 +113,12 @@ export default function RecommendationCard({ result }: RecommendationCardProps) 
                   </div>
                   <div className="assoc-badges">
                     <span className="score-pill">{entry.score}/100</span>
+                    {onSelect && (
+                      <View3DButton
+                        active={selectedKey === recommendationKey(entry)}
+                        onClick={() => onSelect(entry)}
+                      />
+                    )}
                   </div>
                 </div>
 

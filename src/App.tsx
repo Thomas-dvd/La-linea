@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FeatureCollection } from "geojson";
 import { Calculator, Loader2, Map as MapIcon, MapPin, Search, X } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
@@ -8,6 +9,8 @@ import type { RpgFeature } from "./lib/data/rpg";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
+import Plan3DCard from "./components/Plan3DCard";
+import { recommendationKey, topRecommendations, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -26,6 +29,9 @@ export default function App() {
   const [pendingSources, setPendingSources] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
+  const [strips, setStrips] = useState<FeatureCollection | null>(null);
+  const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
+  const handleStripsChange = useCallback((fc: FeatureCollection | null) => setStrips(fc), []);
 
   const searchStageRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +145,7 @@ export default function App() {
     setProfile(null);
     setCalculating(false);
     setRecommendation(null);
+    setPlanChoice(null);
     profilePromiseRef.current = null;
     void ensureProfile(parcel);
   }
@@ -194,6 +201,7 @@ export default function App() {
       const fullProfile = await ensureProfile(selectedParcel);
       const res = recommendCrops(fullProfile);
       setRecommendation(res);
+      setPlanChoice(topRecommendations(res)[0] ?? null);
     } finally {
       setCalculating(false);
     }
@@ -280,7 +288,7 @@ export default function App() {
         {target && (
           <div className={`workspace-row ${selectedParcel ? "has-parcel" : ""}`}>
             <section className="map-section" aria-label="Carte des parcelles">
-              <SearchMap target={target} onSelectParcel={handleSelectParcel} />
+              <SearchMap target={target} onSelectParcel={handleSelectParcel} strips={strips} />
             </section>
 
             {selectedParcel && (
@@ -312,7 +320,29 @@ export default function App() {
           </div>
         )}
 
-        {recommendation && <RecommendationCard result={recommendation} />}
+        {recommendation && (
+          <RecommendationCard
+            result={recommendation}
+            selectedKey={planChoice ? recommendationKey(planChoice) : null}
+            onSelect={setPlanChoice}
+          />
+        )}
+
+        {selectedParcel && planChoice && (
+          <Plan3DCard
+            key={`${selectedParcel.properties.id_parcel}-${recommendationKey(planChoice)}`}
+            geometry={selectedParcel.geometry}
+            parcelHa={
+              selectedParcel.properties.surf_parc > 0
+                ? selectedParcel.properties.surf_parc
+                : areaHa(selectedParcel.geometry)
+            }
+            slopePct={profile?.relief_and_environment.slope_pct ?? null}
+            aspectDeg={profile?.relief_and_environment.aspect_deg ?? null}
+            choice={planChoice}
+            onStripsChange={handleStripsChange}
+          />
+        )}
       </div>
     </div>
     </>

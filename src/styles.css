@@ -1008,3 +1008,120 @@ body {
 .assoc-reasons li + li {
   margin-top: 2px;
 }
+
+/* --- Plan 3D d'une recommandation sur la parcelle --- */
+.assoc-item.is-3d {
+  border-color: #1da57c;
+  box-shadow: 0 0 0 1px #1da57c inset;
+}
+
+.view3d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.view3d-btn:hover {
+  background: #f3f6f4;
+}
+
+.view3d-btn.is-active {
+  border-color: #1da57c;
+  background: #1da57c;
+  color: #ffffff;
+}
+
+.plan3d-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan3d-card .reco-section-title {
+  margin: 0;
+}
+
+.plan3d-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.plan3d-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+}
+
+.plan3d-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan3d-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.plan3d-legend small {
+  width: 100%;
+  color: var(--muted);
+}
+
+.plan3d-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 20px;
+}
+
+.plan3d-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.plan3d-range span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plan3d-range input {
+  width: 100%;
+  accent-color: #1da57c;
+}
+
+.plan3d-table {
+  width: 100%;
+  max-width: 480px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.plan3d-table th,
+.plan3d-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.plan3d-table th:not(:first-child),
+.plan3d-table td:not(:first-child) {
+  text-align: right;
+}

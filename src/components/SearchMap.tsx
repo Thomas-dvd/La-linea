@@ -138,9 +138,11 @@ export interface MapTarget {
 interface SearchMapProps {
   target: MapTarget;
   onSelectParcel: (parcel: RpgFeature) => void;
+  /** Plan de culture mixte à afficher en 3D sur la parcelle (hauteur réelle des plantes, exagérée) */
+  strips?: GeoJSON.FeatureCollection | null;
 }
 
-export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
+export default function SearchMap({ target, onSelectParcel, strips }: SearchMapProps) {
   const slotRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -158,6 +160,7 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
   modeRef.current = mode;
   const [touring, setTouring] = useState(false);
   const tourRef = useRef<number | null>(null);
+  const hadStripsRef = useRef(false);
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(target.zoom ?? 14.5);
   const [loadingRpg, setLoadingRpg] = useState(0);
@@ -276,11 +279,34 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
+      // Parcelle sélectionnée remplie sur tout son polygone, quelle que soit sa culture
+      m.addLayer({
+        id: "sel-rpg-fill",
+        type: "fill",
+        source: "sel-rpg",
+        paint: { "fill-color": "#1DA57C", "fill-opacity": 0.35 },
+      });
       m.addLayer({
         id: "sel-rpg-line",
         type: "line",
         source: "sel-rpg",
         paint: { "line-color": "#1DA57C", "line-width": 3.5 },
+      });
+
+      // 4. Plan de culture mixte (bandes ou mélange) en volume
+      m.addSource("strips", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      m.addLayer({
+        id: "strips-3d",
+        type: "fill-extrusion",
+        source: "strips",
+        paint: {
+          "fill-extrusion-color": ["get", "color"],
+          "fill-extrusion-height": ["*", ["get", "heightM"], 4],
+          "fill-extrusion-opacity": 0.92,
+        },
       });
 
       setReady(true);
@@ -449,6 +475,23 @@ export default function SearchMap({ target, onSelectParcel }: SearchMapProps) {
       essential: true,
     });
   }, [target.lon, target.lat, target.zoom, target.hideMarker]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const has = !!strips?.features.length;
+    (m.getSource("strips") as GeoJSONSource).setData(strips ?? { type: "FeatureCollection", features: [] });
+    m.setLayoutProperty("sel-rpg-fill", "visibility", has ? "none" : "visible");
+    // Premier affichage d'un plan : passage en 3D inclinée pour voir les volumes
+    if (has && !hadStripsRef.current) {
+      if (modeRef.current !== "3d") {
+        applyMode(m, "3d");
+        setMode("3d");
+      }
+      m.easeTo({ pitch: PITCH_3D, zoom: Math.max(m.getZoom(), 15.5), duration: 900 });
+    }
+    hadStripsRef.current = has;
+  }, [strips, ready]);
 
   const changeMode = (next: ViewMode) => {
     const m = mapRef.current;
