@@ -2189,5 +2189,2158 @@
       }
     },
     "source": "Référentiel agronomique (PFAF / ITAB)"
+  },
+  {
+    "id": "ble_dur",
+    "common_name": "Blé dur",
+    "scientific_name": "Triticum durum",
+    "botanical_family": "Poaceae",
+    "category": "cereale",
+    "root_depth": "moyenne",
+    "root_type": "fasciculee",
+    "habit": "moyen",
+    "height_cm": 85,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Poaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      10,
+      11
+    ],
+    "harvest_months": [
+      6,
+      7
+    ],
+    "season": "hiver",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.5,
+        "opt_min": 6.0,
+        "opt_max": 7.0,
+        "abs_max": 8.5
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 17.0,
+        "opt_max": 25.0,
+        "abs_max": 30.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 400.0,
+        "opt_min": 500.0,
+        "opt_max": 700.0,
+        "abs_max": 800.0
+      },
+      "preferred_textures": [
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 120,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 10582) + traits agronomiques"
+  },
+  {
+    "id": "epeautre",
+    "common_name": "Épeautre",
+    "scientific_name": "Triticum spelta",
+    "botanical_family": "Poaceae",
+    "category": "cereale",
+    "root_depth": "profonde",
+    "root_type": "fasciculee",
+    "habit": "haut",
+    "height_cm": 120,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "etouffante_adventices",
+    "incompatible_families": [
+      "Poaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      10,
+      11
+    ],
+    "harvest_months": [
+      7,
+      8
+    ],
+    "season": "hiver",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 6.5,
+        "opt_max": 7.5,
+        "abs_max": 8.3
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 10.0,
+        "opt_max": 17.0,
+        "abs_max": 24.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 700.0,
+        "opt_max": 1000.0,
+        "abs_max": 1600.0
+      },
+      "preferred_textures": [
+        "leger"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 120,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 10591) + traits agronomiques"
+  },
+  {
+    "id": "sorgho",
+    "common_name": "Sorgho grain",
+    "scientific_name": "Sorghum bicolor",
+    "botanical_family": "Poaceae",
+    "category": "cereale",
+    "root_depth": "profonde",
+    "root_type": "fasciculee",
+    "habit": "haut",
+    "height_cm": 160,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "tuteur",
+    "incompatible_families": [
+      "Poaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      5
+    ],
+    "harvest_months": [
+      9,
+      10
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 5.5,
+        "opt_max": 7.5,
+        "abs_max": 8.0
+      },
+      "temp_c": {
+        "abs_min": 8.0,
+        "opt_min": 22.0,
+        "opt_max": 35.0,
+        "abs_max": 40.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 400.0,
+        "opt_max": 600.0,
+        "abs_max": 700.0
+      },
+      "preferred_textures": [
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 90,
+        "max": 300
+      }
+    },
+    "source": "FAO EcoCrop (code 48747) + traits agronomiques"
+  },
+  {
+    "id": "millet",
+    "common_name": "Millet commun",
+    "scientific_name": "Panicum miliaceum",
+    "botanical_family": "Poaceae",
+    "category": "cereale",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "moyen",
+    "height_cm": 100,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Poaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      5,
+      6
+    ],
+    "harvest_months": [
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.2,
+        "opt_min": 6.0,
+        "opt_max": 6.5,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 15.0,
+        "opt_min": 20.0,
+        "opt_max": 32.0,
+        "abs_max": 45.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 200.0,
+        "opt_min": 500.0,
+        "opt_max": 750.0,
+        "abs_max": 1000.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 55,
+        "max": 280
+      }
+    },
+    "source": "FAO EcoCrop (code 8280) + traits agronomiques"
+  },
+  {
+    "id": "quinoa",
+    "common_name": "Quinoa",
+    "scientific_name": "Chenopodium quinoa",
+    "botanical_family": "Amaranthaceae",
+    "category": "cereale",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "haut",
+    "height_cm": 120,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Amaranthaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4
+    ],
+    "harvest_months": [
+      8,
+      9
+    ],
+    "season": "printemps",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 5.5,
+        "opt_max": 8.0,
+        "abs_max": 9.5
+      },
+      "temp_c": {
+        "abs_min": 2.0,
+        "opt_min": 14.0,
+        "opt_max": 18.0,
+        "abs_max": 35.0,
+        "killing_temp_c": -8.0
+      },
+      "rain_mm": {
+        "abs_min": 250.0,
+        "opt_min": 500.0,
+        "opt_max": 1000.0,
+        "abs_max": 2600.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 90,
+        "max": 240
+      }
+    },
+    "source": "FAO EcoCrop (code 2509) + traits agronomiques"
+  },
+  {
+    "id": "lupin_blanc",
+    "common_name": "Lupin blanc",
+    "scientific_name": "Lupinus albus",
+    "botanical_family": "Fabaceae",
+    "category": "legumineuse",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 80,
+    "nitrogen_fixer": true,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Fabaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      2,
+      3,
+      10
+    ],
+    "harvest_months": [
+      7,
+      8
+    ],
+    "season": "printemps",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.8,
+        "opt_min": 5.5,
+        "opt_max": 6.4,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 18.0,
+        "opt_max": 24.0,
+        "abs_max": 32.0,
+        "killing_temp_c": -3.0
+      },
+      "rain_mm": {
+        "abs_min": 360.0,
+        "opt_min": 400.0,
+        "opt_max": 1000.0,
+        "abs_max": 1800.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 90,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 7431) + traits agronomiques"
+  },
+  {
+    "id": "trefle_incarnat",
+    "common_name": "Trèfle incarnat",
+    "scientific_name": "Trifolium incarnatum",
+    "botanical_family": "Fabaceae",
+    "category": "couvert",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 50,
+    "nitrogen_fixer": true,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Fabaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      8,
+      9
+    ],
+    "harvest_months": [
+      5,
+      6
+    ],
+    "season": "hiver",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.8,
+        "opt_min": 6.0,
+        "opt_max": 7.0,
+        "abs_max": 8.3
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 13.0,
+        "opt_max": 22.0,
+        "abs_max": 28.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 700.0,
+        "opt_max": 1000.0,
+        "abs_max": 1500.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 100,
+        "max": 170
+      }
+    },
+    "source": "FAO EcoCrop (code 10534) + traits agronomiques"
+  },
+  {
+    "id": "trefle_violet",
+    "common_name": "Trèfle violet",
+    "scientific_name": "Trifolium pratense",
+    "botanical_family": "Fabaceae",
+    "category": "couvert",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 60,
+    "nitrogen_fixer": true,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Fabaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8,
+      9
+    ],
+    "harvest_months": [
+      5,
+      6,
+      7,
+      8
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 18.0,
+        "opt_max": 25.0,
+        "abs_max": 40.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 700.0,
+        "opt_max": 1200.0,
+        "abs_max": 2100.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere",
+        "hydromorphe"
+      ],
+      "cycle_days": {
+        "min": 120,
+        "max": 300
+      }
+    },
+    "source": "FAO EcoCrop (code 2104) + traits agronomiques"
+  },
+  {
+    "id": "sainfoin",
+    "common_name": "Sainfoin",
+    "scientific_name": "Onobrychis viciifolia",
+    "botanical_family": "Fabaceae",
+    "category": "couvert",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 65,
+    "nitrogen_fixer": true,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Fabaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8
+    ],
+    "harvest_months": [
+      5,
+      6,
+      7
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.9,
+        "opt_min": 6.5,
+        "opt_max": 7.5,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 18.0,
+        "opt_max": 27.0,
+        "abs_max": 34.0,
+        "killing_temp_c": -1.0
+      },
+      "rain_mm": {
+        "abs_min": 250.0,
+        "opt_min": 400.0,
+        "opt_max": 800.0,
+        "abs_max": 1100.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 100,
+        "max": 210
+      }
+    },
+    "source": "FAO EcoCrop (code 8079) + traits agronomiques"
+  },
+  {
+    "id": "lotier",
+    "common_name": "Lotier corniculé",
+    "scientific_name": "Lotus corniculatus",
+    "botanical_family": "Fabaceae",
+    "category": "couvert",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "rampant",
+    "height_cm": 30,
+    "nitrogen_fixer": true,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Fabaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8
+    ],
+    "harvest_months": [
+      6,
+      7,
+      8
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 6.0,
+        "opt_max": 7.0,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 3.0,
+        "opt_min": 15.0,
+        "opt_max": 25.0,
+        "abs_max": 30.0,
+        "killing_temp_c": -1.0
+      },
+      "rain_mm": {
+        "abs_min": 350.0,
+        "opt_min": 600.0,
+        "opt_max": 1000.0,
+        "abs_max": 1900.0
+      },
+      "preferred_textures": [
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 90,
+        "max": 270
+      }
+    },
+    "source": "FAO EcoCrop (code 7410) + traits agronomiques"
+  },
+  {
+    "id": "moutarde_blanche",
+    "common_name": "Moutarde blanche",
+    "scientific_name": "Sinapis alba",
+    "botanical_family": "Brassicaceae",
+    "category": "couvert",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "haut",
+    "height_cm": 90,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "plante_piege",
+    "incompatible_families": [
+      "Brassicaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8,
+      9
+    ],
+    "harvest_months": [
+      6,
+      10,
+      11
+    ],
+    "season": "printemps",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.5,
+        "opt_min": 6.5,
+        "opt_max": 7.5,
+        "abs_max": 8.5
+      },
+      "temp_c": {
+        "abs_min": 5.0,
+        "opt_min": 10.0,
+        "opt_max": 25.0,
+        "abs_max": 30.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 500.0,
+        "opt_min": 700.0,
+        "opt_max": 1100.0,
+        "abs_max": 1300.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 110,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 9787) + traits agronomiques"
+  },
+  {
+    "id": "ray_grass",
+    "common_name": "Ray-grass anglais",
+    "scientific_name": "Lolium perenne",
+    "botanical_family": "Poaceae",
+    "category": "couvert",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "moyen",
+    "height_cm": 50,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "couvre_sol",
+    "incompatible_families": [
+      "Poaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8,
+      9
+    ],
+    "harvest_months": [
+      5,
+      6,
+      7,
+      9
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 5.0,
+        "opt_max": 7.0,
+        "abs_max": 8.4
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 14.0,
+        "opt_max": 25.0,
+        "abs_max": 35.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 500.0,
+        "opt_min": 700.0,
+        "opt_max": 1750.0,
+        "abs_max": 2300.0
+      },
+      "preferred_textures": [
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 90,
+        "max": 270
+      }
+    },
+    "source": "FAO EcoCrop (code 1362) + traits agronomiques"
+  },
+  {
+    "id": "dactyle",
+    "common_name": "Dactyle aggloméré",
+    "scientific_name": "Dactylis glomerata",
+    "botanical_family": "Poaceae",
+    "category": "couvert",
+    "root_depth": "profonde",
+    "root_type": "fasciculee",
+    "habit": "moyen",
+    "height_cm": 75,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Poaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8,
+      9
+    ],
+    "harvest_months": [
+      5,
+      6,
+      7,
+      9
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 6.0,
+        "opt_max": 6.5,
+        "abs_max": 7.5
+      },
+      "temp_c": {
+        "abs_min": 5.0,
+        "opt_min": 12.0,
+        "opt_max": 26.0,
+        "abs_max": 31.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 500.0,
+        "opt_max": 1000.0,
+        "abs_max": 1700.0
+      },
+      "preferred_textures": [
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 80,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 5184) + traits agronomiques"
+  },
+  {
+    "id": "chanvre",
+    "common_name": "Chanvre agricole",
+    "scientific_name": "Cannabis sativa",
+    "botanical_family": "Cannabaceae",
+    "category": "oleagineux",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "haut",
+    "height_cm": 220,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "etouffante_adventices",
+    "incompatible_families": [
+      "Cannabaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      4,
+      5
+    ],
+    "harvest_months": [
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 6.0,
+        "opt_max": 7.0,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 15.0,
+        "opt_max": 28.0,
+        "abs_max": 32.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 350.0,
+        "opt_min": 600.0,
+        "opt_max": 1200.0,
+        "abs_max": 4000.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 90,
+        "max": 170
+      }
+    },
+    "source": "FAO EcoCrop (code 4127) + traits agronomiques"
+  },
+  {
+    "id": "cameline",
+    "common_name": "Cameline",
+    "scientific_name": "Camelina sativa",
+    "botanical_family": "Brassicaceae",
+    "category": "oleagineux",
+    "root_depth": "superficielle",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 65,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Brassicaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4
+    ],
+    "harvest_months": [
+      7
+    ],
+    "season": "printemps",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.5
+      },
+      "temp_c": {
+        "abs_min": 2.0,
+        "opt_min": 12.0,
+        "opt_max": 24.0,
+        "abs_max": 35.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 550.0,
+        "opt_max": 950.0,
+        "abs_max": 1500.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 70,
+        "max": 150
+      }
+    },
+    "source": "FAO EcoCrop (code 400004) + traits agronomiques"
+  },
+  {
+    "id": "betterave",
+    "common_name": "Betterave",
+    "scientific_name": "Beta vulgaris",
+    "botanical_family": "Amaranthaceae",
+    "category": "legume_racine",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "bas",
+    "height_cm": 40,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Amaranthaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      4,
+      5,
+      6
+    ],
+    "harvest_months": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.5,
+        "opt_min": 6.0,
+        "opt_max": 7.0,
+        "abs_max": 7.5
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 15.0,
+        "opt_max": 25.0,
+        "abs_max": 35.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 500.0,
+        "opt_min": 600.0,
+        "opt_max": 800.0,
+        "abs_max": 1000.0
+      },
+      "preferred_textures": [
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 160,
+        "max": 240
+      }
+    },
+    "source": "FAO EcoCrop (code 514) + traits agronomiques"
+  },
+  {
+    "id": "navet",
+    "common_name": "Navet",
+    "scientific_name": "Brassica rapa",
+    "botanical_family": "Brassicaceae",
+    "category": "legume_racine",
+    "root_depth": "superficielle",
+    "root_type": "pivotante",
+    "habit": "bas",
+    "height_cm": 35,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "faible",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Brassicaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      8,
+      9
+    ],
+    "harvest_months": [
+      5,
+      6,
+      10,
+      11
+    ],
+    "season": "printemps",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 5.5,
+        "opt_max": 6.5,
+        "abs_max": 7.0
+      },
+      "temp_c": {
+        "abs_min": 10.0,
+        "opt_min": 20.0,
+        "opt_max": 25.0,
+        "abs_max": 30.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 350.0,
+        "opt_min": 900.0,
+        "opt_max": 1400.0,
+        "abs_max": 2000.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 40,
+        "max": 80
+      }
+    },
+    "source": "FAO EcoCrop (code 3877) + traits agronomiques"
+  },
+  {
+    "id": "panais",
+    "common_name": "Panais",
+    "scientific_name": "Pastinaca sativa",
+    "botanical_family": "Apiaceae",
+    "category": "legume_racine",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 50,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Apiaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      5
+    ],
+    "harvest_months": [
+      10,
+      11,
+      12,
+      1,
+      2
+    ],
+    "season": "hiver",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.8,
+        "opt_min": 6.0,
+        "opt_max": 6.8,
+        "abs_max": 8.3
+      },
+      "temp_c": {
+        "abs_min": 5.0,
+        "opt_min": 15.0,
+        "opt_max": 21.0,
+        "abs_max": 25.0,
+        "killing_temp_c": -1.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 500.0,
+        "opt_max": 800.0,
+        "abs_max": 1100.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 80,
+        "max": 150
+      }
+    },
+    "source": "FAO EcoCrop (code 1642) + traits agronomiques"
+  },
+  {
+    "id": "celeri",
+    "common_name": "Céleri",
+    "scientific_name": "Apium graveolens",
+    "botanical_family": "Apiaceae",
+    "category": "legume_feuille",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "moyen",
+    "height_cm": 45,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "faible",
+    "light": "mi_ombre",
+    "soil_structuring": "moyen",
+    "push_pull_role": "repulsive",
+    "incompatible_families": [
+      "Apiaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4
+    ],
+    "harvest_months": [
+      8,
+      9,
+      10,
+      11
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.5,
+        "opt_min": 6.0,
+        "opt_max": 6.8,
+        "abs_max": 7.5
+      },
+      "temp_c": {
+        "abs_min": 5.0,
+        "opt_min": 15.0,
+        "opt_max": 21.0,
+        "abs_max": 25.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 500.0,
+        "opt_min": 700.0,
+        "opt_max": 1300.0,
+        "abs_max": 1500.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere",
+        "hydromorphe"
+      ],
+      "cycle_days": {
+        "min": 40,
+        "max": 150
+      }
+    },
+    "source": "FAO EcoCrop (code 431) + traits agronomiques"
+  },
+  {
+    "id": "fenouil",
+    "common_name": "Fenouil",
+    "scientific_name": "Foeniculum vulgare",
+    "botanical_family": "Apiaceae",
+    "category": "legume_feuille",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "haut",
+    "height_cm": 90,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Apiaceae"
+    ],
+    "incompatible_ids": [
+      "tomate",
+      "haricot"
+    ],
+    "sowing_months": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "harvest_months": [
+      8,
+      9,
+      10
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.8,
+        "opt_min": 6.5,
+        "opt_max": 7.5,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 15.0,
+        "opt_max": 25.0,
+        "abs_max": 32.0,
+        "killing_temp_c": -2.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 700.0,
+        "opt_max": 1500.0,
+        "abs_max": 2600.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 30,
+        "max": 110
+      }
+    },
+    "source": "FAO EcoCrop (code 1107) + traits agronomiques"
+  },
+  {
+    "id": "courgette",
+    "common_name": "Courgette",
+    "scientific_name": "Cucurbita pepo",
+    "botanical_family": "Cucurbitaceae",
+    "category": "legume_fruit",
+    "root_depth": "moyenne",
+    "root_type": "fasciculee",
+    "habit": "rampant",
+    "height_cm": 50,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "couvre_sol",
+    "incompatible_families": [
+      "Cucurbitaceae"
+    ],
+    "incompatible_ids": [
+      "pomme_de_terre"
+    ],
+    "sowing_months": [
+      4,
+      5
+    ],
+    "harvest_months": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 5.5,
+        "opt_max": 6.8,
+        "abs_max": 8.3
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 17.0,
+        "opt_max": 30.0,
+        "abs_max": 40.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 600.0,
+        "opt_max": 1500.0,
+        "abs_max": 2800.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    "source": "FAO EcoCrop (code 821) + traits agronomiques"
+  },
+  {
+    "id": "concombre",
+    "common_name": "Concombre",
+    "scientific_name": "Cucumis sativus",
+    "botanical_family": "Cucurbitaceae",
+    "category": "legume_fruit",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "grimpant",
+    "height_cm": 150,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "faible",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Cucurbitaceae"
+    ],
+    "incompatible_ids": [
+      "pomme_de_terre",
+      "tomate"
+    ],
+    "sowing_months": [
+      4,
+      5
+    ],
+    "harvest_months": [
+      7,
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.7
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 18.0,
+        "opt_max": 32.0,
+        "abs_max": 38.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 400.0,
+        "opt_min": 1000.0,
+        "opt_max": 1200.0,
+        "abs_max": 4300.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 40,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 817) + traits agronomiques"
+  },
+  {
+    "id": "melon",
+    "common_name": "Melon",
+    "scientific_name": "Cucumis melo",
+    "botanical_family": "Cucurbitaceae",
+    "category": "legume_fruit",
+    "root_depth": "moyenne",
+    "root_type": "fasciculee",
+    "habit": "rampant",
+    "height_cm": 35,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "couvre_sol",
+    "incompatible_families": [
+      "Cucurbitaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      4,
+      5
+    ],
+    "harvest_months": [
+      7,
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.7
+      },
+      "temp_c": {
+        "abs_min": 9.0,
+        "opt_min": 18.0,
+        "opt_max": 30.0,
+        "abs_max": 35.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 900.0,
+        "opt_min": 1000.0,
+        "opt_max": 1300.0,
+        "abs_max": 2500.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 50,
+        "max": 120
+      }
+    },
+    "source": "FAO EcoCrop (code 815) + traits agronomiques"
+  },
+  {
+    "id": "aubergine",
+    "common_name": "Aubergine",
+    "scientific_name": "Solanum melongena",
+    "botanical_family": "Solanaceae",
+    "category": "legume_fruit",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 85,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Solanaceae"
+    ],
+    "incompatible_ids": [
+      "pomme_de_terre"
+    ],
+    "sowing_months": [
+      3,
+      4,
+      5
+    ],
+    "harvest_months": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.3,
+        "opt_min": 5.5,
+        "opt_max": 6.8,
+        "abs_max": 8.5
+      },
+      "temp_c": {
+        "abs_min": 9.0,
+        "opt_min": 20.0,
+        "opt_max": 35.0,
+        "abs_max": 40.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 800.0,
+        "opt_min": 1200.0,
+        "opt_max": 1600.0,
+        "abs_max": 4000.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 70,
+        "max": 120
+      }
+    },
+    "source": "FAO EcoCrop (code 1965) + traits agronomiques"
+  },
+  {
+    "id": "poivron",
+    "common_name": "Poivron / Piment",
+    "scientific_name": "Capsicum annuum",
+    "botanical_family": "Solanaceae",
+    "category": "legume_fruit",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 75,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "eleve",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": null,
+    "incompatible_families": [
+      "Solanaceae"
+    ],
+    "incompatible_ids": [
+      "pomme_de_terre"
+    ],
+    "sowing_months": [
+      3,
+      4,
+      5
+    ],
+    "harvest_months": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 5.5,
+        "opt_max": 6.8,
+        "abs_max": 7.0
+      },
+      "temp_c": {
+        "abs_min": 8.0,
+        "opt_min": 17.0,
+        "opt_max": 30.0,
+        "abs_max": 35.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 500.0,
+        "opt_min": 600.0,
+        "opt_max": 1250.0,
+        "abs_max": 1700.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 60,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 618) + traits agronomiques"
+  },
+  {
+    "id": "mache",
+    "common_name": "Mâche",
+    "scientific_name": "Valerianella locusta",
+    "botanical_family": "Caprifoliaceae",
+    "category": "legume_feuille",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "bas",
+    "height_cm": 15,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "moderee",
+    "light": "mi_ombre",
+    "soil_structuring": "moyen",
+    "push_pull_role": "couvre_sol",
+    "incompatible_families": [],
+    "incompatible_ids": [],
+    "sowing_months": [
+      8,
+      9,
+      10
+    ],
+    "harvest_months": [
+      11,
+      12,
+      1,
+      2,
+      3
+    ],
+    "season": "hiver",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.5,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.0
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 14.0,
+        "opt_max": 24.0,
+        "abs_max": 34.0,
+        "killing_temp_c": -2.0
+      },
+      "rain_mm": {
+        "abs_min": 350.0,
+        "opt_min": 550.0,
+        "opt_max": 900.0,
+        "abs_max": 1400.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 60,
+        "max": 120
+      }
+    },
+    "source": "Référentiel agronomique (PFAF / ITAB)"
+  },
+  {
+    "id": "fraise",
+    "common_name": "Fraisier",
+    "scientific_name": "Fragaria x ananassa",
+    "botanical_family": "Rosaceae",
+    "category": "legume_fruit",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "rampant",
+    "height_cm": 25,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "moyen",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "faible",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "couvre_sol",
+    "incompatible_families": [
+      "Rosaceae"
+    ],
+    "incompatible_ids": [
+      "chou"
+    ],
+    "sowing_months": [
+      3,
+      4,
+      8,
+      9
+    ],
+    "harvest_months": [
+      5,
+      6,
+      7
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.5,
+        "opt_min": 6.0,
+        "opt_max": 6.8,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 6.0,
+        "opt_min": 11.0,
+        "opt_max": 24.0,
+        "abs_max": 28.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 600.0,
+        "opt_max": 900.0,
+        "abs_max": 1700.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 180,
+        "max": 270
+      }
+    },
+    "source": "FAO EcoCrop (code 1112) + traits agronomiques"
+  },
+  {
+    "id": "persil",
+    "common_name": "Persil",
+    "scientific_name": "Petroselinum crispum",
+    "botanical_family": "Apiaceae",
+    "category": "aromatique",
+    "root_depth": "moyenne",
+    "root_type": "pivotante",
+    "habit": "bas",
+    "height_cm": 30,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "moderee",
+    "light": "mi_ombre",
+    "soil_structuring": "moyen",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Apiaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      3,
+      4,
+      5,
+      8
+    ],
+    "harvest_months": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "season": "printemps",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.3,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.3
+      },
+      "temp_c": {
+        "abs_min": 7.0,
+        "opt_min": 11.0,
+        "opt_max": 20.0,
+        "abs_max": 28.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 900.0,
+        "opt_max": 1500.0,
+        "abs_max": 2800.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 70,
+        "max": 365
+      }
+    },
+    "source": "FAO EcoCrop (code 1661) + traits agronomiques"
+  },
+  {
+    "id": "ciboulette",
+    "common_name": "Ciboulette",
+    "scientific_name": "Allium schoenoprasum",
+    "botanical_family": "Amaryllidaceae",
+    "category": "aromatique",
+    "root_depth": "superficielle",
+    "root_type": "bulbe",
+    "habit": "bas",
+    "height_cm": 30,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "resistante",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "repulsive",
+    "incompatible_families": [
+      "Amaryllidaceae",
+      "Fabaceae"
+    ],
+    "incompatible_ids": [
+      "haricot",
+      "pois",
+      "feverole"
+    ],
+    "sowing_months": [
+      3,
+      4,
+      9
+    ],
+    "harvest_months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "season": "vivace",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 6.0,
+        "opt_max": 6.6,
+        "abs_max": 8.2
+      },
+      "temp_c": {
+        "abs_min": 2.0,
+        "opt_min": 10.0,
+        "opt_max": 20.0,
+        "abs_max": 35.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 450.0,
+        "opt_max": 1600.0,
+        "abs_max": 2800.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 70,
+        "max": 100
+      }
+    },
+    "source": "FAO EcoCrop (code 810) + traits agronomiques"
+  },
+  {
+    "id": "coriandre",
+    "common_name": "Coriandre",
+    "scientific_name": "Coriandrum sativum",
+    "botanical_family": "Apiaceae",
+    "category": "aromatique",
+    "root_depth": "superficielle",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 50,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [
+      "Apiaceae"
+    ],
+    "incompatible_ids": [],
+    "sowing_months": [
+      4,
+      5,
+      6
+    ],
+    "harvest_months": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 4.0,
+        "opt_min": 5.5,
+        "opt_max": 7.5,
+        "abs_max": 8.0
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 15.0,
+        "opt_max": 25.0,
+        "abs_max": 32.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 500.0,
+        "opt_max": 1400.0,
+        "abs_max": 2600.0
+      },
+      "preferred_textures": [
+        "equilibre"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 35,
+        "max": 140
+      }
+    },
+    "source": "FAO EcoCrop (code 784) + traits agronomiques"
+  },
+  {
+    "id": "bourrache",
+    "common_name": "Bourrache",
+    "scientific_name": "Borago officinalis",
+    "botanical_family": "Boraginaceae",
+    "category": "aromatique",
+    "root_depth": "profonde",
+    "root_type": "pivotante",
+    "habit": "moyen",
+    "height_cm": 60,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "moderee",
+    "drought_tolerance": "elevee",
+    "light": "plein_soleil",
+    "soil_structuring": "bon",
+    "push_pull_role": "mellifere",
+    "incompatible_families": [],
+    "incompatible_ids": [],
+    "sowing_months": [
+      4,
+      5
+    ],
+    "harvest_months": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 6.0,
+        "opt_min": 6.5,
+        "opt_max": 7.5,
+        "abs_max": 8.3
+      },
+      "temp_c": {
+        "abs_min": 4.0,
+        "opt_min": 15.0,
+        "opt_max": 22.0,
+        "abs_max": 26.0,
+        "killing_temp_c": 0.0
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 500.0,
+        "opt_max": 1000.0,
+        "abs_max": 1300.0
+      },
+      "preferred_textures": [
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 150,
+        "max": 180
+      }
+    },
+    "source": "FAO EcoCrop (code 3761) + traits agronomiques"
+  },
+  {
+    "id": "capucine",
+    "common_name": "Capucine",
+    "scientific_name": "Tropaeolum majus",
+    "botanical_family": "Tropaeolaceae",
+    "category": "aromatique",
+    "root_depth": "superficielle",
+    "root_type": "fasciculee",
+    "habit": "rampant",
+    "height_cm": 30,
+    "nitrogen_fixer": false,
+    "nitrogen_demand": "faible",
+    "frost_tolerance": "sensible",
+    "drought_tolerance": "moderee",
+    "light": "plein_soleil",
+    "soil_structuring": "moyen",
+    "push_pull_role": "plante_piege",
+    "incompatible_families": [],
+    "incompatible_ids": [],
+    "sowing_months": [
+      4,
+      5
+    ],
+    "harvest_months": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "season": "ete",
+    "ecocrop": {
+      "ph": {
+        "abs_min": 5.0,
+        "opt_min": 6.0,
+        "opt_max": 7.5,
+        "abs_max": 8.5
+      },
+      "temp_c": {
+        "abs_min": 2.0,
+        "opt_min": 12.0,
+        "opt_max": 24.0,
+        "abs_max": 35.0,
+        "killing_temp_c": null
+      },
+      "rain_mm": {
+        "abs_min": 300.0,
+        "opt_min": 550.0,
+        "opt_max": 950.0,
+        "abs_max": 1500.0
+      },
+      "preferred_textures": [
+        "leger",
+        "equilibre",
+        "lourd"
+      ],
+      "accepted_drainage": [
+        "filtrant",
+        "modere"
+      ],
+      "cycle_days": {
+        "min": 70,
+        "max": 150
+      }
+    },
+    "source": "FAO EcoCrop (code 2119) + traits agronomiques"
   }
 ]

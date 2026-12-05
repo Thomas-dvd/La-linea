@@ -198,5 +198,234 @@
       "Double récolte sur la même planche au printemps."
     ],
     "sources": ["ITAB Maraîchage"]
+  },
+  {
+    "id": "ble_dur_pois_chiche",
+    "name": "Blé dur + Pois chiche",
+    "species_ids": ["ble_dur", "pois_chiche"],
+    "roles": {
+      "ble_dur": "céréale tolérante au sec & tuteur",
+      "pois_chiche": "légumineuse xérophile fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "layout_suggestion": "Mélange sur le rang ou rangs alternés en zone méditerranéenne / sèche",
+    "reasons": [
+      "Deux espèces très tolérantes au déficit hydrique estival.",
+      "Le pois chiche fixe l'azote et explore les horizons profonds."
+    ],
+    "sources": ["ReMIX H2020", "LEGUMINOSE"]
+  },
+  {
+    "id": "epeautre_lentille",
+    "name": "Épeautre + Lentille",
+    "species_ids": ["epeautre", "lentille"],
+    "roles": {
+      "epeautre": "céréale rustique couvrante",
+      "lentille": "légumineuse basse fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.29 },
+    "layout_suggestion": "Mélange sur le rang sur sols calcaires ou caillouteux",
+    "reasons": [
+      "Adapté aux sols pauvres ou superficiels sans intrants azotés.",
+      "L'épeautre limite les adventices et soutient la lentille."
+    ],
+    "sources": ["ITAB", "ReMIX H2020"]
+  },
+  {
+    "id": "sorgho_soja",
+    "name": "Sorgho grain + Soja",
+    "species_ids": ["sorgho", "soja"],
+    "roles": {
+      "sorgho": "strate haute tolérante à la chaleur",
+      "soja": "légumineuse fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.14, "max": 1.26 },
+    "layout_suggestion": "Bandes alternées (2 rangs sorgho / 4 rangs soja)",
+    "reasons": [
+      "Alternative au maïs beaucoup plus économe en eau en été.",
+      "Complémentarité lumière et nutrition azotée."
+    ],
+    "sources": ["Terres Inovia", "LEGUMINOSE"]
+  },
+  {
+    "id": "avoine_lupin",
+    "name": "Avoine + Lupin blanc",
+    "species_ids": ["avoine", "lupin_blanc"],
+    "roles": {
+      "avoine": "céréale peu exigeante & couvrante",
+      "lupin_blanc": "légumineuse calcifuge à pivot profond"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "layout_suggestion": "Mélange sur le rang sur sols acides ou sableux",
+    "reasons": [
+      "Association idéale sur sols acides (pH < 6,5) où pois et féverole souffrent.",
+      "Le lupin mobilise le phosphore et fixe l'azote."
+    ],
+    "sources": ["ITAB", "Terres Inovia"]
+  },
+  {
+    "id": "cameline_lentille",
+    "name": "Cameline + Lentille",
+    "species_ids": ["cameline", "lentille"],
+    "roles": {
+      "cameline": "tuteur oléagineux & étouffement adventices",
+      "lentille": "légumineuse fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "layout_suggestion": "Semis simultané au printemps (récolte combinée facile à trier)",
+    "reasons": [
+      "La cameline sert de tuteur léger à la lentille et étouffe les mauvaises herbes.",
+      "Très sobre en eau et en azote."
+    ],
+    "sources": ["Terres Inovia", "ITAB"]
+  },
+  {
+    "id": "luzerne_dactyle",
+    "name": "Prairie multi-espèces (Luzerne + Dactyle)",
+    "species_ids": ["luzerne", "dactyle"],
+    "roles": {
+      "luzerne": "légumineuse pérenne profonde (azote & protéines)",
+      "dactyle": "graminée pérenne résistante au sec"
+    },
+    "estimated_ler": { "min": 1.20, "max": 1.35 },
+    "layout_suggestion": "Semis en mélange prairial pérenne (3 à 5 ans)",
+    "reasons": [
+      "Complémentarité maximale sur sols secs ou en pente contre l'érosion.",
+      "Autonomie fourragère et protéique sans engrais azoté."
+    ],
+    "sources": ["Arvalis", "ITAB"]
+  },
+  {
+    "id": "ray_grass_trefle_violet",
+    "name": "Ray-grass anglais + Trèfle violet",
+    "species_ids": ["ray_grass", "trefle_violet"],
+    "roles": {
+      "ray_grass": "couverture rapide & structure de surface",
+      "trefle_violet": "pivot profond & fixation massive d'azote"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.33 },
+    "layout_suggestion": "Mélange prairial ou couvert productif",
+    "reasons": [
+      "Très bonne tolérance aux sols frais ou modérément hydromorphes.",
+      "Forte structuration du sol et stockage de carbone."
+    ],
+    "sources": ["Arvalis", "ITAB"]
+  },
+  {
+    "id": "sarrasin_phacelie_trefle",
+    "name": "Couvert mellifère (Sarrasin + Phacélie + Trèfle incarnat)",
+    "species_ids": ["sarrasin", "phacelie", "trefle_incarnat"],
+    "roles": {
+      "sarrasin": "implantation rapide & mobilisation du phosphore",
+      "phacelie": "mellifère & restructuration racinaire",
+      "trefle_incarnat": "fixation d'azote & couverture hivernale"
+    },
+    "estimated_ler": { "min": 1.20, "max": 1.35 },
+    "layout_suggestion": "Mélange d'interculture / jachère fleurie",
+    "reasons": [
+      "Attire massivement pollinisateurs et auxiliaires tout en piégeant les nitrates.",
+      "Aucune famille commune avec les céréales."
+    ],
+    "sources": ["ITAB", "Terres Inovia"]
+  },
+  {
+    "id": "chanvre_trefle_blanc",
+    "name": "Chanvre + Trèfle blanc",
+    "species_ids": ["chanvre", "trefle_blanc"],
+    "roles": {
+      "chanvre": "strate haute étouffante & pivot profond",
+      "trefle_blanc": "couvre-sol fixateur d'azote"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.26 },
+    "layout_suggestion": "Sous-semis de trèfle blanc sous chanvre",
+    "reasons": [
+      "Zéro désherbage nécessaire grâce à la vigueur du chanvre.",
+      "Le trèfle reste en place après la récolte pour protéger le sol."
+    ],
+    "sources": ["ITAB", "Terres Inovia"]
+  },
+  {
+    "id": "aubergine_poivron_basilic",
+    "name": "Aubergine + Poivron + Basilic",
+    "species_ids": ["aubergine", "poivron", "basilic"],
+    "roles": {
+      "aubergine": "strate moyenne (Solanacée)",
+      "poivron": "strate moyenne",
+      "basilic": "aromatique répulsive pucerons"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "layout_suggestion": "Rangs alternés avec basilic en bordure / inter-rang",
+    "reasons": [
+      "Mêmes exigences thermiques estivales et protection olfactive du basilic."
+    ],
+    "sources": ["ITAB Maraîchage", "PFAF"]
+  },
+  {
+    "id": "courgette_haricot_capucine",
+    "name": "Courgette + Haricot + Capucine",
+    "species_ids": ["courgette", "haricot", "capucine"],
+    "roles": {
+      "courgette": "couvre-sol productif",
+      "haricot": "fixation d'azote",
+      "capucine": "plante piège à pucerons noirs"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "layout_suggestion": "Rangs alternés avec capucines en bout de rang",
+    "reasons": [
+      "La capucine attire les pucerons loin des haricots (effet Push-Pull).",
+      "Le haricot compense les besoins azotés de la courgette."
+    ],
+    "sources": ["ITAB Maraîchage", "PFAF"]
+  },
+  {
+    "id": "fraise_bourrache_ail",
+    "name": "Fraisier + Bourrache + Ail",
+    "species_ids": ["fraise", "bourrache", "ail"],
+    "roles": {
+      "fraise": "culture principale basse",
+      "bourrache": "mellifère attirant les pollinisateurs",
+      "ail": "répulsif fongique & acariens"
+    },
+    "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "layout_suggestion": "Ail intercalé sur la planche de fraisiers, bourrache en bordure",
+    "reasons": [
+      "La bourrache améliore fortement la pollinisation des fraisiers.",
+      "L'ail limite les maladies cryptogamiques (botrytis)."
+    ],
+    "sources": ["ITAB Maraîchage", "PFAF"]
+  },
+  {
+    "id": "betterave_oignon_laitue",
+    "name": "Betterave + Oignon + Laitue",
+    "species_ids": ["betterave", "oignon", "laitue"],
+    "roles": {
+      "betterave": "racine moyenne",
+      "oignon": "bulbe superficiel répulsif",
+      "laitue": "couvre-sol cycle court"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.30 },
+    "layout_suggestion": "Rangs alternés sur planche maraîchère",
+    "reasons": [
+      "Trois familles botaniques distinctes sans compétition racinaire.",
+      "Récoltes échelonnées optimisant l'occupation du sol."
+    ],
+    "sources": ["ITAB Maraîchage"]
+  },
+  {
+    "id": "panais_poireau_mache",
+    "name": "Panais + Poireau + Mâche (Hiver)",
+    "species_ids": ["panais", "poireau", "mache"],
+    "roles": {
+      "panais": "pivot profond hivernal",
+      "poireau": "bulbe répulsif",
+      "mache": "couvre-sol hivernal rustique"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "layout_suggestion": "Mâche semée entre les rangs de poireaux et panais en fin d'été",
+    "reasons": [
+      "Valorisation complète de la parcelle en saison froide sans chauffage.",
+      "Protection croisée Apiacée / Amaryllidacée."
+    ],
+    "sources": ["ITAB Maraîchage"]
   }
 ]

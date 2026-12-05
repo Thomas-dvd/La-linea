@@ -6,13 +6,13 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 ## 1. Couverture actuelle du référentiel
 
-* **Espèces cultivées :** **32 espèces** ([`Recommendation/data/plants.json`](Recommendation/data/plants.json)), réparties entre :
+* **Espèces cultivées :** **64 espèces** ([`Recommendation/data/plants.json`](Recommendation/data/plants.json)), réparties entre :
   * Céréales & pseudocéréales (blé tendre, orge, avoine, seigle, maïs, sarrasin)
   * Légumineuses / Fabacées (féverole, pois protéagineux, lentille, soja, pois chiche, luzerne, trèfle blanc, vesce, haricot)
   * Oléagineux & fibres (colza, tournesol, lin)
   * Maraîchage & tubercules (pomme de terre, tomate, courge, carotte, oignon, poireau, ail, chou, laitue, radis, épinard)
   * Plantes compagnes & couverts (basilic, œillet d'Inde, phacélie)
-* **Associations documentées :** **12 associations** ([`Recommendation/data/associations.json`](Recommendation/data/associations.json)) couvrant les grandes cultures (blé/féverole, orge/pois, colza associé, seigle/pois, tournesol/soja, avoine/vesce, blé/lentille) et le maraîchage/agroécologie (Trois Sœurs, tomate/basilic/œillet d'Inde, carotte/poireau, chou/laitue/trèfle blanc, carotte/radis).
+* **Associations documentées :** **26 associations** ([`Recommendation/data/associations.json`](Recommendation/data/associations.json)) couvrant les grandes cultures (blé/féverole, orge/pois, colza associé, seigle/pois, tournesol/soja, avoine/vesce, blé/lentille, blé dur/pois chiche, épeautre/lentille, sorgho/soja, avoine/lupin, cameline/lentille, prairies multi-espèces) et le maraîchage/agroécologie (Trois Sœurs, tomate/basilic/œillet d'Inde, carotte/poireau, chou/laitue/trèfle blanc, carotte/radis, fraisier/bourrache/ail, panais/poireau/mâche, etc.).
 
 ---
 
@@ -20,8 +20,8 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 ### A. Exigences pédoclimatiques (`plants.json`)
 * **FAO EcoCrop (`EcoCrop_DB.csv`)** via [OpenCLIM/ecocrop](https://github.com/OpenCLIM/ecocrop) :
-  * **28 espèces sur 32** sont matchées directement par nom scientifique pour les plages `[abs_min, opt_min, opt_max, abs_max]` de **pH**, **température**, **pluviométrie**, ainsi que **texture**, **drainage** et **durée de cycle**.
-  * Les **4 espèces restantes** utilisent des valeurs agronomiques de repli issues de **PFAF** et de l'**ITAB**.
+  * **59 espèces sur 64** sont matchées directement par nom scientifique pour les plages `[abs_min, opt_min, opt_max, abs_max]` de **pH**, **température**, **pluviométrie**, ainsi que **texture**, **drainage** et **durée de cycle**.
+  * Les **5 espèces restantes** utilisent des valeurs agronomiques de repli issues de **PFAF** et de l'**ITAB**.
   * Le script de génération reproductible est conservé dans [`legacy/build_plants_from_ecocrop.py`](legacy/build_plants_from_ecocrop.py).
 
 ### B. Traits morphologiques, interactions & LER (`plants.json` & `associations.json`)
