@@ -27,7 +27,7 @@ export function useDiagnostic(key: string | null, geometry: ParcelGeometry | nul
     let alive = true;
     setLoading(true);
     setDiag(null);
-    runDiagnostic(geometry)
+    runDiagnostic(geometry, (partial) => alive && setDiag(partial))
       .then((d) => {
         if (!alive) return;
         setDiag(d);
@@ -83,16 +83,24 @@ export default function Diagnostic({ diag, loading, geometry, irrigable, previou
       .sort((a, b) => b.suit.score - a.suit.score || b.ev.marginPerHa - a.ev.marginPerHa);
   }, [diag, irrigable, previousCropId, assumptions]);
 
-  if (loading || !diag) {
+  if (!diag) {
     return (
-      <div className="card row"><span className="loader" /> Diagnostic en cours : sol (SoilGrids), climat 10 ans (ERA5), relief (Copernicus DEM)…</div>
+      <div className="card row"><span className="loader" /> Diagnostic en cours : sol (SoilGrids), climat 10 ans (ERA5 / NASA POWER), relief (IGN RGE ALTI)…</div>
     );
   }
   const { soil, climate, relief } = diag;
+  const pending = loading ? (["soil", "climate", "relief"] as const).filter((k) => !diag[k]) : [];
+  const pendingLabel = { soil: "sol (SoilGrids, jusqu'à ~1 min)", climate: "climat", relief: "relief" };
   const frostSoon = forecast?.filter((d) => d.frost) ?? [];
 
   return (
     <div>
+      {pending.length > 0 && (
+        <div className="alert" style={{ marginBottom: 12 }}>
+          <span className="loader" style={{ verticalAlign: -2, marginRight: 6 }} />
+          Résultats provisoires — en attente : {pending.map((k) => pendingLabel[k]).join(", ")}. Les scores se mettront à jour automatiquement.
+        </div>
+      )}
       {diag.errors.length > 0 && (
         <div className="alert err" style={{ marginBottom: 12 }}>
           Certaines sources n'ont pas répondu : {diag.errors.join(" · ")}
