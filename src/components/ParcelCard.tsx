@@ -4,6 +4,51 @@ import type { ParcelProfile } from "../../Recommendation";
 import { aspectLabel } from "../../Soildata";
 import { areaHa, fmt } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
+import type { ParcelGeometry } from "../lib/types";
+
+function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
+  const ring =
+    geometry.type === "Polygon" ? geometry.coordinates[0] : geometry.coordinates[0]?.[0];
+  if (!ring || ring.length < 3) return null;
+
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const w = maxX - minX || 1e-6;
+  const h = maxY - minY || 1e-6;
+  const pad = 6;
+  const size = 56 - pad * 2;
+  const scale = Math.min(size / w, size / h);
+  const ox = pad + (size - w * scale) / 2;
+  const oy = pad + (size - h * scale) / 2;
+
+  const pts = ring
+    .map(([x, y]) => {
+      const px = ox + (x - minX) * scale;
+      const py = 56 - (oy + (y - minY) * scale);
+      return `${px.toFixed(1)},${py.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <svg
+      className="parcel-silhouette"
+      viewBox="0 0 56 56"
+      width={48}
+      height={48}
+      aria-hidden="true"
+    >
+      <polygon points={pts} />
+    </svg>
+  );
+}
 
 interface ParcelCardProps {
   parcel: RpgFeature;
@@ -36,15 +81,18 @@ export default function ParcelCard({
   return (
     <section className="block-card parcel-card" aria-label="Parcelle sélectionnée">
       <div className="parcel-head">
-        <div className="parcel-title-wrap">
-          <h2 className="parcel-title">{title}</h2>
-          <p className="parcel-meta">
-            <span>{fmt(ha, 2)} ha</span>
-            <span>·</span>
-            <span>ID {parcel.properties.id_parcel}</span>
-            <span>·</span>
-            <span>{sourceLabel}</span>
-          </p>
+        <div className="parcel-head-main">
+          <ParcelSilhouette geometry={parcel.geometry} />
+          <div className="parcel-title-wrap">
+            <h2 className="parcel-title">{title}</h2>
+            <p className="parcel-meta">
+              <span>{fmt(ha, 2)} ha</span>
+              <span>·</span>
+              <span>ID {parcel.properties.id_parcel}</span>
+              <span>·</span>
+              <span>{sourceLabel}</span>
+            </p>
+          </div>
         </div>
       </div>
 
