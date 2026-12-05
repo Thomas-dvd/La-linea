@@ -90,17 +90,59 @@ n.s. : non significatif, car 1 % seulement de la surface est dans le périmètre
 
 Une seule base de code évite de maintenir deux Programme 2. La branche `Recommendation` supprime par ailleurs les pages de l'application (simulation, exploitation, copilote) : elle ne peut pas être fusionnée telle quelle. En revanche, `plants.json`, `associations.json` et les règles de `suitability.ts` s'intègrent bien dans `src/lib/engine/programme2/`.
 
+## Fusion des deux moteurs (décembre 2026)
+
+La proposition ci-dessus a été appliquée dans `main` : le moteur de Medhi reste la base (bilan hydrique, économie, PAC, impact, copilote) et reprend ce que celui de Thomas faisait mieux. Le code de Thomas n'est pas modifié : sa branche `Recommendation` sert de source, en lecture seule.
+
+### Ce qui a changé
+
+1. **Profil de sol commun** (`programme2/profile.ts`, `normalizeProfile`). Quel que soit le Programme 1 qui fournit le profil :
+   - une réserve utile inférieure à 60 % de l'estimation texturale sur 1 m (abaques GEPPA) est traitée comme un calcul sur l'horizon de surface et remplacée par l'estimation sur 1 m. Une valeur plausible fournie est conservée ;
+   - l'hydromorphie exige argile (> 35 %) **et** climat humide (> 850 mm). La Limagne n'est plus classée hydromorphe ;
+   - nouvelle classe de réserve utile pour les limons sableux (140 mm).
+2. **Catalogue élargi** avec les espèces de Thomas qui ont un sens à l'échelle d'une exploitation, reprises avec ses fiches FAO EcoCrop : **prairie temporaire** (ray-grass, trèfle, dactyle), **avoine, seigle, épeautre, lin oléagineux, sarrasin, lupin blanc**. Chacune a son Kc FAO-56, son calendrier, ses catégories PAC (éco-régime et BCAE 7) et une référence économique. Les codes RPG des prairies (PTR, RGA, FET, MLG, TRE, PRL) sont maintenant reconnus.
+3. **Rotation par délais de retour** au lieu de la seule famille : une culture revenue avant son délai conseillé est pénalisée en proportion (colza après 2 ans au lieu de 4 : ×0,63). Le blé derrière une tête de rotation (colza, légumineuse, betterave, prairie…) est valorisé. Les règles écartées chez Thomas ne sont pas reprises : gel appliqué aux cultures d'été, pénalité 35/100 pour toute même famille.
+4. **Filières de niche** (moins de 1 % de la sole nationale, débouché sous contrat : pois chiche, lentille, chanvre, épeautre, lin, sarrasin, lupin, seigle, avoine) : note ×0,85 et action « sécuriser le débouché ». Dans la simulation, elles ne sont proposées que si une parcelle les porte déjà ou si l'exploitant les coche. Sans cela, l'optimiseur mettait jusqu'à 40 % d'épeautre dans le Cantal.
+5. **Bug corrigé** : la lentille revendiquait les codes RPG LDH et LDP, qui désignent le lupin doux.
+
+Non repris, et pourquoi : les légumes de plein champ et les 28 associations de jardin du catalogue de Thomas. Leurs marges dépendent d'un contrat et d'un matériel spécifiques, et aucune référence économique solide n'était disponible. L'*a priori* régional RPG reste à faire. Mesuré sur ce banc, il serait biaisé, puisque la vérité terrain vient du même RPG.
+
+### Résultats avant et après la fusion
+
+Même banc, mêmes profils (Programme 1 de Thomas), mêmes données RPG.
+
+| Indicateur | Avant, sec | Après, sec | Avant, irrigué | Après, irrigué | Thomas |
+|---|---|---|---|---|---|
+| AUC moyenne, 15 cultures communes | 0,52 | **0,61** | 0,82 | **0,84** | 0,49 |
+| Rotation : rang de la culture semée en 2024 | 0,48 | **0,50** | 0,67 | **0,71** | 0,39 |
+| AUC avec la marge économique | 0,59 | **0,66** | 0,73 | **0,75** | 0,57 |
+
+Catalogue élargi (23 cultures, les prairies permanentes et pastorales comptant comme « prairie ») :
+
+| Indicateur | Avant | Après | Thomas |
+|---|---|---|---|
+| Surface réellement cultivée que le catalogue TERRA sait recommander | 64 % | **90 %** | |
+| AUC moyenne sur le catalogue élargi | 0,56 | **0,64** | 0,61 |
+| AUC Cantal (94 % de prairies) | 0,16 | **0,68** | 1,00 |
+
+En moyenne, le moteur fusionné dépasse désormais les deux moteurs d'origine sur tous les indicateurs. Thomas reste meilleur localement dans le Santerre et le Cantal ; dans le Cantal : ses notes de prairie (93) ne tiennent pas compte du déficit hydrique d'été, que le bilan FAO-56 fait apparaître (note 66).
+
+Décomposition, en sec : la correction du sol seule n'apporte presque rien (0,52 → 0,53), parce qu'avec la réserve utile corrigée, les légumineuses rares remontent. C'est la combinaison sol + rotation + filières qui donne 0,61.
+
 ## Reproduire
 
 ```bash
-# Checkout de la branche de Thomas à côté du dépôt
+# Checkout de la branche de Thomas à côté du dépôt (THOMAS_DIR doit être un chemin absolu)
 git worktree add ../thomas origin/Recommendation
+export THOMAS_DIR="$(cd ../thomas && pwd)"
 # 1. Profils (Programme 1 de Thomas) — réseau, ~2 min ; résultat dans scripts/bench/data/profiles.json
-THOMAS_DIR=../thomas bun run scripts/bench/1_profiles.ts
+bun run scripts/bench/1_profiles.ts
 # 2. Vérité terrain RPG 2024 + historiques — réseau ; résultat dans scripts/bench/data/rpg.json
 bun run scripts/bench/2_rpg.ts
 # 3. Comparaison (hors ligne) ; MODE=eco pour intégrer la marge économique
-THOMAS_DIR=../thomas bun run scripts/bench/3_compare.ts
+bun run scripts/bench/3_compare.ts
+# Avant/après : ENGINE_DIR pointe vers un autre checkout de TERRA (ex. git worktree add ../avant <commit>)
+ENGINE_DIR="$(cd ../avant && pwd)" bun run scripts/bench/3_compare.ts
 ```
 
 Les données des étapes 1 et 2 du 5 décembre 2026 sont versionnées dans `scripts/bench/data/`. L'étape 3 se rejoue donc sans réseau.
