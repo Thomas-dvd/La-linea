@@ -153,6 +153,12 @@ export default function ExplorePage() {
     setSearching(false);
   };
 
+  const submitSearch = () => {
+    if (query.trim().length < 3 || place) return;
+    if (results[0]) goTo(results[0]);
+    else void searchAddress(query, true);
+  };
+
   const choose = (s: Selection) => {
     setSel(s);
     setTab("apercu");
@@ -212,78 +218,82 @@ export default function ExplorePage() {
           </button>
         )}
       >
+        {intro && <img className="welcome-landscape" src={`${import.meta.env.BASE_URL}images/terra-champs.jpg`} alt="" fetchPriority="high" />}
         <div className="map-overlay searchbox no-print" role="search" aria-label="Recherche de parcelles">
-          {intro && (
-            <div className="search-intro">
-              <h1>Trouvez votre parcelle</h1>
-              <p>Indiquez où se trouve votre champ pour savoir ce qui y pousse le mieux et par quoi commencer.</p>
-            </div>
-          )}
-          <div className="field-wrap">
-            <Search size={18} className="ico" aria-hidden="true" />
-            <label htmlFor="parcel-search">Adresse de votre champ</label>
-            <input
-              id="parcel-search"
-              enterKeyHint="search"
-              value={query}
-              onChange={(e) => changeQuery(e.target.value)}
-              placeholder="Commune, adresse ou GPS"
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  searchRequest.current++;
-                  setResults([]);
-                  setSearching(false);
-                }
-                if (e.key !== "Enter" || query.trim().length < 3) return;
-                if (results[0]) goTo(results[0]);
-                else if (!place) void searchAddress(query, true);
-              }}
-            />
-            <span className="end">
-              {searching ? <span className="loader" role="status" aria-label="Recherche en cours" /> : query && (
-                <button className="btn ghost icon sm" onClick={() => changeQuery("")} aria-label="Effacer la recherche"><X size={14} /></button>
-              )}
-            </span>
+          <div className="search-shell">
+            {intro && (
+              <div className="search-intro">
+                <span className="welcome-brand"><Sprout size={21} aria-hidden="true" /> TERRA</span>
+                <h1>Où se trouve votre champ&nbsp;?</h1>
+                <p>Trouvez votre parcelle et voyez quoi faire pour en tirer le meilleur.</p>
+              </div>
+            )}
+            <form onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
+              <div className="field-wrap">
+                <Search size={18} className="ico" aria-hidden="true" />
+                <label htmlFor="parcel-search">Adresse de votre champ</label>
+                <input
+                  id="parcel-search"
+                  enterKeyHint="search"
+                  value={query}
+                  onChange={(e) => changeQuery(e.target.value)}
+                  placeholder="Commune, adresse ou GPS"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      searchRequest.current++;
+                      setResults([]);
+                      setSearching(false);
+                    }
+                  }}
+                />
+                <span className="end">
+                  {searching ? <span className="loader" role="status" aria-label="Recherche en cours" /> : query && (
+                    <button type="button" className="btn ghost icon sm" onClick={() => changeQuery("")} aria-label="Effacer la recherche"><X size={14} /></button>
+                  )}
+                </span>
+              </div>
+              {intro && <button className="btn primary welcome-submit" disabled={query.trim().length < 3}>Trouver mon champ <ChevronRight size={17} aria-hidden="true" /></button>}
+            </form>
+            {searchStatus && <p className="search-feedback" role="status">{searchStatus}</p>}
+            {results.length > 0 && (
+              <div className="float search-results">
+                {results.map((r, i) => (
+                  <button key={i} onClick={() => goTo(r)}>
+                    <MapPin size={14} />
+                    <span><span style={{ fontWeight: 500, display: "block" }}>{r.label}</span><span className="small muted">{r.context}</span></span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {place && !sel && !draft && (
+              <section className="float parcel-choices" aria-label="Parcelles à proximité">
+                <h2>Choisissez votre parcelle</h2>
+                <p>Cliquez sur votre champ sur la carte ou choisissez un contour proche ci-dessous.</p>
+                {nearby?.place !== place ? <p role="status">Recherche des parcelles proches…</p> : nearby.failed ? (
+                  <p role="status">La liste est indisponible. Vous pouvez continuer sur la carte.</p>
+                ) : nearby.matches.length === 0 ? <p role="status">Aucune parcelle trouvée dans un rayon de 2 km.</p> : (
+                  <div className="list">
+                    {nearby.matches.map((feature) => (
+                      <button className="list-item" key={feature.properties.id_parcel} onClick={() => {
+                        const [lon, lat] = centroidOf(feature.geometry);
+                        setFocus({ lon, lat, zoom: 16, key: Date.now() });
+                        choose({ kind: "rpg", feature });
+                        select(null);
+                      }}>
+                        <span className="grow">
+                          <span className="name">{cropLabel(feature.properties.code_cultu)} · {fmt(areaHa(feature.geometry), 1)} ha</span>
+                          <span className="sub">Parcelle {feature.properties.id_parcel}</span>
+                        </span>
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button className="btn ghost" onClick={startDraw}><Pencil size={14} /> Tracer mon champ</button>
+              </section>
+            )}
+            {intro && <button className="btn ghost draw-fallback" onClick={startDraw}>Tracer mon champ sur la carte</button>}
           </div>
-          {searchStatus && <p className="search-feedback" role="status">{searchStatus}</p>}
-          {results.length > 0 && (
-            <div className="float search-results">
-              {results.map((r, i) => (
-                <button key={i} onClick={() => goTo(r)}>
-                  <MapPin size={14} />
-                  <span><span style={{ fontWeight: 500, display: "block" }}>{r.label}</span><span className="small muted">{r.context}</span></span>
-                </button>
-              ))}
-            </div>
-          )}
-          {place && !sel && !draft && (
-            <section className="float parcel-choices" aria-label="Parcelles à proximité">
-              <h2>Choisissez votre parcelle</h2>
-              <p>Cliquez sur votre champ sur la carte ou choisissez un contour proche ci-dessous.</p>
-              {nearby?.place !== place ? <p role="status">Recherche des parcelles proches…</p> : nearby.failed ? (
-                <p role="status">La liste est indisponible. Vous pouvez continuer sur la carte.</p>
-              ) : nearby.matches.length === 0 ? <p role="status">Aucune parcelle trouvée dans un rayon de 2 km.</p> : (
-                <div className="list">
-                  {nearby.matches.map((feature) => (
-                    <button className="list-item" key={feature.properties.id_parcel} onClick={() => {
-                      const [lon, lat] = centroidOf(feature.geometry);
-                      setFocus({ lon, lat, zoom: 16, key: Date.now() });
-                      choose({ kind: "rpg", feature });
-                      select(null);
-                    }}>
-                      <span className="grow">
-                        <span className="name">{cropLabel(feature.properties.code_cultu)} · {fmt(areaHa(feature.geometry), 1)} ha</span>
-                        <span className="sub">Parcelle {feature.properties.id_parcel}</span>
-                      </span>
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              )}
-              <button className="btn ghost" onClick={startDraw}><Pencil size={14} /> Tracer mon champ</button>
-            </section>
-          )}
-          {intro && <button className="btn ghost draw-fallback" onClick={startDraw}>Tracer mon champ sur la carte</button>}
         </div>
 
         {draft && (
@@ -322,46 +332,78 @@ export default function ExplorePage() {
 
 function ParcelAnalysis(props: ComponentProps<typeof Diagnostic>) {
   const { diag, loading, tab } = props;
-  if (tab !== "apercu" || !diag) return <Diagnostic {...props} />;
+  if (tab !== "apercu") return <Diagnostic {...props} />;
+  if (!diag) return <p className="parcel-wait" role="status"><span className="loader" /> Nous vérifions les données de votre champ…</p>;
 
   const { soil, climate, relief } = diag;
-  const nextSteps = {
-    secheresse: "Avant le prochain semis, comparez les cultures moins sensibles au manque d’eau. En saison, mesurez l’humidité du sol avant de décider d’irriguer.",
-    erosion: "Avant les fortes pluies, gardez le sol couvert. Après une pluie, repérez les zones où l’eau ruisselle pour placer un couvert ou une bande enherbée.",
-    engorgement: "Après une pluie, repérez les zones où l’eau stagne. Attendez que le sol se ressue avant de passer avec un engin.",
-    gel: "Avant le semis, vérifiez les prévisions locales et évitez d’exposer les cultures sensibles aux dernières gelées.",
-    chaleur: "Avant le semis, comparez les cultures et variétés dont la floraison évite au mieux les fortes chaleurs.",
-    concentration: "",
-  };
-  const risk = computeRisks(diag).filter((item) => item.score >= 25 && item.id !== "concentration")
-    .sort((a, b) => b.score - a.score)[0];
   const phNeedsCheck = soil && (soil.ph < 6 || soil.ph > 7.5);
+  const priority = computeRisks(diag).filter((item) => item.score >= 25)
+    .sort((a, b) => b.score - a.score)[0]?.id;
+  const advice = {
+    secheresse: {
+      title: "Anticipez le manque d’eau",
+      why: climate && (climate.summerDeficitMm > 0
+        ? `En été, le manque d’eau moyen est estimé à ${fmt(climate.summerDeficitMm)} mm.`
+        : "La quantité de pluie varie d’une année à l’autre pendant la période de croissance."),
+      action: "Avant le prochain semis, comparez des cultures qui supportent mieux les étés secs. Si vous irriguez, vérifiez l’humidité dans le sol avant d’arroser.",
+    },
+    erosion: {
+      title: "Protégez la terre qui ruisselle",
+      why: relief && `Sur cette pente d’environ ${fmt(relief.slopePct, 1)} %, la pluie peut emporter la terre de surface.`,
+      action: "Après une forte pluie, repérez les rigoles. Là où la terre part, prévoyez un couvert entre deux cultures ou une bande enherbée dans le passage de l’eau.",
+    },
+    engorgement: {
+      title: "Repérez les zones qui restent humides",
+      why: soil && climate && `Le sol estimé à ${fmt(soil.clayPct)} % d’argile et les pluies du secteur peuvent ralentir le séchage.`,
+      action: "Après une pluie, repérez les endroits où l’eau stagne. Attendez que la terre ne colle plus aux roues avant d’y passer pour limiter le tassement.",
+    },
+    gel: {
+      title: "Surveillez les dernières gelées",
+      why: climate && "Les relevés des années passées indiquent que le gel peut encore toucher les cultures au printemps.",
+      action: "Avant de semer une culture sensible, vérifiez la météo de la parcelle et adaptez la date de semis si des gelées sont annoncées.",
+    },
+    chaleur: {
+      title: "Évitez la chaleur au moment de la floraison",
+      why: climate && `De mai à juillet, le secteur compte en moyenne ${fmt(climate.heatDaysPerYear, 1)} jours par an au-dessus de 32 °C.`,
+      action: "Avant de choisir une variété, vérifiez sa période de floraison et comparez des cycles qui évitent les semaines les plus chaudes.",
+    },
+  };
+  const mainAdvice = priority && priority !== "concentration" ? advice[priority] : phNeedsCheck ? {
+    title: "Vérifiez le pH avant de modifier vos apports",
+    why: `Le pH est estimé à ${fmt(soil.ph, 1)}. La valeur adaptée dépend de ce que vous voulez semer.`,
+    action: "Faites confirmer le pH par une analyse de sol, puis comparez-le aux besoins de la prochaine culture avant tout apport.",
+  } : null;
 
   return (
     <>
-      <section className="parcel-summary" aria-label="L’essentiel de votre parcelle">
-        <h3>L’essentiel</h3>
-        <dl>
-          <div><dt>Sol</dt><dd>{soil ? `${soil.textureClass} · pH ${fmt(soil.ph, 1)}` : loading ? "Analyse en cours" : "Donnée indisponible"}</dd></div>
-          <div><dt>Eau en été</dt><dd>{climate ? (climate.summerDeficitMm > 0 ? `Déficit moyen : ${fmt(climate.summerDeficitMm)} mm` : "Pas de déficit climatique moyen") : loading ? "Analyse en cours" : "Donnée indisponible"}</dd></div>
-          {relief && <div><dt>Pente</dt><dd>{fmt(relief.slopePct, 1)} %</dd></div>}
-        </dl>
-        {risk ? (
-          <div className="parcel-next">
-            <h4>Par quoi commencer</h4>
-            <p><strong>{risk.label}</strong> · risque {risk.level}</p>
-            <p>{nextSteps[risk.id]}</p>
-            <button className="btn sm" onClick={() => props.onTab("cultures")}>Comparer les cultures</button>
-          </div>
-        ) : phNeedsCheck ? (
-          <div className="parcel-next"><h4>Par quoi commencer</h4><p>Avant de modifier vos apports, confirmez le pH par une analyse de sol et vérifiez les besoins de la culture prévue.</p></div>
-        ) : !loading && (soil || climate || relief) ? (
-          <div className="parcel-next"><h4>Par quoi commencer</h4><p>Comparez les cultures que les données disponibles indiquent comme adaptées à cette parcelle.</p><button className="btn sm" onClick={() => props.onTab("cultures")}>Comparer les cultures</button></div>
-        ) : null}
-        <p className="hint">Les données disponibles aident à choisir une action. Elles ne mesurent pas l’humidité actuelle du sol et ne chiffrent pas le gain possible.</p>
+      <section className="parcel-summary" aria-label="Conseils pour votre champ">
+        <div className="parcel-next">
+          <div className="parcel-next-icon"><Sprout size={19} aria-hidden="true" /></div>
+          <h3>{mainAdvice?.title ?? (loading ? "Nous vérifions les données" : (soil || climate || relief) ? "Regardez ce que vous pourriez semer" : "Pas encore de conseil pour ce champ")}</h3>
+          {mainAdvice ? (
+            <>
+              <p>{mainAdvice.why}</p>
+              <p className="parcel-action"><strong>À faire</strong>{mainAdvice.action}</p>
+            </>
+          ) : !loading && (
+            <p>{soil || climate || relief ? "Comparez les cultures en tenant compte des conditions connues de votre champ." : "Les sources n’ont pas fourni assez de données. Vous pouvez relancer la recherche."}</p>
+          )}
+          {(soil || climate || relief) ? (
+            <button className="btn primary" onClick={() => props.onTab("cultures")}>Voir les cultures adaptées <ChevronRight size={16} aria-hidden="true" /></button>
+          ) : !loading && props.onRefresh && <button className="btn" onClick={props.onRefresh}>Réessayer</button>}
+        </div>
+        <div className="parcel-facts">
+          <h4>Ce que l’on sait du champ</h4>
+          <dl>
+            <div><dt>Sol</dt><dd>{soil ? `${soil.textureClass} · pH ${fmt(soil.ph, 1)}` : loading ? "En cours" : "Non renseigné"}</dd></div>
+            {climate && <div><dt>Pluie en moyenne</dt><dd>{fmt(climate.annualRainMm)} mm par an</dd></div>}
+            {relief && <div><dt>Pente</dt><dd>{fmt(relief.slopePct, 1)} %</dd></div>}
+          </dl>
+        </div>
       </section>
       <details className="parcel-details">
-        <summary>Voir les données et le diagnostic complet</summary>
+        <summary>Voir les chiffres et les sources</summary>
+        <p className="hint">Les valeurs estimées décrivent les conditions du champ. Le rendement dépend aussi de la météo de la saison et de vos pratiques.</p>
         <Diagnostic {...props} />
       </details>
     </>
@@ -386,7 +428,7 @@ function PanelHead({ title, meta, actions, tab, onTab, onHide, onClose }: {
       {tab && onTab && (
         <div className="tabs" role="tablist">
           {PARCEL_TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => onTab(t.id)}>{t.label}</button>
+            <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => onTab(t.id)}>{t.id === "apercu" ? "À faire" : t.id === "cultures" ? "Quoi semer" : t.label}</button>
           ))}
         </div>
       )}
@@ -494,7 +536,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
         meta={<><span className="swatch" style={{ background: RPG_GROUP_COLORS[pr.code_group] ?? "#adb5bd" }} />{fmt(area, 2)} ha · parcelle déclarée n° {pr.id_parcel}</>}
         actions={owned
           ? <span className="tag"><Check size={12} /> Dans votre exploitation</span>
-          : <button className="btn primary sm" onClick={add}><Plus size={14} /> Ajouter à mon exploitation</button>}
+          : <button className="btn sm" onClick={add}><Plus size={14} /> Enregistrer ce champ</button>}
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
       <div className="inspector-body">
