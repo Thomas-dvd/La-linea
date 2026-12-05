@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { Download, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, Search, Sprout, X } from "lucide-react";
 import MapView from "../components/MapView";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 import { cropLabel, type RpgFeature } from "../lib/data/rpg";
 import { areaHa, centroidOf } from "../lib/geo";
 import { buildParcelProfile } from "../../Soildata/profile";
+import { recommendCrops, type RecommendationObjective } from "../../Recommendation";
 
 type ProfileData = Awaited<ReturnType<typeof buildParcelProfile>>;
 
@@ -16,6 +17,12 @@ export default function ExplorePage() {
   const [selected, setSelected] = useState<RpgFeature | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [pending, setPending] = useState<string[]>([]);
+  const [objective, setObjective] = useState<RecommendationObjective>("rendement");
+
+  const recommendations = useMemo(() => {
+    if (!profile || pending.length > 0) return null;
+    return recommendCrops(profile, objective);
+  }, [profile, pending, objective]);
 
   const skipSearch = useRef(false);
   useEffect(() => {
@@ -78,6 +85,17 @@ export default function ExplorePage() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `parcel_profile_${profile.parcel.id_parc ?? "parcelle"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadRecommendations = () => {
+    if (!recommendations) return;
+    const blob = new Blob([JSON.stringify(recommendations, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `recommendations_${recommendations.parcel_id ?? "parcelle"}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -236,14 +254,63 @@ export default function ExplorePage() {
                   )}
                 </div>
 
-                <button
-                  className="btn primary"
-                  onClick={downloadJson}
-                  disabled={pending.length > 0}
-                  style={{ width: "100%", marginTop: 12 }}
-                >
-                  <Download size={15} /> {pending.length > 0 ? "Récupération en cours…" : "Télécharger parcel_profile.json"}
-                </button>
+                <div className="kv-section">
+                  <h3>
+                    <Sprout size={13} style={{ verticalAlign: "middle", marginRight: 5 }} />
+                    Recommandations (Top 3 associations)
+                  </h3>
+                  <select
+                    className="obj-select"
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value as RecommendationObjective)}
+                  >
+                    <option value="rendement">Objectif : Rendement &amp; synergies</option>
+                    <option value="resilience_secheresse">Objectif : Résilience sécheresse</option>
+                    <option value="zero_intrant">Objectif : Zéro intrant (azote &amp; push-pull)</option>
+                    <option value="maraichage">Objectif : Maraîchage diversifié</option>
+                  </select>
+
+                  {pending.length > 0 ? (
+                    <div className="muted" style={{ marginTop: 8 }}>Calcul après chargement des données…</div>
+                  ) : (
+                    recommendations && (
+                      <div className="rec-list">
+                        {recommendations.top_associations.map((assoc, idx) => (
+                          <div className="rec-card" key={assoc.id}>
+                            <div className="rec-head">
+                              <b>#{idx + 1} {assoc.name}</b>
+                              <span className="rec-score">{assoc.score}/100</span>
+                            </div>
+                            <div className="rec-ler">
+                              LER estimé : {assoc.estimated_ler.min.toFixed(2)} – {assoc.estimated_ler.max.toFixed(2)}
+                            </div>
+                            <div className="rec-reason">{assoc.reasons[0]}</div>
+                            <div className="rec-meta">{assoc.layout_suggestion}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  )}
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+                  <button
+                    className="btn primary"
+                    onClick={downloadRecommendations}
+                    disabled={!recommendations}
+                    style={{ width: "100%" }}
+                  >
+                    <Download size={15} /> {recommendations ? "Télécharger recommendations.json" : "Calcul en cours…"}
+                  </button>
+                  <button
+                    className="btn ghost"
+                    onClick={downloadJson}
+                    disabled={pending.length > 0}
+                    style={{ width: "100%" }}
+                  >
+                    <Download size={15} /> {pending.length > 0 ? "Récupération en cours…" : "Télécharger parcel_profile.json"}
+                  </button>
+                </div>
               </>
             )}
           </div>

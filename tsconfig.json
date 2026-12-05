@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "api", "Soildata"]
+  "include": ["src", "api", "Soildata", "Recommendation"]
 }

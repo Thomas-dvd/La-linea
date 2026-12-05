@@ -173,14 +173,14 @@ export async function buildParcelProfile(
               year: prev.year,
               code_cultu: prev.code,
               label: cropLabel(prev.code),
-              botanical_family: null,
+              botanical_family: null as string | null,
               catch_crops: [],
             }
           : {
               year: null,
               code_cultu: null,
               label: null,
-              botanical_family: null,
+              botanical_family: null as string | null,
               catch_crops: [],
             },
         rotation_history: history.map((h) => ({

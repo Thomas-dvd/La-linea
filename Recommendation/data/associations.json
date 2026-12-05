@@ -1,0 +1,202 @@
+[
+  {
+    "id": "ble_feverole",
+    "name": "Blé tendre + Féverole",
+    "species_ids": ["ble_tendre", "feverole"],
+    "roles": {
+      "ble_tendre": "culture principale (tuteur)",
+      "feverole": "fixatrice d'azote & racine pivotante profonde"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.32 },
+    "layout_suggestion": "Mélange sur le rang ou rangs alternés (2 rangs blé / 1 rang féverole)",
+    "reasons": [
+      "La féverole fixe l'azote atmosphérique et le restitue au blé tendre.",
+      "Complémentarité racinaire : pivot profond de la féverole vs fasciculé du blé.",
+      "Réduction des maladies foliaires (effet barrière) et meilleure tenue à la verse."
+    ],
+    "sources": ["ReMIX H2020", "ITAB", "Arvalis"]
+  },
+  {
+    "id": "orge_pois",
+    "name": "Orge + Pois protéagineux",
+    "species_ids": ["orge", "pois"],
+    "roles": {
+      "orge": "tuteur mécanique & étouffement adventices",
+      "pois": "fixatrice d'azote & protéagineux"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.35 },
+    "layout_suggestion": "Semis simultané en mélange sur le rang (récolte combinée)",
+    "reasons": [
+      "L'orge sert de tuteur au pois qui verse peu, facilitant la récolte mécanisée.",
+      "Le pois fournit une partie de l'azote nécessaire à l'orge.",
+      "Forte tolérance au sec de l'orge sécurisant le rendement global."
+    ],
+    "sources": ["ReMIX H2020", "LEGUMINOSE", "Terres Inovia"]
+  },
+  {
+    "id": "colza_feverole_trefle",
+    "name": "Colza associé (Colza + Féverole + Trèfle blanc)",
+    "species_ids": ["colza", "feverole", "trefle_blanc"],
+    "roles": {
+      "colza": "culture principale oléagineuse",
+      "feverole": "compagne gélive fixatrice d'azote",
+      "trefle_blanc": "couvre-sol pérenne & effet barrière"
+    },
+    "estimated_ler": { "min": 1.12, "max": 1.25 },
+    "layout_suggestion": "Semis simultané ; la féverole gèle en hiver et libère l'azote au printemps",
+    "reasons": [
+      "Perturbation olfactive et visuelle des altises et charançons du colza.",
+      "Restitution d'azote au printemps lors de la destruction par le gel de la féverole.",
+      "Couverture rapide du sol limitant le salissement et l'érosion."
+    ],
+    "sources": ["Terres Inovia", "ITAB"]
+  },
+  {
+    "id": "avoine_vesce",
+    "name": "Avoine + Vesce commune",
+    "species_ids": ["avoine", "vesce"],
+    "roles": {
+      "avoine": "tuteur & couverture rapide",
+      "vesce": "légumineuse grimpante fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "layout_suggestion": "Mélange sur le rang (fourrage ou couvert productif)",
+    "reasons": [
+      "L'avoine soutient la vesce grimpante et capte l'azote excédentaire.",
+      "Très faible besoin en intrants et excellente maîtrise des adventices."
+    ],
+    "sources": ["ITAB", "Arvalis"]
+  },
+  {
+    "id": "ble_lentille",
+    "name": "Blé tendre + Lentille",
+    "species_ids": ["ble_tendre", "lentille"],
+    "roles": {
+      "ble_tendre": "tuteur & protection contre la verse",
+      "lentille": "légumineuse rustique adaptée au sec"
+    },
+    "estimated_ler": { "min": 1.14, "max": 1.28 },
+    "layout_suggestion": "Mélange en semis de printemps ou bandes étroites",
+    "reasons": [
+      "Le blé empêche la lentille de s'affaisser au sol avant la récolte.",
+      "Association très résiliente sur sols filtrants ou secs."
+    ],
+    "sources": ["ReMIX H2020", "ITAB"]
+  },
+  {
+    "id": "seigle_pois",
+    "name": "Seigle + Pois protéagineux",
+    "species_ids": ["seigle", "pois"],
+    "roles": {
+      "seigle": "céréale rustique à enracinement profond",
+      "pois": "fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "layout_suggestion": "Mélange sur le rang ou bandes alternées",
+    "reasons": [
+      "Idéal sur sols acides, pauvres ou froids où le blé peine.",
+      "Le seigle protège contre l'érosion et étouffe les adventices."
+    ],
+    "sources": ["ITAB", "ReMIX H2020"]
+  },
+  {
+    "id": "tournesol_soja",
+    "name": "Tournesol + Soja",
+    "species_ids": ["tournesol", "soja"],
+    "roles": {
+      "tournesol": "strate haute mellifère & racine pivotante profonde",
+      "soja": "strate moyenne fixatrice d'azote"
+    },
+    "estimated_ler": { "min": 1.12, "max": 1.24 },
+    "layout_suggestion": "Bandes alternées (2 rangs tournesol / 4 rangs soja)",
+    "reasons": [
+      "Exploitation complémentaire de la lumière (tournesol haut + soja bas).",
+      "Le soja apporte de l'azote et le tournesol attire les pollinisateurs."
+    ],
+    "sources": ["Terres Inovia", "LEGUMINOSE"]
+  },
+  {
+    "id": "trois_soeurs",
+    "name": "Les Trois Sœurs (Maïs + Haricot + Courge)",
+    "species_ids": ["mais", "haricot", "courge"],
+    "roles": {
+      "mais": "tuteur vertical (strate haute)",
+      "haricot": "grimpante fixatrice d'azote",
+      "courge": "couvre-sol limitant l'évaporation"
+    },
+    "estimated_ler": { "min": 1.25, "max": 1.45 },
+    "layout_suggestion": "Poquets ou rangs mixtes : maïs semé 15 j avant haricot et courge",
+    "reasons": [
+      "Synergie multi-strates complète : lumière, azote et humidité du sol.",
+      "Les larges feuilles de courge conservent la fraîcheur du sol et bloquent les adventices."
+    ],
+    "sources": ["Agroécologie / FAO", "ITAB"]
+  },
+  {
+    "id": "tomate_basilic_oeillet",
+    "name": "Tomate + Basilic + Œillet d'Inde",
+    "species_ids": ["tomate", "basilic", "oeillet_d_inde"],
+    "roles": {
+      "tomate": "culture principale (strate haute)",
+      "basilic": "compagne aromatique répulsive",
+      "oeillet_d_inde": "protection racinaire anti-nématodes & mellifère"
+    },
+    "estimated_ler": { "min": 1.20, "max": 1.38 },
+    "layout_suggestion": "Rangs de tomates intercalés avec basilic et œillets d'Inde en bordure/inter-rang",
+    "reasons": [
+      "Effet Push-Pull : l'œillet d'Inde réduit les nématodes du sol et attire les auxiliaires.",
+      "Le basilic masque l'odeur des tomates face aux aleurodes et pucerons.",
+      "Optimisation de l'espace sous la canopée de la tomate."
+    ],
+    "sources": ["ITAB Maraîchage", "PFAF"]
+  },
+  {
+    "id": "carotte_poireau",
+    "name": "Carotte + Poireau",
+    "species_ids": ["carotte", "poireau"],
+    "roles": {
+      "carotte": "racine pivotante moyenne (répulsive teigne)",
+      "poireau": "bulbe superficiel (répulsif mouche de la carotte)"
+    },
+    "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "layout_suggestion": "Rangs alternés (1 rang poireau / 2 rangs carotte)",
+    "reasons": [
+      "Protection croisée mutuelle : l'odeur du poireau repousse la mouche de la carotte, et inversement pour la teigne du poireau.",
+      "Occupation racinaire à deux profondeurs distinctes sans compétition."
+    ],
+    "sources": ["ITAB Maraîchage", "PFAF"]
+  },
+  {
+    "id": "chou_laitue_trefle",
+    "name": "Chou + Laitue + Trèfle blanc",
+    "species_ids": ["chou", "laitue", "trefle_blanc"],
+    "roles": {
+      "chou": "culture principale (cycle long)",
+      "laitue": "culture intercalaire à cycle court",
+      "trefle_blanc": "couvre-sol fixateur d'azote & barrière altises"
+    },
+    "estimated_ler": { "min": 1.22, "max": 1.36 },
+    "layout_suggestion": "Laitues récoltées entre les choux avant leur fermeture, sur trèfle ras",
+    "reasons": [
+      "La laitue valorise l'espace libre pendant le démarrage lent du chou.",
+      "Le trèfle blanc réduit fortement les attaques d'altises et de mouche du chou."
+    ],
+    "sources": ["ITAB Maraîchage", "Science Advances 2020"]
+  },
+  {
+    "id": "carotte_radis",
+    "name": "Carotte + Radis",
+    "species_ids": ["carotte", "radis"],
+    "roles": {
+      "carotte": "culture principale (levée lente)",
+      "radis": "culture rapide (marque-rang & aération du sol)"
+    },
+    "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "layout_suggestion": "Semis mélangé sur le rang ; le radis est récolté avant le grossissement de la carotte",
+    "reasons": [
+      "Le radis lève en 4 jours, ombre les jeunes carottes et libère l'espace à 30 jours.",
+      "Double récolte sur la même planche au printemps."
+    ],
+    "sources": ["ITAB Maraîchage"]
+  }
+]
