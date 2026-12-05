@@ -34,8 +34,9 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 ## 3. Comment fonctionne le calcul (`Recommendation/`)
 
-1. **Aptitude pédoclimatique ([`suitability.ts`](Recommendation/suitability.ts)) :**
+1. **Aptitude pédoclimatique ([`suitability.ts`](Recommendation/suitability.ts) & [`waterBalance.ts`](Recommendation/waterBalance.ts)) :**
    * Courbe trapézoïdale EcoCrop (`100` dans la plage optimale, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà).
+   * **Bilan hydrique mensuel FAO-56 / FAO-33** ($ET_c = K_c \times ET_0$, pluie efficace USDA/CROPWAT, réserve utile du sol $0{,}5 \times RU$, besoin net d'irrigation en mm et perte de rendement $K_y$).
    * **Température sur la vraie saison de croissance** (moyenne de `monthly_mean_c` entre semis et récolte).
    * **Loi du minimum de Liebig** : un facteur bloquant (< 25/100 sur pH, T°, pluie, gel ou hydromorphie) plafonne la note globale.
    * Pondération : **Sol (35 %)** + **Climat (40 %)** + **Relief / pente (10 %)** + **Rotation (15 %)**.

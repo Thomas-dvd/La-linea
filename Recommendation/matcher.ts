@@ -201,6 +201,11 @@ export function recommendCrops(
     const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
     const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
 
+    const waterNeeds = indivScores
+      .map((s) => s.water_balance?.irrigation_needed_mm)
+      .filter((v): v is number => v != null);
+    const assocIrrigationMm = waterNeeds.length > 0 ? Math.max(...waterNeeds) : null;
+
     scoredList.push({
       rawScore,
       meanSuitability,
@@ -209,6 +214,7 @@ export function recommendCrops(
         name: rule.name,
         score: finalScore,
         estimated_ler: rule.estimated_ler,
+        irrigation_needed_mm: assocIrrigationMm,
         species: specs.map((s, idx) => ({
           id: s.id,
           common_name: s.common_name,

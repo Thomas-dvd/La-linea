@@ -1,4 +1,5 @@
 import type { CropScore, EcoCropRange, ParcelProfile, PlantSpec } from "./types";
+import { computeWaterBalance } from "./waterBalance";
 
 /**
  * Courbe trapézoïdale FAO EcoCrop :
@@ -224,7 +225,21 @@ export function scorePlant(
     if (sRain < 45) warnings.push(`Pluviométrie (${profile.climate.precipitation.annual_mm} mm) limite`);
   }
 
-  if (profile.climate.evapotranspiration.summer_deficit_mm != null) {
+  const water = computeWaterBalance(profile, plant);
+
+  if (water != null) {
+    if (!irrigated) {
+      const sWater = water.yield_retention_pct;
+      climateParts.push(sWater);
+      if (sWater < 45) criticalScores.push(sWater);
+      if (water.irrigation_needed_mm > 60 && sWater < 80) {
+        const peak = water.peak_month ? ` (pic ${water.peak_month})` : "";
+        warnings.push(`Déficit hydrique FAO-56 : ${water.irrigation_needed_mm} mm${peak}`);
+      }
+    } else {
+      climateParts.push(95);
+    }
+  } else if (profile.climate.evapotranspiration.summer_deficit_mm != null) {
     const def = profile.climate.evapotranspiration.summer_deficit_mm;
     const maxDry = profile.climate.evapotranspiration.max_consecutive_dry_days ?? 0;
     const isSummerExposed = plant.season === "ete" || (plant.season === "vivace" && plant.drought_tolerance === "faible");
@@ -340,6 +355,7 @@ export function scorePlant(
       relief: reliefScore,
       rotation: rotationScore,
     },
+    water_balance: water,
     warnings,
   };
 }

@@ -332,6 +332,9 @@ export default function ExplorePage() {
                             </div>
                             <div className="rec-ler">
                               LER estimé : {assoc.estimated_ler.min.toFixed(2)} – {assoc.estimated_ler.max.toFixed(2)}
+                              {assoc.irrigation_needed_mm != null && (
+                                <> · Eau (FAO-56) : {assoc.irrigation_needed_mm === 0 ? "autonome" : `${assoc.irrigation_needed_mm} mm`}</>
+                              )}
                             </div>
                             <div className="rec-reason">{assoc.reasons[0]}</div>
                             <div className="rec-meta">{assoc.layout_suggestion}</div>

@@ -66,6 +66,15 @@ export interface AssociationRule {
   sources: string[];
 }
 
+export interface WaterBalanceSummary {
+  etc_mm: number;
+  effective_rain_mm: number;
+  soil_reserve_mm: number;
+  irrigation_needed_mm: number;
+  yield_retention_pct: number;
+  peak_month: string | null;
+}
+
 export interface CropScore {
   id: string;
   common_name: string;
@@ -79,6 +88,7 @@ export interface CropScore {
     relief: number;
     rotation: number;
   };
+  water_balance?: WaterBalanceSummary | null;
   warnings: string[];
 }
 
@@ -87,6 +97,7 @@ export interface AssociationRecommendation {
   name: string;
   score: number;
   estimated_ler: { min: number; max: number };
+  irrigation_needed_mm?: number | null;
   species: {
     id: string;
     common_name: string;

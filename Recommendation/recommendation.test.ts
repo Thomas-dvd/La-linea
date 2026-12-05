@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ecocropTrapScore, PLANTS, recommendCrops, scorePlant, type ParcelProfile } from "./index";
+import { computeWaterBalance, ecocropTrapScore, PLANTS, recommendCrops, scorePlant, type ParcelProfile } from "./index";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -309,5 +309,49 @@ describe("Recommendation engine (Programme 2)", () => {
     const withNiche = recommendCrops(beauce, "rendement", { includeNiche: true });
     expect(standard.top_associations[0].id).toBe("tournesol_soja");
     expect(withNiche.top_associations[0].id).toBe("chanvre_trefle_blanc");
+  });
+
+  it("computes FAO-56/33 monthly water balance and distinguishes dry Provence vs wet Brittany", () => {
+    const maize = PLANTS.find((p) => p.id === "mais")!;
+    const wheat = PLANTS.find((p) => p.id === "ble_tendre")!;
+
+    const dryProvence = makeProfile({
+      parcel: { ...makeProfile().parcel, lat: 43.9, lon: 5.0 },
+      soil: { ...makeProfile().soil, drainage: { class: "filtrant", available_water_capacity_mm: 90, hydromorphic: false } },
+      climate: {
+        ...makeProfile().climate,
+        temperatures: {
+          ...makeProfile().climate.temperatures,
+          annual_mean_c: 15.2,
+          monthly_mean_c: [7, 8, 11, 14, 18, 22, 25, 25, 21, 16, 11, 8],
+        },
+        precipitation: {
+          ...makeProfile().climate.precipitation,
+          annual_mm: 520,
+          monthly_mm: [50, 40, 45, 50, 45, 25, 12, 18, 60, 75, 55, 45],
+        },
+        evapotranspiration: {
+          ...makeProfile().climate.evapotranspiration,
+          annual_etp_mm: 1120,
+          summer_deficit_mm: 340,
+        },
+      },
+    });
+
+    const wbMaize = computeWaterBalance(dryProvence, maize);
+    const wbWheat = computeWaterBalance(dryProvence, wheat);
+    expect(wbMaize).not.toBeNull();
+    expect(wbWheat).not.toBeNull();
+    // En Provence sèche, le maïs d'été a un gros besoin d'irrigation et une forte perte FAO-33 sans irrigation
+    expect(wbMaize!.irrigation_needed_mm).toBeGreaterThan(200);
+    expect(wbMaize!.yield_retention_pct).toBeLessThan(55);
+    // Le blé d'hiver esquive la sécheresse estivale -> besoin bien moindre
+    expect(wbWheat!.irrigation_needed_mm).toBeLessThan(wbMaize!.irrigation_needed_mm);
+
+    // L'intégration dans scorePlant pénalise le maïs sans irrigation et le relève avec irrigation
+    const sDry = scorePlant(maize, dryProvence, { irrigated: false });
+    const sIrr = scorePlant(maize, dryProvence, { irrigated: true });
+    expect(sDry.water_balance?.irrigation_needed_mm).toBe(wbMaize!.irrigation_needed_mm);
+    expect(sIrr.score).toBeGreaterThan(sDry.score + 20);
   });
 });
