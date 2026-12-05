@@ -394,6 +394,7 @@ function PlantingCards({ choices, provisional }: { choices: PlantingChoices; pro
   const difference = mix && solo ? Math.round((mix.result.marginPerHa - solo.result.marginPerHa) * hectares) : null;
   return (
     <div className="planting-compare">
+      <p className="planting-basis"><strong>Marge brute sur {fmt(hectares, 1)} ha</strong> · année type</p>
       <div className="planting-cards">
         {([solo, mix] as const).map((option, index) => {
           if (!option) return null;
@@ -404,28 +405,29 @@ function PlantingCards({ choices, provisional }: { choices: PlantingChoices; pro
               <span className="planting-kind"><Icon size={16} aria-hidden="true" />{mixed ? "En mélange" : "En solo"}</span>
               <strong className="planting-name">{plantingName(option.crop)}</strong>
               <span className="planting-amount">{eur(option.result.marginPerHa * hectares)}</span>
-              <span className="planting-unit">{option.result.irrigated ? "Avec irrigation" : "Sans irrigation"}</span>
+              {(solo?.result.irrigated || mix?.result.irrigated) && <span className="planting-unit">{option.result.irrigated ? "Avec irrigation" : "Sans irrigation"}</span>}
             </div>
           );
         })}
       </div>
-      {difference != null && <p className="planting-edge">{difference === 0 ? "Les deux options se valent en année de référence." : <><strong>{eur(Math.abs(difference))} de plus</strong> {difference > 0 ? "en mélange." : "en solo."}</>}</p>}
-      <p className="planting-basis">Marge brute estimée sur {fmt(hectares, 1)} ha{provisional && " · données partielles"}</p>
+      {difference != null && <p className="planting-edge">{difference === 0 ? "Même marge estimée." : <><strong>{eur(Math.abs(difference))} de plus</strong> {difference > 0 ? "en mélange." : "en solo."}</>}</p>}
+      <p className="planting-basis">Ventes estimées − charges de culture et d’irrigation.</p>
+      {provisional && <p className="planting-provisional">Estimation provisoire · données incomplètes</p>}
     </div>
   );
 }
 
 function FarmNext({ saved, onSave }: { saved: boolean; onSave?: () => void }) {
+  if (!saved && !onSave) return null;
   return (
     <section className="farm-next" aria-label="Après cette parcelle">
-      <h4>Et après ce champ ?</h4>
       {saved ? (
         <>
-          <Link to="/culture-mixte" className="farm-next-link"><Flower2 size={18} /><span><strong>Visualiser les cultures associées</strong><small>Voir les rangs, le semis et la récolte</small></span><ArrowUpRight size={16} /></Link>
-          <Link to="/simulation" className="farm-next-link"><BarChart3 size={18} /><span><strong>Optimiser mon plan de cultures</strong><small>Comparer marge, eau et rotations à l’échelle de la ferme</small></span><ArrowUpRight size={16} /></Link>
+          <Link to="/culture-mixte" className="farm-next-link"><Flower2 size={17} aria-hidden="true" /><strong>Visualiser les mélanges</strong><ArrowUpRight size={15} aria-hidden="true" /></Link>
+          <Link to="/simulation" className="farm-next-link"><BarChart3 size={17} aria-hidden="true" /><strong>Optimiser mon plan de cultures</strong><ArrowUpRight size={15} aria-hidden="true" /></Link>
         </>
       ) : onSave && (
-        <button className="farm-next-link" onClick={onSave}><MapPin size={18} /><span><strong>Enregistrer pour aller plus loin</strong><small>Visualiser les mélanges et bâtir votre plan de cultures</small></span><ChevronRight size={16} /></button>
+        <button className="farm-next-link" onClick={onSave}><MapPin size={17} aria-hidden="true" /><span><strong>Enregistrer pour planifier mes cultures</strong><small>Ouvre la vue des mélanges et le plan de cultures.</small></span><ChevronRight size={15} aria-hidden="true" /></button>
       )}
     </section>
   );
@@ -435,7 +437,7 @@ function ParcelAnalysis(props: ParcelAnalysisProps) {
   const { diag, loading, tab } = props;
   const choices = usePlantingChoices(props);
   if (tab === "meteo") return <FieldWeather geometry={props.geometry} />;
-  if (!diag) return <div className="parcel-wait" role="status"><strong>Le sol, la pluie et le relief</strong><span>Les premières données du champ arrivent.</span><span className="parcel-progress" aria-hidden="true" /></div>;
+  if (!diag) return <div className="parcel-wait" role="status"><strong>Analyse du champ en cours</strong><span className="parcel-progress" aria-hidden="true" /></div>;
   if (tab === "cultures") return <SowingDecision {...props} diag={diag} choices={choices} />;
   if (tab === "sol") return <FieldConditions {...props} diag={diag} />;
 
@@ -445,37 +447,37 @@ function ParcelAnalysis(props: ParcelAnalysisProps) {
     .sort((a, b) => b.score - a.score)[0]?.id;
   const advice = {
     secheresse: {
-      title: "Anticipez le manque d’eau",
+      title: props.irrigable ? "Mesurez l’humidité avant d’arroser" : "Comparez des cultures qui supportent mieux le sec",
       why: climate && (climate.summerDeficitMm > 0
-        ? `En été, le manque d’eau moyen est estimé à ${fmt(climate.summerDeficitMm)} mm.`
-        : "La quantité de pluie varie d’une année à l’autre pendant la période de croissance."),
-      action: "Avant le prochain semis, comparez des cultures qui supportent mieux les étés secs. Si vous irriguez, vérifiez l’humidité dans le sol avant d’arroser.",
+        ? `Déficit d’eau moyen l’été : ${fmt(climate.summerDeficitMm)} mm.`
+        : "La pluie varie beaucoup d’une année à l’autre."),
+      action: props.irrigable ? "Vérifiez l’humidité à la profondeur des racines." : "Dans « Quoi semer », regardez le scénario d’été très sec.",
     },
     erosion: {
-      title: "Protégez la terre qui ruisselle",
-      why: relief && `Sur cette pente d’environ ${fmt(relief.slopePct, 1)} %, la pluie peut emporter la terre de surface.`,
-      action: "Après une forte pluie, repérez les rigoles. Là où la terre part, prévoyez un couvert entre deux cultures ou une bande enherbée dans le passage de l’eau.",
+      title: "Repérez les rigoles après une forte pluie",
+      why: relief && `À ${fmt(relief.slopePct, 1)} % de pente, l’eau peut emporter la terre.`,
+      action: "Là où la terre part, envisagez un couvert ou une bande enherbée.",
     },
     engorgement: {
-      title: "Repérez les zones qui restent humides",
-      why: soil && climate && `Le sol estimé à ${fmt(soil.clayPct)} % d’argile et les pluies du secteur peuvent ralentir le séchage.`,
-      action: "Après une pluie, repérez les endroits où l’eau stagne. Attendez que la terre ne colle plus aux roues avant d’y passer pour limiter le tassement.",
+      title: "Attendez que le sol porte avant de passer",
+      why: soil && climate && `Avec ${fmt(soil.clayPct)} % d’argile estimés, le sol peut sécher lentement.`,
+      action: "Après la pluie, évitez les zones où l’eau stagne ou la terre colle.",
     },
     gel: {
-      title: "Surveillez les dernières gelées",
-      why: climate && "Les relevés des années passées indiquent que le gel peut encore toucher les cultures au printemps.",
-      action: "Avant de semer une culture sensible, vérifiez la météo de la parcelle et adaptez la date de semis si des gelées sont annoncées.",
+      title: "Vérifiez le risque de gel avant le semis",
+      why: climate && "Les relevés du secteur signalent des gelées au printemps.",
+      action: "Si du gel est annoncé, revoyez la date de semis des cultures sensibles.",
     },
     chaleur: {
-      title: "Évitez la chaleur au moment de la floraison",
+      title: "Évitez les fortes chaleurs à la floraison",
       why: climate && `De mai à juillet, le secteur compte en moyenne ${fmt(climate.heatDaysPerYear, 1)} jours par an au-dessus de 32 °C.`,
-      action: "Avant de choisir une variété, vérifiez sa période de floraison et comparez des cycles qui évitent les semaines les plus chaudes.",
+      action: "Comparez les dates de floraison avant de choisir la variété.",
     },
   };
   const mainAdvice = priority && priority !== "concentration" ? advice[priority] : phNeedsCheck ? {
     title: "Vérifiez le pH avant de modifier vos apports",
-    why: `Le pH est estimé à ${fmt(soil.ph, 1)}. La valeur adaptée dépend de ce que vous voulez semer.`,
-    action: "Faites confirmer le pH par une analyse de sol, puis comparez-le aux besoins de la prochaine culture avant tout apport.",
+    why: `pH estimé à ${fmt(soil.ph, 1)}. La bonne valeur dépend de la culture.`,
+    action: "Confirmez le pH par une analyse de terre avant de décider d’un apport.",
   } : null;
 
   return (
@@ -483,30 +485,29 @@ function ParcelAnalysis(props: ParcelAnalysisProps) {
       <section className="parcel-summary" aria-label="Conseils pour votre champ">
         {choices?.best && (
           <div className="field-opportunity">
-            <h3>Qu’est-ce qui rapporte le plus&nbsp;?</h3>
+            <h3>Quel semis rapporte le plus&nbsp;?</h3>
             <PlantingCards choices={choices} provisional={!soil || !climate} />
             <button className="btn primary field-compare" onClick={() => props.onTab("cultures")}>
-              Comparer les rendements <ChevronRight size={17} aria-hidden="true" />
+              Comparer les semis <ChevronRight size={17} aria-hidden="true" />
             </button>
           </div>
         )}
-        <FarmNext saved={!!props.parcel} onSave={props.onSaveField} />
-        {(!loading || mainAdvice) && <div className="parcel-next">
-          <h3>{mainAdvice?.title ?? (soil || climate || relief ? "Les conditions de votre champ" : "Pas encore de conseil pour ce champ")}</h3>
+        {(mainAdvice || (!loading && !soil && !climate && !relief)) && <div className="parcel-next">
+          <h3>{mainAdvice?.title ?? "Pas encore de conseil pour ce champ"}</h3>
           {mainAdvice ? (
             <>
-              <p className="parcel-action">{mainAdvice.action}</p>
               <p className="hint">{mainAdvice.why}</p>
+              <p className="parcel-action">{mainAdvice.action}</p>
             </>
           ) : !loading && (
-            <p>{soil || climate || relief ? <button className="btn sm" onClick={() => props.onTab("sol")}>Voir les conseils sol et climat</button> : "Les sources n’ont pas fourni assez de données. Vous pouvez relancer la recherche."}</p>
+            <p>Les données du champ sont indisponibles.</p>
           )}
           {!soil && !climate && !relief && !loading && props.onRefresh && <button className="btn" onClick={props.onRefresh}>Réessayer</button>}
         </div>}
+        <FarmNext saved={!!props.parcel} onSave={props.onSaveField} />
       </section>
       <details className="parcel-details">
-        <summary>Voir les chiffres et les sources</summary>
-        <p className="hint">Les valeurs estimées décrivent les conditions du champ. Le rendement dépend aussi de la météo de la saison et de vos pratiques.</p>
+        <summary>Données et sources du champ</summary>
         <Diagnostic {...props} />
       </details>
     </>
@@ -518,7 +519,7 @@ function SowingDecision(props: ParcelAnalysisProps & { diag: SiteDiagnostic; cho
   if (!choices) {
     return <p className="field-note">{loading ? "Les options s’afficheront avec les premières données de sol ou de climat." : "Il manque des données de sol et de climat pour comparer les cultures sur ce champ."}</p>;
   }
-  const { hectares, solo, mix, best, dryBest } = choices;
+  const { solo, mix, best, dryBest } = choices;
   if (!best) return <><p className="field-note">Aucune option ne ressort avec les contraintes connues de cette parcelle.</p><details className="parcel-details"><summary>Voir les cultures écartées</summary><Diagnostic {...props} /></details></>;
 
   const ler = mix ? landEquivalentRatio(mix.crop) : null;
@@ -528,35 +529,38 @@ function SowingDecision(props: ParcelAnalysisProps & { diag: SiteDiagnostic; cho
   const months = sharedSowingMonths.map((month) => new Date(2024, month - 1, 15).toLocaleDateString("fr-FR", { month: "long" }));
   return (
     <div className="decision-sheet">
-      <h3>Comparez vos prochains semis</h3>
+      <h3>Comparez les deux options</h3>
       <PlantingCards choices={choices} provisional={!diag.soil || !diag.climate} />
       {dryBest && dryBest.dryMargin != null && (
         <div className="field-scenario">
           <Droplets size={18} aria-hidden="true" />
-          <div><strong>Si l’été est très sec</strong><p>{plantingName(dryBest.crop)} {dryBest.result.irrigated ? "avec irrigation" : "sans irrigation"} arrive en tête à <b>{eur(dryBest.dryMargin)}</b> sur {fmt(hectares, 1)} ha.</p></div>
+          <div><strong>En été très sec</strong><p>{plantingName(dryBest.crop)} {dryBest.result.irrigated ? "avec irrigation" : "sans irrigation"} · <b>{eur(dryBest.dryMargin)}</b> de marge estimée.</p></div>
         </div>
       )}
-      <div className="field-harvest-grid">
+      <details className="parcel-details harvest-details">
+        <summary>Rendements par hectare</summary>
+        <div className="field-harvest-grid">
         {([solo, mix] as const).map((option) => option && (
           <section className="field-harvest" key={option.crop.id}>
-            <h4>{option.crop.components ? "Récolte en mélange" : "Récolte en solo"}</h4>
+            <h4>{option.crop.components ? "Rendement en mélange" : "Rendement en solo"}</h4>
             <dl className="decision-harvest">{option.result.products.map((product) => (
               <div key={product.cropId}><dt>{CROP_BY_ID[product.cropId]?.label ?? product.cropId}</dt><dd>{fmt(product.yieldTPerHa, 1)} t/ha</dd></div>
             ))}</dl>
             {option.result.irrigated && <p className="hint">{fmt(option.result.waterM3PerHa)} m³ d’eau/ha dans le scénario.</p>}
           </section>
         ))}
-      </div>
+        </div>
+      </details>
       {practice && months.length > 0 && (
         <section className="mix-guide">
           <h4><Flower2 size={17} aria-hidden="true" /> Comment semer ce mélange</h4>
-          <p>Semer {practice.layout === "mélange" ? "ensemble" : practice.layout === "bandes" ? "en bandes" : "en rangs alternés"} en <strong>{months.join(" ou ")}</strong> selon la fiche. Ajustez la date à votre champ.</p>
-          {ler != null && <p><strong>1 ha en mélange ≈ {fmt(ler, 2)} ha en solo</strong> pour produire les mêmes récoltes, selon les références du modèle.</p>}
+          <p>Semez {practice.layout === "mélange" ? "ensemble" : practice.layout === "bandes" ? "en bandes" : "en rangs alternés"} en <strong>{months.join(" ou ")}</strong>, selon les conditions du champ.</p>
+          {ler != null && <p>Rendement de référence : 1 ha mélangé ≈ <strong>{fmt(ler, 2)} ha</strong> en cultures séparées.</p>}
         </section>
       )}
       {!mix && <p className="hint">Aucun mélange ne passe les contraintes connues de ce champ.</p>}
       <FarmNext saved={!!props.parcel} onSave={props.onSaveField} />
-      <details className="parcel-details"><summary>Voir toutes les cultures et les hypothèses</summary><p className="hint">Les marges sont estimées après charges variables et irrigation éventuelle, hors charges fixes.</p><Diagnostic {...props} /></details>
+      <details className="parcel-details"><summary>Toutes les cultures et les hypothèses</summary><p className="hint">Le calcul utilise vos prix, charges et relevés saisis, ou les références TERRA s’ils manquent. La marge brute n’inclut pas les charges fixes.</p><Diagnostic {...props} /></details>
     </div>
   );
 }
@@ -565,12 +569,12 @@ function FieldConditions(props: ParcelAnalysisProps & { diag: SiteDiagnostic }) 
   const { soil, climate, relief } = props.diag;
   return (
     <div className="decision-sheet">
-      <h3>Ce que le champ vous demande</h3>
+      <h3>Les bons gestes pour ce champ</h3>
       <div className="field-readings">
         <section><h4>{soil ? `Sol ${soil.textureClass.toLowerCase()} · pH ${fmt(soil.ph, 1)}` : "Sol à vérifier"}</h4>
-          <p>{!soil ? "Une analyse de terre permettra de choisir vos apports et de vérifier si le sol convient à la culture envisagée." : soil.ph < 6 || soil.ph > 7.5 ? "Avant tout apport, confirmez le pH par une analyse de terre et comparez-le aux besoins de la culture prévue." : "Vérifiez les besoins de la culture visée : le pH seul ne dit pas si le champ manque d’éléments nutritifs."}</p></section>
-        {climate && <section><h4>{climate.summerDeficitMm > 0 ? `Il manque en moyenne ${fmt(climate.summerDeficitMm)} mm d’eau l’été` : "Pas de déficit d’eau estival en moyenne"}</h4><p>{climate.summerDeficitMm > 0 ? "Si vous semez une culture d’été, comparez sa tolérance au sec. En saison, mesurez l’humidité avant d’irriguer." : "Une année sèche peut s’écarter de cette moyenne. Vérifiez l’humidité du sol avant toute décision d’irrigation."}</p></section>}
-        {relief && <section><h4>Pente d’environ {fmt(relief.slopePct, 1)} %</h4><p>Après une forte pluie, regardez où l’eau se concentre. Les rigoles indiquent où un couvert peut aider à retenir la terre.</p></section>}
+          <p>{!soil ? "Faites une analyse de terre avant de choisir vos apports." : soil.ph < 6 || soil.ph > 7.5 ? "Confirmez le pH avant de décider d’un apport." : "Comparez le pH aux besoins de la culture prévue."}</p></section>
+        {climate && <section><h4>{climate.summerDeficitMm > 0 ? `${fmt(climate.summerDeficitMm)} mm d’eau manquent en moyenne l’été` : "Pas de déficit d’eau estival en moyenne"}</h4><p>{climate.summerDeficitMm > 0 ? "Pour un semis d’été, comparez les cultures qui tolèrent le sec." : "Même en année sèche, mesurez l’humidité avant d’irriguer."}</p></section>}
+        {relief && <section><h4>Pente d’environ {fmt(relief.slopePct, 1)} %</h4><p>Repérez les rigoles après la pluie pour savoir où un couvert pourrait retenir la terre.</p></section>}
       </div>
       <details className="parcel-details"><summary>Voir les analyses et les sources</summary><Diagnostic {...props} /></details>
     </div>
@@ -596,7 +600,7 @@ function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
   return (
     <div className="decision-sheet">
       <h3>{frost ? "Surveillez le gel" : wettest.rain >= 1 ? "Prévoyez vos passages autour de la pluie" : "Peu de pluie prévue"}</h3>
-      <p>{frost ? `Premier gel prévu ${label(frost)} (${fmt(frost.tmin, 1)} °C). Vérifiez la sensibilité de la culture et son stade avant un semis.` : wettest.rain >= 1 ? `Le jour le plus arrosé serait ${label(wettest)}, avec ${fmt(wettest.rain, 1)} mm. Vérifiez que le sol porte avant de passer avec un engin.` : "Avant d’arroser, vérifiez l’humidité à la profondeur des racines : la météo seule ne mesure pas l’eau disponible dans le sol."}</p>
+      <p>{frost ? `Gel prévu ${label(frost)} (${fmt(frost.tmin, 1)} °C). Vérifiez le risque pour vos semis sensibles.` : wettest.rain >= 1 ? `${fmt(wettest.rain, 1)} mm prévus ${label(wettest)}. Vérifiez que le sol porte avant de passer.` : "Mesurez l’humidité à la profondeur des racines avant d’arroser."}</p>
       <div className="weather-strip" aria-label="Prévisions des trois prochains jours">
         {forecast.slice(0, 3).map((day) => <div key={day.date}><strong>{label(day)}</strong><span>{fmt(day.tmin)}° à {fmt(day.tmax)}°</span><span>{fmt(day.rain, 1)} mm de pluie</span></div>)}
       </div>
@@ -827,15 +831,6 @@ function MinePanel({ parcel, cached, tab, onTab, onClose, onHide }: {
       <PanelHead
         title={parcel.name}
         meta={`${crop} · ${fmt(parcel.areaHa, 2)} ha${parcel.irrigable ? " · irrigable" : ""}`}
-        actions={
-          <>
-            <Link className="btn primary sm" to={`/suivi?parcelle=${parcel.id}`}>Saisir une récolte</Link>
-            <Link className="btn sm" to="/exploitation">Modifier les cultures</Link>
-            <span className="spacer" />
-            <button className="btn ghost icon sm danger" title="Retirer de l'exploitation" aria-label="Retirer de l'exploitation"
-              onClick={() => confirm(`Retirer « ${parcel.name} » et son suivi de votre exploitation ?`) && removeParcel(parcel.id).then(onClose)}><Trash2 size={15} /></button>
-          </>
-        }
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
       <div className="inspector-body" id="field-tab-panel" role="tabpanel" aria-labelledby={`field-tab-${tab}`}>
@@ -856,13 +851,19 @@ function MinePanel({ parcel, cached, tab, onTab, onClose, onHide }: {
                 </select>
               </div>
               </div>
+              <div className="row wrap parcel-management">
+                <Link className="btn sm" to={`/suivi?parcelle=${parcel.id}`}>Saisir une récolte</Link>
+                <Link className="btn sm" to="/exploitation">Modifier les cultures</Link>
+                <button className="btn ghost icon sm danger" title="Retirer de l'exploitation" aria-label="Retirer de l'exploitation"
+                  onClick={() => confirm(`Retirer « ${parcel.name} » et son suivi de votre exploitation ?`) && removeParcel(parcel.id).then(onClose)}><Trash2 size={15} /></button>
+              </div>
             </div>
           }
         />
-      </div>
-      <div className="inspector-foot">
-        Précédent : {CROP_BY_ID[parcel.previousCropId ?? ""]?.label ?? "non renseigné"}
-        {parcel.rpgId ? ` · RPG n° ${parcel.rpgId}${parcel.rpgYear ? ` (${parcel.rpgYear})` : ""}` : ""} · {parcel.centroid[1].toFixed(5)}, {parcel.centroid[0].toFixed(5)}
+        <p className="parcel-attribution">
+          Précédent : {CROP_BY_ID[parcel.previousCropId ?? ""]?.label ?? "non renseigné"}
+          {parcel.rpgId ? ` · RPG n° ${parcel.rpgId}${parcel.rpgYear ? ` (${parcel.rpgYear})` : ""}` : ""} · {parcel.centroid[1].toFixed(5)}, {parcel.centroid[0].toFixed(5)}
+        </p>
       </div>
     </>
   );
