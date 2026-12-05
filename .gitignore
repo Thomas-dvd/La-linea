@@ -29,3 +29,5 @@ supabase/.temp/
 .env.*
 !.env.example
 .DS_Store
+
+tsconfig.tsbuildinfo
