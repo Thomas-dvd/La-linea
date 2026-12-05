@@ -23,8 +23,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pyproj import Transformer
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "DATA" / "rpg_complete_2023" / "extracted"
-DATA_DIR = Path(os.environ.get("RPG_DATA_DIR", str(DEFAULT_DATA_DIR)))
+DEFAULT_FGB_DIR = Path(__file__).resolve().parents[2] / "DATA" / "rpg_complete_2023" / "fgb"
+DEFAULT_SHP_DIR = Path(__file__).resolve().parents[2] / "DATA" / "rpg_complete_2023" / "extracted"
+DATA_DIR = Path(
+    os.environ.get(
+        "RPG_DATA_DIR",
+        str(DEFAULT_FGB_DIR if DEFAULT_FGB_DIR.exists() else DEFAULT_SHP_DIR),
+    )
+)
 KEEP_COLUMNS = ["id_parc", "surf_ha", "culture", "gc_rpg"]
 MAX_FEATURES = 2000
 
@@ -60,6 +66,25 @@ def _load_index() -> list[ShapefileEntry]:
     entries: list[ShapefileEntry] = []
     if not DATA_DIR.exists():
         print(f"[warn] DATA_DIR introuvable : {DATA_DIR}")
+        return entries
+
+    fgb_files = sorted(DATA_DIR.rglob("*.fgb"))
+    if fgb_files:
+        for fgb in fgb_files:
+            try:
+                info = pyogrio.read_info(fgb)
+                b = info.get("total_bounds")
+                if b and len(b) == 4:
+                    entries.append(
+                        ShapefileEntry(
+                            path=fgb,
+                            name=fgb.stem,
+                            bounds=(float(b[0]), float(b[1]), float(b[2]), float(b[3])),
+                        )
+                    )
+            except Exception as exc:
+                print(f"[warn] Erreur lecture en-tête {fgb.name}: {exc}")
+        print(f"[ok] {len(entries)} fichiers FlatGeobuf (.fgb) indexés depuis {DATA_DIR}")
         return entries
 
     for shp in sorted(DATA_DIR.rglob("*.shp")):
