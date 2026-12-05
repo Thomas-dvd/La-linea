@@ -12,7 +12,7 @@ interface SoilGridsResponse {
   };
 }
 
-const PROPS = ["phh2o", "clay", "sand", "silt", "soc", "nitrogen", "bdod", "cec"] as const;
+const PROPS = ["phh2o", "clay", "sand", "silt", "soc", "nitrogen", "bdod", "cec", "cfvo"] as const;
 const DEPTHS = ["0-5cm", "5-15cm", "15-30cm"];
 
 /** Classe texturale USDA simplifiée (triangle des textures). */
@@ -28,7 +28,14 @@ export function textureClass(clay: number, sand: number, silt: number): string {
   return "Limon équilibré";
 }
 
-export async function fetchSoil(lon: number, lat: number): Promise<SoilProfile> {
+export interface ExtendedSoilProfile extends SoilProfile {
+  coarseFragmentsPct: number | null;
+  organicMatterPct: number;
+  drainageClass: "filtrant" | "modere" | "hydromorphe";
+  availableWaterCapacityMm: number;
+}
+
+export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilProfile> {
   const params = new URLSearchParams({ lon: lon.toFixed(5), lat: lat.toFixed(5), value: "mean" });
   PROPS.forEach((p) => params.append("property", p));
   DEPTHS.forEach((d) => params.append("depth", d));
@@ -56,15 +63,27 @@ export async function fetchSoil(lon: number, lat: number): Promise<SoilProfile> 
   if (ph == null || clay == null || sand == null || silt == null) {
     throw new Error("SoilGrids : pas de prédiction à cet endroit (zone urbaine, eau ou hors couverture).");
   }
+  const socGkg = get("soc") ?? 0;
+  const cfvo = get("cfvo");
+  const coarseFragmentsPct = cfvo != null ? Math.round(cfvo * 10) / 10 : null;
+  const organicMatterPct = Math.round(socGkg * 0.1724 * 100) / 100;
+  const drainageClass: "filtrant" | "modere" | "hydromorphe" =
+    sand >= 65 ? "filtrant" : clay >= 40 ? "hydromorphe" : "modere";
+  const awcMm = Math.round(Math.max(40, Math.min(220, (1.1 * silt + 0.8 * clay + 0.3 * sand) * (1 - (coarseFragmentsPct ?? 0) / 100))));
+
   return {
     ph,
     clayPct: clay,
     sandPct: sand,
     siltPct: silt,
-    socGkg: get("soc") ?? 0,
+    socGkg,
     nitrogenGkg: get("nitrogen") ?? 0,
     bulkDensity: get("bdod") ?? 0,
     cec: get("cec") ?? undefined,
+    coarseFragmentsPct,
+    organicMatterPct,
+    drainageClass,
+    availableWaterCapacityMm: awcMm,
     textureClass: textureClass(clay, sand, silt),
     source: "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
   };
