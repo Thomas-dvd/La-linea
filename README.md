@@ -80,7 +80,7 @@
 | **Simulation** | Optimisation sous contraintes (marge / diversité / résilience), part max par culture, volume d'eau, débouchés ; avant/après sur carte ; stress-tests (sécheresse, prix, électricité) ; export CSV / PDF ; scénarios enregistrés | Moteur TypeScript déterministe |
 | **Culture mixte** | Associations classées pour la parcelle (LER, niveau de preuve, mécanismes), plan en bandes 3D découpé sur le contour réel et orienté selon la pente, calendrier, incompatibilités | Base de connaissances sourcée |
 | **Suivi** | Campagnes réelles : rendement, prix, charges, électricité kWh/€, eau, aides → marge réelle, évolution avant/après ; les rendements mesurés remplacent les références | Saisies utilisateur |
-| **Copilote IA** | Explique diagnostics et plans à partir du contexte calculé (ne produit pas de chiffres) | Modèle de langage configurable, via fonction serverless |
+| **Copilote IA** | Explique diagnostics et plans à partir du contexte calculé (ne produit pas de chiffres) | API OpenAI, via une fonction serverless (clé côté serveur) |
 
 ## Démarrer
 
@@ -95,7 +95,7 @@ Sans configuration, tout fonctionne et les données sont enregistrées dans le n
 
 1. Créer un projet [Supabase](https://supabase.com) et exécuter `supabase/migrations/0001_terra_init.sql` (SQL Editor).
 2. Renseigner `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (clé publique).
-3. Pour le copilote : `AI_API_KEY` et `AI_MODEL` (côté serveur uniquement), et si besoin `ALLOWED_ORIGINS`.
+3. Pour l’assistant : une clé OpenAI dans `AI_API_KEY` et le nom du modèle dans `AI_MODEL` (côté serveur uniquement), et si besoin `ALLOWED_ORIGINS`.
 
 | Commande | Rôle |
 |---|---|
