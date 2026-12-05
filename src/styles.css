@@ -536,7 +536,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .dashboard-outlook small { display: block; }
 .dashboard-outlook .btn { margin-top: 12px; }
 .dashboard-field { background: var(--fill); }
-.dashboard-field .parcel-outline { width: 100%; height: 110px; background: transparent; }
+.parcel-aerial { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 2; overflow: hidden; border-radius: 7px; background: var(--fill-2); font-size: 13px; text-align: center; }
+.parcel-aerial img, .parcel-aerial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.parcel-aerial small { position: absolute; bottom: 0; right: 0; padding: 1px 5px; background: var(--surface); color: var(--ink); font-size: 10px; }
 .dashboard-field p { margin: 8px 0 0; }
 .dashboard-actions { margin-top: 28px; }
 .dashboard-actions a { display: flex; gap: 14px; align-items: center; padding: 15px 4px; border-bottom: 1px solid var(--line); text-decoration: none; }
@@ -546,7 +548,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .dashboard-actions small { display: block; color: var(--muted); }
 @media (max-width: 680px) {
   .dashboard-grid { grid-template-columns: 1fr; }
-  .dashboard-field { display: grid; grid-template-columns: 1fr 72px; align-items: center; }
+  .dashboard-field { display: grid; grid-template-columns: 1fr minmax(110px, 42%); align-items: center; }
   .dashboard-field a { grid-column: 2; grid-row: 1 / 3; }
-  .dashboard-field .parcel-outline { height: 58px; }
+
 }

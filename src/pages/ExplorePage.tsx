@@ -61,6 +61,37 @@ function ParcelOutline({ geometry }: { geometry: ParcelGeometry }) {
   </svg> : null;
 }
 
+function ParcelAerial({ geometry }: { geometry: ParcelGeometry }) {
+  const [failed, setFailed] = useState(false);
+  const { url, outline } = useMemo(() => {
+    const [west, south, east, north] = bboxOf(geometry);
+    const lon = (west + east) / 2;
+    const lat = (south + north) / 2;
+    const ratio = 2 / Math.max(0.01, Math.cos(lat * Math.PI / 180));
+    const height = 1.4 * Math.max(north - south, (east - west) / ratio, 0.0005);
+    const width = height * ratio;
+    const left = lon - width / 2;
+    const top = lat + height / 2;
+    const params = new URLSearchParams({
+      SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", CRS: "CRS:84",
+      LAYERS: "ORTHOIMAGERY.ORTHOPHOTOS", FORMAT: "image/jpeg", STYLES: "",
+      WIDTH: "640", HEIGHT: "320", BBOX: [left, top - height, left + width, top].join(","),
+    });
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    const outline = polygons.flatMap(poly => poly.map(ring => ring.map(([x, y], i) =>
+      `${i ? "L" : "M"}${((x - left) * 640 / width).toFixed(1)} ${((top - y) * 320 / height).toFixed(1)}`
+    ).join(" ") + "Z")).join(" ");
+    return { url: `https://data.geopf.fr/wms-r/wms?${params}`, outline };
+  }, [geometry]);
+  return <span className="parcel-aerial">
+    {failed ? <span>Vue aérienne indisponible · Ouvrir la carte</span> : <>
+      <img src={url} alt="" onError={() => setFailed(true)} />
+      <svg viewBox="0 0 640 320" aria-hidden="true"><path d={outline} fill="none" stroke="#ffe296" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
+      <small>© IGN · Géoplateforme</small>
+    </>}
+  </span>;
+}
+
 function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
   if (booleanPointInPolygon([place.lon, place.lat], geometry)) return 0;
   const xScale = 111.32 * Math.cos(place.lat * Math.PI / 180);
@@ -453,7 +484,7 @@ function DashboardField({ field }: { field: Parcel }) {
           : <p role="status">{loading ? "Analyse du sol et du climat en cours…" : "Les données disponibles ne suffisent pas encore à estimer la marge."}</p>}
         <Link className="btn" to="/carte?fiche=1" onClick={() => select(field.id)}>{best ? "Examiner la comparaison" : "Ouvrir le diagnostic"} <ChevronRight size={16}/></Link>
       </section>
-      <section className="dashboard-field"><h2>{field.name}</h2><Link to="/carte?fiche=1" onClick={() => select(field.id)} aria-label={`Situer ${field.name} sur la carte`}><ParcelOutline geometry={field.geometry}/></Link>
+      <section className="dashboard-field"><h2>{field.name}</h2><Link to="/carte?fiche=1" onClick={() => select(field.id)} aria-label={`Situer ${field.name} sur la carte`}><ParcelAerial geometry={field.geometry}/></Link>
         <p>{fmt(field.areaHa, 1)} ha · {CROP_BY_ID[field.currentCropId ?? ""]?.label ?? "Culture non renseignée"}</p></section>
     </div>
     <section className="dashboard-actions"><h2>Préparer la campagne</h2>
