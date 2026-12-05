@@ -1,0 +1,173 @@
+"""Microservice local servant les parcelles hors PAC (RPG complété 2023) au format TERRA.
+
+Lancement :
+    .venv\\Scripts\\python.exe scripts\\rpg_complement_server.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import struct
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import geopandas as gpd
+import pandas as pd
+import pyogrio
+import uvicorn
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pyproj import Transformer
+
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "DATA" / "rpg_complete_2023" / "extracted"
+DATA_DIR = Path(os.environ.get("RPG_DATA_DIR", str(DEFAULT_DATA_DIR)))
+KEEP_COLUMNS = ["id_parc", "surf_ha", "culture", "gc_rpg"]
+MAX_FEATURES = 2000
+
+
+@dataclass
+class ShapefileEntry:
+    path: Path
+    name: str
+    bounds: tuple[float, float, float, float]
+
+
+_INDEX: list[ShapefileEntry] = []
+_TO_2154 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
+
+
+def _read_shp_bounds(shp_path: Path) -> tuple[float, float, float, float]:
+    with open(shp_path, "rb") as f:
+        header = f.read(68)
+    if len(header) < 68:
+        raise ValueError("En-tête Shapefile trop court")
+    xmin, ymin, xmax, ymax = struct.unpack("<4d", header[36:68])
+    return (float(xmin), float(ymin), float(xmax), float(ymax))
+
+
+def _bounds_intersect(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+) -> bool:
+    return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
+
+
+def _load_index() -> list[ShapefileEntry]:
+    entries: list[ShapefileEntry] = []
+    if not DATA_DIR.exists():
+        print(f"[warn] DATA_DIR introuvable : {DATA_DIR}")
+        return entries
+
+    for shp in sorted(DATA_DIR.rglob("*.shp")):
+        try:
+            entries.append(ShapefileEntry(path=shp, name=shp.stem, bounds=_read_shp_bounds(shp)))
+        except Exception as exc:
+            print(f"[warn] Erreur lecture en-tête {shp.name}: {exc}")
+
+    print(f"[ok] {len(entries)} Shapefiles RPG complété indexés depuis {DATA_DIR}")
+    return entries
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    global _INDEX
+    _INDEX = _load_index()
+    yield
+
+
+app = FastAPI(title="TERRA — RPG Complété 2023 (hors PAC)", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+
+def _to_terra_features(gdf: gpd.GeoDataFrame) -> list[dict[str, Any]]:
+    if gdf.empty:
+        return []
+    if gdf.crs is None:
+        gdf = gdf.set_crs("EPSG:2154")
+    gdf = gdf.to_crs("EPSG:4326")
+
+    raw = json.loads(gdf.to_json(drop_id=True))
+    out: list[dict[str, Any]] = []
+    for idx, feat in enumerate(raw.get("features", [])):
+        props = feat.get("properties") or {}
+        id_parc = str(props.get("id_parc") or f"COMP_{idx}")
+        surf_ha = float(props.get("surf_ha") or 0.0)
+        culture = str(props.get("culture") or "Parcelle hors PAC").strip()
+        gc_rpg = str(props.get("gc_rpg") or "28").strip()
+        out.append(
+            {
+                "type": "Feature",
+                "geometry": feat.get("geometry"),
+                "properties": {
+                    "id_parcel": f"COMP_{id_parc}",
+                    "surf_parc": round(surf_ha, 2),
+                    "code_cultu": culture,
+                    "code_group": gc_rpg,
+                    "culture_d1": None,
+                    "culture_d2": None,
+                    "source": "RPG Complété 2023 (hors PAC)",
+                },
+            }
+        )
+    return out
+
+
+@app.get("/api/rpg-complement")
+def get_complement(
+    bbox: str | None = Query(default=None, description="w,s,e,n en EPSG:4326"),
+    lon: float | None = Query(default=None),
+    lat: float | None = Query(default=None),
+    limit: int = Query(default=MAX_FEATURES, ge=1, le=5000),
+) -> JSONResponse:
+    if bbox:
+        try:
+            w, s, e, n = (float(v) for v in bbox.split(","))
+        except ValueError:
+            return JSONResponse(status_code=400, content={"error": "bbox invalide"})
+        x1, y1 = _TO_2154.transform(w, s)
+        x2, y2 = _TO_2154.transform(e, n)
+        x3, y3 = _TO_2154.transform(w, n)
+        x4, y4 = _TO_2154.transform(e, s)
+        query_bbox = (min(x1, x2, x3, x4), min(y1, y2, y3, y4), max(x1, x2, x3, x4), max(y1, y2, y3, y4))
+    elif lon is not None and lat is not None:
+        cx, cy = _TO_2154.transform(lon, lat)
+        query_bbox = (cx - 10.0, cy - 10.0, cx + 10.0, cy + 10.0)
+    else:
+        return JSONResponse(status_code=400, content={"error": "Fournissez bbox ou lon/lat."})
+
+    candidates = [entry for entry in _INDEX if _bounds_intersect(entry.bounds, query_bbox)]
+    if not candidates:
+        return JSONResponse(content={"type": "FeatureCollection", "features": []})
+
+    frames: list[gpd.GeoDataFrame] = []
+    remaining = limit
+    for entry in candidates:
+        if remaining <= 0:
+            break
+        try:
+            gdf = pyogrio.read_dataframe(entry.path, bbox=query_bbox, columns=KEEP_COLUMNS, max_features=remaining)
+        except Exception:
+            gdf = pyogrio.read_dataframe(entry.path, bbox=query_bbox, max_features=remaining)
+        if not gdf.empty:
+            frames.append(gdf)
+            remaining -= len(gdf)
+
+    if not frames:
+        return JSONResponse(content={"type": "FeatureCollection", "features": []})
+
+    merged = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=frames[0].crs)
+    return JSONResponse(content={"type": "FeatureCollection", "features": _to_terra_features(merged)})
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8001)

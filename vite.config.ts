@@ -7,7 +7,7 @@ function devApi(): Plugin {
     name: "terra-dev-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        if (!req.url?.startsWith("/api/")) return next();
+        if (!req.url?.startsWith("/api/") || req.url.startsWith("/api/rpg-complement")) return next();
         const name = req.url.slice(5).split("?")[0];
         try {
           const mod = await server.ssrLoadModule(`/api/${name}.ts`);
@@ -34,7 +34,15 @@ export default defineConfig(({ mode, command }) => {
     // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
     base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
     plugins: [react(), devApi()],
-    server: { port: 5173 },
+    server: {
+      port: 5173,
+      proxy: {
+        "/api/rpg-complement": {
+          target: "http://127.0.0.1:8001",
+          changeOrigin: true,
+        },
+      },
+    },
     optimizeDeps: { exclude: ["maplibre-gl"] },
     build: { chunkSizeWarningLimit: 2500 },
     test: { environment: "node" },
