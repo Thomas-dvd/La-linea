@@ -208,7 +208,7 @@ function evaluateEcoCrop(p: ParcelProfile, cropId: string, eco: EcoCropEntry, ir
   if (cal && frostSensitive && cal.sow >= 3 && cal.sow <= 6 && lastFrost) {
     const frostMonth = Number(lastFrost.slice(0, 2));
     const s = frostMonth > cal.sow ? 0.6 : frostMonth === cal.sow ? 0.9 : 1;
-    factors.push({ id: "gel", label: "Gel au semis", score: s, detail: `Dernière gelée médiane le ${lastFrost.slice(3)}/${lastFrost.slice(0, 2)} ; culture tuée vers ${eco.killTemp} °C` });
+    factors.push({ id: "gel", label: "Gel au semis", score: s, detail: `Dernière gelée médiane le ${lastFrost.slice(3)}/${lastFrost.slice(0, 2)} ; ${eco.killTemp != null ? `culture tuée vers ${eco.killTemp} °C` : "culture sensible au gel"}` });
   }
 
   // Alimentation en eau : réponse du rendement au déficit, FAO-33 (Ya/Ym = 1 − Ky·(1 − ETa/ETc))
@@ -322,7 +322,7 @@ export function evaluateCrop(p: ParcelProfile, cropId: string, irrigable = false
     water,
     rotation,
     referenceMarginPerHa: Math.round(yieldT * crop.econ.pricePerT - crop.econ.variableCostPerHa),
-    actions: actionsFor(p, crop, eco, water, irrigable),
+    actions: actionsFor(p, crop, eco, water, irrigated),
     sources: [
       ecoRef ? `FAO EcoCrop (${ecoRef.sci})` : "Pas de fiche FAO EcoCrop : référentiel TERRA",
       FAO56_KC[cropId] ? `FAO-56 tableau 12 (${FAO56_KC[cropId].ref})` : "",

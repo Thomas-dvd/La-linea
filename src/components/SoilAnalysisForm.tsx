@@ -24,7 +24,7 @@ export default function SoilAnalysisForm({ parcel }: { parcel: Parcel }) {
   if (!open) {
     return (
       <button className="btn sm" onClick={() => setOpen(true)}>
-        <FlaskConical size={14} /> {parcel.soilAnalysis ? `Analyse de sol du ${new Date(parcel.soilAnalysis.date).toLocaleDateString("fr-FR")}` : "Ajouter mon analyse de sol"}
+        <FlaskConical size={14} /> {parcel.soilAnalysis ? `Analyse de sol du ${new Date(`${parcel.soilAnalysis.date}T12:00:00`).toLocaleDateString("fr-FR")}` : "Ajouter mon analyse de sol"}
       </button>
     );
   }
@@ -38,14 +38,14 @@ export default function SoilAnalysisForm({ parcel }: { parcel: Parcel }) {
         {FIELDS.map((f) => (
           <div className="field" key={f.k}>
             <label>{f.label}</label>
-            <input type="number" step={f.step} min={0} value={(a[f.k] as number | undefined) ?? ""} onChange={(e) => setA({ ...a, [f.k]: e.target.value === "" ? undefined : +e.target.value })} />
+            <input type="number" step={f.step} min={0} value={(a[f.k] as number | undefined) ?? ""} onChange={(e) => { if (e.target.value === "") return setA({ ...a, [f.k]: undefined }); const v = +e.target.value; const max = f.k === "ph" ? 14 : f.k.endsWith("Pct") ? 100 : Infinity; if (Number.isFinite(v) && v >= 0 && v <= max) setA({ ...a, [f.k]: v }); }} />
           </div>
         ))}
       </div>
       {!texOk && <div className="alert err">Argile + limon + sable doivent faire environ 100 %.</div>}
       <div className="row">
         <button className="btn primary sm" disabled={!texOk || !a.date} onClick={() => { updateParcel(parcel.id, { soilAnalysis: a }); setOpen(false); }}>Enregistrer</button>
-        {parcel.soilAnalysis && <button className="btn sm danger ghost" onClick={() => { updateParcel(parcel.id, { soilAnalysis: undefined }); setOpen(false); }}>Supprimer l'analyse</button>}
+        {parcel.soilAnalysis && <button className="btn sm danger ghost" onClick={() => { updateParcel(parcel.id, { soilAnalysis: undefined }); setA({ date: new Date().toISOString().slice(0, 10) }); setOpen(false); }}>Supprimer l'analyse</button>}
         <button className="btn sm ghost" onClick={() => setOpen(false)}>Fermer</button>
       </div>
     </div>

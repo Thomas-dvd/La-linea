@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import { Link } from "react-router-dom";
 import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
+import { useWide } from "../lib/useWide";
 import MapView from "../components/MapView";
 import { useMapParcelForCopilot } from "../lib/copilotMapParcel";
 import Diagnostic, { useDiagnostic, type ParcelTab } from "../components/Diagnostic";
@@ -54,18 +55,6 @@ function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
     }
   }
   return nearest;
-}
-
-function useWide() {
-  const q = "(min-width: 761px)";
-  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
 }
 
 export default function ExplorePage() {
@@ -130,6 +119,12 @@ export default function ExplorePage() {
     [parcels],
   );
 
+  /** Validation par Entrée : la commune dont le nom correspond exactement passe avant une rue homonyme. */
+  const bestMatch = (value: string, list: GeocodeResult[]) => {
+    const n = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    return list.find((r) => r.type === "municipality" && n(r.label) === n(value)) ?? list[0];
+  };
+
   const goTo = (r: GeocodeResult) => {
     searchRequest.current++;
     setSearching(false);
@@ -148,7 +143,7 @@ export default function ExplorePage() {
     try {
       const matches = await geocode(value);
       if (request !== searchRequest.current) return;
-      if (confirm && matches[0]) goTo(matches[0]);
+      if (confirm && matches[0]) goTo(bestMatch(value, matches));
       else setResults(matches);
       if (!matches.length) setSearchStatus("Adresse introuvable. Essayez avec le code postal ou le nom de la commune.");
     } catch {
@@ -170,7 +165,7 @@ export default function ExplorePage() {
 
   const submitSearch = () => {
     if (query.trim().length < 3 || place) return;
-    if (results[0]) goTo(results[0]);
+    if (results[0]) goTo(bestMatch(query, results));
     else void searchAddress(query, true);
   };
 
@@ -218,6 +213,7 @@ export default function ExplorePage() {
         parcels={parcels}
         colors={colors}
         selectedId={selectedMine?.id}
+        highlight={sel?.kind === "rpg" ? sel.feature : null}
         focus={focus}
         fitToParcels={fit}
         draft={draft}
@@ -245,8 +241,9 @@ export default function ExplorePage() {
             {intro && (
               <div className="search-intro">
                 <span className="welcome-brand"><Sprout size={21} aria-hidden="true" /> TERRA</span>
+                <span className="eyebrow">Aide à la décision agronomique</span>
                 <h1>Où se trouve votre champ&nbsp;?</h1>
-              <p>Trouvez votre parcelle pour comparer vos prochains semis et ce qu’ils pourraient rapporter.</p>
+                <p>Recherchez votre parcelle : TERRA compare les cultures possibles et chiffre ce que chacune peut rapporter, à partir du sol, du climat et de l’historique du champ.</p>
               </div>
             )}
             <form onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
@@ -314,6 +311,13 @@ export default function ExplorePage() {
               </section>
             )}
             {intro && <button className="btn ghost draw-fallback" onClick={startDraw}>Tracer mon champ sur la carte</button>}
+            {intro && (
+              <dl className="welcome-facts">
+                <div><dt>Parcelles</dt><dd>RPG IGN et INRAE</dd></div>
+                <div><dt>Sol et climat</dt><dd>SoilGrids, ERA5 sur 10 ans</dd></div>
+                <div><dt>Références</dt><dd>FAO-56, FAO-33, EcoCrop</dd></div>
+              </dl>
+            )}
           </div>
         </div>
 
@@ -486,7 +490,7 @@ function ParcelAnalysis(props: ParcelAnalysisProps) {
       <section className="parcel-summary" aria-label="Conseils pour votre champ">
         {choices?.best && (
           <div className="field-opportunity">
-            <h3>Quel semis rapporte le plus&nbsp;?</h3>
+            <h3>Meilleure marge estimée</h3>
             <PlantingCards choices={choices} provisional={!soil || !climate} />
             <button className="btn primary field-compare" onClick={() => props.onTab("cultures")}>
               Comparer les semis <ChevronRight size={17} aria-hidden="true" />
@@ -530,7 +534,7 @@ function SowingDecision(props: ParcelAnalysisProps & { diag: SiteDiagnostic; cho
   const months = sharedSowingMonths.map((month) => new Date(2024, month - 1, 15).toLocaleDateString("fr-FR", { month: "long" }));
   return (
     <div className="decision-sheet">
-      <h3>Comparez les deux options</h3>
+      <h3>Solo ou mélange</h3>
       <PlantingCards choices={choices} provisional={!diag.soil || !diag.climate} />
       {dryBest && dryBest.dryMargin != null && (
         <div className="field-scenario">
@@ -570,7 +574,7 @@ function FieldConditions(props: ParcelAnalysisProps & { diag: SiteDiagnostic }) 
   const { soil, climate, relief } = props.diag;
   return (
     <div className="decision-sheet">
-      <h3>Les bons gestes pour ce champ</h3>
+      <h3>Conditions du champ</h3>
       <div className="field-readings">
         <section><h4>{soil ? `Sol ${soil.textureClass.toLowerCase()} · pH ${fmt(soil.ph, 1)}` : "Sol à vérifier"}</h4>
           <p>{!soil ? "Faites une analyse de terre avant de choisir vos apports." : soil.ph < 6 || soil.ph > 7.5 ? "Confirmez le pH avant de décider d’un apport." : "Comparez le pH aux besoins de la culture prévue."}</p></section>
@@ -641,13 +645,12 @@ function PanelHead({ title, meta, actions, tab, onTab, onHide, onClose }: {
           event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.click();
           event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
         }}>
-          {FIELD_TABS.map(({ id, label, Icon }) => (
+          {FIELD_TABS.map(({ id, label }) => (
             <button key={id} id={`field-tab-${id}`} role="tab" aria-controls="field-tab-panel" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} onClick={(event) => {
               onTab(id);
               event.currentTarget.closest(".inspector")?.querySelector(".inspector-body")?.scrollTo(0, 0);
             }}>
-              <span className={`field-tab-icon ${id}`}><Icon size={16} aria-hidden="true" /></span>
-              <span>{label}</span>
+              {label}
             </button>
           ))}
         </div>

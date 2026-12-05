@@ -12,6 +12,7 @@ import { effectiveDiagnostic } from "../lib/soilAnalysis";
 import { eur, fmt } from "../lib/geo";
 import { useStore } from "../lib/store";
 import { useCopilot } from "../lib/copilotStore";
+import { useWide } from "../lib/useWide";
 
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 const EVIDENCE_COLOR = { forte: "#1DA57C", modérée: "#c98a12", empirique: "#8a7f6a" } as const;
@@ -19,6 +20,7 @@ const EVIDENCE_COLOR = { forte: "#1DA57C", modérée: "#c98a12", empirique: "#8a
 export default function AssociationsPage() {
   const { parcels, diagnostics, setDiagnostic, campaigns, assumptions, selectedParcelId, select } = useStore();
   const setCtx = useCopilot((s) => s.setContext);
+  const wide = useWide();
   const ask = useCopilot((s) => s.ask);
   const [parcelId, setParcelId] = useState<string>(selectedParcelId ?? parcels[0]?.id ?? "");
   const parcel = parcels.find((p) => p.id === parcelId);
@@ -70,6 +72,7 @@ export default function AssociationsPage() {
       adequation: current?.score, raisons: current?.reasons, blocages: current?.blockers, surfacesBandesHa: areas, orientationBandesDeg: effBearing,
       margeEstimeeHa: econ?.ev.marginPerHa, top3: ranking.slice(0, 3).map((r) => ({ nom: r.assoc.label, score: r.score })),
     } : null);
+    return () => setCtx("associations", null);
   }, [assoc, parcel, current, areas, effBearing, econ, ranking, setCtx]);
 
   if (!parcels.length) {
@@ -78,7 +81,7 @@ export default function AssociationsPage() {
 
   return (
     <div className="map-layout inspector-open">
-      <MapView parcels={parcel ? [parcel] : []} colors={{}} showRpg={false} strips={strips} flatParcels fitToParcels={1} key={parcelId} insetRight={424}>
+      <MapView parcels={parcel ? [parcel] : []} colors={{}} showRpg={false} strips={strips} flatParcels fitToParcels={1} key={parcelId} insetRight={wide ? 424 : 0}>
         {assoc && (
           <div className="map-overlay legend-wrap">
             <div className="float legend">
@@ -121,7 +124,7 @@ export default function AssociationsPage() {
                   {ranking.map((r, i) => (
                     <tr key={r.assoc.id} onClick={() => setChosen(r.assoc.id)} style={{ cursor: "pointer", background: r.assoc.id === assoc?.id ? "#E6F4EE" : undefined }}>
                       <td>
-                        <div style={{ fontWeight: i < 3 ? 600 : 400 }}>{i < 3 && !r.blockers.length ? `${i + 1}. ` : ""}{r.assoc.label}</div>
+                        <button type="button" className="row-pick" aria-pressed={r.assoc.id === assoc?.id} onClick={(e) => { e.stopPropagation(); setChosen(r.assoc.id); }} style={{ fontWeight: i < 3 ? 600 : 400 }}>{i < 3 && !r.blockers.length ? `${i + 1}. ` : ""}{r.assoc.label}</button>
                         <div className="small" style={{ color: EVIDENCE_COLOR[r.assoc.evidence] }}>preuve {r.assoc.evidence} · {r.assoc.scale}</div>
                         {r.blockers.length > 0 && <div className="small" style={{ color: "var(--danger)" }}>{r.blockers.join(" ; ")}</div>}
                       </td>

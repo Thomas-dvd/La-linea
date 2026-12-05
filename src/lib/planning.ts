@@ -35,7 +35,8 @@ export function buildBaselineContext(p: Parcel, diag: SiteDiagnostic, campaigns:
 
 export function toCsv(rows: (string | number)[][]): string {
   const esc = (v: string | number) => {
-    const s = typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2, useGrouping: false }) : v;
+    // Texte commençant par = + - @ : préfixé d'une apostrophe pour qu'un tableur ne l'exécute pas comme formule
+    const s = typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2, useGrouping: false }) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
     return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return "﻿" + rows.map((r) => r.map(esc).join(";")).join("\n");

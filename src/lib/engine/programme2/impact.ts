@@ -200,6 +200,8 @@ export interface FarmImpactEntry {
   proposedCropId: string;
   irrigable: boolean;
   catchCropId?: string;
+  currentIrrigationMm?: number;
+  proposedIrrigationMm?: number;
 }
 
 export interface FarmImpactSummary {
@@ -300,7 +302,11 @@ export function compareImpact(
   profil: ParcelProfile,
   currentCropId: string | null,
   proposedCropId: string,
-  opts: { irrigable?: boolean; areaHa?: number; catchCropId?: string } = {},
+  opts: {
+    irrigable?: boolean; areaHa?: number; catchCropId?: string;
+    /** Irrigation réellement prévue (mm), par exemple celle du plan d'assolement : remplace l'estimation FAO-56 */
+    currentIrrigationMm?: number; proposedIrrigationMm?: number;
+  } = {},
 ): ImpactComparison {
   const proposed = CROP_BY_ID[proposedCropId];
   if (!proposed) throw new Error(`Culture inconnue : ${proposedCropId}`);
@@ -324,8 +330,9 @@ export function compareImpact(
     // Même règle que evaluateCrop : seules les cultures conduites en irrigué (econ.irrigationMm) sont arrosées.
     return { deficitMm: wb.irrigationMm, irrigatedMm: irrigable && c.econ.irrigationMm ? wb.irrigationMm : 0 };
   };
-  const wCur = waterOf(currentCrop);
-  const wProp = waterOf(proposed);
+  const withPlan = (w: ReturnType<typeof waterOf>, mm: number | undefined) => (w && mm != null && Number.isFinite(mm) ? { ...w, irrigatedMm: Math.max(0, Math.round(mm)) } : w);
+  const wCur = withPlan(waterOf(currentCrop), opts.currentIrrigationMm);
+  const wProp = withPlan(waterOf(proposed), opts.proposedIrrigationMm);
   const fao56 = "FAO-56 (Allen et al., 1998), bilan hydrique mensuel du Programme 2 (waterBalance)";
   let water: ImpactIndicator;
   if (!wCur || !wProp) {
@@ -512,7 +519,7 @@ export function farmImpactSummary(entries: FarmImpactEntry[]): FarmImpactSummary
   const parcels = entries.map((e) => ({
     name: e.name,
     areaHa: e.areaHa,
-    impact: compareImpact(e.profil, e.currentCropId, e.proposedCropId, { irrigable: e.irrigable, areaHa: e.areaHa, catchCropId: e.catchCropId }),
+    impact: compareImpact(e.profil, e.currentCropId, e.proposedCropId, { irrigable: e.irrigable, areaHa: e.areaHa, catchCropId: e.catchCropId, currentIrrigationMm: e.currentIrrigationMm, proposedIrrigationMm: e.proposedIrrigationMm }),
   }));
   const sum = (f: (i: ImpactComparison) => number | null) => parcels.reduce((s, p) => s + (f(p.impact) ?? 0), 0);
   const rainfed = parcels.filter((p) => !p.impact.irrigable && p.impact.water.perHa != null);

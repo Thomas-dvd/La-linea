@@ -82,12 +82,16 @@ export interface MapViewProps {
   flatParcels?: boolean;
   /** Largeur (px) masquée à droite par un panneau : la carte se recentre sur la partie visible */
   insetRight?: number;
+  /** Parcelle RPG mise en évidence (contour vert) ; null pour l'effacer */
+  highlight?: RpgFeature | null;
   /** Boutons ajoutés à la barre d'outils en haut à droite */
   tools?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export default function MapView({ parcels, colors, labels, selectedId, showRpg = true, focus, fitToParcels, onSelectRpg, onSelectMine, onPick, draft, strips, flatParcels, insetRight = 0, tools, children }: MapViewProps) {
+export default function MapView({ parcels, colors, labels, selectedId, showRpg = true, focus, fitToParcels, onSelectRpg, onSelectMine, onPick, draft, strips, flatParcels, insetRight = 0, highlight, tools, children }: MapViewProps) {
+  const inset = useRef(insetRight);
+  inset.current = insetRight;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const rpgFeatures = useRef(new Map<string, RpgFeature>());
@@ -303,8 +307,13 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
         properties: { id: p.id, color: colors?.[p.id] ?? "#1DA57C", selected: p.id === selectedId, label: labels?.[p.id] ?? p.name },
       })),
     });
-    if (selectedId && parcels.some((p) => p.id === selectedId)) (m.getSource("sel-rpg") as GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
   }, [parcels, colors, labels, selectedId, ready]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || highlight === undefined) return;
+    (m.getSource("sel-rpg") as GeoJSONSource).setData(highlight ?? { type: "FeatureCollection", features: [] });
+  }, [highlight, ready]);
 
   useEffect(() => {
     const m = map.current;
@@ -332,7 +341,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
   useEffect(() => {
     const m = map.current;
     if (!m || !focus) return;
-    m.flyTo({ center: [focus.lon, focus.lat], zoom: focus.zoom ?? 15.5, pitch: three ? 62 : 0, bearing: three ? -20 : 0, duration: 2200, essential: true });
+    m.flyTo({ center: [focus.lon, focus.lat], zoom: focus.zoom ?? 15.5, pitch: three ? 62 : 0, bearing: three ? -20 : 0, duration: 2200, essential: true, padding: { top: 0, bottom: 0, left: 0, right: inset.current } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.key]);
 
@@ -344,6 +353,8 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
       const rings = p.geometry.type === "Polygon" ? [p.geometry.coordinates] : p.geometry.coordinates;
       for (const poly of rings) for (const [x, y] of poly[0]) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
     }
+    // Le décalage du panneau est porté par le padding de la carte ; fitBounds y ajoute sa marge de 80 px
+    m.setPadding({ top: 0, bottom: 0, left: 0, right: inset.current });
     m.fitBounds([[w, s], [e, n]] as LngLatBoundsLike, { padding: 80, pitch: three ? 50 : 0, duration: 1500, maxZoom: 16.5 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitToParcels, ready]);
@@ -380,7 +391,10 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    m.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: insetRight }, duration: 300 });
+    const padding = { top: 0, bottom: 0, left: 0, right: insetRight };
+    // Un vol en cours (flyTo/fitBounds) intègre déjà ce décalage : ne pas l'interrompre
+    if (m.isMoving()) m.once("moveend", () => m.easeTo({ padding, duration: 200 }));
+    else m.easeTo({ padding, duration: 300 });
   }, [insetRight]);
 
   return (

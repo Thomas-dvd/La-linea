@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { Session } from "@supabase/supabase-js";
-import type { Parcel, SiteDiagnostic } from "./types";
+import { isCompleteDiagnostic, type Parcel, type SiteDiagnostic } from "./types";
 import { cloudRepo, localRepo, migrateLocalToCloud, type Repo } from "./repo";
 import { supabase } from "./supabase";
 import { defaultAssumptions, type Assumptions } from "./engine/economics";
@@ -181,6 +181,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     async removeParcel(id) {
+      const orphans = get().campaigns.filter((c) => c.parcelId === id);
       set({
         parcels: get().parcels.filter((p) => p.id !== id),
         campaigns: get().campaigns.filter((c) => c.parcelId !== id),
@@ -189,12 +190,14 @@ export const useStore = create<State>((set, get) => {
       await guard(async () => {
         await get().repo.remove("parcels", id);
         await get().repo.remove("diagnostics", id);
+        for (const c of orphans) await get().repo.remove("campaigns", c.id);
       });
     },
 
     async setDiagnostic(parcelId, d) {
       set({ diagnostics: { ...get().diagnostics, [parcelId]: d } });
-      if (get().parcels.some((p) => p.id === parcelId)) await guard(() => get().repo.upsert("diagnostics", parcelId, d));
+      // Un diagnostic incomplet (source en panne, quota) reste en mémoire mais n'est pas enregistré : il sera relancé
+      if (isCompleteDiagnostic(d) && get().parcels.some((p) => p.id === parcelId)) await guard(() => get().repo.upsert("diagnostics", parcelId, d));
     },
 
     async setAssumptions(a) {
