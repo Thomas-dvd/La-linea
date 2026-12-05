@@ -331,10 +331,13 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
   const area = areaHa(feature.geometry);
   const [lon, lat] = centroidOf(feature.geometry);
   const { diag, loading, refresh } = useDiagnostic(pr.id_parcel, feature.geometry);
-  const [history, setHistory] = useState<{ year: number; code: string; group: string }[] | null>(null);
+  const complement = !!pr.source;
+  const [history, setHistory] = useState<{ year: number; code: string }[] | null>(null);
   useEffect(() => {
+    // Parcelle hors PAC : culture 2023 estimée + déclarations antérieures fournies avec la tuile
+    if (pr.history) return setHistory([{ year: 2023, code: pr.code_cultu }, ...pr.history]);
     fetchRpgHistory(lon, lat).then(setHistory).catch(() => setHistory([]));
-  }, [lon, lat]);
+  }, [lon, lat, pr.history, pr.code_cultu]);
   const current = cropFromRpgCode(pr.code_cultu);
   const previous = history && history.length > 1 ? cropFromRpgCode(history[1].code) : undefined;
 
@@ -344,7 +347,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
         id: newId(),
         rpgId: pr.id_parcel,
         rpgYear: history?.[0]?.year,
-        name: `Parcelle ${pr.id_parcel}`,
+        name: complement ? `${cropLabel(pr.code_cultu)} (hors PAC)` : `Parcelle ${pr.id_parcel}`,
         geometry: feature.geometry,
         areaHa: area,
         centroid: [lon, lat],
@@ -360,7 +363,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
     <>
       <PanelHead
         title={cropLabel(pr.code_cultu)}
-        meta={<><span className="swatch" style={{ background: RPG_GROUP_COLORS[pr.code_group] ?? "#adb5bd" }} />{fmt(area, 2)} ha · parcelle déclarée n° {pr.id_parcel}</>}
+        meta={<><span className="swatch" style={{ background: RPG_GROUP_COLORS[pr.code_group] ?? "#adb5bd" }} />{fmt(area, 2)} ha · {complement ? <>hors PAC{pr.proba != null ? `, culture estimée (fiabilité ${Math.round(pr.proba * 100)} %)` : ""}</> : <>parcelle déclarée n° {pr.id_parcel}</>}</>}
         actions={owned
           ? <span className="tag"><Check size={12} /> Dans votre exploitation</span>
           : <button className="btn primary sm" onClick={add}><Plus size={14} /> Ajouter à mon exploitation</button>}
@@ -379,7 +382,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
           }
         />
       </div>
-      <div className="inspector-foot">Registre parcellaire graphique (ASP / IGN), données anonymes. N'ajoutez que les parcelles que vous exploitez ou conseillez.</div>
+      <div className="inspector-foot">{complement ? "RPG complété 2023 (INRAE), parcelles hors déclarations PAC, culture estimée." : "Registre parcellaire graphique (ASP / IGN), données anonymes."} N'ajoutez que les parcelles que vous exploitez ou conseillez.</div>
     </>
   );
 }

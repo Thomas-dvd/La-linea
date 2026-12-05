@@ -16,7 +16,12 @@ export interface RpgProps {
   code_group: string;
   culture_d1?: string | null;
   culture_d2?: string | null;
+  /** Origine si autre que le RPG officiel (ex. RPG complété hors PAC) */
   source?: string;
+  /** Probabilité de la culture estimée (RPG complété) */
+  proba?: number;
+  /** Cultures déclarées les années précédentes, si connues sans requête */
+  history?: { year: number; code: string }[];
 }
 export type RpgFeature = Feature<ParcelGeometry, RpgProps>;
 
@@ -74,58 +79,30 @@ async function query(year: number, geom: object, start = 0): Promise<FeatureColl
   return fetchJson(url, { label: `RPG ${year} (IGN)`, timeoutMs: 40000, ttlMs: 1000 * 60 * 60 * 24 * 30 });
 }
 
-async function fetchComplementInBbox(bbox: [number, number, number, number]): Promise<RpgFeature[]> {
-  try {
-    const [w, s, e, n] = bbox.map((v) => Math.round(v * 1e5) / 1e5);
-    const fc = await fetchJson<FeatureCollection<ParcelGeometry, RpgProps>>(
-      `/api/rpg-complement?bbox=${w},${s},${e},${n}`,
-      { label: "RPG Complété 2023", timeoutMs: 12000, retries: 0, ttlMs: 1000 * 60 * 60 * 24 * 30 },
-    );
-    return (fc.features ?? []) as RpgFeature[];
-  } catch {
-    // Repli silencieux si le serveur local RPG complété n'est pas lancé
-    return [];
-  }
-}
-
-/** Parcelles RPG intersectant une emprise : RPG officiel IGN + complément hors PAC (2023). */
+/** Parcelles RPG intersectant une emprise (RPG officiel IGN). Le complément hors PAC est servi en tuiles (rpgComplement.ts). */
 export async function fetchRpgInBbox(
   bbox: [number, number, number, number],
   year: number = RPG_LATEST,
   maxFeatures = 3000,
 ): Promise<RpgFeature[]> {
   const geom = bboxPolygon(bbox.map((v) => Math.round(v * 1e5) / 1e5) as [number, number, number, number]);
-  const ignPromise = (async () => {
-    const out: RpgFeature[] = [];
-    let start = 0;
-    for (;;) {
-      const page = await query(year, geom, start);
-      out.push(...(page.features as RpgFeature[]));
-      const total = (page as unknown as { totalFeatures?: number }).totalFeatures ?? out.length;
-      start += page.features.length;
-      if (page.features.length === 0 || start >= total || out.length >= maxFeatures) break;
-    }
-    return out;
-  })();
-
-  const [ignFeatures, compFeatures] = await Promise.all([ignPromise, fetchComplementInBbox(bbox)]);
-  return [...ignFeatures, ...compFeatures];
+  const out: RpgFeature[] = [];
+  let start = 0;
+  for (;;) {
+    const page = await query(year, geom, start);
+    out.push(...(page.features as RpgFeature[]));
+    const total = (page as unknown as { totalFeatures?: number }).totalFeatures ?? out.length;
+    start += page.features.length;
+    if (page.features.length === 0 || start >= total || out.length >= maxFeatures) break;
+  }
+  return out;
 }
 
-/** Parcelle RPG contenant un point, en remontant les millésimes si besoin (puis repli hors PAC). */
+/** Parcelle RPG contenant un point, en remontant les millésimes si besoin. */
 export async function fetchRpgAtPoint(lon: number, lat: number): Promise<{ feature: RpgFeature; year: number } | null> {
   for (const year of RPG_YEARS) {
     const fc = await query(year, { type: "Point", coordinates: [lon, lat] });
     if (fc.features.length) return { feature: fc.features[0] as RpgFeature, year };
-  }
-  try {
-    const fc = await fetchJson<FeatureCollection<ParcelGeometry, RpgProps>>(
-      `/api/rpg-complement?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`,
-      { label: "RPG Complété 2023", timeoutMs: 8000, retries: 0 },
-    );
-    if (fc.features?.length) return { feature: fc.features[0] as RpgFeature, year: 2023 };
-  } catch {
-    // Repli silencieux
   }
   return null;
 }
