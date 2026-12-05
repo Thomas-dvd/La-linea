@@ -44,7 +44,7 @@ export const cloudRepo: Repo | null = supabase
         return (data ?? []) as Row<T>[];
       },
       async upsert<T>(table: Table, id: string, data: T) {
-        const { error } = await supabase!.from(table).upsert({ id, data });
+        const { error } = await supabase!.from(table).upsert({ id, data }, { onConflict: "owner,id" });
         if (error) throw new Error(`Supabase (${table}) : ${error.message}`);
       },
       async remove(table: Table, id: string) {

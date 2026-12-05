@@ -82,12 +82,12 @@ export default function FarmPage() {
   return (
     <div className="page">
       <div className="page-narrow stack">
-        <div className="row between wrap">
+        <div className="page-head">
           <div>
             <input
               value={farm?.name ?? ""}
               onChange={(e) => renameFarm(e.target.value)}
-              style={{ fontFamily: "Fraunces, serif", fontSize: 28, fontWeight: 700, color: "var(--forest)", border: 0, background: "transparent", padding: 0 }}
+              style={{ fontFamily: "inherit", fontSize: 26, fontWeight: 650, letterSpacing: "-0.02em", color: "var(--ink)", border: 0, background: "transparent", padding: 0 }}
               aria-label="Nom de l'exploitation"
             />
             <div className="muted">{parcels.length} parcelle(s) · {fmt(total, 1)} ha</div>

@@ -22,28 +22,39 @@ export default function App() {
   }, [init]);
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <div className="app">
-        <header className="topbar">
-          <Link to="/" className="brand">
-            <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="#c6e55b" /><path d="M8 22c4-9 12-12 16-12-1 7-6 13-16 12z" fill="#1f3d2b" /></svg>
-            TERRA <small>cultiver mieux</small>
+        <aside className="sidebar">
+          <Link to="/" className="brand" aria-label="TERRA, accueil">
+            <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="9" fill="#19170F" /><path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#1DA57C" /><path d="M9 22.5l8.4-7.2" stroke="#19170F" strokeWidth="1.5" strokeLinecap="round" /></svg>
+            <span>
+              <div className="brand-name">TERRA</div>
+              <div className="brand-sub">par Helix</div>
+            </span>
           </Link>
-          <nav className="nav">
-            <NavLink to="/" end><Map size={16} /> Carte</NavLink>
-            <NavLink to="/exploitation"><Tractor size={16} /> Exploitation</NavLink>
-            <NavLink to="/simulation"><Sprout size={16} /> Simulation</NavLink>
-            <NavLink to="/culture-mixte"><Flower2 size={16} /> Culture mixte</NavLink>
-            <NavLink to="/suivi"><BarChart3 size={16} /> Suivi</NavLink>
+          <nav className="nav" aria-label="Navigation principale">
+            <NavLink to="/" end><Map size={17} strokeWidth={1.75} /> Carte</NavLink>
+            <NavLink to="/exploitation"><Tractor size={17} strokeWidth={1.75} /> Mes parcelles</NavLink>
+            <div className="nav-label">Décider</div>
+            <NavLink to="/simulation"><Sprout size={17} strokeWidth={1.75} /> Simulation</NavLink>
+            <NavLink to="/culture-mixte"><Flower2 size={17} strokeWidth={1.75} /> Cultures associées</NavLink>
+            <div className="nav-label">Suivre</div>
+            <NavLink to="/suivi"><BarChart3 size={17} strokeWidth={1.75} /> Résultats</NavLink>
           </nav>
           <span className="spacer" />
-          {syncError && <span className="pill err" title={syncError}>Erreur de synchronisation</span>}
-          <NavLink to="/compte" className="pill" style={{ color: "inherit", textDecoration: "none" }}>
-            {repo.kind === "cloud" ? <Cloud size={13} /> : <HardDrive size={13} />}
-            {session?.user.email ?? "Enregistré sur cet appareil"}
-            <User size={13} />
+          {syncError && <span className="pill err" title={syncError}>Synchronisation interrompue</span>}
+          <NavLink to="/compte" className="account-chip">
+            <span className="avatar">{session?.user.email ? session.user.email[0].toUpperCase() : <User size={15} strokeWidth={1.75} />}</span>
+            <span className="meta">
+              <b>{session?.user.email ?? "Mon compte"}</b>
+              <span className="row" style={{ gap: 5 }}>
+                {repo.kind === "cloud" ? <Cloud size={12} /> : <HardDrive size={12} />}
+                {repo.kind === "cloud" ? "Synchronisé" : "Sur cet appareil"}
+              </span>
+            </span>
           </NavLink>
-        </header>
+          <div className="sidebar-foot">Données ouvertes IGN, ISRIC, NASA</div>
+        </aside>
         <main className="main">
           {!ready ? (
             <Loading />
@@ -56,7 +67,7 @@ export default function App() {
                 <Route path="/culture-mixte" element={<AssociationsPage />} />
                 <Route path="/suivi" element={<TrackingPage />} />
                 <Route path="/compte" element={<AccountPage />} />
-                <Route path="*" element={<div className="page"><div className="empty">Page introuvable. <Link to="/">Retour à la carte</Link></div></div>} />
+                <Route path="*" element={<div className="page"><div className="empty">Cette page n&apos;existe pas. <Link to="/">Retour à la carte</Link></div></div>} />
               </Routes>
             </Suspense>
           )}

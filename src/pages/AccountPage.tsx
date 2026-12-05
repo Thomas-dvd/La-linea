@@ -18,11 +18,11 @@ export default function AccountPage() {
     setMsg(null);
     try {
       if (mode === "signup") {
-        const { error, data } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/compte" } });
+        const { error, data } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL + "compte" } });
         if (error) throw error;
         setMsg({ kind: "ok", text: data.session ? "Compte créé, vous êtes connecté." : "Compte créé : confirmez votre adresse via l'e-mail reçu." });
       } else if (mode === "magic") {
-        const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + "/compte" } });
+        const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL + "compte" } });
         if (error) throw error;
         setMsg({ kind: "ok", text: "Lien de connexion envoyé par e-mail." });
       } else {
@@ -77,7 +77,7 @@ export default function AccountPage() {
         )}
 
         <div className="card small muted">
-          <b>Vos données</b> : elles vous appartiennent et ne sont visibles que par vous (sécurité au niveau des lignes). Les sources publiques utilisées : RPG (ASP/IGN), SoilGrids (ISRIC), Open-Meteo / ERA5 (Copernicus), NASA POWER, RGE ALTI (IGN), Géoplateforme IGN. Les questions posées au copilote sont transmises au service Claude d'Anthropic avec le contexte de l'exploitation.
+          <b>Vos données</b> : elles vous appartiennent et ne sont visibles que par vous (sécurité au niveau des lignes). Les sources publiques utilisées : RPG (ASP/IGN), SoilGrids (ISRIC), Open-Meteo / ERA5 (Copernicus), NASA POWER, RGE ALTI (IGN), Géoplateforme IGN. Les questions posées au copilote sont transmises, avec le contexte de l'exploitation, à notre prestataire d'intelligence artificielle, qui ne les utilise pas pour entraîner ses modèles.
         </div>
       </div>
     </div>

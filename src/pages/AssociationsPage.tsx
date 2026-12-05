@@ -14,7 +14,7 @@ import { useStore } from "../lib/store";
 import { useCopilot } from "../lib/copilotStore";
 
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
-const EVIDENCE_COLOR = { forte: "#3f7553", modérée: "#c98a12", empirique: "#8a7f6a" } as const;
+const EVIDENCE_COLOR = { forte: "#1DA57C", modérée: "#c98a12", empirique: "#8a7f6a" } as const;
 
 export default function AssociationsPage() {
   const { parcels, diagnostics, setDiagnostic, campaigns, assumptions, selectedParcelId, select } = useStore();
@@ -89,7 +89,7 @@ export default function AssociationsPage() {
       </MapView>
       <aside className="side stack">
         <div>
-          <h2 style={{ marginBottom: 4 }}>Culture mixte</h2>
+          <h2 style={{ marginBottom: 4 }}>Cultures associées</h2>
           <p className="small muted" style={{ margin: 0 }}>Associations de cultures classées selon le sol, le climat et le relief réels de votre parcelle, avec leur niveau de preuve scientifique.</p>
         </div>
         <div className="grid c2">
@@ -114,7 +114,7 @@ export default function AssociationsPage() {
                 <thead><tr><th>Association</th><th className="num">LER</th><th className="num">Score</th></tr></thead>
                 <tbody>
                   {ranking.map((r, i) => (
-                    <tr key={r.assoc.id} onClick={() => setChosen(r.assoc.id)} style={{ cursor: "pointer", background: r.assoc.id === assoc?.id ? "#eef5dc" : undefined }}>
+                    <tr key={r.assoc.id} onClick={() => setChosen(r.assoc.id)} style={{ cursor: "pointer", background: r.assoc.id === assoc?.id ? "#E6F4EE" : undefined }}>
                       <td>
                         <div style={{ fontWeight: i < 3 ? 600 : 400 }}>{i < 3 && !r.blockers.length ? `${i + 1}. ` : ""}{r.assoc.label}</div>
                         <div className="small" style={{ color: EVIDENCE_COLOR[r.assoc.evidence] }}>preuve {r.assoc.evidence} · {r.assoc.scale}</div>
@@ -180,11 +180,11 @@ export default function AssociationsPage() {
                         <span className="small" style={{ width: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</span>
                         {MONTHS.map((mo, i) => {
                           const sow = m.sowMonths.includes(i + 1), har = m.harvestMonths.includes(i + 1);
-                          return <span key={mo} title={`${mo}${sow ? " — semis" : ""}${har ? " — récolte" : ""}`} style={{ flex: 1, height: 14, borderRadius: 3, background: sow && har ? "linear-gradient(90deg,#3f7553 50%,#dda15e 50%)" : sow ? "#3f7553" : har ? "#dda15e" : "#efeadb" }} />;
+                          return <span key={mo} title={`${mo}${sow ? " — semis" : ""}${har ? " — récolte" : ""}`} style={{ flex: 1, height: 14, borderRadius: 3, background: sow && har ? "linear-gradient(90deg,#1DA57C 50%,#dda15e 50%)" : sow ? "#1DA57C" : har ? "#dda15e" : "#F1EEE7" }} />;
                         })}
                       </div>
                     ))}
-                    <div className="row small muted" style={{ gap: 12 }}><span><span className="swatch" style={{ background: "#3f7553" }} /> semis</span><span><span className="swatch" style={{ background: "#dda15e" }} /> récolte</span></div>
+                    <div className="row small muted" style={{ gap: 12 }}><span><span className="swatch" style={{ background: "#1DA57C" }} /> semis</span><span><span className="swatch" style={{ background: "#dda15e" }} /> récolte</span></div>
                   </div>
                   <div className="row wrap">
                     <button className="btn" onClick={() => download(`terra-association-${assoc.id}.csv`, toCsv([

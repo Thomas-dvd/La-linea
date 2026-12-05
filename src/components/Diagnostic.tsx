@@ -12,7 +12,7 @@ import { centroidOf, doyToDate, eur, fmt } from "../lib/geo";
 import { useStore } from "../lib/store";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const riskColor = (s: number) => (s >= 75 ? "#b3412e" : s >= 50 ? "#d9622b" : s >= 25 ? "#c98a12" : "#3f7553");
+const riskColor = (s: number) => (s >= 75 ? "#b3412e" : s >= 50 ? "#d9622b" : s >= 25 ? "#c98a12" : "#1DA57C");
 
 export function useDiagnostic(key: string | null, geometry: ParcelGeometry | null, cached?: SiteDiagnostic, onLoaded?: (d: SiteDiagnostic) => void) {
   const [diag, setDiag] = useState<SiteDiagnostic | null>(cached ?? null);
@@ -165,14 +165,14 @@ export default function Diagnostic({ diag, loading, geometry, irrigable, previou
           <div style={{ height: 160 }}>
             <ResponsiveContainer>
               <ComposedChart data={climate.monthly.map((m) => ({ m: MONTHS[m.month - 1], pluie: Math.round(m.rainMm), etp: Math.round(m.et0Mm), t: +m.tMean.toFixed(1) }))}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ece6d4" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#ECE8DF" />
                 <XAxis dataKey="m" tick={{ fontSize: 11 }} />
                 <YAxis yAxisId="mm" tick={{ fontSize: 11 }} width={32} />
                 <YAxis yAxisId="t" orientation="right" tick={{ fontSize: 11 }} width={26} />
                 <Tooltip />
                 <Bar yAxisId="mm" dataKey="pluie" name="Pluie (mm)" fill="#6aa9c9" radius={[3, 3, 0, 0]} />
                 <Line yAxisId="mm" dataKey="etp" name="ETP (mm)" stroke="#d9622b" dot={false} strokeWidth={2} />
-                <Line yAxisId="t" dataKey="t" name="T moy (°C)" stroke="#1f3d2b" dot={false} strokeDasharray="4 3" />
+                <Line yAxisId="t" dataKey="t" name="T moy (°C)" stroke="#19170F" dot={false} strokeDasharray="4 3" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

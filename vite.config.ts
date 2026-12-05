@@ -28,9 +28,11 @@ function devApi(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
   return {
+    // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
+    base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
     plugins: [react(), devApi()],
     server: { port: 5173 },
     optimizeDeps: { exclude: ["maplibre-gl"] },

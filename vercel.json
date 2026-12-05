@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/terra/:path*", "destination": "/:path*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

@@ -41,7 +41,7 @@ export default function Copilot() {
     setInput("");
     setBusy(true);
     try {
-      const res = await fetch("/api/copilot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: buildContext() }) });
+      const res = await fetch(`${import.meta.env.BASE_URL}api/copilot`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: buildContext() }) });
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => ({ error: `Erreur ${res.status}` }));
         setMsgs([...next, { role: "assistant", content: `⚠ ${err.error ?? "Copilote indisponible."}` }]);

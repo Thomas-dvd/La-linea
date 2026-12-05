@@ -13,9 +13,9 @@ import { newId, useStore } from "../lib/store";
 import { useCopilot } from "../lib/copilotStore";
 
 const OBJECTIVES: { id: Objective; label: string; desc: string }[] = [
-  { id: "marge", label: "Marge maximale", desc: "Maximise la marge brute sous vos contraintes." },
-  { id: "diversite", label: "Diversification équilibrée", desc: "Maximise la diversité en gardant un plancher de marge." },
-  { id: "resilience", label: "Résilience", desc: "Maximise la marge dans le pire des scénarios de stress." },
+  { id: "marge", label: "Gagner le plus", desc: "La meilleure marge possible, en respectant vos règles." },
+  { id: "diversite", label: "Varier les cultures", desc: "Plus de cultures différentes, sans trop perdre en marge." },
+  { id: "resilience", label: "Limiter les risques", desc: "Le meilleur résultat même en cas de sécheresse ou de chute des prix." },
 ];
 
 const pct = (x: number) => `${fmt(x * 100)} %`;
@@ -138,25 +138,25 @@ export default function SimulationPage() {
   return (
     <div className="page">
       <div className="page-narrow stack">
-        <div className="row between wrap">
+        <div className="page-head">
           <div>
-            <h1 style={{ margin: 0 }}>Simulation d'assolement</h1>
-            <div className="muted">{ready.length} parcelle(s) diagnostiquée(s) · {fmt(ready.reduce((s, p) => s + p.areaHa, 0), 1)} ha</div>
+            <h1>Simulation</h1>
+            <div className="sub">Quelle culture mettre sur chaque parcelle la saison prochaine ? TERRA compare les options et chiffre le résultat. {ready.length} parcelle(s) prête(s), {fmt(ready.reduce((s, p) => s + p.areaHa, 0), 1)} ha.</div>
           </div>
           <div className="row wrap no-print">
             {missing.length > 0 && (
               <button className="btn dark" onClick={diagnoseMissing} disabled={!!diagProgress}>{diagProgress ? `Diagnostic ${diagProgress}…` : `Diagnostiquer ${missing.length} parcelle(s) manquante(s)`}</button>
             )}
-            <button className="btn primary" onClick={run} disabled={!contexts.length}><Play size={15} /> Optimiser</button>
+            <button className="btn primary" onClick={run} disabled={!contexts.length}><Play size={15} /> Lancer la simulation</button>
           </div>
         </div>
         {!baselineComplete && ready.length > 0 && (
-          <div className="alert">Renseignez la culture actuelle de chaque parcelle dans <Link to="/exploitation">Exploitation</Link> pour comparer avant / après.</div>
+          <div className="alert">Renseignez la culture actuelle de chaque parcelle dans <Link to="/exploitation">Mes parcelles</Link> pour comparer avant / après.</div>
         )}
 
         <div className="grid c3 no-print">
           {OBJECTIVES.map((o) => (
-            <button key={o.id} className="card" onClick={() => setObjective(o.id)} style={{ textAlign: "left", borderColor: objective === o.id ? "var(--forest)" : undefined, outline: objective === o.id ? "2px solid var(--lime)" : undefined }}>
+            <button key={o.id} className="card" onClick={() => setObjective(o.id)} style={{ textAlign: "left", borderColor: objective === o.id ? "var(--ink)" : undefined, boxShadow: objective === o.id ? "0 0 0 1px var(--ink)" : undefined }}>
               <h3 style={{ margin: 0 }}>{o.label}</h3>
               <div className="small muted">{o.desc}</div>
             </button>
@@ -218,7 +218,7 @@ export default function SimulationPage() {
                 <div className="grid c4">
                   <Kpi label="Marge brute" value={eur(plan.marginEUR)} before={baseline?.marginEUR} after={plan.marginEUR} money />
                   <Kpi label="Pire scénario" value={eur(plan.worstCaseMarginEUR)} before={baseline?.worstCaseMarginEUR} after={plan.worstCaseMarginEUR} money />
-                  <Kpi label="Diversité (Simpson)" value={fmt(plan.diversityIndex, 2)} before={baseline?.diversityIndex} after={plan.diversityIndex} />
+                  <Kpi label="Diversité des cultures" value={fmt(plan.diversityIndex, 2)} before={baseline?.diversityIndex} after={plan.diversityIndex} />
                   <Kpi label="Cultures / légumineuses" value={`${plan.cropCount} · ${pct(plan.legumeShare)}`} before={baseline?.cropCount} after={plan.cropCount} />
                   <Kpi label="Eau d'irrigation" value={`${fmt(plan.waterM3)} m³`} before={baseline?.waterM3} after={plan.waterM3} invert />
                   <Kpi label="Électricité irrigation" value={`${fmt(plan.kWh)} kWh`} before={baseline?.kWh} after={plan.kWh} invert />
@@ -246,13 +246,13 @@ export default function SimulationPage() {
                     <div style={{ height: 260 }}>
                       <ResponsiveContainer>
                         <BarChart data={plan.stress.map((s, i) => ({ name: s.label, Actuel: baseline ? Math.round(baseline.stress[i].marginEUR) : null, Plan: Math.round(s.marginEUR) }))} layout="vertical" margin={{ left: 10 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#ece6d4" />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#ECE8DF" />
                           <XAxis type="number" tickFormatter={(v) => `${Math.round(v / 1000)} k€`} tick={{ fontSize: 11 }} />
                           <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 11 }} />
                           <Tooltip formatter={(v) => eur(Number(v))} />
                           <Legend />
                           {baseline && <Bar dataKey="Actuel" fill="#adb5bd" radius={[0, 3, 3, 0]} />}
-                          <Bar dataKey="Plan" fill="#3f7553" radius={[0, 3, 3, 0]} />
+                          <Bar dataKey="Plan" fill="#1DA57C" radius={[0, 3, 3, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

@@ -1,4 +1,4 @@
-# TERRA — cultiver mieux
+# TERRA
 
 Plateforme web d'aide à la décision agricole : diagnostic de parcelle à partir de données publiques réelles, optimisation de l'assolement, cultures associées (culture mixte), stress-tests, suivi des campagnes (rendement, coûts, électricité, eau) et copilote IA.
 
@@ -6,13 +6,13 @@ Plateforme web d'aide à la décision agricole : diagnostic de parcelle à parti
 
 | Espace | Fonction | Données |
 |---|---|---|
-| **Carte** | Recherche adresse / commune / GPS, photo aérienne IGN en relief 3D, parcelles agricoles déclarées (RPG), clic → diagnostic, dessin de parcelle hors RPG | Géoplateforme IGN, RPG (API Carto), relief Mapzen/Copernicus, RGE ALTI |
+| **Carte** | Recherche adresse / commune / GPS, vues Plan / Satellite / 3D (photo aérienne IGN drapée sur le relief, bâtiments BD TOPO en 3D, visite orbitale), parcelles agricoles déclarées (RPG), clic → diagnostic, dessin de parcelle hors RPG | Géoplateforme IGN, RPG (API Carto), relief Mapzen/Copernicus, RGE ALTI |
 | **Diagnostic** | Sol (pH, texture, MO, N, densité, CEC), climat 10 ans (pluie, ETP, gel, degrés-jours, chaleur), relief (altitude, pente, exposition), risques (sécheresse, gel, échaudage, érosion, hydromorphie), cultures adaptées + marge/ha, prévisions 7 j | SoilGrids (ISRIC), Open-Meteo ERA5 → repli NASA POWER, RGE ALTI IGN → repli Copernicus DEM |
 | **Exploitation** | Parcelles, cultures actuelles/précédentes, irrigation, cultures imposées, import GeoJSON, analyse de sol de laboratoire (prime sur SoilGrids) | Saisies utilisateur |
 | **Simulation** | Optimisation sous contraintes (marge / diversité / résilience), part max par culture, volume d'eau, débouchés ; avant/après sur carte ; stress-tests (sécheresse, prix, électricité) ; export CSV / PDF ; scénarios enregistrés | Moteur TypeScript déterministe |
 | **Culture mixte** | Associations classées pour la parcelle (LER, niveau de preuve, mécanismes), plan en bandes 3D découpé sur le contour réel et orienté selon la pente, calendrier, incompatibilités | Base de connaissances sourcée |
 | **Suivi** | Campagnes réelles : rendement, prix, charges, électricité kWh/€, eau, aides → marge réelle, évolution avant/après ; les rendements mesurés remplacent les références | Saisies utilisateur |
-| **Copilote IA** | Explique diagnostics et plans à partir du contexte calculé (ne produit pas de chiffres) | Claude (API Anthropic) via fonction serverless |
+| **Copilote IA** | Explique diagnostics et plans à partir du contexte calculé (ne produit pas de chiffres) | Modèle de langage configurable, via fonction serverless |
 
 ## Démarrer
 
@@ -26,9 +26,9 @@ Sans configuration, tout fonctionne et les données sont enregistrées dans le n
 
 1. Créer un projet [Supabase](https://supabase.com), exécuter `supabase/migrations/0001_terra_init.sql` (SQL Editor).
 2. Renseigner `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`.
-3. Pour le copilote : `ANTHROPIC_API_KEY` (côté serveur uniquement).
+3. Pour le copilote : `AI_API_KEY` et `AI_MODEL` (côté serveur uniquement), et si besoin `ALLOWED_ORIGINS`.
 
-Déploiement : Vercel (frontend statique + `api/copilot.ts`). Ajouter les mêmes variables d'environnement dans le projet Vercel.
+Déploiement : Vercel (frontend statique + `api/copilot.ts`), servi sous `https://www.helix-agence.fr/terra/` par une réécriture du site Helix (`base` Vite = `/terra/`). Ajouter les mêmes variables d'environnement dans le projet Vercel.
 
 ## Architecture
 
@@ -37,10 +37,16 @@ src/lib/data/      connecteurs : rpg, soil, climate, relief, geocode, diagnostic
 src/lib/engine/    moteur pur testé : crops, suitability, risks, economics, optimizer, associations
 src/lib/           store (zustand), repo (Supabase | localStorage), strips (plan en bandes), planning
 src/pages/         Carte, Exploitation, Simulation, Culture mixte, Suivi, Compte
-api/copilot.ts     relais Claude (clé côté serveur, limitation de débit)
+api/copilot.ts     relais du copilote (clé côté serveur, contrôle d'origine, validation, limitation de débit)
 supabase/          schéma + RLS (chaque ligne appartient à son propriétaire)
 scripts/           téléchargement RPG complété (INRAE)
 ```
+
+## Sécurité
+
+- Aucune clé secrète dans le navigateur : seules l'URL Supabase et la clé publique (anon) y sont exposées ; l'accès aux données est protégé par les politiques RLS (`owner = auth.uid()`).
+- Le copilote n'accepte que les requêtes POST venant des origines autorisées, valide et borne les entrées, limite le débit par IP et ne renvoie jamais le détail des erreurs du fournisseur.
+- En-têtes de sécurité (CSP stricte, HSTS, `X-Frame-Options`, `Permissions-Policy`) posés par le site hôte.
 
 ## Limites assumées
 

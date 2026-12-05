@@ -70,10 +70,10 @@ export default function TrackingPage() {
   return (
     <div className="page">
       <div className="page-narrow stack">
-        <div className="row between wrap">
+        <div className="page-head">
           <div>
-            <h1 style={{ margin: 0 }}>Suivi des campagnes</h1>
-            <div className="muted">Rendements, coûts, électricité et eau réels — la base de votre « avant / après ».</div>
+            <h1>Résultats</h1>
+            <div className="sub">Notez vos rendements, coûts, eau et électricité réels après chaque récolte pour comparer avant et après.</div>
           </div>
           <div className="row wrap">
             <select className="btn" value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -97,12 +97,12 @@ export default function TrackingPage() {
               <div style={{ height: 240 }}>
                 <ResponsiveContainer>
                   <ComposedChart data={yearly}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ece6d4" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ECE8DF" />
                     <XAxis dataKey="year" tick={{ fontSize: 11 }} />
                     <YAxis tickFormatter={(v) => `${Math.round(v / 1000)} k€`} tick={{ fontSize: 11 }} width={48} />
                     <Tooltip formatter={(v) => eur(Number(v))} />
                     <Legend />
-                    <Bar dataKey="marge" name="Marge" fill="#3f7553" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="marge" name="Marge" fill="#1DA57C" radius={[3, 3, 0, 0]} />
                     <Bar dataKey="charges" name="Charges" fill="#dda15e" radius={[3, 3, 0, 0]} />
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -113,7 +113,7 @@ export default function TrackingPage() {
               <div style={{ height: 240 }}>
                 <ResponsiveContainer>
                   <ComposedChart data={yearly}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ece6d4" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ECE8DF" />
                     <XAxis dataKey="year" tick={{ fontSize: 11 }} />
                     <YAxis yAxisId="k" tick={{ fontSize: 11 }} width={48} />
                     <YAxis yAxisId="e" orientation="right" tick={{ fontSize: 11 }} width={48} />

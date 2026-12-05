@@ -54,7 +54,7 @@ export default function ExplorePage() {
   }, [query]);
 
   const colors = useMemo(
-    () => Object.fromEntries(parcels.map((p) => [p.id, CROP_BY_ID[p.currentCropId ?? ""]?.color ?? "#c6e55b"])),
+    () => Object.fromEntries(parcels.map((p) => [p.id, CROP_BY_ID[p.currentCropId ?? ""]?.color ?? "#1DA57C"])),
     [parcels],
   );
 
@@ -94,8 +94,15 @@ export default function ExplorePage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Adresse, commune, lieu-dit ou GPS (43.33, 1.96)"
-              onKeyDown={(e) => e.key === "Enter" && results[0] && goTo(results[0])}
+              placeholder="Rechercher une commune, une adresse ou des coordonnées GPS"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || query.trim().length < 3) return;
+                if (results[0]) goTo(results[0]);
+                else {
+                  setSearching(true);
+                  geocode(query).then((r) => r[0] && goTo(r[0])).catch(() => undefined).finally(() => setSearching(false));
+                }
+              }}
             />
             {searching && <span className="loader" style={{ position: "absolute", right: 14, top: 15 }} />}
           </div>
@@ -127,30 +134,33 @@ export default function ExplorePage() {
           </div>
         )}
         <div className="map-overlay legend no-print">
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>Cultures déclarées (RPG)</div>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Cultures déclarées en 2024</div>
           {["1", "2", "3", "5", "6", "8", "15", "16", "18", "19", "21", "25", "28"].map((g) => (
             <div key={g}><span className="swatch" style={{ background: RPG_GROUP_COLORS[g] }} />{RPG_GROUP_LABELS[g]}</div>
           ))}
-          <div style={{ marginTop: 6 }}><span className="swatch" style={{ background: "#c6e55b", outline: "2px solid #1f3d2b" }} />Mes parcelles (3D)</div>
+          <div style={{ marginTop: 6 }}><span className="swatch" style={{ background: "#1DA57C", outline: "2px solid #FFFFFF" }} />Mes parcelles</div>
         </div>
       </MapView>
 
       <aside className="side">
         {!sel && (
           <div className="stack">
-            <div className="hero">
+            <div className="intro">
               <h1>Trouvez votre parcelle</h1>
-              <p style={{ margin: 0, opacity: 0.9 }}>
-                Recherchez une adresse ou des coordonnées GPS, zoomez, puis cliquez sur une parcelle agricole déclarée au RPG pour obtenir son diagnostic sol, climat, relief et risques — calculé en direct à partir des données publiques.
-              </p>
+              <p>Obtenez en quelques secondes un diagnostic de votre champ et les cultures qui lui conviennent le mieux.</p>
+              <ol className="steps">
+                <li><span className="n">1</span><div><b>Cherchez votre commune</b><span>Ou une adresse, ou des coordonnées GPS, dans la barre en haut de la carte.</span></div></li>
+                <li><span className="n">2</span><div><b>Cliquez sur votre champ</b><span>Les parcelles déclarées à la PAC apparaissent en couleur en zoomant.</span></div></li>
+                <li><span className="n">3</span><div><b>Lisez le diagnostic</b><span>Sol, météo, relief, risques et cultures conseillées, puis ajoutez-la à vos parcelles.</span></div></li>
+              </ol>
             </div>
             <div className="card">
-              <h3><MousePointer2 size={16} /> Parcelle hors RPG ou hors de France ?</h3>
-              <p className="small muted" style={{ marginTop: 0 }}>Dessinez son contour directement sur la photo aérienne.</p>
-              <button className="btn dark" onClick={() => { setDraft([]); setSel(null); }}><Pencil size={14} /> Dessiner une parcelle</button>
+              <h3><MousePointer2 size={16} /> Votre champ n'apparaît pas ?</h3>
+              <p className="small muted" style={{ marginTop: 0 }}>Dessinez son contour directement sur la photo aérienne, point par point.</p>
+              <button className="btn" onClick={() => { setDraft([]); setSel(null); }}><Pencil size={14} /> Dessiner mon champ</button>
             </div>
             <div className="card">
-              <h3>Mon exploitation</h3>
+              <h3>Mes parcelles</h3>
               {parcels.length ? (
                 <>
                   <p className="small muted" style={{ marginTop: 0 }}>{parcels.length} parcelle(s), {fmt(parcels.reduce((s, p) => s + p.areaHa, 0), 1)} ha.</p>
@@ -168,7 +178,7 @@ export default function ExplorePage() {
                   </div>
                 </>
               ) : (
-                <p className="small muted" style={{ margin: 0 }}>Aucune parcelle pour l'instant.</p>
+                <p className="small muted" style={{ margin: 0 }}>Aucune parcelle enregistrée pour l'instant. Cliquez sur un champ pour commencer.</p>
               )}
             </div>
           </div>

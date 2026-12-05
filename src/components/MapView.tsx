@@ -3,9 +3,9 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, LngLatBoundsLike, StyleSpecification } from "maplibre-gl";
 
 // Worker servi tel quel depuis /public (copié à l'installation) : évite sa transformation par Vite.
-maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
+maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Layers, Mountain } from "lucide-react";
+import { Orbit, Pause } from "lucide-react";
 import type { Parcel } from "../lib/types";
 import { fetchRpgInBbox, RPG_GROUP_COLORS, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 
@@ -19,14 +19,37 @@ const STYLE: StyleSpecification = {
     ortho: { type: "raster", tiles: [WMTS("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg")], tileSize: 256, maxzoom: 19, attribution: "© IGN — Géoplateforme" },
     plan: { type: "raster", tiles: [WMTS("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png")], tileSize: 256, maxzoom: 18, attribution: "© IGN — Plan IGN" },
     ignshade: { type: "raster", tiles: [WMTS("ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW", "image/png", "estompage_grayscale")], tileSize: 256, maxzoom: 17, attribution: "Relief © IGN RGE ALTI" },
+    bdtopo: { type: "vector", tiles: ["https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf"], minzoom: 15, maxzoom: 19, attribution: "Bâtiments © IGN BD TOPO" },
     dem: { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 14, attribution: "Relief : Mapzen Terrain Tiles (SRTM, Copernicus…)" },
   },
   layers: [
     { id: "plan", type: "raster", source: "plan", layout: { visibility: "none" } },
     { id: "ortho", type: "raster", source: "ortho" },
     { id: "ignshade", type: "raster", source: "ignshade", layout: { visibility: "none" }, paint: { "raster-opacity": 0.45 } },
-    { id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.25, "hillshade-shadow-color": "#1f3d2b" } },
+    { id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.25, "hillshade-shadow-color": "#19170F" } },
+    {
+      id: "buildings-3d", type: "fill-extrusion", source: "bdtopo", "source-layer": "batiment", minzoom: 14.5,
+      layout: { visibility: "none" },
+      paint: {
+        "fill-extrusion-color": ["match", ["get", "nature"], ["Bâtiment agricole", "Silo", "Serre"], "#d9cdb4", "#ebe6dc"],
+        "fill-extrusion-height": ["coalesce", ["get", "hauteur"], 6],
+        "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 0.92],
+        "fill-extrusion-vertical-gradient": true,
+      },
+    },
   ],
+};
+
+export type ViewMode = "plan" | "satellite" | "3d";
+const VIEW_LABELS: Record<ViewMode, string> = { plan: "Plan", satellite: "Satellite", "3d": "3D" };
+const SKY = {
+  "sky-color": "#a9c8e8",
+  "horizon-color": "#eef3f6",
+  "fog-color": "#f3efe6",
+  "sky-horizon-blend": 0.6,
+  "horizon-fog-blend": 0.7,
+  "fog-ground-blend": 0.35,
+  "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 16, 0.2],
 };
 
 const CELL = 0.02;
@@ -65,10 +88,11 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
   const [zoom, setZoom] = useState(6);
   const [loadingRpg, setLoadingRpg] = useState(0);
   const [rpgError, setRpgError] = useState<string | null>(null);
-  const [base, setBase] = useState<"ortho" | "plan">("ortho");
-  const [three, setThree] = useState(true);
+  const [mode, setMode] = useState<ViewMode>("3d");
+  const three = mode === "3d";
   const [ready, setReady] = useState(false);
-  const [shade, setShade] = useState(false);
+  const [touring, setTouring] = useState(false);
+  const tour = useRef<number | null>(null);
 
   useEffect(() => {
     if (!el.current) return;
@@ -85,7 +109,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
     m.on("load", () => {
-      m.setTerrain({ source: "dem", exaggeration: 1.4 });
+      applyMode(m, "3d");
       m.addSource("rpg", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id_parcel" });
       m.addLayer({
         id: "rpg-fill", type: "fill", source: "rpg", minzoom: MIN_RPG_ZOOM - 0.5,
@@ -94,29 +118,29 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
           "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.55, 0.28],
         },
       });
-      m.addLayer({ id: "rpg-line", type: "line", source: "rpg", minzoom: MIN_RPG_ZOOM - 0.5, paint: { "line-color": "#fffdf7", "line-width": 0.8, "line-opacity": 0.8 } });
+      m.addLayer({ id: "rpg-line", type: "line", source: "rpg", minzoom: MIN_RPG_ZOOM - 0.5, paint: { "line-color": "#FFFFFF", "line-width": 0.8, "line-opacity": 0.8 } });
       m.addSource("mine", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
       m.addLayer({
         id: "mine-3d", type: "fill-extrusion", source: "mine",
-        paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": ["case", ["get", "selected"], 14, 6], "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.85 },
+        paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": ["case", ["get", "selected"], 2.5, 1], "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.55 },
       });
-      m.addLayer({ id: "mine-line", type: "line", source: "mine", paint: { "line-color": ["case", ["get", "selected"], "#c6e55b", "#fffdf7"], "line-width": ["case", ["get", "selected"], 3.5, 1.6] } });
+      m.addLayer({ id: "mine-line", type: "line", source: "mine", paint: { "line-color": ["case", ["get", "selected"], "#1DA57C", "#FFFFFF"], "line-width": ["case", ["get", "selected"], 3.5, 1.6] } });
       m.addLayer({
         id: "mine-label", type: "symbol", source: "mine", minzoom: 13,
         layout: { "text-field": ["get", "label"], "text-size": 12, "text-font": ["Noto Sans Regular"], "text-allow-overlap": false },
-        paint: { "text-color": "#18231c", "text-halo-color": "#fffdf7", "text-halo-width": 1.6 },
+        paint: { "text-color": "#19170F", "text-halo-color": "#FFFFFF", "text-halo-width": 1.6 },
       });
       m.addSource("sel-rpg", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      m.addLayer({ id: "sel-rpg-line", type: "line", source: "sel-rpg", paint: { "line-color": "#c6e55b", "line-width": 3.5 } });
+      m.addLayer({ id: "sel-rpg-line", type: "line", source: "sel-rpg", paint: { "line-color": "#1DA57C", "line-width": 3.5 } });
       m.addSource("strips", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({
         id: "strips-3d", type: "fill-extrusion", source: "strips",
         paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": ["*", ["get", "heightM"], 4], "fill-extrusion-opacity": 0.92 },
       });
       m.addSource("draft", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      m.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#c6e55b", "fill-opacity": 0.35 } });
-      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#c6e55b", "line-width": 2.5, "line-dasharray": [2, 1] } });
-      m.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 5, "circle-color": "#1f3d2b", "circle-stroke-color": "#c6e55b", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#1DA57C", "fill-opacity": 0.35 } });
+      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#1DA57C", "line-width": 2.5, "line-dasharray": [2, 1] } });
+      m.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 5, "circle-color": "#19170F", "circle-stroke-color": "#1DA57C", "circle-stroke-width": 2 } });
       setReady(true);
     });
 
@@ -158,7 +182,18 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
     });
     const onMove = () => setZoom(m.getZoom());
     m.on("move", onMove);
-    return () => m.remove();
+    const stopTour = () => {
+      if (tour.current != null) cancelAnimationFrame(tour.current);
+      tour.current = null;
+      setTouring(false);
+    };
+    m.on("mousedown", stopTour);
+    m.on("touchstart", stopTour);
+    m.on("wheel", stopTour);
+    return () => {
+      stopTour();
+      m.remove();
+    };
   }, []);
 
   // Chargement du RPG par cellules au fil des déplacements
@@ -221,7 +256,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
         type: "Feature",
         id: p.id,
         geometry: p.geometry,
-        properties: { id: p.id, color: colors?.[p.id] ?? "#c6e55b", selected: p.id === selectedId, label: labels?.[p.id] ?? p.name },
+        properties: { id: p.id, color: colors?.[p.id] ?? "#1DA57C", selected: p.id === selectedId, label: labels?.[p.id] ?? p.name },
       })),
     });
     if (selectedId && parcels.some((p) => p.id === selectedId)) (m.getSource("sel-rpg") as GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
@@ -253,7 +288,7 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
   useEffect(() => {
     const m = map.current;
     if (!m || !focus) return;
-    m.flyTo({ center: [focus.lon, focus.lat], zoom: focus.zoom ?? 15.5, pitch: three ? 55 : 0, bearing: three ? -15 : 0, duration: 2200, essential: true });
+    m.flyTo({ center: [focus.lon, focus.lat], zoom: focus.zoom ?? 15.5, pitch: three ? 62 : 0, bearing: three ? -20 : 0, duration: 2200, essential: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.key]);
 
@@ -269,48 +304,79 @@ export default function MapView({ parcels, colors, labels, selectedId, showRpg =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitToParcels, ready]);
 
-  const toggleBase = () => {
+  const changeMode = (next: ViewMode) => {
     const m = map.current;
-    if (!m) return;
-    const next = base === "ortho" ? "plan" : "ortho";
-    m.setLayoutProperty("ortho", "visibility", next === "ortho" ? "visible" : "none");
-    m.setLayoutProperty("plan", "visibility", next === "plan" ? "visible" : "none");
-    setBase(next);
+    if (!m || next === mode) return;
+    applyMode(m, next);
+    m.easeTo({ pitch: next === "3d" ? 62 : 0, bearing: next === "3d" ? m.getBearing() : 0, duration: 900 });
+    setMode(next);
   };
-  const toggle3d = () => {
+
+  const toggleTour = () => {
     const m = map.current;
     if (!m) return;
-    const next = !three;
-    if (next) m.setTerrain({ source: "dem", exaggeration: 1.4 });
-    else m.setTerrain(null);
-    m.easeTo({ pitch: next ? 55 : 0, duration: 800 });
-    setThree(next);
+    if (touring) {
+      if (tour.current != null) cancelAnimationFrame(tour.current);
+      tour.current = null;
+      setTouring(false);
+      return;
+    }
+    if (mode !== "3d") changeMode("3d");
+    let last = performance.now();
+    const step = (t: number) => {
+      m.setBearing(m.getBearing() + ((t - last) / 1000) * 9);
+      last = t;
+      tour.current = requestAnimationFrame(step);
+    };
+    m.easeTo({ pitch: 65, duration: 600 });
+    tour.current = requestAnimationFrame(step);
+    setTouring(true);
   };
 
   return (
     <div className="map-wrap">
       <div ref={el} className="map" />
       <div className="map-overlay map-tools">
-        <button className="btn sm" onClick={toggleBase} title="Fond de carte">
-          <Layers size={15} /> {base === "ortho" ? "Plan IGN" : "Photo aérienne"}
-        </button>
-        <button className="btn sm" onClick={() => {
-          const next = !shade;
-          map.current?.setLayoutProperty("ignshade", "visibility", next ? "visible" : "none");
-          setShade(next);
-        }} title="Ombrage du relief haute précision IGN (RGE ALTI)">
-          <Mountain size={15} /> {shade ? "Masquer relief fin" : "Relief fin IGN"}
-        </button>
-        <button className="btn sm" onClick={toggle3d} title="Relief 3D">
-          {three ? <Box size={15} /> : <Mountain size={15} />} {three ? "Vue 2D" : "Relief 3D"}
-        </button>
+        <div className="seg" role="radiogroup" aria-label="Type de vue">
+          {(Object.keys(VIEW_LABELS) as ViewMode[]).map((v) => (
+            <button key={v} role="radio" aria-checked={mode === v} className={mode === v ? "active" : ""} onClick={() => changeMode(v)}>
+              {VIEW_LABELS[v]}
+            </button>
+          ))}
+        </div>
+        {zoom >= 12 && (
+          <button className={`btn sm ${touring ? "primary" : ""}`} onClick={toggleTour} title="Faire tourner la vue autour du centre de la carte">
+            {touring ? <Pause size={14} /> : <Orbit size={14} />} {touring ? "Arrêter" : "Faire le tour"}
+          </button>
+        )}
       </div>
-      {showRpg && zoom < MIN_RPG_ZOOM && <div className="map-overlay map-hint">Zoomez pour afficher les parcelles agricoles déclarées (RPG {RPG_LATEST})</div>}
+      {three && zoom >= 13 && !touring && (
+        <div className="map-overlay map-help no-print">Clic droit + glisser pour pivoter et incliner · molette pour zoomer</div>
+      )}
+      {showRpg && zoom < MIN_RPG_ZOOM && <div className="map-overlay map-hint">Zoomez sur votre commune pour voir les champs déclarés ({RPG_LATEST})</div>}
       {showRpg && zoom >= MIN_RPG_ZOOM && loadingRpg > 0 && (
-        <div className="map-overlay map-hint"><span className="loader" style={{ verticalAlign: "-3px", marginRight: 8 }} />Chargement des parcelles RPG…</div>
+        <div className="map-overlay map-hint"><span className="loader" style={{ verticalAlign: "-3px", marginRight: 8 }} />Chargement des champs…</div>
       )}
       {rpgError && <div className="map-overlay map-hint" style={{ background: "#7a2a1b" }}>{rpgError} — déplacez la carte pour réessayer</div>}
       {children}
     </div>
   );
+}
+
+/** Applique un type de vue : fond, relief, bâtiments et ciel. */
+function applyMode(m: maplibregl.Map, mode: ViewMode) {
+  m.setLayoutProperty("plan", "visibility", mode === "plan" ? "visible" : "none");
+  m.setLayoutProperty("ortho", "visibility", mode === "plan" ? "none" : "visible");
+  m.setLayoutProperty("hillshade", "visibility", mode === "plan" ? "none" : "visible");
+  m.setLayoutProperty("buildings-3d", "visibility", mode === "3d" ? "visible" : "none");
+  if (mode === "3d") {
+    m.setTerrain({ source: "dem", exaggeration: 1.3 });
+    try {
+      m.setSky(SKY as never);
+    } catch {
+      /* ciel non pris en charge : sans incidence */
+    }
+  } else {
+    m.setTerrain(null);
+  }
 }
