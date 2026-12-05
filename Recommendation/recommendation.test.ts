@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { computeWaterBalance, ecocropTrapScore, PLANTS, recommendCrops, scorePlant, type ParcelProfile } from "./index";
+import {
+  buildMultiYearRotation,
+  buildTechnicalItinerary,
+  computeWaterBalance,
+  ecocropTrapScore,
+  PLANTS,
+  recommendCrops,
+  scorePlant,
+  type ParcelProfile,
+} from "./index";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -353,5 +362,33 @@ describe("Recommendation engine (Programme 2)", () => {
     const sIrr = scorePlant(maize, dryProvence, { irrigated: true });
     expect(sDry.water_balance?.irrigation_needed_mm).toBe(wbMaize!.irrigation_needed_mm);
     expect(sIrr.score).toBeGreaterThan(sDry.score + 20);
+  });
+
+  it("builds a multi-year rotation compliant with BCAE 7 without immediate repetition", () => {
+    const profile = makeProfile();
+    const recs = recommendCrops(profile, "rendement");
+    const plan = buildMultiYearRotation(profile, recs, 4);
+
+    expect(plan.steps).toHaveLength(4);
+    expect(plan.bcae7GlobalCompliant).toBe(true);
+    expect(plan.distinctFamiliesCount).toBeGreaterThanOrEqual(2);
+    expect(plan.sanitaryBreakScore).toBeGreaterThan(50);
+    for (let i = 1; i < plan.steps.length; i++) {
+      expect(plan.steps[i].association.id).not.toBe(plan.steps[i - 1].association.id);
+    }
+  });
+
+  it("generates a complete technical itinerary with seeding doses, sorting, and non-chemical weeding", () => {
+    const profile = makeProfile();
+    const recs = recommendCrops(profile, "rendement");
+    const assoc = recs.top_associations[0];
+    const itinerary = buildTechnicalItinerary(assoc, profile);
+
+    expect(itinerary.seedingDensities.length).toBe(assoc.species.length);
+    expect(itinerary.seedingDensities.every((d) => d.pureDosePct.includes("%"))).toBe(true);
+    expect(itinerary.harvestCompatibility.status).toBeTruthy();
+    expect(itinerary.sortingAndSeparation.method.length).toBeGreaterThan(5);
+    expect(itinerary.nonChemicalWeeding.preSowing.length).toBeGreaterThan(10);
+    expect(itinerary.nonChemicalWeeding.mechanicalPasses.length).toBeGreaterThan(10);
   });
 });

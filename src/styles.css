@@ -2127,6 +2127,405 @@ body {
   color: var(--muted);
 }
 
+
+/* --- Contrôles dessin & multi-parcelles sur la carte --- */
+.map-float-left {
+  flex-wrap: wrap;
+  max-width: calc(100% - 60px);
+}
+
+.map-float-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.map-float-btn.is-active:hover {
+  background: var(--accent-hover);
+}
+
+.map-float-btn.is-confirm {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.map-float-btn.is-confirm:hover {
+  background: var(--accent-hover);
+}
+
+/* --- Chips îlot multi-parcelles --- */
+.parcel-clear-btn {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.parcel-clear-btn:hover {
+  color: var(--danger);
+  border-color: rgba(196, 61, 61, 0.3);
+}
+
+.ilot-chips {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ilot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.ilot-chip-rm {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.ilot-chip-rm:hover {
+  background: rgba(196, 61, 61, 0.12);
+  color: var(--danger);
+}
+
+/* --- Planificateur de rotation pluriannuelle --- */
+.rot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.horizon-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  gap: 2px;
+}
+
+.horizon-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.horizon-btn.is-active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.bcae7-banner {
+  padding: 12px 14px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  border: 1px solid transparent;
+}
+
+.bcae7-banner.is-ok {
+  background: var(--accent-soft);
+  border-color: rgba(31, 122, 85, 0.25);
+}
+
+.bcae7-banner.is-warn {
+  background: var(--warn-bg);
+  border-color: rgba(199, 130, 27, 0.28);
+}
+
+.bcae7-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bcae7-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.bcae7-banner.is-ok .bcae7-status svg {
+  color: var(--accent);
+}
+
+.bcae7-banner.is-warn .bcae7-status svg {
+  color: var(--warn-ink);
+}
+
+.bcae7-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bcae7-scores .tag {
+  gap: 5px;
+}
+
+.bcae7-desc {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rot-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rot-step {
+  display: flex;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.rot-year-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  flex-shrink: 0;
+  width: 78px;
+}
+
+.rot-year-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rot-campaign {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rot-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.rot-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rot-step-head strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rot-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rot-families {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.rot-notes {
+  margin-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rot-notes p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* --- Itinéraire technique détaillé --- */
+.itin-sections {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itin-box {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.itin-box h3 {
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.itin-box h3 svg {
+  color: var(--accent);
+}
+
+.dose-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.dose-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.dose-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dose-head strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.dose-meta {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.dose-note {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.itin-strategy {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.itin-two-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.itin-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.itin-method {
+  margin: 0 0 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.itin-sieve {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--accent);
+}
+
+.itin-text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.weed-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.weed-steps > div {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.weed-steps strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.weed-steps p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
 /* --- Plan 3D d'une recommandation sur la parcelle --- */
 .plan3d-card {
   display: flex;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
 import { aspectLabel } from "../../Soildata";
 import { areaHa, fmt } from "../lib/geo";
@@ -7,15 +7,16 @@ import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
 
 export function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
-  const ring =
-    geometry.type === "Polygon" ? geometry.coordinates[0] : geometry.coordinates[0]?.[0];
-  if (!ring || ring.length < 3) return null;
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  const allPts = polygons.flatMap((poly) => poly[0] ?? []);
+  if (allPts.length < 3) return null;
 
   let minX = Infinity,
     minY = Infinity,
     maxX = -Infinity,
     maxY = -Infinity;
-  for (const [x, y] of ring) {
+  for (const [x, y] of allPts) {
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -29,14 +30,6 @@ export function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
   const ox = pad + (size - w * scale) / 2;
   const oy = pad + (size - h * scale) / 2;
 
-  const pts = ring
-    .map(([x, y]) => {
-      const px = ox + (x - minX) * scale;
-      const py = 56 - (oy + (y - minY) * scale);
-      return `${px.toFixed(1)},${py.toFixed(1)}`;
-    })
-    .join(" ");
-
   return (
     <svg
       className="parcel-silhouette"
@@ -45,18 +38,43 @@ export function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
       height={48}
       aria-hidden="true"
     >
-      <polygon points={pts} />
+      {polygons.map((poly, idx) => {
+        const ring = poly[0];
+        if (!ring || ring.length < 3) return null;
+        const pts = ring
+          .map(([x, y]) => {
+            const px = ox + (x - minX) * scale;
+            const py = 56 - (oy + (y - minY) * scale);
+            return `${px.toFixed(1)},${py.toFixed(1)}`;
+          })
+          .join(" ");
+        return <polygon key={idx} points={pts} />;
+      })}
     </svg>
   );
 }
 
-/** Bloc sobre sous la carte (droite) : nom, surface, ID, source + silhouette SVG. */
-export function ParcelSummaryCard({ parcel }: { parcel: RpgFeature }) {
-  const ha =
-    parcel.properties.surf_parc > 0
-      ? parcel.properties.surf_parc
-      : areaHa(parcel.geometry);
-  const title = cropLabel(parcel.properties.code_cultu);
+interface ParcelSummaryCardProps {
+  parcel: RpgFeature;
+  parcels?: RpgFeature[];
+  onRemoveParcel?: (id: string) => void;
+  onClearParcels?: () => void;
+}
+
+/** Bloc sobre sous la carte (droite) : nom, surface, ID, source + silhouette SVG (+ îlot multi-parcelles). */
+export function ParcelSummaryCard({
+  parcel,
+  parcels,
+  onRemoveParcel,
+  onClearParcels,
+}: ParcelSummaryCardProps) {
+  const list = parcels && parcels.length > 0 ? parcels : [parcel];
+  const isMulti = list.length > 1;
+  const totalHa = list.reduce(
+    (acc, p) => acc + (p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry)),
+    0,
+  );
+  const title = isMulti ? `Îlot · ${list.length} parcelles` : cropLabel(parcel.properties.code_cultu);
   const sourceLabel = parcel.properties.source ?? `RPG ${RPG_LATEST}`;
 
   return (
@@ -66,14 +84,54 @@ export function ParcelSummaryCard({ parcel }: { parcel: RpgFeature }) {
         <div className="parcel-title-wrap">
           <h2 className="parcel-title">{title}</h2>
           <p className="parcel-meta">
-            <span>{fmt(ha, 2)} ha</span>
+            <span>{fmt(totalHa, 2)} ha</span>
             <span>·</span>
-            <span>ID {parcel.properties.id_parcel}</span>
-            <span>·</span>
-            <span>{sourceLabel}</span>
+            <span>{isMulti ? "Évaluation combinée" : `ID ${parcel.properties.id_parcel}`}</span>
+            {!isMulti && (
+              <>
+                <span>·</span>
+                <span>{sourceLabel}</span>
+              </>
+            )}
           </p>
         </div>
+        {isMulti && onClearParcels && (
+          <button
+            type="button"
+            className="parcel-clear-btn"
+            onClick={onClearParcels}
+            title="Tout désélectionner"
+          >
+            Vider
+          </button>
+        )}
       </div>
+
+      {isMulti && (
+        <div className="ilot-chips">
+          {list.map((p) => {
+            const pId = String(p.properties.id_parcel);
+            const pHa = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
+            return (
+              <span key={pId} className="ilot-chip">
+                <span>
+                  {cropLabel(p.properties.code_cultu)} ({fmt(pHa, 1)} ha)
+                </span>
+                {onRemoveParcel && (
+                  <button
+                    type="button"
+                    className="ilot-chip-rm"
+                    onClick={() => onRemoveParcel(pId)}
+                    aria-label={`Retirer ${pId}`}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
