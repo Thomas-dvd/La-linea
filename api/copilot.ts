@@ -59,7 +59,9 @@ function allowedOrigin(origin: string | undefined, host: string | undefined): bo
   const extra = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (extra.includes(o.origin)) return true;
   if (host && o.host === host) return true;
-  return o.hostname === "www.helix-agence.fr" || o.hostname === "helix-agence.fr" || o.hostname === "localhost";
+  if (o.hostname === "www.helix-agence.fr" || o.hostname === "helix-agence.fr") return true;
+  // localhost seulement hors production (développement et prévisualisations)
+  return o.hostname === "localhost" && process.env.VERCEL_ENV !== "production";
 }
 
 /** Limitation de débit par IP (fenêtre glissante simple, par instance). */
@@ -133,7 +135,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(400).json({ error: "Requête invalide." });
     return;
   }
-  const { messages } = parsed;
+  // L'historique tronqué doit commencer par une question : le contexte s'y accroche
+  const firstUser = parsed.messages.findIndex((m) => m.role === "user");
+  const messages = parsed.messages.slice(firstUser);
   // Les profils complets restent côté serveur (outils) ; le modèle reçoit une synthèse et la liste des parcelles.
   const rawCtx = (parsed.context && typeof parsed.context === "object" ? parsed.context : {}) as Record<string, unknown>;
   const profiles = parseProfiles(rawCtx.profils);
@@ -153,6 +157,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   messages[0] = { role: "user", content: `<contexte>\n${ctx}\n</contexte>\n\n${messages[0].content}` };
 
   const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 60_000 });
+  // Onglet fermé : on arrête la génération (et la consommation) en cours
+  const abort = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) abort.abort(); });
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   try {
     const convo: ChatCompletionMessageParam[] = [{ role: "system", content: SYSTEM }, ...messages];
@@ -165,7 +172,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         reasoning_effort: REASONING_EFFORT,
         messages: convo,
         ...(round < MAX_TOOL_ROUNDS - 1 ? { tools: TOOL_DEFS, tool_choice: "auto" as const } : {}),
-      });
+      }, { signal: abort.signal });
       let text = "";
       const calls: ChatCompletionMessageFunctionToolCall[] = [];
       for await (const chunk of stream) {
@@ -196,6 +203,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     res.end();
   } catch (err) {
+    if (abort.signal.aborted) return;
     // Journal serveur : statut et code d'erreur du fournisseur (jamais renvoyés au navigateur)
     if (err instanceof OpenAI.APIError) console.error("copilot_error", err.status, err.code ?? "", err.param ?? "", err.type ?? "", err.message.slice(0, 300));
     else console.error("copilot_error", "network", err instanceof Error ? err.name : "");
