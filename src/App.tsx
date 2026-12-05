@@ -21,9 +21,11 @@ function Loading() {
 export function Logo({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <rect width="32" height="32" rx="8" fill="#193B2D" />
-      <path d="M9 22.5c3.2-7.6 9.6-10.6 14-11-0.8 6.4-5.6 11.6-14 11z" fill="#F6F5EC" />
-      <path d="M9 22.5l8.4-7.2" stroke="#193B2D" strokeWidth="1.5" strokeLinecap="round" />
+      <rect width="32" height="32" rx="7" fill="#193B2D" />
+      <g fill="none" strokeLinecap="round" strokeWidth="2.3">
+        <path d="M6 22c8 0 8-12 20-12" stroke="#F2C565" />
+        <path d="M6 16c6 0 7-9 16-10M10 26c7-2 8-11 16-11M18 26c3-4 4-6 8-7" stroke="#F6F5EC" />
+      </g>
     </svg>
   );
 }

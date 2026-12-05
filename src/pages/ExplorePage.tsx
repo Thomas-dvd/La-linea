@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
+import { Logo } from "../App";
 import { ArrowUpRight, BarChart3, Check, ChevronRight, CloudSun, Droplets, Flower2, Layers3, MapPin, PanelRightClose, PanelRightOpen, Pencil, Plus, Search, Sprout, Trash2, Undo2, Wheat, X } from "lucide-react";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { useWide } from "../lib/useWide";
@@ -9,7 +10,7 @@ import Diagnostic, { useDiagnostic, type ParcelTab } from "../components/Diagnos
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 import { cropLabel, fetchRpgHistory, fetchRpgInBbox, RPG_GROUP_COLORS, type RpgFeature } from "../lib/data/rpg";
 import { computeRisks } from "../lib/engine/risks";
-import { areaHa, centroidOf, eur, fmt } from "../lib/geo";
+import { areaHa, bboxOf, centroidOf, eur, fmt } from "../lib/geo";
 import { CROPS, CROP_BY_ID, cropFromRpgCode, landEquivalentRatio } from "../lib/engine/crops";
 import { evaluateOption, type OptionEval, type ParcelContext } from "../lib/engine/economics";
 import { assessCrop } from "../lib/engine/suitability";
@@ -37,6 +38,27 @@ const FIELD_TABS = [
   { id: "meteo", label: "Météo", Icon: CloudSun },
 ] as const;
 const DRY_SCENARIO = standardStressScenarios().find((scenario) => scenario.id === "secheresse");
+
+function ParcelOutline({ geometry }: { geometry: ParcelGeometry }) {
+  const drawing = useMemo(() => {
+    const [west, south, east, north] = bboxOf(geometry);
+    const longitudeScale = Math.cos((south + north) * Math.PI / 360);
+    const width = (east - west) * longitudeScale;
+    const height = north - south;
+    const span = Math.max(width, height);
+    if (!Number.isFinite(span) || span <= 0) return "";
+    const scale = 40 / span;
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    return polygons.flatMap(polygon => polygon.map(ring => ring.map(([lon, lat], index) => {
+      const x = 24 + ((lon - west) * longitudeScale - width / 2) * scale;
+      const y = 24 + (north - lat - height / 2) * scale;
+      return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`;
+    }).join(" ") + "Z")).join(" ");
+  }, [geometry]);
+  return drawing ? <svg className="parcel-outline" viewBox="0 0 48 48" aria-hidden="true">
+    <path d={drawing} fillRule="evenodd" />
+  </svg> : null;
+}
 
 function distanceToParcelKm(place: GeocodeResult, geometry: ParcelGeometry) {
   if (booleanPointInPolygon([place.lon, place.lat], geometry)) return 0;
@@ -240,10 +262,9 @@ export default function ExplorePage() {
           <div className="search-shell">
             {intro && (
               <div className="search-intro">
-                <span className="welcome-brand"><Sprout size={21} aria-hidden="true" /> TERRA</span>
-                <span className="eyebrow">Aide à la décision agronomique</span>
+                <span className="welcome-brand"><Logo size={36} /> TERRA</span>
                 <h1>Où se trouve votre champ&nbsp;?</h1>
-                <p>Recherchez votre parcelle : TERRA compare les cultures possibles et chiffre ce que chacune peut rapporter, à partir du sol, du climat et de l’historique du champ.</p>
+                <p>Retrouvez votre parcelle pour comparer les cultures et la marge que vous pourriez en tirer.</p>
               </div>
             )}
             <form onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
@@ -298,6 +319,7 @@ export default function ExplorePage() {
                         choose({ kind: "rpg", feature });
                         select(null);
                       }}>
+                        <ParcelOutline geometry={feature.geometry} />
                         <span className="grow">
                           <span className="name">{cropLabel(feature.properties.code_cultu)} · {fmt(areaHa(feature.geometry), 1)} ha</span>
                           <span className="sub">Parcelle {feature.properties.id_parcel}</span>
@@ -312,11 +334,14 @@ export default function ExplorePage() {
             )}
             {intro && <button className="btn ghost draw-fallback" onClick={startDraw}>Tracer mon champ sur la carte</button>}
             {intro && (
-              <dl className="welcome-facts">
-                <div><dt>Parcelles</dt><dd>RPG IGN et INRAE</dd></div>
-                <div><dt>Sol et climat</dt><dd>SoilGrids, ERA5 sur 10 ans</dd></div>
-                <div><dt>Références</dt><dd>FAO-56, FAO-33, EcoCrop</dd></div>
-              </dl>
+              <details className="welcome-sources">
+                <summary>D’où viennent les données&nbsp;?</summary>
+                <dl className="welcome-facts">
+                  <div><dt>Parcelles</dt><dd>RPG IGN et INRAE</dd></div>
+                  <div><dt>Sol et climat</dt><dd>SoilGrids, ERA5 sur 10 ans</dd></div>
+                  <div><dt>Références</dt><dd>FAO-56, FAO-33, EcoCrop</dd></div>
+                </dl>
+              </details>
             )}
           </div>
         </div>
@@ -415,7 +440,7 @@ function PlantingCards({ choices, provisional }: { choices: PlantingChoices; pro
           );
         })}
       </div>
-      {difference != null && <p className="planting-edge">{difference === 0 ? "Même marge estimée." : <><strong>{eur(Math.abs(difference))} de plus</strong> {difference > 0 ? "en mélange." : "en solo."}</>}</p>}
+      {difference != null && <p className="planting-edge">{difference === 0 ? "Même marge estimée." : <><strong>{eur(Math.abs(difference))} de plus</strong> {difference > 0 ? "en mélange qu’en solo." : "en solo qu’en mélange."}</>}</p>}
       <p className="planting-basis">Ventes estimées − charges de culture et d’irrigation.</p>
       {provisional && <p className="planting-provisional">Estimation provisoire · données incomplètes</p>}
     </div>
@@ -616,13 +641,15 @@ function FieldWeather({ geometry }: { geometry: ParcelGeometry }) {
   );
 }
 
-function PanelHead({ title, meta, actions, tab, onTab, onHide, onClose }: {
+function PanelHead({ title, geometry, meta, actions, tab, onTab, onHide, onClose }: {
+  geometry?: ParcelGeometry;
   title: React.ReactNode; meta?: React.ReactNode; actions?: React.ReactNode;
   tab?: ParcelTab; onTab?: (t: ParcelTab) => void; onHide: () => void; onClose?: () => void;
 }) {
   return (
     <div className={`inspector-head${tab ? "" : " flat"}`}>
       <div className="top">
+        {geometry && <ParcelOutline geometry={geometry} />}
         <div className="title">
           <h2>{title}</h2>
           {meta && <div className="meta">{meta}</div>}
@@ -763,6 +790,7 @@ function RpgPanel({ feature, owned, tab, onTab, onAdd, onClose, onHide }: {
     <>
       <PanelHead
         title={`Parcelle de ${fmt(area, 1)} ha`}
+        geometry={feature.geometry}
         meta={<><span className="swatch" style={{ background: RPG_GROUP_COLORS[pr.code_group] ?? "#adb5bd" }} />{complement ? <>Hors PAC, culture estimée : {cropLabel(pr.code_cultu)}{pr.proba != null ? ` (fiabilité ${Math.round(pr.proba * 100)} %)` : ""}</> : <>Culture déclarée : {cropLabel(pr.code_cultu)}</>}</>}
         actions={owned
           ? <span className="tag"><Check size={12} /> Dans votre exploitation</span>
@@ -811,6 +839,7 @@ function DrawnPanel({ geometry, tab, onTab, onAdd, onClose, onHide }: {
     <>
       <PanelHead
         title="Champ dessiné"
+        geometry={geometry}
         meta={`${fmt(area, 2)} ha · ${lat.toFixed(5)}, ${lon.toFixed(5)}`}
         actions={
           <>
@@ -842,6 +871,7 @@ function MinePanel({ parcel, cached, tab, onTab, onClose, onHide }: {
     <>
       <PanelHead
         title={parcel.name}
+        geometry={parcel.geometry}
         meta={`${crop} · ${fmt(parcel.areaHa, 2)} ha${parcel.irrigable ? " · irrigable" : ""}`}
         tab={tab} onTab={onTab} onHide={onHide} onClose={onClose}
       />
