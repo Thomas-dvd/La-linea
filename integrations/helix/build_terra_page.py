@@ -8,9 +8,9 @@ import sys
 src, out, tool_url = sys.argv[1], sys.argv[2], sys.argv[3].rstrip("/")
 s = open(src, encoding="utf-8").read()
 
-TITLE = "TERRA : optimiser l'assolement et les cultures associées | Helix"
-DESC = ("TERRA, plateforme agricole par Helix : parcelles RPG en 3D, diagnostic sol-climat-relief, "
-        "optimisation de l'assolement, cultures associées, suivi des campagnes et copilote IA.")
+TITLE = "TERRA : quoi semer, combien d'eau, quoi faire, champ par champ | Helix"
+DESC = ("TERRA aide les agriculteurs à choisir leurs cultures champ par champ : diagnostic sol, climat et relief, "
+        "recommandations fondées sur les références de la FAO, besoins en eau chiffrés et assistant IA. Gratuit.")
 URL = "https://www.helix-agence.fr/fr/terra/"
 
 # ---- <head> : titre, description, canonical, OG ; on retire les alternates de langue et le JSON-LD de la page modèle
@@ -43,18 +43,24 @@ ARROW = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="cur
 WRAP = 'class="mx-auto w-full max-w-container px-[var(--container-px-mobile)] md:px-[var(--container-px)]"'
 
 features = [
-    ("Carte 3D et parcelles", "Orthophotos IGN, relief en 3D et parcelles du Registre parcellaire graphique : cliquez sur un champ, retrouvez ses cultures 2022 à 2024. Ou dessinez et importez vos propres contours."),
-    ("Diagnostic sol, climat, relief", "pH, texture et réserve utile (SoilGrids), 10 ans de climat (ERA5 / NASA POWER), pente et exposition (IGN RGE ALTI). Vos analyses de laboratoire remplacent les valeurs estimées."),
-    ("Optimisation de l'assolement", "Trois objectifs (marge, diversité, résilience), vos contraintes (part maximale par culture, eau, cultures autorisées) et un avant / après chiffré : rendement, coûts, eau, électricité de pompage."),
-    ("Cultures associées", "Associations documentées (LER, niveau de preuve, mécanismes), maraîchage compris, avec un plan en bandes orienté selon les courbes de niveau et visible en 3D."),
-    ("Risques et stress-tests", "Sécheresse, gel, chaleur, érosion, engorgement, prévisions de gel à 7 jours. Scénarios de crise : sécheresse, baisse des prix, électricité x2, ou votre propre scénario."),
-    ("Suivi et copilote IA", "Saisie des campagnes réelles, comparaison prévu / réalisé, exports CSV. Un copilote IA lit vos chiffres et explique les arbitrages, sans inventer de données."),
+    ("Tous les champs, PAC ou non", "Photo aérienne IGN, relief en 3D, parcelles déclarées à la PAC et, grâce au RPG complété de l'INRAE, les vignes, vergers et maraîchage hors PAC. Cliquez sur un champ, ou dessinez le vôtre."),
+    ("Un diagnostic en quelques secondes", "Sol (pH, texture, réserve en eau), 10 ans de climat réel, pente et exposition, cultures des années passées. Vos analyses de laboratoire remplacent les estimations."),
+    ("Des recommandations fondées sur la FAO", "Chaque culture est confrontée aux références de la FAO (EcoCrop, FAO-56, FAO-33) : une note, ce qui la limite, et la rotation avec les années précédentes."),
+    ("L'eau chiffrée, mois par mois", "Besoin de la culture, déficit en mm et en m³/ha, mois critique, perte de rendement sans irrigation : on n'arrose que ce qui est utile."),
+    ("Des actions concrètes", "Chauler, semer après la dernière gelée, couverts pièges à nitrates entre deux cultures, protéger une pente. Puis un assolement optimisé et chiffré pour toute l'exploitation."),
+    ("Un assistant IA qui calcule vraiment", "« Pourquoi pas du maïs ? », « Et si j'irrigue ? » : l'assistant relance les calculs de TERRA et explique simplement, sans jamais inventer un chiffre."),
 ]
-sources = ["IGN Géoplateforme", "RPG (ASP / IGN)", "SoilGrids (ISRIC)", "Open-Meteo / ERA5", "NASA POWER", "IGN RGE ALTI", "Copernicus DEM", "EuroCrops"]
+impact = [
+    ("Moins d'eau gaspillée", "L'irrigation est calculée au mm près, ou l'on choisit une culture plus sobre."),
+    ("Moins d'engrais", "Légumineuses en rotation et couverts pièges à nitrates : des rivières protégées."),
+    ("Des sols protégés", "Couverts d'hiver et cultures adaptées à la pente contre l'érosion."),
+    ("S'adapter au climat", "10 ans de climat réel par champ pour choisir des cultures qui tiennent."),
+]
+sources = ["FAO EcoCrop", "FAO-56 et FAO-33", "RPG (ASP / IGN)", "RPG complété (INRAE)", "SoilGrids (ISRIC)", "ERA5 / Copernicus", "NASA POWER", "IGN RGE ALTI"]
 steps = [
-    ("1", "Trouvez votre parcelle", "Adresse, coordonnées GPS ou clic sur la carte."),
-    ("2", "Obtenez le diagnostic", "Sol, climat, relief et risques en quelques secondes."),
-    ("3", "Simulez et décidez", "Comparez les assolements, exportez, suivez les résultats."),
+    ("1", "Trouvez votre champ", "Commune, adresse ou coordonnées GPS, puis un clic sur la parcelle."),
+    ("2", "Lisez les recommandations", "Cultures adaptées, eau à prévoir et actions, calculées automatiquement."),
+    ("3", "Posez vos questions", "L'assistant relance les calculs pour votre cas et vous explique."),
 ]
 
 
@@ -84,6 +90,7 @@ VISUAL = """<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role=
 
 cards = "".join(f'<div class="trr-card"><h3>{t}</h3><p>{d}</p></div>' for t, d in features)
 chips = "".join(f'<span class="trr-chip">{x}</span>' for x in sources)
+imp = "".join(f'<div class="trr-card"><h3>{t}</h3><p>{d}</p></div>' for t, d in impact)
 stp = "".join(f'<div class="trr-step"><span>{n}</span><h3>{t}</h3><p>{d}</p></div>' for n, t, d in steps)
 
 content = f'''<style>
@@ -98,7 +105,7 @@ content = f'''<style>
 .trr-shot{{display:block;position:relative}}.trr-shot iframe{{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}}.trr-shot svg{{width:100%;height:100%;display:block}}.trr-shot:hover .trr-open{{background:#b3d443}}
 .trr-h2{{font-size:clamp(24px,3vw,34px);font-weight:500;text-align:center;margin:0 0 14px}}
 .trr-sub{{text-align:center;color:#6b655c;max-width:40rem;margin:0 auto 40px;line-height:1.6}}
-.trr-grid{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
+.trr-grid{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}.trr-grid4{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}}
 .trr-card{{background:#fff;border:1px solid #e7e1d5;border-radius:18px;padding:26px}}
 .trr-card h3{{font-size:17px;font-weight:600;margin:0 0 10px;color:#1c1a17}}
 .trr-card p,.trr-step p{{font-size:14.5px;line-height:1.6;color:#5f5a52;margin:0}}
@@ -112,21 +119,26 @@ content = f'''<style>
 .trr-band h2{{color:#f7f4ea}}
 .trr-band p{{color:rgba(247,244,234,.8);max-width:40rem;margin:0 auto 28px;line-height:1.6}}
 .trr-note{{font-size:13.5px;color:#8a847c;max-width:46rem;margin:22px auto 0;line-height:1.6;text-align:center}}
-@media(max-width:900px){{.trr-grid,.trr-steps{{grid-template-columns:1fr}}.trr-hero{{padding-top:120px}}}}
+@media(max-width:900px){{.trr-grid,.trr-grid4,.trr-steps{{grid-template-columns:1fr}}.trr-hero{{padding-top:120px}}}}
 </style>
 <section class="trr-hero"><div {WRAP}>
-<span class="trr-eyebrow">Nouveau · Agriculture</span>
-<h1 class="font-display text-foreground text-balance">TERRA, l'assolement piloté par la donnée</h1>
-<p class="trr-lead">Une plateforme pour les agriculteurs et leurs conseillers : vos parcelles en 3D, un diagnostic sol, climat et relief issu des bases publiques de référence, et une optimisation de l'assolement et des cultures associées, chiffrée en marge, en eau et en énergie.</p>
+<span class="trr-eyebrow">Tech for Good · Agriculture</span>
+<h1 class="font-display text-foreground text-balance">Le conseiller agronome dans la poche</h1>
+<p class="trr-lead">Un clic sur votre champ, et TERRA vous dit quoi semer, combien d'eau prévoir et quoi faire, à partir de votre sol, de votre climat et des références de la FAO. Gratuit, sans installation, chaque chiffre est sourcé.</p>
 <a class="trr-cta" href="{T}/" target="_blank" rel="noopener">Ouvrir TERRA {ARROW}</a>
 <a class="trr-cta2" href="#fonctionnalites">Découvrir les fonctionnalités</a>
 <div class="trr-shot">{VISUAL}<iframe src="{T}/" title="TERRA, l'outil en direct" loading="lazy" allow="geolocation; fullscreen; clipboard-write"></iframe></div>
 <p class="trr-note" style="margin-top:14px">Outil en direct ci-dessus. Pour travailler confortablement, <a href="{T}/" target="_blank" rel="noopener">ouvrez TERRA en plein écran</a>.</p>
 </div></section>
 <section id="fonctionnalites" class="pt-10 pb-16"><div {WRAP}>
-<h2 class="trr-h2 font-display text-foreground">Tout ce qu'il faut pour décider, sur une seule plateforme</h2>
-<p class="trr-sub">De la parcelle à l'exploitation : TERRA croise les données publiques avec vos propres mesures pour proposer des choix argumentés.</p>
+<h2 class="trr-h2 font-display text-foreground">Tout ce qu'il faut pour décider, champ par champ</h2>
+<p class="trr-sub">TERRA croise les données publiques de référence avec vos propres mesures pour proposer des choix concrets et argumentés.</p>
 <div class="trr-grid">{cards}</div>
+</div></section>
+<section class="pt-6 pb-16"><div {WRAP}>
+<h2 class="trr-h2 font-display text-foreground">Un impact environnemental concret</h2>
+<p class="trr-sub">Mieux choisir ses cultures, c'est aussi préserver l'eau, les sols et les rivières. Accessible gratuitement aux petites exploitations comme aux grandes.</p>
+<div class="trr-grid4">{imp}</div>
 </div></section>
 <section class="pt-6 pb-16"><div {WRAP}>
 <h2 class="trr-h2 font-display text-foreground">Comment ça marche</h2>
@@ -142,7 +154,7 @@ content = f'''<style>
 <section class="pb-24 md:pb-32"><div {WRAP}>
 <div class="trr-band">
 <h2 class="trr-h2 font-display">Prêt à essayer TERRA ?</h2>
-<p>Recherchez votre commune ou vos coordonnées GPS, cliquez sur une parcelle : le diagnostic s'affiche en quelques secondes.</p>
+<p>Recherchez votre commune, cliquez sur un champ : diagnostic et recommandations s'affichent en quelques secondes.</p>
 <a class="trr-cta" href="{T}/" target="_blank" rel="noopener">Ouvrir l'outil {ARROW}</a>
 </div>
 </div></section>
