@@ -15,7 +15,7 @@ export default function ExplorePage() {
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom?: number; key: number } | null>(null);
   const [selected, setSelected] = useState<RpgFeature | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [pending, setPending] = useState<string[]>([]);
 
   const skipSearch = useRef(false);
   useEffect(() => {
@@ -40,31 +40,31 @@ export default function ExplorePage() {
   useEffect(() => {
     if (!selected) {
       setProfile(null);
+      setPending([]);
       return;
     }
     let cancelled = false;
     const [lon, lat] = centroidOf(selected.geometry);
     const ha = selected.properties.surf_parc || areaHa(selected.geometry);
 
-    setLoadingProfile(true);
-    setProfile(null);
-
-    buildParcelProfile({
-      id_parc: selected.properties.id_parcel,
-      lat,
-      lon,
-      surface_ha: ha,
-      surface_m2: Math.round(ha * 10000),
-      culture: cropLabel(selected.properties.code_cultu),
-      gc_rpg: selected.properties.code_group,
-      source: selected.properties.source ?? "RPG Officiel (PAC)",
-    })
-      .then((res) => {
-        if (!cancelled) setProfile(res);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingProfile(false);
-      });
+    buildParcelProfile(
+      {
+        id_parc: selected.properties.id_parcel,
+        lat,
+        lon,
+        surface_ha: ha,
+        surface_m2: Math.round(ha * 10000),
+        culture: cropLabel(selected.properties.code_cultu),
+        gc_rpg: selected.properties.code_group,
+        source: selected.properties.source ?? "RPG Officiel (PAC)",
+      },
+      (partial, pend) => {
+        if (!cancelled) {
+          setProfile(partial);
+          setPending(pend);
+        }
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -153,44 +153,48 @@ export default function ExplorePage() {
           </div>
 
           <div className="panel-body">
-            {loadingProfile && <div className="muted">Chargement des données Soildata…</div>}
-
             {profile && (
               <>
                 <div className="kv-section">
-                  <h3>Sol</h3>
-                  <div className="kv"><span>pH</span><b>{profile.soil.ph ?? "—"}</b></div>
-                  <div className="kv"><span>Texture</span><b>{profile.soil.texture.texture_class ?? "—"}</b></div>
+                  <h3>Sol {pending.includes("soil") ? "· chargement…" : ""}</h3>
+                  <div className="kv"><span>pH</span><b>{pending.includes("soil") ? "…" : (profile.soil.ph ?? "—")}</b></div>
+                  <div className="kv"><span>Texture</span><b>{pending.includes("soil") ? "…" : (profile.soil.texture.texture_class ?? "—")}</b></div>
                   <div className="kv">
                     <span>Argile / Limon / Sable</span>
                     <b>
-                      {profile.soil.texture.clay_pct ?? "—"}% / {profile.soil.texture.silt_pct ?? "—"}% /{" "}
-                      {profile.soil.texture.sand_pct ?? "—"}%
+                      {pending.includes("soil")
+                        ? "…"
+                        : `${profile.soil.texture.clay_pct ?? "—"}% / ${profile.soil.texture.silt_pct ?? "—"}% / ${profile.soil.texture.sand_pct ?? "—"}%`}
                     </b>
                   </div>
-                  <div className="kv"><span>Matière organique</span><b>{profile.soil.fertility.organic_matter_pct ?? "—"} %</b></div>
-                  <div className="kv"><span>Drainage</span><b>{profile.soil.drainage.class ?? "—"}</b></div>
-                  <div className="kv"><span>Pierrosité</span><b>{profile.soil.depth_and_stoniness.coarse_fragments_pct ?? "—"} %</b></div>
+                  <div className="kv"><span>Matière organique</span><b>{pending.includes("soil") ? "…" : `${profile.soil.fertility.organic_matter_pct ?? "—"} %`}</b></div>
+                  <div className="kv"><span>Drainage</span><b>{pending.includes("soil") ? "…" : (profile.soil.drainage.class ?? "—")}</b></div>
+                  <div className="kv"><span>Pierrosité</span><b>{pending.includes("soil") ? "…" : `${profile.soil.depth_and_stoniness.coarse_fragments_pct ?? "—"} %`}</b></div>
                 </div>
 
                 <div className="kv-section">
-                  <h3>Climat (10 ans)</h3>
-                  <div className="kv"><span>Température moyenne</span><b>{profile.climate.temperatures.annual_mean_c ?? "—"} °C</b></div>
-                  <div className="kv"><span>Pluviométrie annuelle</span><b>{profile.climate.precipitation.annual_mm ?? "—"} mm</b></div>
-                  <div className="kv"><span>ETP annuelle</span><b>{profile.climate.evapotranspiration.annual_etp_mm ?? "—"} mm</b></div>
-                  <div className="kv"><span>Déficit estival</span><b>{profile.climate.evapotranspiration.summer_deficit_mm ?? "—"} mm</b></div>
-                  <div className="kv"><span>Jours de gel / an</span><b>{profile.climate.frost.frost_days_per_year ?? "—"} j</b></div>
+                  <h3>Climat (10 ans) {pending.includes("climate") ? "· chargement…" : ""}</h3>
+                  <div className="kv"><span>Température moyenne</span><b>{pending.includes("climate") ? "…" : `${profile.climate.temperatures.annual_mean_c ?? "—"} °C`}</b></div>
+                  <div className="kv"><span>Pluviométrie annuelle</span><b>{pending.includes("climate") ? "…" : `${profile.climate.precipitation.annual_mm ?? "—"} mm`}</b></div>
+                  <div className="kv"><span>ETP annuelle</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.annual_etp_mm ?? "—"} mm`}</b></div>
+                  <div className="kv"><span>Déficit estival</span><b>{pending.includes("climate") ? "…" : `${profile.climate.evapotranspiration.summer_deficit_mm ?? "—"} mm`}</b></div>
+                  <div className="kv"><span>Jours de gel / an</span><b>{pending.includes("climate") ? "…" : `${profile.climate.frost.frost_days_per_year ?? "—"} j`}</b></div>
                 </div>
 
                 <div className="kv-section">
-                  <h3>Relief</h3>
-                  <div className="kv"><span>Altitude</span><b>{profile.relief_and_environment.altitude_m ?? "—"} m</b></div>
-                  <div className="kv"><span>Pente</span><b>{profile.relief_and_environment.slope_pct ?? "—"} %</b></div>
-                  <div className="kv"><span>Exposition</span><b>{profile.relief_and_environment.aspect_deg ?? "—"} °</b></div>
+                  <h3>Relief {pending.includes("relief") ? "· chargement…" : ""}</h3>
+                  <div className="kv"><span>Altitude</span><b>{pending.includes("relief") ? "…" : `${profile.relief_and_environment.altitude_m ?? "—"} m`}</b></div>
+                  <div className="kv"><span>Pente</span><b>{pending.includes("relief") ? "…" : `${profile.relief_and_environment.slope_pct ?? "—"} %`}</b></div>
+                  <div className="kv"><span>Exposition</span><b>{pending.includes("relief") ? "…" : `${profile.relief_and_environment.aspect_deg ?? "—"} °`}</b></div>
                 </div>
 
-                <button className="btn primary" onClick={downloadJson} style={{ width: "100%", marginTop: 12 }}>
-                  <Download size={15} /> Télécharger parcel_profile.json
+                <button
+                  className="btn primary"
+                  onClick={downloadJson}
+                  disabled={pending.length > 0}
+                  style={{ width: "100%", marginTop: 12 }}
+                >
+                  <Download size={15} /> {pending.length > 0 ? "Récupération en cours…" : "Télécharger parcel_profile.json"}
                 </button>
               </>
             )}
