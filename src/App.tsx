@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Calculator, Loader2, MapPin, Scale, Search, X } from "lucide-react";
+import { Calculator, Landmark, Loader2, MapPin, Scale, Search, X } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { downloadReportPdf } from "../ReportPdf";
@@ -10,6 +10,7 @@ import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import ComparatorCard from "./components/ComparatorCard";
+import SubsidiesCard from "./components/SubsidiesCard";
 
 export default function App() {
   const [query, setQuery] = useState("");
@@ -28,11 +29,13 @@ export default function App() {
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [comparatorOpen, setComparatorOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [subsidiesOpen, setSubsidiesOpen] = useState(false);
 
   const searchStageRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const recoRef = useRef<HTMLDivElement | null>(null);
   const compRef = useRef<HTMLDivElement | null>(null);
+  const subsidiesRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
@@ -117,6 +120,21 @@ export default function App() {
     };
   }, [comparatorOpen, recommendation]);
 
+  // Scroll auto vers les aides à leur ouverture
+  useEffect(() => {
+    if (!subsidiesOpen) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        subsidiesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [subsidiesOpen]);
+
   function selectResult(res: GeocodeResult) {
     setQuery(res.label);
     setDropdownOpen(false);
@@ -162,6 +180,7 @@ export default function App() {
     setRecommendation(null);
     setComparatorOpen(false);
     setComparing(false);
+    setSubsidiesOpen(false);
     profilePromiseRef.current = null;
     void ensureProfile(parcel);
   }
@@ -345,6 +364,15 @@ export default function App() {
               )}
               <span>{comparing ? "Préparation…" : "Faire un comparatif"}</span>
             </button>
+
+            <button
+              type="button"
+              className={`btn-secondary ${subsidiesOpen ? "is-active" : ""}`}
+              onClick={() => setSubsidiesOpen((v) => !v)}
+            >
+              <Landmark size={15} />
+              <span>Aides & Subventions</span>
+            </button>
           </div>
         )}
 
@@ -378,6 +406,24 @@ export default function App() {
             />
           </div>
         )}
+
+        {subsidiesOpen && selectedParcel && (() => {
+          const [lon, lat] = centroidOf(selectedParcel.geometry);
+          const ha =
+            selectedParcel.properties.surf_parc > 0
+              ? selectedParcel.properties.surf_parc
+              : areaHa(selectedParcel.geometry);
+          return (
+            <div ref={subsidiesRef} className="reco-anchor">
+              <SubsidiesCard
+                lat={lat}
+                lon={lon}
+                surfaceHa={ha}
+                onClose={() => setSubsidiesOpen(false)}
+              />
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
