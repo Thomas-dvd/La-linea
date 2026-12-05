@@ -81,6 +81,7 @@ export async function buildParcelProfile(input: ParcelInput) {
         clay_pct: soil ? Math.round(soil.clayPct * 10) / 10 : null,
         silt_pct: soil ? Math.round(soil.siltPct * 10) / 10 : null,
         sand_pct: soil ? Math.round(soil.sandPct * 10) / 10 : null,
+        texture_class: soil?.textureClass ?? null,
       },
       drainage: {
         class: soil?.drainageClass ?? null,
@@ -113,6 +114,8 @@ export async function buildParcelProfile(input: ParcelInput) {
         min_extreme_c: null,
         max_extreme_c: null,
         growing_degree_days_base10: climate ? Math.round(climate.gddSummerCrops) : null,
+        gdd_winter_crops: climate ? Math.round(climate.gddWinterCrops) : null,
+        heat_days_per_year: climate ? Math.round(climate.heatDaysPerYear * 10) / 10 : null,
         monthly_mean_c: monthlyTemp,
       },
       frost: {
@@ -126,6 +129,8 @@ export async function buildParcelProfile(input: ParcelInput) {
       },
       precipitation: {
         annual_mm: climate ? Math.round(climate.annualRainMm) : null,
+        heavy_rain_days_per_year: climate ? Math.round(climate.heavyRainDaysPerYear * 10) / 10 : null,
+        rain_variability: climate ? Math.round(climate.rainVariability * 1000) / 1000 : null,
         seasonal_mm: {
           spring: sumMonths([2, 3, 4]),
           summer: sumMonths([5, 6, 7]),
@@ -137,6 +142,7 @@ export async function buildParcelProfile(input: ParcelInput) {
       evapotranspiration: {
         annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
         water_balance_mm: climate ? Math.round(climate.annualRainMm - climate.annualEt0Mm) : null,
+        summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
         drought_events_per_year: null,
         max_consecutive_dry_days: null,
       },
@@ -168,12 +174,14 @@ export async function buildParcelProfile(input: ParcelInput) {
             code_cultu: prev.code,
             label: cropLabel(prev.code),
             botanical_family: null,
+            catch_crops: [],
           }
         : {
             year: null,
             code_cultu: null,
             label: null,
             botanical_family: null,
+            catch_crops: [],
           },
       rotation_history: history.map((h) => ({
         year: h.year,
