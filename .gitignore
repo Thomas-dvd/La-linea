@@ -26,3 +26,6 @@ dist/
 
 public/maplibre-gl-worker.mjs
 supabase/.temp/
+.env.*
+!.env.example
+.DS_Store
