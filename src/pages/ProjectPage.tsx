@@ -31,12 +31,14 @@ export default function ProjectPage() {
   const [prudence, setPrudence] = useState(0.5);
   const [includeMixes, setIncludeMixes] = useState(true);
   const [includeNiche, setIncludeNiche] = useState(false);
+  const [includeIndustrial, setIncludeIndustrial] = useState(false);
+  const [includeForage, setIncludeForage] = useState(false);
   const [fixed, setFixed] = useState<Record<number, Option>>({});
 
-  const options = useMemo(() => candidateOptions({ includeMixes: true, includeNiche: true }), []);
+  const options = useMemo(() => candidateOptions({ includeMixes: true, includeNiche: true, includeIndustrial: true, includeForage: true }), []);
   const plan = useMemo(
-    () => (model ? optimizePlan(model, { horizon, firstHarvestYear, prudence, includeMixes, includeNiche, fixed }) : []),
-    [model, horizon, firstHarvestYear, prudence, includeMixes, includeNiche, fixed],
+    () => (model ? optimizePlan(model, { horizon, firstHarvestYear, prudence, includeMixes, includeNiche, includeIndustrial, includeForage, fixed }) : []),
+    [model, horizon, firstHarvestYear, prudence, includeMixes, includeNiche, includeIndustrial, includeForage, fixed],
   );
   const result = useMemo(() => (model && plan.length ? simulatePlan(model, plan, firstHarvestYear) : null), [model, plan, firstHarvestYear]);
   const baselinePlan = useMemo(() => (model ? currentRotationPlan(model.input.profile, horizon) : []), [model, horizon]);
@@ -108,6 +110,8 @@ export default function ProjectPage() {
               <label>Options proposées</label>
               <label className="small row" style={{ gap: 6 }}><input type="checkbox" checked={includeMixes} onChange={(e) => setIncludeMixes(e.target.checked)} /> Cultures associées</label>
               <label className="small row" style={{ gap: 6 }}><input type="checkbox" checked={includeNiche} onChange={(e) => setIncludeNiche(e.target.checked)} /> Filières de niche (débouché sous contrat)</label>
+              <label className="small row" style={{ gap: 6 }}><input type="checkbox" checked={includeIndustrial} onChange={(e) => setIncludeIndustrial(e.target.checked)} /> Betterave, pomme de terre (contrat d'usine, matériel)</label>
+              <label className="small row" style={{ gap: 6 }}><input type="checkbox" checked={includeForage} onChange={(e) => setIncludeForage(e.target.checked)} /> Luzerne, prairies (élevage ou acheteur de foin)</label>
             </div>
           </div>
           <p className="small muted" style={{ margin: "10px 0 0" }}>{PRUDENCE.find((p) => p.v === prudence)?.desc} Choisissez vous-même une culture pour une campagne : les autres campagnes sont recalculées autour.</p>

@@ -89,6 +89,8 @@ export class ProjectModel {
   private noHistory: ParcelProfile;
 
   constructor(input: ProjectInput) {
+    // Sans météo, aucune fourchette n'est calculable : on refuse plutôt que de renvoyer des valeurs vides
+    if (!input.years.length) throw new Error("Projet : aucune année météo disponible pour la parcelle");
     this.input = input;
     this.a = input.assumptions ?? defaultAssumptions();
     const have = new Set(input.years.map((y) => y.year));
@@ -184,13 +186,36 @@ const MAX_RELATIVE = 1.15;
 /** Facteur de rendement d'une espèce sur un profil (facteur le plus limitant, méthode EcoCrop + FAO-33). */
 function cropFactor(p: ParcelProfile, cropId: string, irrigable: boolean, irrigated: boolean, other: number): { f: number; lim: string | null; irr: number } {
   const r = evaluateCrop(p, cropId, irrigable);
-  if (r?.ecocrop) return { f: r.ecocrop.score / 100, lim: r.ecocrop.limiting, irr: irrigated ? r.water?.irrigationMm ?? 0 : 0 };
+  const heat = heatFactor(p, cropId);
+  if (r?.ecocrop) {
+    const eco = r.ecocrop.score / 100;
+    return heat < eco
+      ? { f: heat, lim: "Chaleur pour mûrir", irr: irrigated ? r.water?.irrigationMm ?? 0 : 0 }
+      : { f: eco, lim: r.ecocrop.limiting, irr: irrigated ? r.water?.irrigationMm ?? 0 : 0 };
+  }
   // Pas de fiche EcoCrop : eau FAO-56 / FAO-33 + facteur hors eau du modèle d'adéquation
   const wb = waterBalance(p, cropId);
   const ky = FAO33_KY[cropId] ?? 1;
   const water = !wb || wb.etcMm <= 0 || irrigated ? 1 : clamp(1 - (ky * wb.irrigationMm) / wb.etcMm, 0, 1);
-  const f = Math.min(water, other);
-  return { f, lim: f < 1 ? (water <= other ? "Alimentation en eau" : "Sol / relief") : null, irr: irrigated ? wb?.irrigationMm ?? 0 : 0 };
+  const f = Math.min(water, other, heat);
+  return { f, lim: f < 1 ? (f === heat ? "Chaleur pour mûrir" : water <= other ? "Alimentation en eau" : "Sol / relief") : null, irr: irrigated ? wb?.irrigationMm ?? 0 : 0 };
+}
+
+/**
+ * Chaleur disponible pour les cultures d'été : somme de températures base 6 °C d'avril à septembre,
+ * comparée au besoin de la culture (`gddSummerMin`, Arvalis / Terres Inovia, repris du modèle
+ * d'adéquation). Calculée avec les températures de l'année simulée : un été frais pénalise le maïs ou
+ * le tournesol, ce que les fiches EcoCrop (température moyenne) ne voient pas.
+ */
+const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export function heatFactor(p: ParcelProfile, cropId: string): number {
+  const need = CROP_BY_ID[cropId]?.req.gddSummerMin;
+  const t = p.climate.temperatures.monthly_mean_c;
+  if (!need || t.length !== 12) return 1;
+  let gdd = 0;
+  for (let m = 3; m <= 8; m++) gdd += Math.max(0, (t[m] ?? 0) - 6) * DAYS[m];
+  const ratio = gdd / need;
+  return ratio >= 1 ? 1 : clamp(ratio ** 2, 0.3, 1);
 }
 
 /** Une campagne de l'historique : année de récolte et code RPG. */
@@ -414,21 +439,32 @@ export interface OptimizeOptions {
   prudence: number;
   includeMixes: boolean;
   includeNiche: boolean;
+  /** Betterave, pomme de terre : contrat avec une usine et matériel spécifique (arracheuse, stockage) */
+  includeIndustrial?: boolean;
+  /** Luzerne, prairies : à valoriser par un élevage ou un acheteur de foin */
+  includeForage?: boolean;
   /** Campagnes imposées par l'exploitant (index → option) */
   fixed?: Record<number, Option>;
   beamWidth?: number;
 }
 
+/** Cultures industrielles : débouché sous contrat d'usine (sucrerie, féculerie) et matériel dédié. */
+export const INDUSTRIAL_CROPS = ["betterave", "pomme_de_terre"];
+
 /** Options envisageables sur la parcelle. */
-export function candidateOptions(opts: Pick<OptimizeOptions, "includeMixes" | "includeNiche">): Option[] {
-  const crops: Option[] = CROPS.filter((c) => !c.components && c.id !== "jachere_mellifere" && (opts.includeNiche || c.market !== "contrat")).map((c) => ({ kind: "crop", id: c.id }));
+export function candidateOptions(opts: Pick<OptimizeOptions, "includeMixes" | "includeNiche" | "includeIndustrial" | "includeForage">): Option[] {
+  const isForage = (id: string) => CROP_BY_ID[id]?.family === "fourrage";
+  const crops: Option[] = CROPS.filter((c) => !c.components && c.id !== "jachere_mellifere" && (opts.includeNiche || c.market !== "contrat") && (opts.includeIndustrial || !INDUSTRIAL_CROPS.includes(c.id)) && (opts.includeForage || !isForage(c.id))).map((c) => ({ kind: "crop", id: c.id }));
   const mixes: Option[] = opts.includeMixes
-    ? MIX_SPECS.filter((s) => opts.includeNiche || !s.members.some((x) => x.cropId && CROP_BY_ID[x.cropId].market === "contrat")).map((s) => ({ kind: "mix", id: s.id }))
+    ? MIX_SPECS.filter((s) => (opts.includeNiche || !s.members.some((x) => x.cropId && CROP_BY_ID[x.cropId].market === "contrat")) && (opts.includeForage || !s.members.some((x) => x.cropId && isForage(x.cropId)))).map((s) => ({ kind: "mix", id: s.id }))
     : [];
   return [...crops, ...mixes];
 }
 
-const objective = (c: CampaignResult, prudence: number) => (c.blocked ? -1e9 : c.margin.mean - prudence * (c.margin.mean - c.margin.p10));
+const objective = (c: CampaignResult, prudence: number) => {
+  const v = c.margin.mean - prudence * (c.margin.mean - c.margin.p10);
+  return c.blocked || !Number.isFinite(v) ? -1e9 : v;
+};
 
 /**
  * Meilleur enchaînement de cultures sur l'horizon : recherche en faisceau (beam search), chaque

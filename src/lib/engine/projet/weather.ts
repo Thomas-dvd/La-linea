@@ -103,9 +103,10 @@ export function withWeather(p: ParcelProfile, s: CampaignScenario): ParcelProfil
  */
 export function syntheticYears(p: ParcelProfile, rainVariability: number, n = 10): YearWeather[] {
   const rain = p.climate.precipitation.monthly_mm;
-  const et0 = p.climate.evapotranspiration.monthly_et0_mm;
   const t = p.climate.temperatures.monthly_mean_c;
-  if (rain.length !== 12 || !et0 || et0.length !== 12 || t.length !== 12) return [];
+  if (rain.length !== 12 || t.length !== 12) return [];
+  const et0 = p.climate.evapotranspiration.monthly_et0_mm?.length === 12 ? p.climate.evapotranspiration.monthly_et0_mm : spreadEt0(p);
+  if (!et0) return [];
   const cv = Math.min(0.5, Math.max(0.05, rainVariability || 0.2));
   // Quantiles réguliers d'une loi normale : années sèches à humides, symétriques
   const z = Array.from({ length: n }, (_, i) => {
@@ -125,4 +126,23 @@ export function syntheticYears(p: ParcelProfile, rainVariability: number, n = 10
       tMean: t.map((x) => Math.round(((x ?? 10) + (e - 1) * 6) * 10) / 10),
     };
   });
+}
+
+/**
+ * ET0 mensuelle reconstruite à partir de l'ET0 annuelle, au prorata température × durée du jour
+ * (même principe que le Programme 2 quand l'ET0 mensuelle manque).
+ */
+export function spreadEt0(p: ParcelProfile): number[] | null {
+  const annual = p.climate.evapotranspiration.annual_etp_mm;
+  const t = p.climate.temperatures.monthly_mean_c;
+  if (annual == null || t.length !== 12) return null;
+  const lat = (p.parcel.lat * Math.PI) / 180;
+  const midDoy = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349];
+  const dayLength = (doy: number) => {
+    const decl = ((23.44 * Math.PI) / 180) * Math.sin((2 * Math.PI * (284 + doy)) / 365);
+    return (24 / Math.PI) * Math.acos(Math.max(-1, Math.min(1, -Math.tan(lat) * Math.tan(decl))));
+  };
+  const w = t.map((x, i) => Math.max(0.5, x ?? 0.5) * dayLength(midDoy[i]));
+  const sum = w.reduce((a, b) => a + b, 0);
+  return w.map((x) => Math.round(((annual * x) / sum) * 10) / 10);
 }

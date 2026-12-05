@@ -58,6 +58,7 @@ export function useProjectModel(parcel: Parcel | undefined, rawDiag: SiteDiagnos
         return [c.id, s.factors.filter((f) => f.label !== "Alimentation en eau").reduce((p, f) => p * f.factor, 1)];
       }),
     );
+    if (!years.length) return { model: null, firstHarvestYear, weather: null, loadingWeather };
     const model = new ProjectModel({
       profile,
       years,

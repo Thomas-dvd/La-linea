@@ -21,7 +21,8 @@ la prochaine campagne et les suivantes ? » L'horizon est libre : de la prochain
    `référence × facteur de la parcelle cette année ÷ facteur de la parcelle de référence`, plafonné à +15 %.
    La parcelle de référence est un limon profond de Beauce au climat normal, où le rendement national est réputé
    atteint : les approximations communes du modèle se compensent. Les rendements mesurés dans le *Suivi*
-   recalent le potentiel de la parcelle.
+   recalent le potentiel de la parcelle. Cultures d'été : contrôle de la chaleur disponible (somme de températures
+   base 6 °C d'avril à septembre de l'année simulée, comparée au besoin `gddSummerMin` de `crops.ts`).
 4. **Rotation** : les campagnes planifiées deviennent l'historique des suivantes (`rotationFit` du Programme 2).
    Note de rotation → rendement : `1 − 0,6 × (1 − note)` (blé sur blé ≈ −9 %). Même culture deux ans de suite
    alors qu'elle demande un délai de retour : exclue. Arrière-effet azote d'un précédent légumineuse : 40 kg N/ha.
@@ -36,9 +37,19 @@ la prochaine campagne et les suivantes ? » L'horizon est libre : de la prochain
 7. **Meilleur plan** : recherche en faisceau (12 branches) sur l'horizon. Critère par campagne :
    `marge moyenne − prudence × (marge moyenne − marge d'une mauvaise année)`, prudence 0, 0,5 ou 1.
    L'exploitant peut imposer n'importe quelle campagne ; les autres sont recalculées autour.
+   Exclues par défaut (cases à cocher) : filières de niche, betterave et pomme de terre (contrat d'usine, matériel),
+   luzerne et prairies (élevage ou acheteur de foin).
 8. **Fourchette cumulée** : 2 000 enchaînements d'années tirés au hasard (graine fixe, résultats reproductibles).
 
 ## Limites connues
+
+- Les cultures associées sortent presque toujours devant la culture pure (+150 à +250 €/ha) : leur LER vient
+  d'essais souvent menés en bas intrants, et le référentiel ne distingue pas les itinéraires. À confronter à des
+  résultats d'exploitations avant d'en faire un argument.
+- Humidité et maladies ne sont pas modélisées : le tournesol peut sortir en Bretagne alors qu'il n'y est presque
+  pas cultivé.
+- Le champ « culture en place » est lu comme la dernière culture récoltée : si elle est encore en terre, les années
+  affichées sont décalées d'un an (les calculs, eux, restent cohérents).
 
 - Pas de tendance climatique : le futur ressemble aux dix dernières années. Un scénario DRIAS pourrait remplacer
   la série observée sans changer le reste.

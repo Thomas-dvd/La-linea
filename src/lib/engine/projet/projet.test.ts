@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ParcelProfile } from "../programme2/profile";
 import {
   ProjectModel, campaignScenarios, candidateOptions, currentRotationPlan, mixSuitability, optimizePlan, rankMixes,
-  simulateCampaign, simulatePlan, syntheticYears, yearsFromDaily, historyFromProfile, type YearWeather,
+  simulateCampaign, simulatePlan, syntheticYears, yearsFromDaily, historyFromProfile, heatFactor, type YearWeather,
 } from "./index";
 
 const RAIN = [50, 42, 45, 48, 60, 50, 52, 45, 48, 58, 55, 52];
@@ -158,5 +158,31 @@ describe("Projet pluriannuel", () => {
   it("exclut les cultures de niche si on le demande", () => {
     expect(candidateOptions({ includeMixes: true, includeNiche: false }).some((o) => o.id === "lentille" || o.id === "ble_lentille")).toBe(false);
     expect(candidateOptions({ includeMixes: true, includeNiche: true }).some((o) => o.id === "ble_lentille")).toBe(true);
+  });
+});
+
+describe("Robustesse", () => {
+  it("reconstruit l'évaporation mensuelle quand seul le total annuel est connu", () => {
+    const p = beauce();
+    delete p.climate.evapotranspiration.monthly_et0_mm;
+    const ys = syntheticYears(p, 0.2);
+    expect(ys).toHaveLength(10);
+    const m = new ProjectModel({ profile: p, years: ys, irrigable: false });
+    const r = simulateCampaign(m, { kind: "crop", id: "ble_tendre" }, [], 2028, 0);
+    expect(Number.isFinite(r.margin.mean)).toBe(true);
+  });
+
+  it("refuse de calculer sans aucune année météo", () => {
+    expect(() => new ProjectModel({ profile: beauce(), years: [], irrigable: false })).toThrow();
+  });
+});
+
+describe("Chaleur pour mûrir", () => {
+  it("pénalise le maïs quand l'été est trop frais", () => {
+    const p = beauce();
+    const frais = { ...p, climate: { ...p.climate, temperatures: { ...p.climate.temperatures, monthly_mean_c: T.map((x) => x - 4) } } };
+    expect(heatFactor(p, "mais_grain")).toBe(1);
+    expect(heatFactor(frais, "mais_grain")).toBeLessThan(0.7);
+    expect(heatFactor(frais, "ble_tendre")).toBe(1);
   });
 });
