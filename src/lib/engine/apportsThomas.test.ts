@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsPDF } from "jspdf";
-import { summarizeClimate, type DailySeries } from "../../../Soildata/climate";
+import { fetchClimate, summarizeClimate, type DailySeries } from "../../../Soildata/climate";
 import { ASSOCIATIONS, rankAssociations, scoreAssociation } from "./associations";
 import { estimateAwcMm, normalizeProfile, recommendCatchCrops, recommendCrops, type ParcelProfile } from "./programme2";
 import { buildReportPdf, safe } from "../report/reportPdf";
@@ -43,6 +43,26 @@ describe("climat (Soildata/climate.ts de Thomas)", () => {
     expect(c.minExtremeC).toBeLessThan(c.maxExtremeC!);
     expect(c.windMaxGustKmh).toBe(95);
     expect(c.windDominantDirDeg).toBe(260);
+  });
+});
+
+describe("collecte Open-Meteo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("si une variable enrichie est refusée (400), garde Open-Meteo avec les variables de base", async () => {
+    const s = series(2);
+    const daily = { time: s.dates, temperature_2m_max: s.tmax, temperature_2m_min: s.tmin, temperature_2m_mean: s.tmean, precipitation_sum: s.rain, et0_fao_evapotranspiration: s.et0, sunshine_duration: s.dates.map(() => 30000) };
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      if (url.includes("wind_speed_10m_mean")) return new Response("{}", { status: 400 });
+      return new Response(JSON.stringify({ daily }), { status: 200 });
+    });
+    const c = await fetchClimate(3.21, 45.91);
+    expect(c.source).toMatch(/Open-Meteo/);
+    expect(urls).toHaveLength(2);
+    expect(c.windMeanSpeedKmh).toBeNull();
+    expect(Number.isFinite(c.annualRainMm)).toBe(true);
   });
 });
 

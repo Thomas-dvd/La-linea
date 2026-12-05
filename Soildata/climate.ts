@@ -1,5 +1,5 @@
 import type { ClimateSummary } from "../src/lib/types";
-import { fetchJson } from "./http";
+import { fetchJson, HttpError } from "./http";
 
 export interface DailySeries {
   dates: string[]; // YYYY-MM-DD
@@ -141,14 +141,23 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
   };
 }
 
+const OM_BASE = "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,et0_fao_evapotranspiration,sunshine_duration";
+const OM_EXTRA = "shortwave_radiation_sum,wind_speed_10m_mean,wind_gusts_10m_max,wind_direction_10m_dominant";
+
 async function fromOpenMeteo(lon: number, lat: number): Promise<ClimateSummary> {
-  const url =
+  const url = (daily: string) =>
     `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
-    `&start_date=${START_YEAR}-01-01&end_date=${END_YEAR}-12-31&timezone=Europe%2FParis` +
-    `&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,et0_fao_evapotranspiration,sunshine_duration,shortwave_radiation_sum,wind_speed_10m_mean,wind_gusts_10m_max,wind_direction_10m_dominant`;
-  const d = await fetchJson<{ daily: Record<string, (number | null)[]> & { time: string[] } }>(url, {
-    label: "Open-Meteo (ERA5)", timeoutMs: 45000, ttlMs: 1000 * 60 * 60 * 24 * 30,
-  });
+    `&start_date=${START_YEAR}-01-01&end_date=${END_YEAR}-12-31&timezone=Europe%2FParis&daily=${daily}`;
+  type Daily = { daily: Record<string, (number | null)[]> & { time: string[] } };
+  const get = (daily: string) => fetchJson<Daily>(url(daily), { label: "Open-Meteo (ERA5)", timeoutMs: 45000, ttlMs: 1000 * 60 * 60 * 24 * 30 });
+  let d: Daily;
+  try {
+    d = await get(`${OM_BASE},${OM_EXTRA}`);
+  } catch (e) {
+    // Variable refusée (400) : on garde l'essentiel (pluie, températures, ET0) plutôt que de perdre Open-Meteo
+    if (!(e instanceof HttpError && e.status === 400)) throw e;
+    d = await get(OM_BASE);
+  }
   const n = (k: string) => (d.daily[k] ?? []).map((v) => (v == null ? NaN : v));
   return summarizeClimate(
     {
