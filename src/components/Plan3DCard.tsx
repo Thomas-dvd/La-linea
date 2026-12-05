@@ -48,7 +48,7 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
         {single
           ? "Culture simple : tout le polygone de la parcelle est semé, à la hauteur de la plante."
           : mixed
-            ? "Semis en mélange : tout le polygone de la parcelle porte les espèces associées. Vous pouvez aussi passer en bandes."
+            ? "Semis en mélange : toutes les espèces sont semées ensemble sur tout le polygone (rangs fins alternés sur la carte pour les distinguer). Vous pouvez aussi passer en bandes."
             : `Disposition « ${spec.layout} » : bandes découpées sur tout le contour de la parcelle, orientées perpendiculairement à la pente si elle dépasse 2 %.`}
       </p>
 

@@ -8,6 +8,7 @@ import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
   RPG_LATEST,
+  cropLabel,
   type RpgFeature,
 } from "../lib/data/rpg";
 import {
@@ -16,7 +17,10 @@ import {
   RPGC_SOURCE_LAYER,
   RPGC_URL,
 } from "../lib/data/rpgComplement";
-import { centroidOf } from "../lib/geo";
+import union from "@turf/union";
+import { featureCollection } from "@turf/helpers";
+import type { Feature, MultiPolygon, Polygon } from "geojson";
+import { areaHa, bboxOf, centroidOf, fmt } from "../lib/geo";
 
 maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 
@@ -28,6 +32,7 @@ const WMTS = (layer: string, fmt: string, style = "normal") =>
 
 const BASE_STYLE: StyleSpecification = {
   version: 8,
+  glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
   sources: {
     ortho: {
       type: "raster",
@@ -104,6 +109,32 @@ const SKY = {
   "fog-ground-blend": 0.35,
   "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 16, 0.2],
 };
+
+/**
+ * Recolle les morceaux d'une parcelle découpée par les tuiles (parcelles hors PAC)
+ * pour obtenir un seul polygone propre, sans traits internes.
+ */
+function mergeParts(f: RpgFeature): RpgFeature {
+  if (f.geometry.type !== "MultiPolygon" || f.geometry.coordinates.length < 2) return f;
+  try {
+    const parts = f.geometry.coordinates.map(
+      (c): Feature<Polygon> => ({ type: "Feature", geometry: { type: "Polygon", coordinates: c }, properties: {} }),
+    );
+    const merged = union(featureCollection<Polygon | MultiPolygon>(parts));
+    return merged ? { ...f, geometry: merged.geometry } : f;
+  } catch {
+    return f;
+  }
+}
+
+/** Point d'étiquette : le centroïde s'il tombe dans la parcelle, sinon le centre de la plus grande partie. */
+function labelPoint(g: RpgFeature["geometry"]): [number, number] {
+  if (g.type === "Polygon") return centroidOf(g);
+  const largest = [...g.coordinates].sort(
+    (a, b) => areaHa({ type: "Polygon", coordinates: b }) - areaHa({ type: "Polygon", coordinates: a }),
+  )[0];
+  return centroidOf({ type: "Polygon", coordinates: largest });
+}
 
 /** Applique un type de vue : fond, relief, bâtiments et ciel. */
 function applyMode(m: maplibregl.Map, mode: ViewMode) {
@@ -206,6 +237,24 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
     m.on("load", () => {
       applyMode(m, modeRef.current);
 
+      // Remplissage par groupe de culture ; plus marqué au survol
+      const hover: maplibregl.ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
+      const fillOpacity: maplibregl.ExpressionSpecification = [
+        "interpolate", ["linear"], ["zoom"],
+        MIN_RPG_ZOOM, ["case", hover, 0.6, 0.3],
+        17, ["case", hover, 0.65, 0.42],
+      ];
+      // Contours nets : liseré sombre sous un trait blanc, épaisseur selon le zoom
+      const casingWidth: maplibregl.ExpressionSpecification = [
+        "interpolate", ["linear"], ["zoom"], MIN_RPG_ZOOM, 2, 16, 3.2, 18, 4.5,
+      ];
+      const lineWidth: maplibregl.ExpressionSpecification = [
+        "interpolate", ["linear"], ["zoom"],
+        MIN_RPG_ZOOM, ["case", hover, 2, 0.8],
+        16, ["case", hover, 3, 1.4],
+        18, ["case", hover, 4, 2.2],
+      ];
+
       // 1. Parcelles hors PAC en ligne (tuiles vectorielles PMTiles INRAE 2023)
       m.addSource("rpgc", {
         type: "vector",
@@ -225,8 +274,17 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
             ["get", ["to-string", ["get", "grp"]], ["literal", RPG_GROUP_COLORS]],
             "#adb5bd",
           ],
-          "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.55, 0.28],
+          "fill-opacity": fillOpacity,
         },
+      });
+      m.addLayer({
+        id: "rpgc-casing",
+        type: "line",
+        source: "rpgc",
+        "source-layer": RPGC_SOURCE_LAYER,
+        minzoom: MIN_RPG_ZOOM - 0.5,
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#141715", "line-width": casingWidth, "line-opacity": 0.35 },
       });
       m.addLayer({
         id: "rpgc-line",
@@ -234,10 +292,11 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
         source: "rpgc",
         "source-layer": RPGC_SOURCE_LAYER,
         minzoom: MIN_RPG_ZOOM - 0.5,
+        layout: { "line-join": "round" },
         paint: {
           "line-color": "#FFFFFF",
-          "line-width": 1,
-          "line-opacity": 0.9,
+          "line-width": lineWidth,
+          "line-opacity": 0.95,
           "line-dasharray": [2, 1.5],
         },
       });
@@ -259,38 +318,54 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
             ["get", ["get", "code_group"], ["literal", RPG_GROUP_COLORS]],
             "#adb5bd",
           ],
-          "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.55, 0.28],
+          "fill-opacity": fillOpacity,
         },
+      });
+      m.addLayer({
+        id: "rpg-casing",
+        type: "line",
+        source: "rpg",
+        minzoom: MIN_RPG_ZOOM - 0.5,
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#141715", "line-width": casingWidth, "line-opacity": 0.35 },
       });
       m.addLayer({
         id: "rpg-line",
         type: "line",
         source: "rpg",
         minzoom: MIN_RPG_ZOOM - 0.5,
-        paint: {
-          "line-color": "#FFFFFF",
-          "line-width": 0.9,
-          "line-opacity": 0.85,
-        },
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#FFFFFF", "line-width": lineWidth, "line-opacity": 0.95 },
       });
 
-      // 3. Contour de la parcelle sélectionnée
+      // 3. Parcelle sélectionnée : tout le polygone rempli, contour épais et étiquette
       m.addSource("sel-rpg", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
-      // Parcelle sélectionnée remplie sur tout son polygone, quelle que soit sa culture
+      m.addSource("sel-label", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
       m.addLayer({
         id: "sel-rpg-fill",
         type: "fill",
         source: "sel-rpg",
-        paint: { "fill-color": "#1DA57C", "fill-opacity": 0.35 },
+        paint: { "fill-color": "#1DA57C", "fill-opacity": 0.38 },
+      });
+      m.addLayer({
+        id: "sel-rpg-casing",
+        type: "line",
+        source: "sel-rpg",
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#0b3d2a", "line-width": 7, "line-opacity": 0.55, "line-blur": 1 },
       });
       m.addLayer({
         id: "sel-rpg-line",
         type: "line",
         source: "sel-rpg",
-        paint: { "line-color": "#1DA57C", "line-width": 3.5 },
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#3ddc97", "line-width": 3.5 },
       });
 
       // 4. Plan de culture mixte (bandes ou mélange) en volume
@@ -306,6 +381,26 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
           "fill-extrusion-color": ["get", "color"],
           "fill-extrusion-height": ["*", ["get", "heightM"], 4],
           "fill-extrusion-opacity": 0.92,
+        },
+      });
+
+      // Étiquette au-dessus des volumes
+      m.addLayer({
+        id: "sel-label",
+        type: "symbol",
+        source: "sel-label",
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 13,
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+          "text-max-width": 14,
+        },
+        paint: {
+          "text-color": "#141715",
+          "text-halo-color": "#ffffff",
+          "text-halo-width": 2,
         },
       });
 
@@ -332,6 +427,27 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
       });
     }
 
+    const selectParcel = (f: RpgFeature) => {
+      const sel = mergeParts(f);
+      (m.getSource("sel-rpg") as GeoJSONSource).setData(sel);
+      const ha = sel.properties.surf_parc > 0 ? sel.properties.surf_parc : areaHa(sel.geometry);
+      (m.getSource("sel-label") as GeoJSONSource).setData({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: labelPoint(sel.geometry) },
+        properties: { label: `${cropLabel(sel.properties.code_cultu)}\n${fmt(ha, 2)} ha` },
+      });
+      // Cadre toute la parcelle à l'écran, en gardant l'inclinaison de la vue
+      const [w, so, e, n] = bboxOf(sel.geometry);
+      m.fitBounds(
+        [
+          [w, so],
+          [e, n],
+        ],
+        { padding: 70, maxZoom: 17.5, pitch: m.getPitch(), bearing: m.getBearing(), duration: 700 },
+      );
+      onSelectRef.current(sel);
+    };
+
     m.on("click", (e) => {
       const rpg = m.getLayer("rpg-fill")
         ? m.queryRenderedFeatures(e.point, { layers: ["rpg-fill"] })
@@ -339,9 +455,7 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
       if (rpg.length) {
         const f = rpgFeatures.current.get(String(rpg[0].properties.id_parcel));
         if (f) {
-          (m.getSource("sel-rpg") as GeoJSONSource).setData(f);
-          m.easeTo({ center: centroidOf(f.geometry), duration: 450 });
-          onSelectRef.current(f);
+          selectParcel(f);
           return;
         }
       }
@@ -356,9 +470,7 @@ export default function SearchMap({ target, onSelectParcel, strips }: SearchMapP
         });
         const f = complementFeature(pieces.length ? pieces : comp);
         if (f) {
-          (m.getSource("sel-rpg") as GeoJSONSource).setData(f);
-          m.easeTo({ center: centroidOf(f.geometry), duration: 450 });
-          onSelectRef.current(f);
+          selectParcel(f);
           return;
         }
       }

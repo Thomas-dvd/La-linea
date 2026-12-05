@@ -8,6 +8,10 @@ import {
 } from "../../Recommendation";
 import type { ParcelGeometry } from "./types";
 import { stripPlan, type StripProps, type StripSpec } from "./strips";
+import { bboxOf } from "./geo";
+
+/** Largeur d'un rang dessiné pour un semis en mélange (visuel uniquement). */
+const MIX_ROW_M = 2;
 
 export type UnifiedRecommendation =
   | { kind: "mixte"; score: number; item: AssociationRecommendation }
@@ -106,7 +110,8 @@ export function planSpec(r: UnifiedRecommendation): PlanSpec {
 
 /**
  * Plan dessiné sur tout le polygone de la parcelle :
- * - mélange (ou culture simple) : le polygone entier, à la hauteur de la plante la plus haute ;
+ * - culture simple : le polygone entier, à la hauteur de la plante ;
+ * - mélange : rangs fins alternés sur tout le polygone, pour distinguer les espèces ;
  * - bandes ou rangs alternés : bandes parallèles découpées sur le contour réel.
  */
 export function buildPlan(
@@ -122,6 +127,13 @@ export function buildPlan(
     widthM: widths[m.id] ?? m.defaultWidthM,
   }));
   if (pattern.every((p) => p.widthM === 0)) {
+    // Mélange de plusieurs espèces : rangs fins alternés pour voir chaque espèce sur la parcelle
+    if (spec.members.length > 1) {
+      const [w, s, e, n] = bboxOf(geometry);
+      const spanM = Math.hypot((e - w) * 111320 * Math.cos((((s + n) / 2) * Math.PI) / 180), (n - s) * 110540);
+      const rowM = Math.max(MIX_ROW_M, spanM / 600);
+      return stripPlan(geometry, pattern.map((p) => ({ ...p, widthM: rowM })), bearingDeg);
+    }
     const tall = [...spec.members].sort((a, b) => b.heightM - a.heightM)[0];
     return {
       type: "FeatureCollection",
