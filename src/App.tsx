@@ -69,6 +69,7 @@ import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Pa
 import { useMenuDeroulant } from "./components/menuDeroulant";
 import MenuAssociation from "./components/MenuAssociation";
 import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
+import { routeDemo } from "./demo/moteur";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
@@ -112,6 +113,9 @@ function chargerDoc() {
 }
 const DocumentationNav = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationNav })));
 const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationSection })));
+// Démos jouées seules (/demo1, /demo2, /demo3) : chargées seulement à ces adresses
+const LecteurDemo = lazy(() => import("./demo/LecteurDemo"));
+const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
 
 /**
@@ -1731,6 +1735,33 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         </section>
       </div>
       {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
+      {DEMO && v1 && (
+        <Suspense fallback={null}>
+          <LecteurDemo
+            id={DEMO}
+            pilote={{
+              fermerAccueil: () => setShowOnboarding(false),
+              saisir: recherche.setSaisie,
+              choisirLieu: recherche.choisir,
+              allerVers: setTarget,
+              selectionner: handleSelectParcel,
+              ouvrir: (page) => void openLeftPanel(page),
+              choisir: (rang) => {
+                const a = recommendation?.top_associations[rang];
+                if (a) setPlanChoice({ kind: "mixte", score: a.score, item: a });
+              },
+              exporterPdf: () => void handleExportPdf(),
+              etat: {
+                parcelle: !!activeParcel,
+                profilPret: dataReady,
+                associations: recommendation ? recommendation.top_associations.map((a) => a.name) : null,
+                choisie: chosenAssoc?.id ?? null,
+                pdfEnCours: exportingPdf,
+              },
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
