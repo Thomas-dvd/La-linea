@@ -571,7 +571,7 @@ export default function SearchMap({
               }
             }
             const src = mapRef.current?.getSource("rpg") as GeoJSONSource | undefined;
-            src?.setData({
+            void src?.setData({
               type: "FeatureCollection",
               features: Array.from(rpgFeatures.current.values()),
             });
@@ -616,7 +616,7 @@ export default function SearchMap({
     const m = mapRef.current;
     if (!m || !ready) return;
     const has = !!strips?.features.length;
-    (m.getSource("strips") as GeoJSONSource).setData(strips ?? { type: "FeatureCollection", features: [] });
+    void (m.getSource("strips") as GeoJSONSource).setData(strips ?? { type: "FeatureCollection", features: [] });
     m.setLayoutProperty("sel-rpg-fill", "visibility", has ? "none" : "visible");
     if (has && !hadStripsRef.current && selectedGeomRef.current) {
       fitSelection();
@@ -637,11 +637,11 @@ export default function SearchMap({
     if (!m || !ready) return;
     const src = m.getSource("sel-rpg") as GeoJSONSource | undefined;
     if (!src) return;
-    src.setData({
+    void src.setData({
       type: "FeatureCollection",
       features: selectedParcels,
     });
-    (m.getSource("sel-label") as GeoJSONSource | undefined)?.setData({
+    void (m.getSource("sel-label") as GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: selectedParcels.map((p) => {
         const ha = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
@@ -693,7 +693,7 @@ export default function SearchMap({
         properties: {},
       });
     }
-    src.setData({ type: "FeatureCollection", features });
+    void src.setData({ type: "FeatureCollection", features });
   }, [drawMode, draftPoints, ready]);
 
   const validateDraft = () => {

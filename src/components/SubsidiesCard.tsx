@@ -49,6 +49,10 @@ export default function SubsidiesCard({
           setSelectedRegionCode(res.regionCode);
         }
       })
+      // Région introuvable : la liste nationale reste affichée, sans plantage
+      .catch(() => {
+        if (!cancelled) setDetected(null);
+      })
       .finally(() => {
         if (!cancelled) setDetecting(false);
       });
