@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { PLANTS, recommendCrops, scorePlant } from "./index";
+import { summerThermalBalance } from "./suitability";
+import { PROFILE_NORD_PEVELE, PROFILE_SUD_OUEST_TOULOUSE } from "./fixtures.nord-sud";
+
+const plant = (id: string) => PLANTS.find((p) => p.id === id)!;
+
+describe("cultures d'été : somme de températures, maturité et eau", () => {
+  it("ne place pas tournesol + soja dans le top 3 d'une parcelle type Nord (Pévèle)", () => {
+    for (const irrigated of [false, true]) {
+      const top3 = recommendCrops(PROFILE_NORD_PEVELE, "rendement", { irrigated }).top_associations.slice(0, 3);
+      expect(top3.map((a) => a.id)).not.toContain("tournesol_soja");
+      expect(top3.map((a) => a.id)).not.toContain("sorgho_soja");
+    }
+  });
+
+  it("signale que le tournesol ne mûrit pas sûrement en année moyenne dans le Nord", () => {
+    const tb = summerThermalBalance(plant("tournesol"), PROFILE_NORD_PEVELE)!;
+    expect(tb.available_gdd).toBeLessThan(tb.need.need_ref);
+    const s = scorePlant(plant("tournesol"), PROFILE_NORD_PEVELE);
+    expect(s.score).toBeLessThanOrEqual(55);
+    expect(s.warnings.some((w) => w.includes("°C·j"))).toBe(true);
+  });
+
+  it("garde céréales d'hiver et légumineuses en tête dans le Nord", () => {
+    const top3 = recommendCrops(PROFILE_NORD_PEVELE).top_associations.slice(0, 3);
+    for (const a of top3) {
+      expect(a.species.map((s) => plant(s.id).season)).not.toContain("ete");
+      expect(a.species.some((s) => plant(s.id).nitrogen_fixer)).toBe(true);
+    }
+  });
+
+  it("propose toujours tournesol + soja dans le Sud-Ouest (Toulouse)", () => {
+    const tb = summerThermalBalance(plant("tournesol"), PROFILE_SUD_OUEST_TOULOUSE)!;
+    expect(tb.available_gdd).toBeGreaterThanOrEqual(tb.need.need_ref);
+    const dry = recommendCrops(PROFILE_SUD_OUEST_TOULOUSE);
+    expect(dry.top_associations.map((a) => a.id)).toContain("tournesol_soja");
+    const irrigated = recommendCrops(PROFILE_SUD_OUEST_TOULOUSE, "rendement", { irrigated: true });
+    const ts = irrigated.top_associations.find((a) => a.id === "tournesol_soja");
+    expect(ts).toBeDefined();
+    expect(ts!.warnings.join(" ")).not.toMatch(/°C·j/);
+  });
+
+  it("annonce « possible seulement avec irrigation » quand le besoin en eau n'est pas couvert", () => {
+    const s = scorePlant(plant("mais"), PROFILE_SUD_OUEST_TOULOUSE);
+    expect(s.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(true);
+    expect(s.score).toBeLessThanOrEqual(45);
+    const irrigated = scorePlant(plant("mais"), PROFILE_SUD_OUEST_TOULOUSE, { irrigated: true });
+    expect(irrigated.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(false);
+  });
+});

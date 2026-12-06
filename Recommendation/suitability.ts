@@ -213,6 +213,13 @@ function soilFactors(plant: PlantSpec, profile: ParcelProfile): Factor[] {
 }
 
 /**
+ * Rétention de rendement FAO-33 (Ya/Ym) sous laquelle une culture d'été n'est plus conseillée en sec :
+ * 75 %, soit une perte moyenne de plus d'un quart du rendement. Seuil choisi par l'équipe (pas de
+ * norme publiée) : en année sèche la perte est plus forte que cette moyenne.
+ */
+const DRY_YIELD_RETENTION_FLOOR = 75;
+
+/**
  * Facteurs hydriques avec bilan mensuel FAO-56/33 : la pluie annuelle ne sert que de garde-fou hors des
  * limites absolues EcoCrop (pas de double comptage) ; sans irrigation, la rétention de rendement FAO-33
  * devient un facteur limitant.
@@ -234,10 +241,16 @@ function waterBalanceFactors(
   }
 
   if (!irrigated) {
-    const sWater = water.yield_retention_pct;
+    let sWater = water.yield_retention_pct;
     let warning: string | undefined;
-    if (water.irrigation_needed_mm > 60 && sWater < 80) {
-      const peak = water.peak_month ? ` (pic ${water.peak_month})` : "";
+    const peak = water.peak_month ? ` (pic ${water.peak_month})` : "";
+    if (plant.season === "ete" && sWater < DRY_YIELD_RETENTION_FLOOR) {
+      // Plus d'un quart du rendement perdu en année moyenne (FAO-33) : la culture n'est pas une
+      // option en sec. Plafond à 45 (choix de l'équipe) pour qu'elle ne passe pas devant les
+      // espèces adaptées, et message explicite.
+      sWater = Math.min(sWater, 45);
+      warning = `Possible seulement avec irrigation : ${water.irrigation_needed_mm} mm de besoin en eau non couvert${peak}, perte de rendement estimée à ${100 - water.yield_retention_pct} % en sec (FAO-33)`;
+    } else if (water.irrigation_needed_mm > 60 && sWater < 80) {
       warning = `Déficit hydrique FAO-56 : ${water.irrigation_needed_mm} mm${peak}`;
     }
     factors.push({ score: sWater, warning });
@@ -321,6 +334,143 @@ function frostFactor(plant: PlantSpec, profile: ParcelProfile, seasonTemp: numbe
   return null;
 }
 
+/**
+ * Besoin thermique des grandes cultures d'été, du semis à la maturité, pour les variétés les plus
+ * précoces du marché (`need_min`) et pour une variété précoce de référence (`need_ref`).
+ * Les valeurs sont des sommes de températures moyennes journalières au-dessus de `base_c`.
+ *
+ * - Maïs grain : base 6 °C, groupe « très précoce » 1 620 à 1 700 °C·j du semis à la maturité
+ *   (équivalences Arvalis, diffusées par la Chambre d'agriculture du Lot-et-Garonne,
+ *   « liste DJ variétés maïs FAO »). Semis quand le sol atteint 10 °C (Arvalis).
+ * - Sorgho grain : base 6 °C, 1 805 à 1 865 °C·j du semis à la récolte à 25 % d'humidité pour les
+ *   variétés très précoces (fiches RGT Dodgge et ARIA, profils Arvalis). Arvalis donne 1 650 à
+ *   1 700 °C·j jusqu'au stade ensilage, d'où `need_min` = 1 650 (fourchette prudente) et `need_ref` = 1 800.
+ *   Semis du 1er au 10 mai en plaine, sol à 12 °C (Arvalis).
+ * - Tournesol : Terres Inovia compte en base 4,8 °C ; 1 780 °C·j pour une variété précoce, 1 840
+ *   pour une mi-précoce (fiche Terres Inovia reprise par Agri-Mutuel). Le groupe très précoce n'est
+ *   pas chiffré dans ces documents : `need_min` = 1 700 est une HYPOTHÈSE (un peu sous le groupe
+ *   précoce), à confirmer sur myvar.fr. Semis sur sol à 8 °C (Terres Inovia).
+ * - Soja : base 6 °C, groupe 000 (le plus précoce, conseillé pour la moitié nord par Terres Inovia)
+ *   environ 1 400 à 1 600 °C·j du semis à la maturité. Fourchette d'ordre de grandeur, non retrouvée
+ *   dans un tableau Terres Inovia publié : à confirmer. Semis sur sol à 10 °C (Terres Inovia).
+ *
+ * Autres espèces d'été (maraîchage, millet, sarrasin) : pas de référence fiable, pas de contrôle.
+ */
+interface ThermalNeed {
+  base_c: number;
+  need_min: number;
+  need_ref: number;
+  sowing_temp_c: number;
+}
+
+export const SUMMER_THERMAL_NEEDS: Record<string, ThermalNeed> = {
+  mais: { base_c: 6, need_min: 1620, need_ref: 1700, sowing_temp_c: 10 },
+  sorgho: { base_c: 6, need_min: 1650, need_ref: 1800, sowing_temp_c: 12 },
+  tournesol: { base_c: 4.8, need_min: 1700, need_ref: 1780, sowing_temp_c: 8 },
+  soja: { base_c: 6, need_min: 1400, need_ref: 1600, sowing_temp_c: 10 },
+};
+
+const MONTH_START_DOY = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366];
+const MONTH_FR_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+function doyFromMmDd(mmdd: string | null | undefined): number | null {
+  if (!mmdd || !/^\d{2}-\d{2}$/.test(mmdd)) return null;
+  const m = Number(mmdd.slice(0, 2));
+  const d = Number(mmdd.slice(3, 5));
+  if (m < 1 || m > 12) return null;
+  return MONTH_START_DOY[m - 1] + d - 1;
+}
+
+function formatDoy(doy: number): string {
+  let m = 0;
+  while (m < 11 && doy >= MONTH_START_DOY[m + 1]) m++;
+  return `${doy - MONTH_START_DOY[m] + 1} ${MONTH_FR_SHORT[m]}`;
+}
+
+/** Température moyenne du jour, interpolée linéairement entre les milieux de mois (jour 1 à 365). */
+function dailyMeanC(monthly: number[], doy: number): number {
+  const mids = monthly.map((_, i) => (MONTH_START_DOY[i] + MONTH_START_DOY[i + 1] - 1) / 2);
+  for (let i = 0; i < 12; i++) {
+    const a = mids[i];
+    const b = i < 11 ? mids[i + 1] : mids[0] + 365;
+    const d = doy < mids[0] ? doy + 365 : doy;
+    if (d >= a && d <= b) return monthly[i] + ((d - a) / (b - a)) * (monthly[(i + 1) % 12] - monthly[i]);
+  }
+  return monthly[0];
+}
+
+/** Bilan thermique d'une culture d'été : fenêtre semis-maturité, somme disponible, date de maturité. */
+export interface ThermalBalance {
+  sowing_doy: number;
+  deadline_doy: number;
+  available_gdd: number;
+  maturity_doy_min: number | null;
+  need: ThermalNeed;
+}
+
+/**
+ * Somme de températures disponible entre le semis possible et la date limite de maturité.
+ * Semis : pas avant le premier mois de semis du catalogue, ni avant la dernière gelée de printemps,
+ * ni avant que la température moyenne de l'air atteigne le seuil de semis (approximation de la
+ * température du sol). Fin : dernier jour du dernier mois de récolte du catalogue, ramenée à la
+ * première gelée d'automne si elle survient avant (une espèce gélive s'arrête au premier gel).
+ * L'interpolation de moyennes mensuelles sous-estime un peu les degrés-jours en marge de saison.
+ */
+export function summerThermalBalance(plant: PlantSpec, profile: ParcelProfile): ThermalBalance | null {
+  const need = SUMMER_THERMAL_NEEDS[plant.id];
+  const monthly = profile.climate.temperatures.monthly_mean_c;
+  if (!need || !monthly || monthly.length !== 12 || monthly.some((v) => v == null || !Number.isFinite(v))) return null;
+  if (!plant.sowing_months.length || !plant.harvest_months.length) return null;
+  const temps = monthly as number[];
+
+  let sowing = MONTH_START_DOY[Math.min(...plant.sowing_months) - 1];
+  const lastFrost = doyFromMmDd(profile.climate.frost.last_spring_frost_mm_dd);
+  if (lastFrost != null && lastFrost + 1 > sowing && lastFrost < 200) sowing = lastFrost + 1;
+  while (sowing < 220 && dailyMeanC(temps, sowing) < need.sowing_temp_c) sowing++;
+
+  let deadline = MONTH_START_DOY[Math.max(...plant.harvest_months)] - 1;
+  const firstFrost = doyFromMmDd(profile.climate.frost.first_autumn_frost_mm_dd);
+  if (firstFrost != null && firstFrost > 200 && firstFrost < deadline) deadline = firstFrost;
+
+  let sum = 0;
+  let maturity: number | null = null;
+  for (let d = sowing; d <= deadline; d++) {
+    sum += Math.max(0, dailyMeanC(temps, d) - need.base_c);
+    if (maturity == null && sum >= need.need_min) maturity = d;
+  }
+  return { sowing_doy: sowing, deadline_doy: deadline, available_gdd: Math.round(sum), maturity_doy_min: maturity, need };
+}
+
+/**
+ * Facteur « somme de températures » pour les grandes cultures d'été (loi du minimum EcoCrop) :
+ * - disponible ≥ besoin d'une variété précoce de référence : pas de limitation ;
+ * - entre le besoin très précoce et la référence : 55, « possible seulement avec une variété très
+ *   précoce » (le climat moyen ne couvre pas les années fraîches : maturité non garantie) ;
+ * - sous le besoin très précoce : maturité non atteinte en année moyenne, de 40 (90 % du besoin)
+ *   à 10 (80 % ou moins).
+ * Les paliers 55 / 40 / 10 sont un choix de l'équipe (pas de source chiffrée) : ils placent la
+ * culture sous les espèces adaptées sans l'exclure quand une variété très précoce existe.
+ */
+function thermalTimeFactor(plant: PlantSpec, profile: ParcelProfile): Factor | null {
+  const tb = summerThermalBalance(plant, profile);
+  if (!tb) return null;
+  const { available_gdd: avail, need } = tb;
+  const window = `semis vers le ${formatDoy(tb.sowing_doy)}, maturité au plus tard le ${formatDoy(tb.deadline_doy)}`;
+  if (avail >= need.need_ref) return { score: 100 };
+  if (avail >= need.need_min) {
+    return {
+      score: 55,
+      warning: `Possible seulement avec une variété très précoce : ${avail} °C·j disponibles (${window}), ${need.need_min} à ${need.need_ref} requis`,
+    };
+  }
+  const ratio = avail / need.need_min;
+  const score = Math.round(Math.max(10, Math.min(40, 10 + ((ratio - 0.8) / 0.1) * 15)));
+  return {
+    score,
+    warning: `Somme de températures insuffisante pour mûrir : ${avail} °C·j disponibles (${window}), ${need.need_min} requis même en variété très précoce`,
+  };
+}
+
 /** Échaudage : plus de 18 jours au-dessus de 32 °C pour une céréale d'hiver peu tolérante à la sécheresse. */
 function heatFactor(plant: PlantSpec, profile: ParcelProfile): Factor | null {
   const heatDays = profile.climate.temperatures.heat_days_per_year ?? 0;
@@ -351,6 +501,8 @@ function climateFactors(
   );
   const frost = frostFactor(plant, profile, seasonTemp);
   if (frost) factors.push(frost);
+  const thermal = thermalTimeFactor(plant, profile);
+  if (thermal) factors.push(thermal);
   const heat = heatFactor(plant, profile);
   if (heat) factors.push(heat);
   return factors;
