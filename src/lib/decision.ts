@@ -528,7 +528,7 @@ export function alertesSansDoublonEau(alertes: string[]): string[] {
   const uniques = [...new Set(alertes)];
   const eau = uniques.filter((a) => motif.test(a));
   if (eau.length < 2) return uniques;
-  const max = eau.reduce((a, b) => (Number(motif.exec(b)![1]) > Number(motif.exec(a)![1]) ? b : a));
+  const max = eau.reduce((a, b) => (Number(motif.exec(b)![1]) > Number(motif.exec(a)![1]) ? b : a), eau[0]);
   const m = motif.exec(max)!;
   const libelle = `Déficit hydrique FAO-56 de l'espèce la plus exigeante : ${m[1]} mm${m[2]}`;
   const out: string[] = [];
