@@ -590,9 +590,14 @@ const TRIAGE_ALVEOLAIRE_EUR_T = 40;
 
 /**
  * Décomposition du poste engrais du blé tendre (250 €/ha) :
- * - azote : 166 kg N/ha (Agreste PKGC 2021, dose minérale moyenne France) × 1,25 €/kg N (prix moyen 2025
- *   retenu, NV ; les cotations de novembre 2026 sont plus hautes, ≈ 1,60 €/kg N : Pleinchamp, Agryco) = 207,5 €/ha ;
- * - phosphore et potasse : le reste, 42,5 €/ha (NV ; ≈ 45 €/ha estimés dans docs/sources-moteur.md).
+ * - azote : 166 kg N/ha (Agreste, enquête pratiques culturales 2021, blé tendre, dose minérale moyenne France
+ *   toutes situations ; 171 sans fumure organique) × 1,25 €/kg N = 207,5 €/ha. Le prix est celui de 2025, année
+ *   des prix de vente : ammonitrate 33,5 à 405-435 €/t départ usine (fin février et fin mars 2025, Réussir
+ *   8/4/2025), soit 1,21-1,30 €/kg N ; solution azotée (30 % N) à 336-341 €/t, soit 1,12-1,14 €/kg N. Les
+ *   cotations 2026 sont plus hautes : ammonitrate 520-555 €/t en août-septembre 2026 (Réussir 6/11/2026) et
+ *   567,5 €/t franco au 3/12/2026 (Pleinchamp, Argus), soit 1,55-1,70 €/kg N ;
+ * - phosphore, potasse et soufre : le reste, 42,5 €/ha (NV ; la même enquête donne 18 u P2O5, 10 u K2O et
+ *   30 u SO3 par hectare en moyenne, sans prix).
  * La part azote vaut donc 83 % du poste. Elle est appliquée à toutes les céréales faute de dose publiée par
  * culture (hypothèse).
  */
@@ -600,7 +605,13 @@ const DOSE_AZOTE_BLE_KG_HA = 166;
 const PRIX_AZOTE_EUR_KG = 1.25;
 const ENGRAIS_BLE_EUR_HA = 250;
 export const PART_AZOTE_POSTE_ENGRAIS = (DOSE_AZOTE_BLE_KG_HA * PRIX_AZOTE_EUR_KG) / ENGRAIS_BLE_EUR_HA;
-/** Baisse d'azote maximale d'une céréale associée à une légumineuse (fermes DEPHY, Yan et al. 2024) */
+/**
+ * Baisse d'azote maximale d'une céréale associée à une légumineuse : « jusqu'à 38 % » pour le blé associé
+ * dans les fermes DEPHY (Yan, Munier-Jolain, Martin, Carozzi, Eur. J. Agron. 152, 127036, 2024, résumé).
+ * Le résumé ne chiffre pas l'orge : 38 % est étendu aux autres céréales (hypothèse). Bedoussac et Justes
+ * (Plant Soil 330, 2010) et Pelzer et al. (Eur. J. Agron. 40, 2012) montrent que l'avantage de l'association
+ * est le plus net à bas niveau d'azote, sans donner de taux de réduction utilisable ici.
+ */
 export const AZOTE_BAISSE_MAX = 0.38;
 /** Baisse maximale du poste engrais en euros : 38 % de la part azote (83 %), soit ≈ 31,5 % */
 const ENGRAIS_BAISSE_MAX_EUR = AZOTE_BAISSE_MAX * PART_AZOTE_POSTE_ENGRAIS;
@@ -608,8 +619,9 @@ const ENGRAIS_BAISSE_MAX_EUR = AZOTE_BAISSE_MAX * PART_AZOTE_POSTE_ENGRAIS;
 const COLZA_ASSOCIE_N_EVITE_KG = 30;
 /**
  * Baisse maximale des phytos d'une céréale associée : 45 %, milieu de la fourchette −40 à −50 % observée
- * dans les fermes DEPHY (Yan, Munier-Jolain, Martin, Carozzi, Eur. J. Agron. 152, 2024). L'ancien plafond
- * de 50 % prenait le haut de la fourchette.
+ * pour le blé et l'orge associés dans les fermes DEPHY (Yan, Munier-Jolain, Martin, Carozzi, Eur. J. Agron.
+ * 152, 127036, 2024 ; −72 % pour le pois associé, non significatif pour le colza). L'ancien plafond de 50 %
+ * prenait le haut de la fourchette.
  */
 export const PHYTOS_BAISSE_MAX = 0.45;
 
