@@ -625,7 +625,7 @@ export default function App() {
                     ) : (
                       <Sparkles size={16} />
                     )}
-                    <span>Synthèse</span>
+                    <span>Sécheresse</span>
                   </button>
 
                   <button
@@ -719,9 +719,6 @@ export default function App() {
                       assoc={chosenAssoc}
                       profile={profile}
                       parcelHa={parcelHa}
-                      plan={defaultStrips}
-                      onVoirPlan={() => void openLeftPanel("reco")}
-                      onDownloadPdf={profile ? () => void handleExportPdf() : undefined}
                     />
                   ) : activePanel === "exploitation" && recommendation && chosenAssoc ? (
                     <ExploitationCard
