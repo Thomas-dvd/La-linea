@@ -187,7 +187,7 @@ async function fromNasaPower(lon: number, lat: number): Promise<ClimateSummary> 
     label: "NASA POWER", timeoutMs: 60000, ttlMs: 1000 * 60 * 60 * 24 * 30,
   });
   const p = d.properties.parameter;
-  const keys = Object.keys(p.T2M).sort();
+  const keys = Object.keys(p.T2M).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); // clés AAAAMMJJ : ordre chronologique
   const clean = (v: number) => (v === -999 ? NaN : v);
   const dates = keys.map((k) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`);
   const tmax = keys.map((k) => clean(p.T2M_MAX[k]));
