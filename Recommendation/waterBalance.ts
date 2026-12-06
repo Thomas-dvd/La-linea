@@ -75,26 +75,29 @@ const FAO56_KC: Record<string, { ini: number; mid: number; end: number }> = {
   fraise: { ini: 0.4, mid: 0.85, end: 0.75 },
 };
 
-/** FAO-33 (Doorenbos & Kassam, 1979, Tableau 24) : sensibilité saisonnière Ky au déficit d'eau. */
+/**
+ * FAO-33 (Doorenbos et Kassam, 1979, Tableau 24) : sensibilité saisonnière Ky au déficit d'eau.
+ * Valeurs du tableau, sauf mention « analogie » : l'espèce n'y figure pas et reprend la valeur de
+ * l'espèce tabulée la plus proche. Les espèces absentes et sans analogue passent par `defaultKy`.
+ */
 const FAO33_KY: Record<string, number> = {
-  ble_tendre: 1.05,
+  // Le tableau distingue le blé d'hiver (1,0) du blé de printemps (1,15) ; en France le blé est d'hiver.
+  ble_tendre: 1.0,
   ble_dur: 1.0,
-  epeautre: 0.95,
-  orge: 0.95,
+  // Analogie : céréales à paille d'hiver, valeur du blé d'hiver
+  epeautre: 1.0,
+  orge: 1.0,
   avoine: 1.0,
-  seigle: 0.9,
+  seigle: 1.0,
   mais: 1.25,
   sorgho: 0.9,
-  millet: 0.85,
-  sarrasin: 0.95,
+  // Analogie : céréale d'été en C4, valeur du sorgho
+  millet: 0.9,
   tournesol: 0.95,
-  colza: 1.0,
-  cameline: 0.85,
   soja: 0.85,
   pois: 1.15,
+  // Analogie : légumineuse à graines de saison fraîche, valeur du pois
   feverole: 1.15,
-  pois_chiche: 0.85,
-  lentille: 0.85,
   haricot: 1.15,
   luzerne: 1.1,
   pomme_de_terre: 1.1,
@@ -112,6 +115,10 @@ function defaultKc(plant: PlantSpec): { ini: number; mid: number; end: number } 
   return { ini: 0.4, mid: 1.1, end: 0.35 };
 }
 
+/**
+ * Ky des espèces absentes du Tableau 24 de FAO-33, selon leur tolérance à la sécheresse : bornes du même
+ * tableau pour les grandes cultures (0,85 soja, 1,0 blé d'hiver et betterave, 1,15 pois et haricot).
+ */
 function defaultKy(plant: PlantSpec): number {
   if (plant.drought_tolerance === "elevee") return 0.85;
   if (plant.drought_tolerance === "moderee") return 1.0;
@@ -184,8 +191,31 @@ function getCycleMonths(plant: PlantSpec): number[] {
   return out;
 }
 
+/** Jours par mois (année non bissextile), pour répartir ETP et pluie au pas journalier. */
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 /**
- * Calcule le bilan hydrique mensuel FAO-56 / FAO-33 pour une plante sur le profil de parcelle.
+ * Fraction p de la réserve utile facilement utilisable (RFU = p × RU). FAO-56 (Allen et al., 1998),
+ * Tableau 22 : 0,50 est la valeur couramment retenue pour de nombreuses cultures.
+ */
+const FAO56_P = 0.5;
+
+/**
+ * Calcule le bilan hydrique FAO-56 / FAO-33 pour une plante sur le profil de parcelle.
+ *
+ * Méthode FAO-56 (Allen et al., 1998, chapitre 8, éq. 84 à 86) : bilan du réservoir racinaire au pas
+ * journalier, pluie efficace et ETP mensuelles réparties sur les jours du mois.
+ * - RU du sol (TAW) = RU par mètre × profondeur d'enracinement ; RFU (RAW) = p × TAW.
+ * - Sol supposé plein au semis (hypothèse FAO-56 après les pluies d'automne et d'hiver).
+ * - Tant que l'épuisement Dr reste sous la RFU, ETa = ETc. Au-delà, Ks = (TAW − Dr) / (TAW − RAW) et
+ *   ETa = Ks × ETc (éq. 84) : la plante puise encore dans la RU, de moins en moins vite.
+ * - Un excédent de pluie recharge le sol ; au-delà de la capacité au champ, il draine.
+ * Le déficit hydrique est compté une seule fois : ETc − ETa sur le cycle, réserve du sol déjà déduite.
+ * L'ancienne version additionnait les déficits mensuels sans recharge du sol d'un mois à l'autre, puis ne
+ * retirait que la RFU : l'eau entre RFU et RU et les pluies qui suivent un mois sec étaient ignorées.
+ *
+ * Réponse du rendement FAO-33 (Doorenbos et Kassam, 1979, éq. 1) : 1 − Ya/Ym = Ky × (1 − ETa/ETm).
+ *
  * Retourne `null` si les pluies mensuelles ou l'ETP ne sont pas renseignées.
  */
 export function computeWaterBalance(profile: ParcelProfile, plant: PlantSpec): WaterBalanceSummary | null {
@@ -197,43 +227,59 @@ export function computeWaterBalance(profile: ParcelProfile, plant: PlantSpec): W
   const ky = FAO33_KY[plant.id] ?? defaultKy(plant);
   const months = getCycleMonths(plant);
 
+  // La RU du profil est estimée en mm par mètre de sol (Soildata/soil.ts) : on la rapporte à la
+  // profondeur d'enracinement (FAO-56, éq. 82).
+  const awcPerM = profile.soil.drainage.available_water_capacity_mm ?? 150;
+  const rootDepthM = ROOT_DEPTH_M[plant.root_depth] ?? ROOT_DEPTH_M.profonde;
+  const taw = awcPerM * rootDepthM;
+  const raw = FAO56_P * taw;
+
   let etcMm = 0;
+  let etaMm = 0;
   let effectiveRainMm = 0;
-  let totalDeficit = 0;
+  let depletion = 0;
+  let maxDepletion = 0;
   let peakMonth: string | null = null;
   let peakDeficit = 0;
 
   months.forEach((m, i) => {
     const k = kcAt((i + 0.5) / months.length, kc);
-    const etc = k * et0[m];
-    const eff = effectiveRain(rain[m] ?? 0);
-    const def = Math.max(0, etc - eff);
-    etcMm += etc;
-    effectiveRainMm += eff;
-    totalDeficit += def;
+    const etcMonth = k * et0[m];
+    const effMonth = effectiveRain(rain[m] ?? 0);
+    const days = DAYS_IN_MONTH[m];
+    const etcDay = etcMonth / days;
+    const effDay = effMonth / days;
+    let etaMonth = 0;
+    for (let d = 0; d < days; d++) {
+      const ks = depletion <= raw ? 1 : taw > raw ? clamp((taw - depletion) / (taw - raw)) : 0;
+      const eta = ks * etcDay;
+      etaMonth += eta;
+      depletion = clamp(depletion - effDay + eta, 0, taw);
+      if (depletion > maxDepletion) maxDepletion = depletion;
+    }
+    etcMm += etcMonth;
+    etaMm += etaMonth;
+    effectiveRainMm += effMonth;
+    const def = etcMonth - etaMonth;
     if (def > peakDeficit) {
       peakDeficit = def;
       peakMonth = MONTHS_FR[m];
     }
   });
 
-  // Réserve facilement utilisable (RFU ≈ 0,5 × RU sur la profondeur d'enracinement, FAO-56 Tableau 22)
-  const awcPerM = profile.soil.drainage.available_water_capacity_mm ?? 150;
-  const rootDepthM = ROOT_DEPTH_M[plant.root_depth] ?? ROOT_DEPTH_M.profonde;
-  const effectiveRu = awcPerM * rootDepthM;
-  const soilReserveMm = Math.min(totalDeficit, 0.5 * effectiveRu);
-  const irrigationNeededMm = Math.max(0, totalDeficit - soilReserveMm);
-
-  // Réponse du rendement au déficit hydrique (FAO-33 : Ya/Ym = 1 - Ky * (deficit_net / ETc))
-  const deficitRatio = etcMm > 0 ? irrigationNeededMm / etcMm : 0;
+  // Déficit hydrique net (ETm − ETa) sur le cycle
+  const deficitMm = Math.max(0, etcMm - etaMm);
+  const deficitRatio = etcMm > 0 ? deficitMm / etcMm : 0;
   const yieldRetentionPct = Math.round(clamp(1 - ky * deficitRatio) * 100);
 
   return {
     etc_mm: Math.round(etcMm),
     effective_rain_mm: Math.round(effectiveRainMm),
-    soil_reserve_mm: Math.round(soilReserveMm),
-    irrigation_needed_mm: Math.round(irrigationNeededMm),
+    // Eau prélevée dans la réserve du sol au plus fort de l'épuisement
+    soil_reserve_mm: Math.round(maxDepletion),
+    // Déficit hydrique FAO-56 (ETm − ETa) : ce qu'il faudrait apporter pour éviter tout stress
+    irrigation_needed_mm: Math.round(deficitMm),
     yield_retention_pct: yieldRetentionPct,
-    peak_month: peakMonth,
+    peak_month: peakDeficit >= 0.5 ? peakMonth : null,
   };
 }

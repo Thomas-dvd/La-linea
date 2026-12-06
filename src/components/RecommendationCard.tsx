@@ -356,7 +356,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
                 {selected.irrigation_needed_mm != null && (
                   <span className="tag">
                     <Droplets size={13} />
-                    Irrigation : {Math.round(selected.irrigation_needed_mm)} mm/an
+                    Déficit hydrique FAO-56 : {Math.round(selected.irrigation_needed_mm)} mm
                   </span>
                 )}
               </div>

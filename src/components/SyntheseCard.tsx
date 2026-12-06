@@ -11,7 +11,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { ANNEES, decision, economie, resilience, type Annee } from "../lib/decision";
+import { ANNEES, conclusionSecheresse, decision, economie, resilience, type Annee } from "../lib/decision";
 import { fmt } from "../lib/geo";
 import "./SyntheseCard.css";
 
@@ -65,7 +65,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
                 );
               })}
             </div>
-            <p className="syn-muted">{ANNEES.find((a) => a.id === annee)?.detail}. Rendement relatif, 100 = {res.reference.nom.toLowerCase()} seul en année normale.</p>
+            <p className="syn-muted">{ANNEES.find((a) => a.id === annee)?.detail}. Rendement relatif, 100 = {res.reference.nom.toLowerCase()} seul en année normale. La baisse de chaque option est comptée par rapport à sa propre année normale.</p>
 
             <div className="syn-bars">
               <div className="syn-bar-row">
@@ -95,11 +95,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
                 </span>
               ))}
             </div>
-            <p className="syn-conclusion">
-              {an.annee === "normale"
-                ? `En année normale, l'association produit ${an.mixte - an.mono} points de plus que ${res.reference.nom.toLowerCase()} seul sur la même surface.`
-                : `En ${ANNEES.find((a) => a.id === annee)?.label.toLowerCase()}, la culture mixte garde ${an.mixte} contre ${an.mono} pour ${res.reference.nom.toLowerCase()} seul : les espèces qui tiennent mieux compensent les autres.`}
-            </p>
+            <p className="syn-conclusion">{conclusionSecheresse(res, annee)}</p>
           </>
         )}
       </div>
