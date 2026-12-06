@@ -1,4 +1,6 @@
 // Tests unitaires de lib/assistantDossier.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { recommendCrops, type ParcelProfile } from "../../Recommendation";
 import type { RpgFeature } from "./data/rpg";
@@ -124,5 +126,118 @@ describe("assistantDossier", () => {
   it("reste utilisable sans profil ni prédictions", () => {
     const d = assistantDossier({ parcel, parcelHa: 10, profile: null, recommendation: null, chosenId: null, terresArablesHa: 10 });
     expect(JSON.stringify(d).length).toBeGreaterThan(10);
+  });
+});
+
+// Profil avec les champs ajoutés par la PR : origine des valeurs, service climat, réserve utile sur 100 cm
+const complet = makeProfile({
+  ...beauce,
+  soil: {
+    ...beauce.soil,
+    drainage: {
+      ...beauce.soil.drainage,
+      available_water_capacity_depth_cm: 100,
+      available_water_capacity_method:
+        "Saxton & Rawls (2006) par horizon SoilGrids sur 100 cm supposés (profondeur réelle non mesurée), cailloux déduits",
+      class_method: "présumé d'après la texture de surface (sable ≥ 65 % : filtrant ; argile ≥ 40 % : hydromorphe)",
+    },
+  },
+  climate: {
+    ...beauce.climate,
+    provider: "nasa-power",
+    reference_period: "1991-2020",
+    evapotranspiration: { ...beauce.climate.evapotranspiration, et0_method: "Hargreaves-Samani (FAO-56 éq. 52)" },
+  },
+  history: {
+    previous_crop: { year: 2025, code_cultu: "MIS", label: "Maïs", botanical_family: "Poaceae", catch_crops: [] },
+    rotation_history: [
+      { year: 2025, code_cultu: "MIS", label: "Maïs" },
+      { year: 2024, code_cultu: "BTH", label: "Blé tendre" },
+    ],
+    local_sanitary_pressures: { pests: [], diseases: [] },
+  },
+  metadata: {
+    ...beauce.metadata,
+    origins: { soil: "valeur_type", climate: "service", relief: "service", history: "service" },
+    fallback_sources: ["soil"],
+  },
+} as Partial<ParcelProfile>);
+
+describe("assistantDossier : fiabilité des informations transmises", () => {
+  const recommendation = recommendCrops(complet);
+  const d = assistantDossier({ parcel, parcelHa: 10, profile: complet, recommendation, chosenId: null, terresArablesHa: 10 });
+
+  it("indique l'origine des valeurs, avec la mention de valeur type", () => {
+    expect(d.parcelle.origine_des_valeurs).toMatchObject({ sol: "valeur type, donnée indisponible", climat: "service" });
+    expect(d.parcelle.origine_des_valeurs?.avertissement).toContain("Valeurs types");
+  });
+
+  it("donne la source et la méthode du climat", () => {
+    expect(d.parcelle.climat).toMatchObject({ service: expect.stringContaining("NASA POWER"), periode_reference: "1991-2020" });
+    expect(d.parcelle.climat?.methode_etp).toContain("Hargreaves");
+    expect(d.parcelle.climat?.source).toBe("Open-Meteo");
+  });
+
+  it("précise la réserve utile sur 100 cm supposés et le drainage présumé", () => {
+    expect(d.parcelle.sol).toMatchObject({ reserve_utile_profondeur_cm: 100, drainage: "modéré" });
+    expect(d.parcelle.sol?.reserve_utile_methode).toContain("100 cm supposés");
+    expect(d.parcelle.sol?.drainage_methode).toContain("présumé");
+  });
+
+  it("garde une méthode explicite pour les profils enregistrés sans ces champs", () => {
+    const ancien = assistantDossier({ parcel, parcelHa: 10, profile: beauce, recommendation, chosenId: null, terresArablesHa: 10 });
+    expect(ancien.parcelle.sol?.drainage_methode).toContain("présumé");
+    expect(ancien.parcelle.sol?.reserve_utile_methode).toContain("non mesurée");
+    expect(ancien.parcelle.origine_des_valeurs?.sol).toBe("service");
+  });
+
+  it("transmet les alertes de rotation et la référence de comparaison", () => {
+    const alertes = d.associations.flatMap((a) => a.alertes_rotation);
+    expect(alertes.some((w) => w.includes("après maïs"))).toBe(true);
+    for (const a of d.associations) {
+      if (a.economie.marge_non_chiffree) expect(a.economie.reference_de_comparaison).toBeNull();
+      else expect(a.economie.reference_de_comparaison?.base).toMatch(/seul\(e\) sur ce champ|Repère de marge par défaut/);
+    }
+  });
+
+  it("garde la réserve « si cette parcelle était toute votre surface » et la campagne des montants", () => {
+    const aides = d.associations[0].aides;
+    expect(aides.campagne).toBe(2026);
+    expect(aides.annees_des_montants).toMatch(/2026.*2025/);
+    expect(aides.ecoregime.surfaceConnue).toBe(false);
+    expect(aides.ecoregime.reserve).toContain("si cette parcelle était toute votre surface");
+    const eco = aides.liste.find((x) => x.titre.startsWith("Écorégime"));
+    expect(eco?.montant).toMatch(/indicatif/i);
+    expect(eco?.estimation_hypothese).toContain("si cette parcelle était toute votre surface");
+  });
+
+  it("n'ajoute pas la réserve quand la surface de l'exploitation est connue", () => {
+    const d2 = assistantDossier({ parcel, parcelHa: 10, profile: complet, recommendation, chosenId: null, terresArablesHa: 80 });
+    expect(d2.associations[0].aides.ecoregime.surfaceConnue).toBe(true);
+    expect(d2.associations[0].aides.ecoregime).not.toHaveProperty("reserve");
+  });
+});
+
+describe("prompt système de l'assistant", () => {
+  const source = readFileSync(fileURLToPath(new URL("../../api/copilot.ts", import.meta.url)), "utf8");
+  const debut = source.indexOf("const SYSTEM = `");
+  const prompt = source.slice(debut, source.indexOf("`;", debut));
+
+  it("interdit de présenter une estimation comme une certitude", () => {
+    expect(prompt).toContain("Ne présente jamais une estimation comme une certitude");
+    expect(prompt).toContain("valeur type, donnée indisponible");
+    expect(prompt).toContain("profondeur supposée");
+    expect(prompt).toContain("drainage est présumé");
+  });
+
+  it("interdit d'inventer une source", () => {
+    expect(prompt).toContain("N'invente jamais de source");
+  });
+
+  it("demande la référence de comparaison, la campagne des aides et la réserve sur la surface", () => {
+    expect(prompt).toContain("référence de comparaison");
+    expect(prompt).toContain("alertes de rotation");
+    expect(prompt).toContain("si cette parcelle était toute votre surface");
+    expect(prompt).toContain("campagne et l'année du montant");
   });
 });
