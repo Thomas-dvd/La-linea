@@ -236,6 +236,7 @@ function buildAssociationRecommendation(
     name: rule.name,
     score: finalScore,
     estimated_ler: rule.estimated_ler,
+    ler_source: rule.ler_source,
     irrigation_needed_mm: assocIrrigationMm,
     species: specs.map((s, idx) => ({
       id: s.id,

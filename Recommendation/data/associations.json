@@ -8,11 +8,12 @@
       "feverole": "fixatrice d'azote & racine pivotante profonde"
     },
     "estimated_ler": { "min": 1.15, "max": 1.32 },
+    "ler_source": {"statut": "analogie", "reference": "Analogie : Bedoussac et al. 2015, Agron. Sustain. Dev. 35:911-935 (58 essais céréale-légumineuse en Europe, bio) : 0,33 contre 0,27 kg/m² de grain pour la moyenne des cultures pures. Pas de LER blé-féverole lu pour la France ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://orgprints.org/id/eprint/41567"},
     "layout_suggestion": "Mélange sur le rang ou rangs alternés (2 rangs blé / 1 rang féverole)",
     "reasons": [
       "La féverole fixe l'azote atmosphérique et le restitue au blé tendre.",
       "Complémentarité racinaire : pivot profond de la féverole vs fasciculé du blé.",
-      "Réduction des maladies foliaires (effet barrière) et meilleure tenue à la verse."
+      "Effet barrière possible contre les maladies foliaires ; gain sur la verse non documenté pour ce couple."
     ],
     "sources": ["ReMIX H2020", "ITAB", "Arvalis"]
   },
@@ -25,11 +26,12 @@
       "pois": "fixatrice d'azote & protéagineux"
     },
     "estimated_ler": { "min": 1.18, "max": 1.35 },
+    "ler_source": {"statut": "publie", "reference": "Hauggaard-Nielsen et al. 2009, Field Crops Res. 113:64-71 : LER de 1,4 à la floraison et 1,3 à maturité pour l'orge-pois (essais bio dans 5 pays européens, dont la France).", "url": "https://research.aber.ac.uk/en/publications/pea-barley-intercropping-for-efficient-symbiotic-n-2-fixation-soi/"},
     "layout_suggestion": "Semis simultané en mélange sur le rang (récolte combinée)",
     "reasons": [
       "L'orge sert de tuteur au pois qui verse peu, facilitant la récolte mécanisée.",
       "Le pois fournit une partie de l'azote nécessaire à l'orge.",
-      "Forte tolérance au sec de l'orge sécurisant le rendement global."
+      "L'orge tolère mieux le sec que le pois, ce qui limite les pertes de rendement total en année sèche."
     ],
     "sources": ["ReMIX H2020", "LEGUMINOSE", "Terres Inovia"]
   },
@@ -43,6 +45,7 @@
       "trefle_blanc": "couvre-sol pérenne & effet barrière"
     },
     "estimated_ler": { "min": 1.12, "max": 1.25 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). Les compagnes gélives ne sont pas récoltées : la fourchette traduit un gain sur le colza, pas un LER au sens strict.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Semis simultané ; la féverole gèle en hiver et libère l'azote au printemps",
     "reasons": [
       "Perturbation olfactive et visuelle des altises et charançons du colza.",
@@ -60,10 +63,11 @@
       "vesce": "légumineuse grimpante fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "ler_source": {"statut": "analogie", "reference": "Analogie : essai avoine nue-vesce commune en grain en Chine du Nord (Front. Plant Sci. 2024, 15:1344110) : LER supérieur à 1, maximal à densité moyenne ; valeur chiffrée absente du résumé. Aucun essai français lu.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=PMCID:PMC10957561&resultType=core&format=json"},
     "layout_suggestion": "Mélange sur le rang (fourrage ou couvert productif)",
     "reasons": [
       "L'avoine soutient la vesce grimpante et capte l'azote excédentaire.",
-      "Très faible besoin en intrants et excellente maîtrise des adventices."
+      "Besoin en intrants faible et couverture du sol rapide qui limite les adventices."
     ],
     "sources": ["ITAB", "Arvalis"]
   },
@@ -76,10 +80,11 @@
       "lentille": "légumineuse rustique adaptée au sec"
     },
     "estimated_ler": { "min": 1.14, "max": 1.28 },
+    "ler_source": {"statut": "publie", "reference": "Viguier et al. 2018, Agron. Sustain. Dev. 38:39 (lentille-blé de printemps, bio, Sud-Ouest) : rendement total du mélange supérieur à la moyenne des cultures pures, verse de la lentille fortement réduite. Le LER chiffré n'a pas été lu : la fourchette reste à confirmer.", "url": "https://fredo.cra.wallonie.be/publications/XKM3Z2C4"},
     "layout_suggestion": "Mélange en semis de printemps ou bandes étroites",
     "reasons": [
       "Le blé empêche la lentille de s'affaisser au sol avant la récolte.",
-      "Association très résiliente sur sols filtrants ou secs."
+      "Association adaptée aux sols filtrants ou secs."
     ],
     "sources": ["ReMIX H2020", "ITAB"]
   },
@@ -92,9 +97,10 @@
       "pois": "fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Mélange sur le rang ou bandes alternées",
     "reasons": [
-      "Idéal sur sols acides, pauvres ou froids où le blé peine.",
+      "Adapté aux sols acides, pauvres ou froids où le blé rend moins.",
       "Le seigle protège contre l'érosion et étouffe les adventices."
     ],
     "sources": ["ITAB", "ReMIX H2020"]
@@ -108,6 +114,7 @@
       "soja": "strate moyenne fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.12, "max": 1.24 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Bandes alternées (2 rangs tournesol / 4 rangs soja)",
     "reasons": [
       "Exploitation complémentaire de la lumière (tournesol haut + soja bas).",
@@ -125,9 +132,10 @@
       "courge": "couvre-sol limitant l'évaporation"
     },
     "estimated_ler": { "min": 1.25, "max": 1.45 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). Système manuel de petite surface.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Poquets ou rangs mixtes : maïs semé 15 j avant haricot et courge",
     "reasons": [
-      "Synergie multi-strates complète : lumière, azote et humidité du sol.",
+      "Trois strates complémentaires : lumière, azote et humidité du sol.",
       "Les larges feuilles de courge conservent la fraîcheur du sol et bloquent les adventices."
     ],
     "sources": ["Agroécologie / FAO", "ITAB"]
@@ -142,10 +150,11 @@
       "oeillet_d_inde": "protection racinaire anti-nématodes & mellifère"
     },
     "estimated_ler": { "min": 1.20, "max": 1.38 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). L'œillet d'Inde n'est pas une culture récoltée.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Rangs de tomates intercalés avec basilic et œillets d'Inde en bordure/inter-rang",
     "reasons": [
-      "Effet Push-Pull : l'œillet d'Inde réduit les nématodes du sol et attire les auxiliaires.",
-      "Le basilic masque l'odeur des tomates face aux aleurodes et pucerons.",
+      "L'œillet d'Inde peut réduire certains nématodes du sol et attire des auxiliaires.",
+      "Le basilic est réputé gêner aleurodes et pucerons par son odeur ; effet non chiffré.",
       "Optimisation de l'espace sous la canopée de la tomate."
     ],
     "sources": ["ITAB Maraîchage", "PFAF"]
@@ -159,10 +168,11 @@
       "poireau": "bulbe superficiel (répulsif mouche de la carotte)"
     },
     "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Rangs alternés (1 rang poireau / 2 rangs carotte)",
     "reasons": [
-      "Protection croisée mutuelle : l'odeur du poireau repousse la mouche de la carotte, et inversement pour la teigne du poireau.",
-      "Occupation racinaire à deux profondeurs distinctes sans compétition."
+      "Effet répulsif réciproque supposé : poireau contre la mouche de la carotte, carotte contre la teigne du poireau. Effet non chiffré pour ce couple.",
+      "Enracinement à deux profondeurs distinctes, ce qui réduit la compétition."
     ],
     "sources": ["ITAB Maraîchage", "PFAF"]
   },
@@ -176,12 +186,13 @@
       "trefle_blanc": "couvre-sol fixateur d'azote & barrière altises"
     },
     "estimated_ler": { "min": 1.22, "max": 1.36 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Laitues récoltées entre les choux avant leur fermeture, sur trèfle ras",
     "reasons": [
       "La laitue valorise l'espace libre pendant le démarrage lent du chou.",
-      "Le trèfle blanc réduit fortement les attaques d'altises et de mouche du chou."
+      "Le trèfle blanc peut réduire les attaques d'altises et de mouche du chou ; effet non chiffré."
     ],
-    "sources": ["ITAB Maraîchage", "Science Advances 2020"]
+    "sources": ["ITAB Maraîchage"]
   },
   {
     "id": "carotte_radis",
@@ -192,6 +203,7 @@
       "radis": "culture rapide (marque-rang & aération du sol)"
     },
     "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Semis mélangé sur le rang ; le radis est récolté avant le grossissement de la carotte",
     "reasons": [
       "Le radis lève en 4 jours, ombre les jeunes carottes et libère l'espace à 30 jours.",
@@ -208,6 +220,7 @@
       "pois_chiche": "légumineuse xérophile fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Mélange sur le rang ou rangs alternés en zone méditerranéenne / sèche",
     "reasons": [
       "Deux espèces très tolérantes au déficit hydrique estival.",
@@ -224,6 +237,7 @@
       "lentille": "légumineuse basse fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.15, "max": 1.29 },
+    "ler_source": {"statut": "analogie", "reference": "Analogie avec le blé-lentille : Viguier et al. 2018, Agron. Sustain. Dev. 38:39 (rendement total du mélange supérieur à la moyenne des cultures pures). Aucun essai épeautre-lentille lu.", "url": "https://fredo.cra.wallonie.be/publications/XKM3Z2C4"},
     "layout_suggestion": "Mélange sur le rang sur sols calcaires ou caillouteux",
     "reasons": [
       "Adapté aux sols pauvres ou superficiels sans intrants azotés.",
@@ -240,9 +254,10 @@
       "soja": "légumineuse fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.14, "max": 1.26 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). La même méta-analyse trouve des LER plus élevés pour les mélanges C3/C4, comme sorgho et soja.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Bandes alternées (2 rangs sorgho / 4 rangs soja)",
     "reasons": [
-      "Alternative au maïs beaucoup plus économe en eau en été.",
+      "Alternative au maïs plus économe en eau en été.",
       "Complémentarité lumière et nutrition azotée."
     ],
     "sources": ["Terres Inovia", "LEGUMINOSE"]
@@ -256,9 +271,10 @@
       "lupin_blanc": "légumineuse calcifuge à pivot profond"
     },
     "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Mélange sur le rang sur sols acides ou sableux",
     "reasons": [
-      "Association idéale sur sols acides (pH < 6,5) où pois et féverole souffrent.",
+      "Adaptée aux sols acides (pH < 6,5) où pois et féverole rendent moins.",
       "Le lupin mobilise le phosphore et fixe l'azote."
     ],
     "sources": ["ITAB", "Terres Inovia"]
@@ -272,10 +288,11 @@
       "lentille": "légumineuse fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Semis simultané au printemps (récolte combinée facile à trier)",
     "reasons": [
       "La cameline sert de tuteur léger à la lentille et étouffe les mauvaises herbes.",
-      "Très sobre en eau et en azote."
+      "Besoins en eau et en azote faibles."
     ],
     "sources": ["Terres Inovia", "ITAB"]
   },
@@ -288,10 +305,11 @@
       "dactyle": "graminée pérenne résistante au sec"
     },
     "estimated_ler": { "min": 1.20, "max": 1.35 },
+    "ler_source": {"statut": "analogie", "reference": "Analogie : Finn et al. 2013, J. Appl. Ecol. 50:365-375 (essais prairiaux européens) : rendement des espèces semées en mélange égal à 1,18 fois celui de la meilleure monoculture en moyenne, surproduction significative sur environ 70 % des sites. Ce n'est pas un LER mesuré pour ce mélange précis.", "url": "https://research.aber.ac.uk/en/publications/ecosystem-function-enhanced-by-combining-four-functional-types-of/"},
     "layout_suggestion": "Semis en mélange prairial pérenne (3 à 5 ans)",
     "reasons": [
-      "Complémentarité maximale sur sols secs ou en pente contre l'érosion.",
-      "Autonomie fourragère et protéique sans engrais azoté."
+      "Complémentarité utile sur sols secs ou en pente, avec un effet contre l'érosion.",
+      "Fourrage riche en protéines sans engrais azoté."
     ],
     "sources": ["Arvalis", "ITAB"]
   },
@@ -301,13 +319,14 @@
     "species_ids": ["ray_grass", "trefle_violet"],
     "roles": {
       "ray_grass": "couverture rapide & structure de surface",
-      "trefle_violet": "pivot profond & fixation massive d'azote"
+      "trefle_violet": "pivot profond & fixation d'azote"
     },
     "estimated_ler": { "min": 1.18, "max": 1.33 },
+    "ler_source": {"statut": "analogie", "reference": "Analogie : Finn et al. 2013, J. Appl. Ecol. 50:365-375 (essais prairiaux européens) : rendement des espèces semées en mélange égal à 1,18 fois celui de la meilleure monoculture en moyenne, surproduction significative sur environ 70 % des sites. Ce n'est pas un LER mesuré pour ce mélange précis.", "url": "https://research.aber.ac.uk/en/publications/ecosystem-function-enhanced-by-combining-four-functional-types-of/"},
     "layout_suggestion": "Mélange prairial ou couvert productif",
     "reasons": [
-      "Très bonne tolérance aux sols frais ou modérément hydromorphes.",
-      "Forte structuration du sol et stockage de carbone."
+      "Bonne tolérance aux sols frais ou modérément hydromorphes.",
+      "Structuration du sol et stockage de carbone."
     ],
     "sources": ["Arvalis", "ITAB"]
   },
@@ -322,9 +341,10 @@
       "trefle_incarnat": "fixation d'azote & couverture hivernale"
     },
     "estimated_ler": { "min": 1.20, "max": 1.35 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). Couvert d'interculture non récolté : le LER n'a pas de sens agronomique ici.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Mélange d'interculture / jachère fleurie",
     "reasons": [
-      "Attire massivement pollinisateurs et auxiliaires tout en piégeant les nitrates.",
+      "Attire pollinisateurs et auxiliaires et piège une partie des nitrates.",
       "Aucune famille commune avec les céréales."
     ],
     "sources": ["ITAB", "Terres Inovia"]
@@ -338,9 +358,10 @@
       "trefle_blanc": "couvre-sol fixateur d'azote"
     },
     "estimated_ler": { "min": 1.15, "max": 1.26 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). Le trèfle sous-semé n'est pas récolté.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Sous-semis de trèfle blanc sous chanvre",
     "reasons": [
-      "Zéro désherbage nécessaire grâce à la vigueur du chanvre.",
+      "La vigueur du chanvre limite le besoin de désherbage.",
       "Le trèfle reste en place après la récolte pour protéger le sol."
     ],
     "sources": ["ITAB", "Terres Inovia"]
@@ -355,6 +376,7 @@
       "basilic": "aromatique répulsive pucerons"
     },
     "estimated_ler": { "min": 1.15, "max": 1.28 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Rangs alternés avec basilic en bordure / inter-rang",
     "reasons": [
       "Mêmes exigences thermiques estivales et protection olfactive du basilic."
@@ -371,9 +393,10 @@
       "capucine": "plante piège à pucerons noirs"
     },
     "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). La capucine est une plante piège non récoltée.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Rangs alternés avec capucines en bout de rang",
     "reasons": [
-      "La capucine attire les pucerons loin des haricots (effet Push-Pull).",
+      "La capucine sert de plante piège pour les pucerons noirs.",
       "Le haricot compense les besoins azotés de la courgette."
     ],
     "sources": ["ITAB Maraîchage", "PFAF"]
@@ -388,10 +411,11 @@
       "ail": "répulsif fongique & acariens"
     },
     "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse). La bourrache n'est pas une culture récoltée.", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Ail intercalé sur la planche de fraisiers, bourrache en bordure",
     "reasons": [
-      "La bourrache améliore fortement la pollinisation des fraisiers.",
-      "L'ail limite les maladies cryptogamiques (botrytis)."
+      "La bourrache attire les pollinisateurs, utiles aux fraisiers.",
+      "L'ail est réputé limiter certaines maladies cryptogamiques (botrytis) ; effet non chiffré."
     ],
     "sources": ["ITAB Maraîchage", "PFAF"]
   },
@@ -405,10 +429,11 @@
       "laitue": "couvre-sol cycle court"
     },
     "estimated_ler": { "min": 1.18, "max": 1.30 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Rangs alternés sur planche maraîchère",
     "reasons": [
-      "Trois familles botaniques distinctes sans compétition racinaire.",
-      "Récoltes échelonnées optimisant l'occupation du sol."
+      "Trois familles botaniques distinctes, avec une compétition racinaire réduite.",
+      "Récoltes échelonnées qui étalent l'occupation du sol."
     ],
     "sources": ["ITAB Maraîchage"]
   },
@@ -422,9 +447,10 @@
       "mache": "couvre-sol hivernal rustique"
     },
     "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Mâche semée entre les rangs de poireaux et panais en fin d'été",
     "reasons": [
-      "Valorisation complète de la parcelle en saison froide sans chauffage.",
+      "Occupation de la parcelle en saison froide sans chauffage.",
       "Protection croisée Apiacée / Amaryllidacée."
     ],
     "sources": ["ITAB Maraîchage"]
@@ -439,10 +465,11 @@
       "trefle_blanc": "couvre-sol fixateur d'azote"
     },
     "estimated_ler": { "min": 1.18, "max": 1.32 },
+    "ler_source": {"statut": "analogie", "reference": "Analogie : Finn et al. 2013, J. Appl. Ecol. 50:365-375 (essais prairiaux européens) : rendement des espèces semées en mélange égal à 1,18 fois celui de la meilleure monoculture en moyenne, surproduction significative sur environ 70 % des sites. Ce n'est pas un LER mesuré pour ce mélange précis.", "url": "https://research.aber.ac.uk/en/publications/ecosystem-function-enhanced-by-combining-four-functional-types-of/"},
     "layout_suggestion": "Mélange prairial multi-espèces pour parcelles hydromorphes ou acides",
     "reasons": [
       "Tolère les sols acides et les excès d'eau hivernaux sans asphyxie.",
-      "Autonomie azotée et excellente portance du sol."
+      "Apport d'azote par les légumineuses et bonne portance du sol."
     ],
     "sources": ["Arvalis", "ITAB"]
   },
@@ -455,9 +482,10 @@
       "vesce": "légumineuse grimpante fixatrice d'azote"
     },
     "estimated_ler": { "min": 1.16, "max": 1.30 },
+    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
     "layout_suggestion": "Semis d'automne en mélange sur le rang",
     "reasons": [
-      "Excellente tenue au gel hivernal et aux sols acides ou froids.",
+      "Bonne tenue au gel hivernal et aux sols acides ou froids.",
       "Le seigle sert de tuteur à la vesce et limite l'érosion."
     ],
     "sources": ["ITAB", "ReMIX H2020"]
