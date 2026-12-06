@@ -342,6 +342,29 @@ function compareScoredAssociations(a: ScoredAssociation, b: ScoredAssociation): 
   return a.rec.id.localeCompare(b.rec.id);
 }
 
+/**
+ * Liste « cultures individuelles adaptées » (`top_crops`, tableau du rapport PDF) : seulement des
+ * cultures qu'un agriculteur sème pour les récolter seules, selon l'objectif. Sans ce filtre, les
+ * couverts (vesce, trèfle incarnat, phacélie), les plantes compagnes (bourrache, œillet d'Inde) et la
+ * mâche, peu exigeants pour le modèle EcoCrop, arrivaient en tête dans toutes les régions.
+ * - hors maraîchage : grandes cultures (céréales, oléagineux, légumineuses à graines), pomme de terre
+ *   et betterave de plein champ, fourragères semées en pur (prairie temporaire, luzerne) ;
+ * - maraîchage : légumes seulement.
+ * Les couverts et les compagnes restent notés et servent toujours aux associations.
+ */
+const FIELD_CROP_CATEGORIES = new Set(["cereale", "oleagineux", "legumineuse"]);
+const FIELD_SCALE_ROOT_CROPS = new Set(["pomme_de_terre", "betterave"]);
+const FORAGE_CROP_IDS = new Set(["luzerne", "ray_grass", "dactyle", "trefle_violet", "sainfoin"]);
+const VEGETABLE_CATEGORIES = new Set(["legume_fruit", "legume_racine", "legume_feuille"]);
+/** Débouché de niche (contrat de collecte à sécuriser), comme les associations de `NICHE_ASSOCIATION_IDS`. */
+const NICHE_CROP_IDS = new Set(["chanvre", "cameline", "quinoa"]);
+
+export function isListedCrop(crop: CropScore, objective: RecommendationObjective, includeNiche: boolean): boolean {
+  if (objective === "maraichage") return VEGETABLE_CATEGORIES.has(crop.category);
+  if (NICHE_CROP_IDS.has(crop.id) && !includeNiche) return false;
+  return FIELD_CROP_CATEGORIES.has(crop.category) || FIELD_SCALE_ROOT_CROPS.has(crop.id) || FORAGE_CROP_IDS.has(crop.id);
+}
+
 /** pH saisi sur le terrain, s'il est valide et doit remplacer celui du profil ; sinon `null`. */
 function validPhOverride(options: RecommendationOptions): number | null {
   return options.phOverride != null && Number.isFinite(options.phOverride) ? options.phOverride : null;
@@ -396,7 +419,7 @@ export function recommendCrops(
     generated_at: new Date().toISOString(),
     objective,
     site_constraints: constraints,
-    top_crops: cropScores.slice(0, 8),
+    top_crops: cropScores.filter((c) => isListedCrop(c, objective, ctx.includeNiche)).slice(0, 8),
     top_associations: scoredList.slice(0, 9).map((x) => x.rec),
   };
 }

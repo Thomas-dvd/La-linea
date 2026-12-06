@@ -493,17 +493,21 @@ describe("Recommendation engine (Programme 2)", () => {
       expect(computeWaterBalance(profile, barley)).not.toEqual(computeWaterBalance(profile, barleyMarch));
     });
 
-    it("pénalise modérément une céréale après une céréale, fortement une famille sensible", () => {
-      const afterMaize = makeProfile({
-        history: {
-          previous_crop: { year: 2024, code_cultu: "MIS", label: "Maïs", botanical_family: null, catch_crops: [] },
-          rotation_history: [],
-          local_sanitary_pressures: { pests: [], diseases: [] },
-        },
-      });
-      const wheat = scorePlant(plant("ble_tendre"), afterMaize);
-      expect(wheat.subscores.rotation).toBe(85);
-      expect(wheat.warnings.some((w) => w.includes("Même famille"))).toBe(true);
+    it("pénalise modérément une paille après une paille, fortement une famille sensible", () => {
+      const after = (code: string, label: string) =>
+        makeProfile({
+          history: {
+            previous_crop: { year: 2024, code_cultu: code, label, botanical_family: null, catch_crops: [] },
+            rotation_history: [],
+            local_sanitary_pressures: { pests: [], diseases: [] },
+          },
+        });
+      const afterWheat = after("BTH", "Blé tendre d'hiver");
+      const barley = scorePlant(plant("orge"), afterWheat);
+      expect(barley.subscores.rotation).toBe(85);
+      expect(barley.warnings.some((w) => w.includes("Même famille"))).toBe(true);
+      // Maïs sur maïs : même groupe, pénalité modérée conservée
+      expect(scorePlant(plant("mais"), after("MIS", "Maïs")).subscores.rotation).toBe(85);
 
       const afterRapeseed = makeProfile({
         history: {

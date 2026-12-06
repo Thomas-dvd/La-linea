@@ -54,11 +54,15 @@ describe("cultures d'été : somme de températures, maturité et eau", () => {
     expect(s.score).toBeGreaterThan(45);
   });
 
-  it("annonce « possible seulement avec irrigation » quand le besoin en eau n'est pas couvert", () => {
-    const s = scorePlant(plant("mais"), PROFILE_SUD_OUEST_TOULOUSE);
+  it("annonce « possible seulement avec irrigation » quand plus de la moitié du rendement est perdue", () => {
+    // Toulouse sur un sol à faible réserve utile (120 mm) : rétention FAO-33 sous 50 %
+    const dry = structuredClone(PROFILE_SUD_OUEST_TOULOUSE);
+    dry.soil.drainage.available_water_capacity_mm = 120;
+    const s = scorePlant(plant("mais"), dry);
+    expect(s.water_balance!.yield_retention_pct).toBeLessThan(50);
     expect(s.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(true);
-    expect(s.score).toBeLessThanOrEqual(45);
-    const irrigated = scorePlant(plant("mais"), PROFILE_SUD_OUEST_TOULOUSE, { irrigated: true });
+    expect(s.score).toBeLessThanOrEqual(s.water_balance!.yield_retention_pct);
+    const irrigated = scorePlant(plant("mais"), dry, { irrigated: true });
     expect(irrigated.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(false);
   });
 });
