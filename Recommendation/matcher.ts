@@ -111,6 +111,217 @@ function computeWeightedSynergy(
   }
 }
 
+/** Contexte de la parcelle et de la demande, partagé par la notation de chaque association. */
+interface AssociationContext {
+  objective: RecommendationObjective;
+  irrigated: boolean;
+  includeNiche: boolean;
+  areaHa: number | null | undefined;
+  slopePct: number;
+  isHydromorphic: boolean;
+  summerDeficit: number;
+}
+
+/** Association notée, avec les valeurs brutes qui servent à départager les ex æquo. */
+interface ScoredAssociation {
+  rec: AssociationRecommendation;
+  rawScore: number;
+  meanSuitability: number;
+}
+
+/** Vrai si au moins une paire d'espèces de l'association est incompatible. */
+function hasIncompatiblePair(specs: PlantSpec[]): boolean {
+  let hasConflict = false;
+  for (let i = 0; i < specs.length; i++) {
+    for (let j = i + 1; j < specs.length; j++) {
+      if (areIncompatible(specs[i], specs[j])) hasConflict = true;
+    }
+  }
+  return hasConflict;
+}
+
+/** Typologie d'une association : maraîchère, couvert/fourrage pur, interculture. */
+interface AssociationTypology {
+  isInterculture: boolean;
+  isPureCoverOrForage: boolean;
+  isMarketGardenAssoc: boolean;
+}
+
+/** Classe l'association selon les catégories de ses espèces et son `kind` du catalogue. */
+function classifyAssociation(specs: PlantSpec[], rule: AssociationRule): AssociationTypology {
+  const hasVegetable = specs.some((s) => ["legume_fruit", "legume_racine", "legume_feuille"].includes(s.category));
+  const hasFieldCerealOrOilseed = specs.some((s) => ["cereale", "oleagineux"].includes(s.category) && s.id !== "mais");
+  // Couvert d'interculture (non récolté) : déclaré par `kind` dans associations.json
+  const isInterculture = rule.kind === "interculture";
+  const isPureCoverOrForage = specs.every((s) => s.category === "couvert") || isInterculture;
+  const isMarketGardenAssoc = hasVegetable && !hasFieldCerealOrOilseed;
+  return { isInterculture, isPureCoverOrForage, isMarketGardenAssoc };
+}
+
+/**
+ * Ajustements hors objectif « maraîchage » : taille de la parcelle pour les associations
+ * maraîchères, puis couverts selon le rendement visé, la pente et l'hydromorphie.
+ * Les opérations sont appliquées dans le même ordre qu'avant le découpage.
+ */
+function applyFieldAdjustments(rawScore: number, typo: AssociationTypology, ctx: AssociationContext): number {
+  const { objective, areaHa, slopePct, isHydromorphic } = ctx;
+  const { isInterculture, isPureCoverOrForage, isMarketGardenAssoc } = typo;
+  let score = rawScore;
+  if (areaHa != null && areaHa >= 2 && isMarketGardenAssoc) {
+    score -= 35;
+  } else if (areaHa != null && areaHa < 0.35 && isMarketGardenAssoc) {
+    score += 6;
+  }
+
+  if (objective === "rendement" && isInterculture) {
+    // Un couvert d'interculture ne produit aucune récolte : il ne peut pas être une réponse
+    // « rendement ». Forte pénalité pour qu'il ne passe jamais devant une culture de rente.
+    score -= 25;
+  } else if (objective === "rendement" && (areaHa == null || areaHa >= 2) && slopePct < 6 && !isHydromorphic) {
+    if (isPureCoverOrForage) score -= 5;
+  }
+  if (isPureCoverOrForage && (slopePct >= 8 || isHydromorphic)) {
+    score += 4;
+  }
+  return score;
+}
+
+/**
+ * Ajustements liés à la typologie de l'association selon l'objectif : en maraîchage, seules
+ * les associations maraîchères restent bien placées ; sinon voir `applyFieldAdjustments`.
+ */
+function applyTypologyAdjustments(
+  rawScore: number,
+  specs: PlantSpec[],
+  rule: AssociationRule,
+  ctx: AssociationContext,
+): number {
+  const typo = classifyAssociation(specs, rule);
+  if (ctx.objective === "maraichage") {
+    return typo.isMarketGardenAssoc ? rawScore : rawScore - 35;
+  }
+  return applyFieldAdjustments(rawScore, typo, ctx);
+}
+
+/** Pénalité « résilience sécheresse » : espèce d'été gourmande en eau, sans irrigation, en été sec. */
+function applyDroughtPenalty(rawScore: number, specs: PlantSpec[], ctx: AssociationContext): number {
+  if (ctx.objective === "resilience_secheresse" && !ctx.irrigated && ctx.summerDeficit > 200) {
+    const hasWaterDemandingSummer = specs.some((s) => s.season === "ete" && s.drought_tolerance === "faible");
+    if (hasWaterDemandingSummer) return rawScore - 18;
+  }
+  return rawScore;
+}
+
+/** Fiche de recommandation d'une association (espèces, calendrier, irrigation, alertes). */
+function buildAssociationRecommendation(
+  rule: AssociationRule,
+  specs: PlantSpec[],
+  indivScores: CropScore[],
+  synergy: ReturnType<typeof scoreSynergies>,
+  finalScore: number,
+  warnings: string[],
+): AssociationRecommendation {
+  const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
+  const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
+
+  const waterNeeds = indivScores
+    .map((s) => s.water_balance?.irrigation_needed_mm)
+    .filter((v): v is number => v != null);
+  const assocIrrigationMm = waterNeeds.length > 0 ? Math.max(...waterNeeds) : null;
+
+  return {
+    id: rule.id,
+    name: rule.name,
+    score: finalScore,
+    estimated_ler: rule.estimated_ler,
+    irrigation_needed_mm: assocIrrigationMm,
+    species: specs.map((s, idx) => ({
+      id: s.id,
+      common_name: s.common_name,
+      role: rule.roles[s.id] ?? s.category,
+      individual_score: indivScores[idx].score,
+    })),
+    synergy_breakdown: synergy,
+    layout_suggestion: rule.layout_suggestion,
+    calendar: {
+      sowing_months: sowingMonths,
+      harvest_months: harvestMonths,
+    },
+    reasons: rule.reasons,
+    warnings,
+    sources: rule.sources,
+  };
+}
+
+/**
+ * Note une association du catalogue sur la parcelle. Renvoie `null` si elle est écartée
+ * (moins de deux espèces connues, paire incompatible, ou filière de niche non demandée).
+ */
+function scoreAssociation(
+  rule: AssociationRule,
+  scoreById: Map<string, CropScore>,
+  ctx: AssociationContext,
+): ScoredAssociation | null {
+  const specs = rule.species_ids.map((id) => PLANT_BY_ID.get(id)).filter((x): x is PlantSpec => Boolean(x));
+  if (specs.length < 2) return null;
+
+  // Vérifier qu'aucune paire n'est incompatible
+  if (hasIncompatiblePair(specs)) return null;
+
+  const indivScores = specs.map((s) => scoreById.get(s.id)!);
+  const meanSuitability = indivScores.reduce((acc, s) => acc + s.score, 0) / indivScores.length;
+  const minMemberScore = Math.min(...indivScores.map((s) => s.score));
+
+  const assocSuitability = 0.65 * meanSuitability + 0.35 * minMemberScore;
+  const synergy = scoreSynergies(specs);
+  const lerMid = (rule.estimated_ler.min + rule.estimated_ler.max) / 2;
+  const weightedSynergy = computeWeightedSynergy(synergy, lerMid, ctx.objective);
+
+  // Le LER est déjà pris en compte une fois, via `lerScore` dans `computeWeightedSynergy`
+  // (30 % de la synergie en « rendement »). L'ancien bonus « + min(10, (LER − 1) × 20) »
+  // reprenait le même `lerMid` : il a été retiré pour ne pas le compter deux fois.
+  let rawScore = 0.74 * assocSuitability + 0.26 * weightedSynergy;
+
+  // Typologie stricte des associations
+  rawScore = applyTypologyAdjustments(rawScore, specs, rule, ctx);
+  rawScore = applyDroughtPenalty(rawScore, specs, ctx);
+
+  const isNiche = NICHE_ASSOCIATION_IDS.has(rule.id);
+  if (!ctx.includeNiche && isNiche) return null;
+
+  const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
+  if (isNiche) {
+    warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
+  }
+
+  if (minMemberScore <= 42) {
+    rawScore = Math.min(rawScore, minMemberScore + 8);
+    warnings.unshift("Espèce limitante dans l'association sur ce terrain");
+  }
+
+  rawScore = Math.max(0, Math.min(100, rawScore));
+  const finalScore = Math.round(rawScore);
+
+  return {
+    rawScore,
+    meanSuitability,
+    rec: buildAssociationRecommendation(rule, specs, indivScores, synergy, finalScore, warnings),
+  };
+}
+
+/** Ordre de classement : score arrondi, puis score brut, puis adéquation moyenne, puis identifiant. */
+function compareScoredAssociations(a: ScoredAssociation, b: ScoredAssociation): number {
+  if (b.rec.score !== a.rec.score) return b.rec.score - a.rec.score;
+  if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
+  if (b.meanSuitability !== a.meanSuitability) return b.meanSuitability - a.meanSuitability;
+  return a.rec.id.localeCompare(b.rec.id);
+}
+
+/** pH saisi sur le terrain, s'il est valide et doit remplacer celui du profil ; sinon `null`. */
+function validPhOverride(options: RecommendationOptions): number | null {
+  return options.phOverride != null && Number.isFinite(options.phOverride) ? options.phOverride : null;
+}
+
 /**
  * Programme 2 (Moteur de recommandation) :
  * Prend le `parcel_profile.json` issu de `Soildata/` et retourne le classement
@@ -122,149 +333,36 @@ export function recommendCrops(
   options: RecommendationOptions = {},
 ): RecommendationResult {
   const irrigated = Boolean(options.irrigated);
-  const includeNiche = Boolean(options.includeNiche);
+  const phOverride = validPhOverride(options);
   const profile: ParcelProfile =
-    options.phOverride != null && Number.isFinite(options.phOverride)
-      ? { ...rawProfile, soil: { ...rawProfile.soil, ph: options.phOverride } }
-      : rawProfile;
+    phOverride == null ? rawProfile : { ...rawProfile, soil: { ...rawProfile.soil, ph: phOverride } };
 
   const cropScores: CropScore[] = PLANTS.map((p) => scorePlant(p, profile, { irrigated })).sort(
     (a, b) => b.score - a.score,
   );
   const scoreById = new Map<string, CropScore>(cropScores.map((c) => [c.id, c]));
 
-  const areaHa = profile.parcel.surface_ha;
-  const slopePct = profile.relief_and_environment.slope_pct ?? 0;
-  const isHydromorphic = Boolean(profile.soil.drainage.hydromorphic);
-  const summerDeficit = profile.climate.evapotranspiration.summer_deficit_mm ?? 0;
+  const ctx: AssociationContext = {
+    objective,
+    irrigated,
+    includeNiche: Boolean(options.includeNiche),
+    areaHa: profile.parcel.surface_ha,
+    slopePct: profile.relief_and_environment.slope_pct ?? 0,
+    isHydromorphic: Boolean(profile.soil.drainage.hydromorphic),
+    summerDeficit: profile.climate.evapotranspiration.summer_deficit_mm ?? 0,
+  };
 
-  const scoredList: { rec: AssociationRecommendation; rawScore: number; meanSuitability: number }[] = [];
-
+  const scoredList: ScoredAssociation[] = [];
   for (const rule of ASSOCIATIONS) {
-    const specs = rule.species_ids.map((id) => PLANT_BY_ID.get(id)).filter((x): x is PlantSpec => Boolean(x));
-    if (specs.length < 2) continue;
-
-    // Vérifier qu'aucune paire n'est incompatible
-    let hasConflict = false;
-    for (let i = 0; i < specs.length; i++) {
-      for (let j = i + 1; j < specs.length; j++) {
-        if (areIncompatible(specs[i], specs[j])) hasConflict = true;
-      }
-    }
-    if (hasConflict) continue;
-
-    const indivScores = specs.map((s) => scoreById.get(s.id)!);
-    const meanSuitability = indivScores.reduce((acc, s) => acc + s.score, 0) / indivScores.length;
-    const minMemberScore = Math.min(...indivScores.map((s) => s.score));
-
-    const assocSuitability = 0.65 * meanSuitability + 0.35 * minMemberScore;
-    const synergy = scoreSynergies(specs);
-    const lerMid = (rule.estimated_ler.min + rule.estimated_ler.max) / 2;
-    const weightedSynergy = computeWeightedSynergy(synergy, lerMid, objective);
-
-    // Le LER est déjà pris en compte une fois, via `lerScore` dans `computeWeightedSynergy`
-    // (30 % de la synergie en « rendement »). L'ancien bonus « + min(10, (LER − 1) × 20) »
-    // reprenait le même `lerMid` : il a été retiré pour ne pas le compter deux fois.
-    let rawScore = 0.74 * assocSuitability + 0.26 * weightedSynergy;
-
-    // Typologie stricte des associations
-    const hasVegetable = specs.some((s) => ["legume_fruit", "legume_racine", "legume_feuille"].includes(s.category));
-    const hasFieldCerealOrOilseed = specs.some((s) => ["cereale", "oleagineux"].includes(s.category) && s.id !== "mais");
-    // Couvert d'interculture (non récolté) : déclaré par `kind` dans associations.json
-    const isInterculture = rule.kind === "interculture";
-    const isPureCoverOrForage = specs.every((s) => s.category === "couvert") || isInterculture;
-    const isMarketGardenAssoc = hasVegetable && !hasFieldCerealOrOilseed;
-
-    if (objective === "maraichage") {
-      if (!isMarketGardenAssoc) rawScore -= 35;
-    } else {
-      if (areaHa != null && areaHa >= 2 && isMarketGardenAssoc) {
-        rawScore -= 35;
-      } else if (areaHa != null && areaHa < 0.35 && isMarketGardenAssoc) {
-        rawScore += 6;
-      }
-
-      if (objective === "rendement" && isInterculture) {
-        // Un couvert d'interculture ne produit aucune récolte : il ne peut pas être une réponse
-        // « rendement ». Forte pénalité pour qu'il ne passe jamais devant une culture de rente.
-        rawScore -= 25;
-      } else if (objective === "rendement" && (areaHa == null || areaHa >= 2) && slopePct < 6 && !isHydromorphic) {
-        if (isPureCoverOrForage) rawScore -= 5;
-      }
-      if (isPureCoverOrForage && (slopePct >= 8 || isHydromorphic)) {
-        rawScore += 4;
-      }
-    }
-
-    if (objective === "resilience_secheresse" && !irrigated && summerDeficit > 200) {
-      const hasWaterDemandingSummer = specs.some((s) => s.season === "ete" && s.drought_tolerance === "faible");
-      if (hasWaterDemandingSummer) rawScore -= 18;
-    }
-
-    if (!includeNiche && NICHE_ASSOCIATION_IDS.has(rule.id)) {
-      continue;
-    }
-
-    const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
-    if (NICHE_ASSOCIATION_IDS.has(rule.id)) {
-      warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
-    }
-
-    if (minMemberScore <= 42) {
-      rawScore = Math.min(rawScore, minMemberScore + 8);
-      warnings.unshift("Espèce limitante dans l'association sur ce terrain");
-    }
-
-    rawScore = Math.max(0, Math.min(100, rawScore));
-    const finalScore = Math.round(rawScore);
-
-    const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
-    const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
-
-    const waterNeeds = indivScores
-      .map((s) => s.water_balance?.irrigation_needed_mm)
-      .filter((v): v is number => v != null);
-    const assocIrrigationMm = waterNeeds.length > 0 ? Math.max(...waterNeeds) : null;
-
-    scoredList.push({
-      rawScore,
-      meanSuitability,
-      rec: {
-        id: rule.id,
-        name: rule.name,
-        score: finalScore,
-        estimated_ler: rule.estimated_ler,
-        irrigation_needed_mm: assocIrrigationMm,
-        species: specs.map((s, idx) => ({
-          id: s.id,
-          common_name: s.common_name,
-          role: rule.roles[s.id] ?? s.category,
-          individual_score: indivScores[idx].score,
-        })),
-        synergy_breakdown: synergy,
-        layout_suggestion: rule.layout_suggestion,
-        calendar: {
-          sowing_months: sowingMonths,
-          harvest_months: harvestMonths,
-        },
-        reasons: rule.reasons,
-        warnings,
-        sources: rule.sources,
-      },
-    });
+    const scored = scoreAssociation(rule, scoreById, ctx);
+    if (scored) scoredList.push(scored);
   }
-
-  scoredList.sort((a, b) => {
-    if (b.rec.score !== a.rec.score) return b.rec.score - a.rec.score;
-    if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
-    if (b.meanSuitability !== a.meanSuitability) return b.meanSuitability - a.meanSuitability;
-    return a.rec.id.localeCompare(b.rec.id);
-  });
+  scoredList.sort(compareScoredAssociations);
 
   const constraints = detectConstraints(profile);
   if (irrigated) constraints.push("Irrigation disponible");
-  if (options.phOverride != null && Number.isFinite(options.phOverride)) {
-    constraints.push(`pH terrain saisi (${options.phOverride})`);
+  if (phOverride != null) {
+    constraints.push(`pH terrain saisi (${phOverride})`);
   }
 
   return {
