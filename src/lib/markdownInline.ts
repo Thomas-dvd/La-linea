@@ -33,7 +33,7 @@ function ajouterTexte(out: Morceau[], texte: string): void {
 
 /** Fin de l'adresse d'un lien commençant en `debut` (« http:// » ou « https:// » suivi d'au moins un caractère hors « ) » et blancs), ou -1. */
 function finAdresse(text: string, debut: number, finUrl: Int32Array): number {
-  const schema = text.startsWith("https://", debut) ? 8 : text.startsWith("http://", debut) ? 7 : 0;
+  const schema = ["https://", "http://"].find((s) => text.startsWith(s, debut))?.length;
   if (!schema) return -1;
   const fin = finUrl[debut + schema];
   return fin > debut + schema && text[fin] === ")" ? fin : -1;

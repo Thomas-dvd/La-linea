@@ -89,6 +89,12 @@ const SRC_MONTANTS_COUPLES = {
 const SRC_TELEPAC = { label: "telepac", url: "https://telepac.agriculture.gouv.fr" };
 const SRC_PAC = { label: "La PAC en France (ministère de l'Agriculture)", url: "https://agriculture.gouv.fr/pac" };
 
+/** Barème légumineuses de l'écorégime : 3 points dès 10 %, 2 points dès 5 % ou plus de 5 ha. */
+function pointsLegumineuses(part: number, parcelHa: number): number {
+  if (part >= 0.1) return 3;
+  return part >= 0.05 || parcelHa > 5 ? 2 : 0;
+}
+
 function paliers(part: number, seuils: [number, number][]): number {
   let pts = 0;
   for (const [s, p] of seuils) if (part >= s - 1e-9) pts = p;
@@ -147,7 +153,7 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
   let points: number;
   /** Aide couplée ouverte par le code retenu (une seule aide couplée par surface) */
   let aideCouplee: "graines" | "fourrageres" | null = null;
-  const ptsLegumineuses = part >= 0.1 ? 3 : part >= 0.05 || parcelHa > 5 ? 2 : 0;
+  const ptsLegumineuses = pointsLegumineuses(part, parcelHa);
   const ptsAutres = paliers(part, [[0.05, 1], [0.1, 2], [0.25, 3], [0.5, 4], [0.75, 5]]);
   const ptsPrairies = paliers(part, [[0.05, 2], [0.3, 3], [0.5, 4]]);
   const LEG = "Protéagineux et légumineuses fourragères";
