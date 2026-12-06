@@ -1,5 +1,7 @@
-/** fetch JSON avec délai d'expiration, nouvelle tentative et cache mémoire + localStorage. */
+/** fetch JSON avec délai d'expiration, nouvelle tentative, cache mémoire + localStorage et partage des requêtes en cours. */
 const memory = new Map<string, unknown>();
+/** Requêtes en cours : deux demandes simultanées de la même URL partagent un seul appel réseau. */
+const inflight = new Map<string, Promise<unknown>>();
 const LS_PREFIX = "terra:cache:";
 const DEFAULT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 jours : données sol/climat historiques stables
 
@@ -11,16 +13,33 @@ export class HttpError extends Error {
 
 export async function fetchJson<T>(
   url: string,
-  opts: { timeoutMs?: number; retries?: number; cache?: boolean; ttlMs?: number; label?: string } = {},
+  opts: {
+    timeoutMs?: number;
+    retries?: number;
+    cache?: boolean;
+    ttlMs?: number;
+    label?: string;
+    /** Lève une erreur si la réponse est inexploitable : elle n'est alors ni renvoyée ni mise en cache. */
+    valider?: (data: T) => void;
+  } = {},
 ): Promise<T> {
-  const { timeoutMs = 25000, retries = 1, cache = true, ttlMs = DEFAULT_TTL_MS, label = "source" } = opts;
+  const { timeoutMs = 25000, retries = 1, cache = true, ttlMs = DEFAULT_TTL_MS, label = "source", valider } = opts;
+  // Une réponse en cache (éventuellement d'une version antérieure) est revalidée avant usage
+  const acceptable = (v: T) => {
+    try {
+      valider?.(v);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   if (cache) {
-    if (memory.has(url)) return memory.get(url) as T;
+    if (memory.has(url) && acceptable(memory.get(url) as T)) return memory.get(url) as T;
     try {
       const raw = localStorage.getItem(LS_PREFIX + url);
       if (raw) {
         const { t, v } = JSON.parse(raw) as { t: number; v: T };
-        if (Date.now() - t < ttlMs) {
+        if (Date.now() - t < ttlMs && acceptable(v)) {
           memory.set(url, v);
           return v;
         }
@@ -28,7 +47,23 @@ export async function fetchJson<T>(
     } catch {
       /* stockage indisponible : on ignore */
     }
+    const enCours = inflight.get(url);
+    if (enCours) return enCours as Promise<T>;
+    const p = telecharger<T>(url, timeoutMs, retries, cache, label, valider).finally(() => inflight.delete(url));
+    inflight.set(url, p);
+    return p;
   }
+  return telecharger<T>(url, timeoutMs, retries, cache, label, valider);
+}
+
+async function telecharger<T>(
+  url: string,
+  timeoutMs: number,
+  retries: number,
+  cache: boolean,
+  label: string,
+  valider?: (data: T) => void,
+): Promise<T> {
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const ctrl = new AbortController();
@@ -43,6 +78,14 @@ export async function fetchJson<T>(
         throw err;
       }
       const data = (await res.json()) as T;
+      if (valider) {
+        try {
+          valider(data);
+        } catch (e) {
+          // Réponse 200 inexploitable : pas de nouvelle tentative, pas de cache
+          throw new HttpError(`${label} : ${(e as Error).message}`, 422);
+        }
+      }
       if (cache) {
         memory.set(url, data);
         try {
