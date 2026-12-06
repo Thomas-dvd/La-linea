@@ -108,5 +108,22 @@
       "source": "/((?!api/|assets/|fonts/|.*\\.[a-z0-9]+$).*)",
       "destination": "/index.html"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/pitch/index.html",
+      "destination": "/terra/pitch",
+      "permanent": true
+    },
+    {
+      "source": "/pitch/1min.html",
+      "destination": "/terra/pitch/1min",
+      "permanent": true
+    },
+    {
+      "source": "/pitch/5min.html",
+      "destination": "/terra/pitch/5min",
+      "permanent": true
+    }
   ]
 }
