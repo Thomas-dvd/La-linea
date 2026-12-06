@@ -3,8 +3,6 @@ import { ArrowLeft, ArrowRight, CalendarCheck, Check, FileText, Gauge, Map as Ma
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
 import { estimateAssociationEconomics } from "../../Recommendation/economics";
 import {
-  AZOTE_REF_KG_HA,
-  HYPOTHESES_DEFAUT,
   aidesCulturesMixtes,
   decision,
   economie,
@@ -16,6 +14,7 @@ import { estCouvert, ficheAssociation } from "../lib/implantation";
 import { etapesSaison, moisLabel } from "../lib/suivi";
 import { profilApproche } from "../lib/profilStable";
 import "./Parcours.css";
+import { nombreFr } from "../lib/format";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
 export type EtapeParcours = "verdict" | "champ" | "duel" | "fiche" | "saison";
@@ -73,7 +72,7 @@ function defilerVers(el: HTMLElement | null | undefined, marge = 56) {
   else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - marge, behavior: calme ? "auto" : "smooth" });
 }
 
-const nf = (n: number, d = 0) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
+const nf = (n: number, d = 0) => nombreFr(n, d, "0");
 const signe = (n: number) => (n >= 0 ? "+" : "−");
 const euros = (n: number) => {
   const r = Math.round(n);
@@ -215,7 +214,11 @@ export default function Parcours({
         ? "Essayez sur une bande :"
         : "Plutôt pas ici :";
 
-  const blocGain = !couvert && (
+  const blocGain = !couvert && eco.nonChiffre ? (
+    <div className="pc-gain">
+      <span>Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ.</span>
+    </div>
+  ) : !couvert && (
     <div className="pc-gain">
       <strong className={eco.gainHa >= 0 ? "" : "is-neg"}>{euros(eco.gainHa)}</strong>
       <span>
@@ -363,13 +366,15 @@ export default function Parcours({
         <div className="pc-counter">
           <span>Marge par hectare</span>
           <strong>
-            <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />
+            {eco.nonChiffre ? "n.d." : <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />}
           </strong>
         </div>
         <div className="pc-counter">
           <span>Azote à acheter</span>
           <strong>
-            <Compteur valeur={apres ? AZOTE_REF_KG_HA - eco.azoteEviteKgHa : AZOTE_REF_KG_HA} suffixe=" kg/ha" />
+            {eco.nonChiffre ? "n.d." : (
+              <Compteur valeur={apres ? eco.azoteDoseKgHa - eco.azoteEviteKgHa : eco.azoteDoseKgHa} suffixe=" kg/ha" />
+            )}
           </strong>
         </div>
         {seche && (
@@ -405,6 +410,7 @@ export default function Parcours({
       parcelHa={parcelHa}
       aidesEur={aides.eur}
       couvert={couvert}
+      margeSeuleHa={eco.margeActuelleHa}
     />
   );
 
@@ -416,7 +422,7 @@ export default function Parcours({
       commune={commune}
       parcelleId={parcelleId}
       niveau={niveau.label}
-      gainHa={couvert ? null : eco.gainHa}
+      gainHa={couvert || eco.nonChiffre ? null : eco.gainHa}
       reference={refBas}
       questions={dec.questions}
       vigilance={vigilance}
@@ -808,6 +814,7 @@ function Duel({
   parcelHa,
   aidesEur,
   couvert,
+  margeSeuleHa,
 }: {
   titre?: boolean;
   assoc: AssociationRecommendation;
@@ -818,12 +825,15 @@ function Duel({
   parcelHa: number;
   aidesEur: number;
   couvert: boolean;
+  /** Marge de la culture seule, la même que celle du verdict */
+  margeSeuleHa: number;
 }) {
   const refBreak = econ?.speciesBreakdown.find((b) => b.speciesId === refId) ?? econ?.speciesBreakdown[0];
   const prix0 = refBreak?.priceEurPerT ?? 200;
   const [prix, setPrix] = useState(Math.round(prix0));
   const [annee, setAnnee] = useState<Annee>("normale");
-  const [avecAide, setAvecAide] = useState(true);
+  // L'aide n'est pas dans le gain du verdict : elle s'ajoute à la demande, pour que les deux chiffres concordent
+  const [avecAide, setAvecAide] = useState(false);
 
   if (couvert || !econ || !refBreak)
     return (
@@ -846,10 +856,10 @@ function Duel({
   const fMixte = normale && courante && normale.mixte > 0 ? courante.mixte / normale.mixte : 1;
 
   const ventePure0 = (refBreak.pureYieldQha / 10) * prix0;
-  const chargesPure = Math.max(0, ventePure0 - HYPOTHESES_DEFAUT.profitHa);
+  const chargesPure = Math.max(0, ventePure0 - margeSeuleHa);
   const ventePure = ventePure0 * k * fMono;
   // marge de référence du verdict, déplacée de l'écart de vente : à prix et année de base, même gain qu'au verdict
-  const margePure = HYPOTHESES_DEFAUT.profitHa + (ventePure - ventePure0);
+  const margePure = margeSeuleHa + (ventePure - ventePure0);
 
   const venteRefMix = econ.speciesBreakdown.find((b) => b.speciesId === refBreak.speciesId)?.revenueEurHa ?? 0;
   const venteMix = (venteRefMix * k + (econ.grossRevenueEurHa - venteRefMix)) * fMixte;

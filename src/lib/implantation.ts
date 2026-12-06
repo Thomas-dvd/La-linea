@@ -4,6 +4,7 @@ import type { AssociationRecommendation } from "../../Recommendation";
 import { planSpec, type PlanSpec, type UnifiedRecommendation } from "./plan3d";
 import { stripAreas } from "./strips";
 import { plantsPerHa, SOWING } from "./sowing";
+import { nombreFr } from "./format";
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 
@@ -53,7 +54,7 @@ export function milieuFourchette(txt: string): number | null {
   return nums.length > 1 ? (nums[0] + nums[1]) / 2 : nums[0];
 }
 
-const fmt = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d });
+const fmt = (n: number, d = 0) => nombreFr(n, d, "n.d.");
 const roundKg = (x: number) => (x >= 100 ? Math.round(x / 5) * 5 : x >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
 const roundPlants = (x: number) => (x >= 10000 ? Math.round(x / 500) * 500 : Math.round(x / 10) * 10);
 

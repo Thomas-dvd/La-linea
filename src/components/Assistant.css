@@ -128,3 +128,12 @@
 }
 .asst-form button:hover:not(:disabled) { background: var(--accent-hover); }
 .asst-form button:disabled { opacity: 0.4; cursor: default; }
+
+/* Téléphone : la hauteur suit la barre d'adresse mobile (dvh), et les boutons restent faciles à toucher */
+@supports (height: 100dvh) {
+  .asst-sheet { height: min(600px, calc(100dvh - 110px)); }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .asst-icon { width: 40px; height: 40px; }
+  .asst-suggest button { min-height: 40px; }
+}

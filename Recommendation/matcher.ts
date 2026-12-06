@@ -43,13 +43,15 @@ function detectConstraints(profile: ParcelProfile): string[] {
   return out;
 }
 
-function areIncompatible(a: PlantSpec, b: PlantSpec): boolean {
-  return (
-    a.incompatible_ids.includes(b.id) ||
-    b.incompatible_ids.includes(a.id) ||
-    a.incompatible_families.includes(b.botanical_family) ||
-    b.incompatible_families.includes(a.botanical_family)
-  );
+export function areIncompatible(a: PlantSpec, b: PlantSpec): boolean {
+  if (a.incompatible_ids.includes(b.id) || b.incompatible_ids.includes(a.id)) return true;
+  // `incompatible_families` contenant la propre famille de l'espèce (ex. Fabacées → Fabacées)
+  // est une règle de rotation (pas deux légumineuses de suite : Aphanomyces, sclérotinia),
+  // pas une règle de co-culture : féverole + trèfle (colza associé, Terres Inovia),
+  // lotier + trèfle (prairies multi-espèces) ou aubergine + poivron se cultivent ensemble.
+  // On ne l'applique donc qu'entre familles différentes.
+  if (a.botanical_family === b.botanical_family) return false;
+  return a.incompatible_families.includes(b.botanical_family) || b.incompatible_families.includes(a.botanical_family);
 }
 
 function scoreSynergies(specs: PlantSpec[]): {
@@ -154,18 +156,17 @@ export function recommendCrops(
     const lerMid = (rule.estimated_ler.min + rule.estimated_ler.max) / 2;
     const weightedSynergy = computeWeightedSynergy(synergy, lerMid, objective);
 
+    // Le LER est déjà pris en compte une fois, via `lerScore` dans `computeWeightedSynergy`
+    // (30 % de la synergie en « rendement »). L'ancien bonus « + min(10, (LER − 1) × 20) »
+    // reprenait le même `lerMid` : il a été retiré pour ne pas le compter deux fois.
     let rawScore = 0.74 * assocSuitability + 0.26 * weightedSynergy;
-
-    // Valorisation du gain de productivité combinée (LER > 1) lorsque les espèces sont adaptées
-    if (minMemberScore > 42 && assocSuitability >= 60 && lerMid > 1) {
-      rawScore += Math.min(10, (lerMid - 1) * 20);
-    }
 
     // Typologie stricte des associations
     const hasVegetable = specs.some((s) => ["legume_fruit", "legume_racine", "legume_feuille"].includes(s.category));
     const hasFieldCerealOrOilseed = specs.some((s) => ["cereale", "oleagineux"].includes(s.category) && s.id !== "mais");
-    const isPureCoverOrForage =
-      specs.every((s) => s.category === "couvert") || rule.id === "sarrasin_phacelie_trefle";
+    // Couvert d'interculture (non récolté) : déclaré par `kind` dans associations.json
+    const isInterculture = rule.kind === "interculture";
+    const isPureCoverOrForage = specs.every((s) => s.category === "couvert") || isInterculture;
     const isMarketGardenAssoc = hasVegetable && !hasFieldCerealOrOilseed;
 
     if (objective === "maraichage") {
@@ -177,7 +178,11 @@ export function recommendCrops(
         rawScore += 6;
       }
 
-      if (objective === "rendement" && (areaHa == null || areaHa >= 2) && slopePct < 6 && !isHydromorphic) {
+      if (objective === "rendement" && isInterculture) {
+        // Un couvert d'interculture ne produit aucune récolte : il ne peut pas être une réponse
+        // « rendement ». Forte pénalité pour qu'il ne passe jamais devant une culture de rente.
+        rawScore -= 25;
+      } else if (objective === "rendement" && (areaHa == null || areaHa >= 2) && slopePct < 6 && !isHydromorphic) {
         if (isPureCoverOrForage) rawScore -= 5;
       }
       if (isPureCoverOrForage && (slopePct >= 8 || isHydromorphic)) {

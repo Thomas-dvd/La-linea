@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Flower2,
@@ -16,11 +16,13 @@ import {
   type RecommendationResult,
 } from "../../Recommendation";
 import { fmt } from "../lib/geo";
+import { cultureSeule, HYPOTHESES_DEFAUT } from "../lib/decision";
 
 interface ComparatorCardProps {
   profile: ParcelProfile;
   result: RecommendationResult;
   surfaceHa: number;
+  /** Association retenue par l'agriculteur (en-tête) : c'est elle qui est comparée */
   assoc?: AssociationRecommendation | null;
 }
 
@@ -50,7 +52,7 @@ function buildComparisonRows(
   const rows: ComparisonRow[] = [
     {
       id: "profit",
-      label: "Marge brute réelle estimée",
+      label: "Marge brute estimée",
       currentText: `${fmt(currentProfitHa, 0)} €/ha`,
       projectedText: `${fmt(econ.grossMarginEurHa, 0)} €/ha`,
       deltaText: `${profitDeltaHa >= 0 ? "+" : ""}${fmt(profitDeltaHa, 0)} €/ha`,
@@ -59,7 +61,7 @@ function buildComparisonRows(
       note: `Produit brut ${fmt(econ.grossRevenueEurHa, 0)} €/ha (${fmt(econ.totalYieldQha, 1)} q/ha) moins ${fmt(econ.costs.totalOperationalEurHa, 0)} €/ha de charges réelles.`,
       details:
         `Calcul basé sur la rétention hydrique FAO-33 de la parcelle, le facteur régional ${econ.agresteZone} (×${econ.agresteFactor.toFixed(2)}), les cours des matières premières et le LER (${econ.lerMid.toFixed(2)}). ` +
-        `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage réel (${fmt(econ.costs.sortingEurHa, 0)} €) et mécanisation (${fmt(econ.costs.mechanizationEurHa, 0)} €).`,
+        `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage (${fmt(econ.costs.sortingEurHa, 0)} €) et passage de semis supplémentaire (${fmt(econ.costs.mechanizationEurHa, 0)} €). La mécanisation de base n'entre pas dans une marge brute.`,
     },
     {
       id: "fertilizer",
@@ -111,18 +113,32 @@ function buildComparisonRows(
 export default function ComparatorCard({ profile, result, surfaceHa, assoc }: ComparatorCardProps) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
-  const [profitHa, setProfitHa] = useState("450");
-  const [fertilizerHa, setFertilizerHa] = useState("180");
-  const [pesticideHa, setPesticideHa] = useState("140");
+  // null = valeur calculée sur ce champ (culture principale seule) ; une saisie la remplace
+  const [profitHa, setProfitHa] = useState<string | null>(null);
+  const [fertilizerHa, setFertilizerHa] = useState<string | null>(null);
+  const [pesticideHa, setPesticideHa] = useState<string | null>(null);
 
   const selected = assoc ?? result.top_associations[0];
+
+  // Autre association ou autre parcelle : on repart des valeurs calculées
+  useEffect(() => {
+    setProfitHa(null);
+    setFertilizerHa(null);
+    setPesticideHa(null);
+  }, [result, selected?.id]);
   if (!selected) return null;
 
-  const numProfit = Math.max(0, Number(profitHa) || 0);
-  const numFert = Math.max(0, Number(fertilizerHa) || 0);
-  const numPest = Math.max(0, Number(pesticideHa) || 0);
-
   const econ = estimateAssociationEconomics(selected, profile, surfaceHa);
+  // Même base que le verdict : la culture principale seule, chiffrée par le moteur sur ce champ
+  const seule = cultureSeule(selected, profile);
+  const defProfit = seule ? seule.margeHa : HYPOTHESES_DEFAUT.profitHa;
+  const defFert = seule ? econ.pureBaselineCosts.fertilizerEurHa : HYPOTHESES_DEFAUT.engraisHa;
+  const defPest = seule ? econ.pureBaselineCosts.phytoEurHa : HYPOTHESES_DEFAUT.phytosHa;
+  const valeur = (saisie: string | null, def: number) =>
+    saisie === null ? def : Math.max(0, Number(saisie) || 0);
+  const numProfit = valeur(profitHa, defProfit);
+  const numFert = valeur(fertilizerHa, defFert);
+  const numPest = valeur(pesticideHa, defPest);
   const rows = buildComparisonRows(selected, econ, numProfit, numFert, numPest);
 
   const totalCurrent = Math.round(numProfit * surfaceHa);
@@ -145,12 +161,12 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Co
 
       <div className="comp-inputs">
         <label className="comp-field">
-          <span>Marge actuelle (€/ha)</span>
+          <span>{seule && profitHa === null ? `Marge ${seule.espece} seul(e) (€/ha)` : "Marge actuelle (€/ha)"}</span>
           <input
             type="number"
             min={0}
             step={10}
-            value={profitHa}
+            value={profitHa ?? String(Math.round(defProfit))}
             onChange={(e) => setProfitHa(e.target.value)}
           />
         </label>
@@ -161,7 +177,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Co
             type="number"
             min={0}
             step={10}
-            value={fertilizerHa}
+            value={fertilizerHa ?? String(Math.round(defFert))}
             onChange={(e) => setFertilizerHa(e.target.value)}
           />
         </label>
@@ -172,7 +188,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Co
             type="number"
             min={0}
             step={10}
-            value={pesticideHa}
+            value={pesticideHa ?? String(Math.round(defPest))}
             onChange={(e) => setPesticideHa(e.target.value)}
           />
         </label>
@@ -230,7 +246,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Co
           <span>Engrais : <strong>{fmt(econ.costs.fertilizerEurHa, 0)} €/ha</strong></span>
           <span>Phytos : <strong>{fmt(econ.costs.phytoEurHa, 0)} €/ha</strong></span>
           <span>Triage réel : <strong>{fmt(econ.costs.sortingEurHa, 0)} €/ha</strong></span>
-          <span>Mécanisation : <strong>{fmt(econ.costs.mechanizationEurHa, 0)} €/ha</strong></span>
+          <span>Semis en deux passages : <strong>{fmt(econ.costs.mechanizationEurHa, 0)} €/ha</strong></span>
           <span>Total charges : <strong>{fmt(econ.costs.totalOperationalEurHa, 0)} €/ha</strong></span>
         </div>
       </div>

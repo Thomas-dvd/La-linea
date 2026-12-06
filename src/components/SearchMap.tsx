@@ -182,10 +182,15 @@ export default function SearchMap({
   modeRef.current = mode;
   const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
 
+  const orbitApresVolRef = useRef<(() => void) | null>(null);
   const clearOrbit = () => {
     if (orbitTimerRef.current !== null) {
       window.clearTimeout(orbitTimerRef.current);
       orbitTimerRef.current = null;
+    }
+    if (orbitApresVolRef.current) {
+      mapRef.current?.off("moveend", orbitApresVolRef.current);
+      orbitApresVolRef.current = null;
     }
   };
 
@@ -204,6 +209,22 @@ export default function SearchMap({
         easing: (t) => 1 - Math.pow(1 - t, 3),
       });
     }, delayMs);
+  };
+
+  /**
+   * Rotation lancée à la fin du vol (et non après un délai fixe) : sur un appareil lent ou un onglet en
+   * arrière-plan, le vol durait plus que le délai et la rotation l'interrompait à mi-chemin, carte dézoomée.
+   * Un geste de l'utilisateur (clearOrbit) annule la rotation prévue.
+   */
+  const orbitApresVol = () => {
+    const m = mapRef.current;
+    if (!m) return;
+    const h = () => {
+      orbitApresVolRef.current = null;
+      scheduleGentleOrbit(20);
+    };
+    orbitApresVolRef.current = h;
+    m.once("moveend", h);
   };
 
   /** Cadre et centre la parcelle sélectionnée à l'écran, en conservant l'inclinaison. */
@@ -226,11 +247,13 @@ export default function SearchMap({
         duration: 800,
       },
     );
-    if (withOrbit) scheduleGentleOrbit(820);
+    if (withOrbit) orbitApresVol();
   };
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(target.zoom ?? 14.5);
   const [loadingRpg, setLoadingRpg] = useState(0);
+  // Service des parcelles (API Carto IGN) en panne : on le dit au lieu d'une carte sans parcelles cliquables
+  const [rpgErreur, setRpgErreur] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDetached, setIsDetached] = useState(false);
   const [slotHeight, setSlotHeight] = useState<number | null>(null);
@@ -587,6 +610,7 @@ export default function SearchMap({
         ];
         fetchRpgInBbox(bbox, RPG_LATEST)
           .then((features) => {
+            setRpgErreur(false);
             for (const f of features) {
               if (f.properties?.id_parcel) {
                 rpgFeatures.current.set(String(f.properties.id_parcel), f);
@@ -599,7 +623,9 @@ export default function SearchMap({
             });
           })
           .catch(() => {
+            // La case sera redemandée au prochain déplacement de la carte
             loadedCells.current.delete(`${x}:${y}`);
+            setRpgErreur(true);
           })
           .finally(() => {
             setLoadingRpg((n) => Math.max(0, n - 1));
@@ -633,13 +659,14 @@ export default function SearchMap({
       duration: 900,
       essential: true,
     });
-    scheduleGentleOrbit(920);
+    orbitApresVol();
   }, [target.lon, target.lat, target.zoom, target.hideMarker]);
 
   const changeMode = (next: ViewMode) => {
     const m = mapRef.current;
     if (!m || next === mode) return;
-    applyMode(m, next);
+    // Avant le chargement du style, setLayoutProperty lève une erreur : le mode sera appliqué au « load »
+    if (ready) applyMode(m, next);
     setMode(next);
   };
 
@@ -935,6 +962,11 @@ export default function SearchMap({
               <span className="map-float-badge">
                 <Loader2 size={13} className="spin" />
                 Parcelles…
+              </span>
+            )}
+            {rpgErreur && loadingRpg === 0 && zoom >= MIN_RPG_ZOOM && (
+              <span className="map-float-badge" role="status">
+                Parcelles indisponibles pour le moment. Déplacez la carte pour réessayer.
               </span>
             )}
             {zoom < MIN_RPG_ZOOM && (

@@ -30,9 +30,17 @@ Règles :
 
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 4000;
+/** Historique total envoyé au modèle (coût en jetons d'entrée borné) */
+const MAX_HISTORY_CHARS = 20_000;
 const MAX_CONTEXT_CHARS = 60_000;
+/** Corps de requête refusé au-delà (le client envoie quelques dizaines de ko au plus) */
+const MAX_BODY_BYTES = 200_000;
+/** Au-delà, la requête est refusée sans examen (au lieu d'être filtrée) */
+const MAX_RAW_MESSAGES = 60;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 12;
+/** Plafond global par instance : borne la dépense même si les IP tournent */
+const GLOBAL_RATE_MAX = 120;
 const REASONING_EFFORT =
   (["none", "low", "medium", "high"] as const).find((v) => v === process.env.AI_REASONING_EFFORT) ?? "none";
 
@@ -58,16 +66,22 @@ function allowedOrigin(origin: string | undefined, host: string | undefined): bo
 
 /** Limitation de débit par IP (fenêtre glissante simple, par instance). */
 const hits = new Map<string, { n: number; t: number }>();
+const globalHits = { n: 0, t: 0 };
 function rateLimited(ip: string): boolean {
   const now = Date.now();
+  if (now - globalHits.t > RATE_WINDOW_MS) {
+    globalHits.n = 0;
+    globalHits.t = now;
+  }
   if (hits.size > 5000) for (const [k, v] of hits) if (now - v.t > RATE_WINDOW_MS) hits.delete(k);
+  // Limite par IP d'abord : une IP déjà bloquée ne consomme pas le quota global
   const h = hits.get(ip);
   if (!h || now - h.t > RATE_WINDOW_MS) {
     hits.set(ip, { n: 1, t: now });
-    return false;
+  } else if (++h.n > RATE_MAX) {
+    return true;
   }
-  h.n++;
-  return h.n > RATE_MAX;
+  return ++globalHits.n > GLOBAL_RATE_MAX;
 }
 
 function clientIp(req: VercelRequest): string {
@@ -94,7 +108,9 @@ function parseBody(raw: unknown): { messages: Message[]; dossier: unknown } | nu
   }
   if (!body || typeof body !== "object") return null;
   const b = body as { messages?: unknown; dossier?: unknown };
-  if (!Array.isArray(b.messages)) return null;
+  if (!Array.isArray(b.messages) || b.messages.length > MAX_RAW_MESSAGES) return null;
+  // Le dossier est un objet JSON (ou absent) : tout autre type est refusé
+  if (b.dossier != null && (typeof b.dossier !== "object" || Array.isArray(b.dossier))) return null;
   const messages = b.messages
     .filter(
       (m): m is Message =>
@@ -106,6 +122,11 @@ function parseBody(raw: unknown): { messages: Message[]; dossier: unknown } | nu
     )
     .slice(-MAX_MESSAGES)
     .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS) }));
+  // Historique borné en taille totale : on garde les messages les plus récents
+  let total = 0;
+  let debut = messages.length;
+  while (debut > 0 && total + messages[debut - 1].content.length <= MAX_HISTORY_CHARS) total += messages[--debut].content.length;
+  messages.splice(0, debut);
   return { messages, dossier: b.dossier ?? {} };
 }
 
@@ -121,6 +142,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(403).json({ error: "Origine non autorisée." });
     return;
   }
+  // JSON uniquement : impose une requête « préparée » (preflight) aux navigateurs tiers
+  if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+    res.status(415).json({ error: "Requête invalide." });
+    return;
+  }
+  const longueur = Number(req.headers["content-length"] ?? 0);
+  if (!Number.isFinite(longueur) || longueur > MAX_BODY_BYTES) {
+    res.status(413).json({ error: "Requête trop volumineuse." });
+    return;
+  }
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
   if (!apiKey || !model) {
@@ -129,6 +160,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (rateLimited(clientIp(req))) {
     res.status(429).json({ error: "Trop de questions d'affilée, réessayez dans une minute." });
+    return;
+  }
+  if (typeof req.body === "string" && req.body.length > MAX_BODY_BYTES) {
+    res.status(413).json({ error: "Requête trop volumineuse." });
     return;
   }
   const parsed = parseBody(req.body);

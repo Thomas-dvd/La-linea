@@ -53,7 +53,12 @@ export function assistantDossier(opts: {
     return { parcelle, associations: [], note: "Prédictions pas encore calculées : demander à l'agriculteur d'ouvrir l'onglet Prédictions." };
   }
 
-  const associations = recommendation.top_associations.slice(0, 3).map((a, rang) => {
+  // Les 3 premières, plus l'association retenue si l'agriculteur l'a prise plus bas dans la liste
+  const toutes = recommendation.top_associations;
+  const rangChoisie = toutes.findIndex((a) => a.id === chosenId);
+  const retenues = toutes.slice(0, 3).map((a, i) => ({ a, i }));
+  if (rangChoisie >= 3) retenues.push({ a: toutes[rangChoisie], i: rangChoisie });
+  const associations = retenues.map(({ a, i: rang }) => {
     const choice: UnifiedRecommendation = { kind: "mixte", score: a.score, item: a };
     const eco = economie(a, HYPOTHESES_DEFAUT, p);
     const econ = estimateAssociationEconomics(a, p, parcelHa);
@@ -76,10 +81,11 @@ export function assistantDossier(opts: {
       points_attention: a.warnings,
       economie: {
         zone_agreste: econ.agresteZone,
-        marge_actuelle_eur_ha: eco.margeActuelleHa,
-        marge_mixte_eur_ha: eco.margeMixteHa,
-        gain_eur_ha: eco.gainHa,
-        gain_eur_an_parcelle: Math.round(eco.gainHa * parcelHa),
+        marge_actuelle_eur_ha: eco.nonChiffre ? null : eco.margeActuelleHa,
+        marge_mixte_eur_ha: eco.nonChiffre ? null : eco.margeMixteHa,
+        marge_non_chiffree: eco.nonChiffre === true,
+        gain_eur_ha: eco.nonChiffre ? null : eco.gainHa,
+        gain_eur_an_parcelle: eco.nonChiffre ? null : Math.round(eco.gainHa * parcelHa),
         ...(estCouvert(a)
           ? { couvert_non_recolte: "Couvert d'interculture ou jachère : aucune récolte ni produit, seul le coût des semences compte. Aucune aide couplée." }
           : {}),
@@ -139,7 +145,7 @@ export function assistantDossier(opts: {
         return {
           part_pct: Math.round(part * 100),
           surface_ha: r1(e.surfaceHa),
-          gain_marge_eur_an: e.gainMargeEur,
+          gain_marge_eur_an: e.margeNonChiffree ? null : e.gainMargeEur,
           aides_couplees_possibles_sous_conditions_eur_an: e.aidesEur,
           points_ecoregime: e.points,
           azote_evite_kg: e.azoteEviteKg,
@@ -153,6 +159,6 @@ export function assistantDossier(opts: {
     parcelle,
     contraintes_du_site: recommendation.site_constraints,
     associations,
-    hypotheses: `Marge actuelle de référence ${HYPOTHESES_DEFAUT.profitHa} €/ha (modifiable dans le Comparatif). Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
+    hypotheses: `Gain mesuré contre la culture principale seule sur ce champ, chiffrée par le même moteur (mêmes rendements, bilan hydrique et prix) ; à défaut, contre une marge de référence de ${HYPOTHESES_DEFAUT.profitHa} €/ha. Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
   };
 }

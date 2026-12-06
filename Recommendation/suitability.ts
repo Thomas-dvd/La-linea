@@ -93,7 +93,25 @@ function inferFamilyFromCrop(code?: string | null, label?: string | null, explic
   return null;
 }
 
-const SENSITIVE_RETURN_FAMILIES = new Set(["Fabaceae", "Brassicaceae", "Solanaceae", "Asteraceae"]);
+/**
+ * Familles dont le retour rapide est pénalisé fortement : accumulation documentée de bioagresseurs
+ * telluriques (Fabacées : Aphanomyces euteiches ; Brassicacées : hernie, phoma ; Astéracées et
+ * Solanacées : sclérotinia, verticillium, mildiou ; Linacées : fusariose du lin, retour ≥ 6 ans ;
+ * Amaranthacées : nématode à kyste de la betterave ; Apiacées : Pythium (cavity spot) ;
+ * Amaryllidacées : pourriture blanche ; Cucurbitacées : fusariose). Sources : Terres Inovia,
+ * Arvalis, ITB, CTIFL. Les Poacées n'y figurent pas : céréale après céréale reste courante.
+ */
+export const SENSITIVE_RETURN_FAMILIES = new Set([
+  "Fabaceae",
+  "Brassicaceae",
+  "Solanaceae",
+  "Asteraceae",
+  "Linaceae",
+  "Amaranthaceae",
+  "Apiaceae",
+  "Amaryllidaceae",
+  "Cucurbitaceae",
+]);
 
 /**
  * Calcule la température moyenne sur les mois actifs de la culture (semis -> récolte)
@@ -111,8 +129,11 @@ export function growingSeasonMeanTemp(
   let start = plant.sowing_months[0];
   let end = plant.harvest_months[plant.harvest_months.length - 1];
   if (plant.season === "ete") {
-    start = Math.min(...plant.sowing_months);
-    end = Math.max(...plant.harvest_months);
+    // Cœur de cycle : dernier mois de semis → premier mois de récolte (maïs [4, 5] → [9, 10] :
+    // mai à septembre). Prendre avril et octobre faisait tomber la moyenne alsacienne à 16 °C,
+    // sous le TOPMN EcoCrop (18 °C), dans la première région maïsicole de France.
+    start = Math.max(...plant.sowing_months);
+    end = Math.min(...plant.harvest_months);
   } else if (plant.season === "hiver") {
     // Pour les cultures d'hiver (vernalisation hivernale), la croissance active
     // comparée aux bornes EcoCrop TOPMN..TOPMX s'effectue de mars jusqu'à la récolte.
@@ -276,7 +297,9 @@ export function scorePlant(
     climateFactors.push(20);
     warnings.push("Risque de gel hivernal");
   } else if (
-    (fd > 45 || tAnn < 9.0) &&
+    // Les jours de gel annuels (fd) sont des gels d'hiver : ils ne disent rien d'une culture d'été
+    // semée après les gelées (mai). Pour elle, seuls le climat froid (tAnn) et la saison comptent.
+    ((plant.season !== "ete" && fd > 45) || tAnn < 9.0) &&
     plant.frost_tolerance === "sensible" &&
     (ffd < 160 || (seasonTemp != null && seasonTemp < plant.ecocrop.temp_c.opt_min))
   ) {
@@ -329,8 +352,13 @@ export function scorePlant(
   });
 
   if (prevFamily && prevFamily === plant.botanical_family) {
-    rotationFactor = 0.55;
-    rotationScore = 55;
+    // Retour sur une famille sensible (colza, légumineuses, tournesol, solanacées) : maladies
+    // telluriques à forte persistance (hernie, Aphanomyces, sclérotinia, phoma…) → forte pénalité.
+    // Céréale après céréale (blé après maïs, orge après blé) : succession courante, perte de
+    // l'ordre de 10 % (piétin-échaudage, fusariose ; Arvalis) → pénalité modérée.
+    const sensitive = SENSITIVE_RETURN_FAMILIES.has(plant.botanical_family);
+    rotationFactor = sensitive ? 0.55 : 0.85;
+    rotationScore = sensitive ? 55 : 85;
     warnings.push(`Même famille botanique que le précédent (${profile.history.previous_crop.label ?? prevFamily})`);
   } else if (olderSameSensitive) {
     rotationFactor = 0.75;

@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { recommendCrops, type ParcelProfile } from "../../Recommendation";
 import { buildReportPdf } from "../../ReportPdf";
-import { addDecisionPage, pdfSafe } from "./decisionPdf";
+import { addDecisionPage, pdfSafe, uneLigne } from "./decisionPdf";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -120,5 +120,29 @@ describe("page Votre décision du rapport PDF", () => {
 
   it("remplace les caractères absents de la police", () => {
     expect(pdfSafe("4\u202f932 € · CO₂e − 3 %")).toBe("4 932 EUR | CO2e - 3 %");
+  });
+
+  it("ne laisse aucun caractère hors Latin-1 (noms étrangers, guillemets, symboles)", () => {
+    const t = pdfSafe("Łódź “Le Pré” • Ørsted ✓ Ţară 1\u2011a");
+    expect([...t].every((c) => c.charCodeAt(0) <= 0xff)).toBe(true);
+    expect(t).toContain("Lódz");
+    expect(t).toContain('"Le Pré"');
+    expect(t).toContain("1-a");
+  });
+
+  it("tient un nom d'association ou de commune très long sur une ligne", async () => {
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF();
+    doc.setFontSize(13);
+    const long = "Saint-Rémy-en-Bouzemont-Saint-Genest-et-Isson ".repeat(6);
+    const ligne = uneLigne(doc, long, 170);
+    expect(doc.getTextWidth(ligne)).toBeLessThanOrEqual(170);
+    expect(ligne.endsWith("...")).toBe(true);
+    expect(uneLigne(doc, "Court", 170)).toBe("Court");
+    // Page de décision avec un lieu très long et des caractères spéciaux : pas d'erreur
+    const pdf = buildReportPdf({ profile: beauce, recommendations: recs, surfaceHa: 0 });
+    expect(() =>
+      addDecisionPage(pdf, { assoc, profile: beauce, parcelHa: 0.004, terresArablesHa: 0, lieu: `${long} (28) - Œuvre « Ł »` }),
+    ).not.toThrow();
   });
 });

@@ -30,39 +30,38 @@ function cleanLatexChemistry(text: string): string {
 function renderInline(raw: string): ReactNode[] {
   const text = cleanLatexChemistry(raw);
   const out: ReactNode[] = [];
-  // Longueurs bornées : une étoile orpheline ne fait plus rescanner toute la ligne à chaque position
-  const tokenRe = /\[([^\]\n]{1,300})\]\((https?:\/\/[^)\s]{1,500})\)|\*\*([^*\n]{1,300})\*\*|\*([^*\n]{1,300})\*/g;
+  // Les liens d'abord : une étoile mal appariée autour d'un lien ne doit pas l'avaler dans un italique
+  const linkRe = /\[([^\]\n]{1,300})\]\((https?:\/\/[^)\s]{1,500})\)/g;
   let lastIdx = 0;
   let key = 0;
-
-  for (const match of text.matchAll(tokenRe)) {
+  for (const match of text.matchAll(linkRe)) {
     const idx = match.index ?? 0;
-    if (idx > lastIdx) {
-      out.push(text.slice(lastIdx, idx));
-    }
-    if (match[1] && match[2]) {
-      out.push(
-        <a
-          key={key++}
-          href={match[2]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="doc-link"
-        >
-          {renderInlineSimple(match[1])}
-        </a>,
-      );
-    } else if (match[3]) {
-      out.push(<strong key={key++}>{renderInlineSimple(match[3])}</strong>);
-    } else if (match[4]) {
-      out.push(<em key={key++}>{match[4]}</em>);
-    }
+    if (idx > lastIdx) out.push(...renderEmphase(text.slice(lastIdx, idx), () => key++));
+    out.push(
+      <a key={key++} href={match[2]} target="_blank" rel="noopener noreferrer" className="doc-link">
+        {renderInlineSimple(match[1])}
+      </a>,
+    );
     lastIdx = idx + match[0].length;
   }
+  if (lastIdx < text.length) out.push(...renderEmphase(text.slice(lastIdx), () => key++));
+  return out;
+}
 
-  if (lastIdx < text.length) {
-    out.push(text.slice(lastIdx));
+/** Gras **...** et italique *...* d'un morceau de texte sans lien. */
+function renderEmphase(text: string, cle: () => number): ReactNode[] {
+  const out: ReactNode[] = [];
+  // Longueurs bornées : une étoile orpheline ne fait plus rescanner toute la ligne à chaque position
+  const tokenRe = /\*\*([^*\n]{1,300})\*\*|\*([^*\n]{1,300})\*/g;
+  let lastIdx = 0;
+  for (const match of text.matchAll(tokenRe)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIdx) out.push(text.slice(lastIdx, idx));
+    if (match[1]) out.push(<strong key={cle()}>{renderInlineSimple(match[1])}</strong>);
+    else if (match[2]) out.push(<em key={cle()}>{match[2]}</em>);
+    lastIdx = idx + match[0].length;
   }
+  if (lastIdx < text.length) out.push(text.slice(lastIdx));
   return out;
 }
 

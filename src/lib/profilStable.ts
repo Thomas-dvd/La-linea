@@ -46,7 +46,9 @@ function lireTout(): Record<string, Entree> {
 }
 
 function ecrireTout(tout: Record<string, Entree>) {
-  const ids = Object.keys(tout).sort((a, b) => tout[b].t - tout[a].t);
+  const ids = Object.keys(tout)
+    .filter((id) => entreeLisible(tout[id]))
+    .sort((a, b) => tout[b].t - tout[a].t);
   const garde: Record<string, Entree> = {};
   for (const id of ids.slice(0, MAX_PARCELLES)) garde[id] = tout[id];
   const texte = JSON.stringify(garde);
@@ -54,10 +56,27 @@ function ecrireTout(tout: Record<string, Entree>) {
   ecrireStockage(CLE, texte);
 }
 
+/** Entrée mémorisée exploitable : un profil abîmé (stockage modifié, ancienne version) ferait planter le calcul */
+function entreeLisible(e: unknown): e is Entree {
+  if (!e || typeof e !== "object") return false;
+  const { t, q, p } = e as Partial<Entree>;
+  const objet = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+  return (
+    typeof t === "number" &&
+    typeof q === "number" &&
+    Number.isFinite(q) &&
+    objet(p) &&
+    objet(p!.parcel) &&
+    objet(p!.soil) &&
+    objet(p!.climate) &&
+    objet(p!.relief_and_environment)
+  );
+}
+
 /** Le meilleur profil déjà obtenu pour cette parcelle, ou null */
 export function profilMemorise(id: string): ParcelProfile | null {
   const e = lireTout()[id];
-  return e?.p ?? null;
+  return entreeLisible(e) ? e.p : null;
 }
 
 /**
@@ -67,7 +86,7 @@ export function profilMemorise(id: string): ParcelProfile | null {
  */
 export function stabiliserProfil(id: string, frais: ParcelProfile): ParcelProfile {
   const tout = lireTout();
-  const ancien = tout[id];
+  const ancien = entreeLisible(tout[id]) ? tout[id] : undefined;
   const q = qualiteProfil(frais);
   if (ancien && ancien.q > q) return ancien.p;
   if (ancien && ancien.q === q) {
