@@ -2,7 +2,7 @@
 import { estCouvert } from "./implantation";
 import { describe, expect, it } from "vitest";
 import { agresteRegionalFactor, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
-import { baissesRelatives, conclusionSecheresse, cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience, type Resilience } from "./decision";
+import { baissesRelatives, comparaisonsMarge, conclusionSecheresse, cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience, type Resilience } from "./decision";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -361,5 +361,70 @@ describe("Maraîchage", () => {
     expect(eco.nonChiffre).toBeFalsy();
     expect(eco.cultureSeule?.espece).toBe("carotte");
     expect(Number.isFinite(eco.gainHa)).toBe(true);
+  });
+});
+
+describe("Comparatif : culture en place et culture principale seule", () => {
+  const avecPrecedent = (code: string | null, label: string | null) =>
+    makeProfile({
+      ...beauce,
+      history: {
+        ...beauce.history,
+        previous_crop: code
+          ? { year: 2024, code_cultu: code, label: label ?? code, botanical_family: null, catch_crops: [] }
+          : { year: null, code_cultu: null, label: null, botanical_family: null, catch_crops: [] },
+      },
+    });
+  const betterave = avecPrecedent("BTN", "Betterave non fourragère");
+  const recoltee = recommendCrops(betterave).top_associations.find(
+    (a) => estimateAssociationEconomics(a, betterave, 1).principalAloneReference !== null,
+  );
+
+  it("trouve une association récoltée", () => {
+    expect(recoltee).toBeDefined();
+  });
+
+  it.runIf(!!recoltee)("affiche les deux repères quand la culture en place est chiffrée, culture en place d'abord", () => {
+    const econ = estimateAssociationEconomics(recoltee!, betterave, 11);
+    const comps = comparaisonsMarge(econ, 11);
+    expect(comps.map((c) => c.kind)).toEqual(["culture_en_place", "principale_seule"]);
+    const [enPlace, seule] = comps;
+    expect(enPlace.libelle).toBe("Betterave sucrière (supposée) en place (RPG 2024)");
+    expect(enPlace.titre).toBe("Face à votre culture en place");
+    expect(enPlace.rendementNonAjuste).toBe(true);
+    expect(enPlace.margeRefHa).toBe(Math.round(econ.currentCropReference!.margeBruteEurHa));
+    expect(seule.rendementNonAjuste).toBe(false);
+    expect(seule.libelle).toBe(econ.principalAloneReference!.referenceLabel);
+    for (const c of comps) {
+      expect(c.ecartHa).toBe(Math.round(econ.grossMarginEurHa) - c.margeRefHa);
+      expect(c.ecartTotalEur).toBe(Math.round(c.ecartHa * 11));
+    }
+  });
+
+  it.runIf(!!recoltee)("la culture principale seule est la même base que le verdict", () => {
+    const seule = comparaisonsMarge(estimateAssociationEconomics(recoltee!, betterave, 1), 1).at(-1)!;
+    expect(seule.margeRefHa).toBe(Math.round(cultureSeule(recoltee!, betterave)!.margeHa));
+  });
+
+  it.runIf(!!recoltee)("une seule ligne quand la culture en place est la principale du mélange", () => {
+    const id = estimateAssociationEconomics(recoltee!, betterave, 1).principalAloneReference!.speciesId;
+    const codes: Record<string, string> = { ble_tendre: "BTH", orge: "ORH", avoine: "AVH", seigle: "SGH", triticale: "TTH", colza: "CZH", pois: "PPR", feverole: "FVL" };
+    const code = codes[id];
+    expect(code).toBeDefined();
+    const comps = comparaisonsMarge(estimateAssociationEconomics(recoltee!, avecPrecedent(code, null), 1), 1);
+    expect(comps).toHaveLength(1);
+    expect(comps[0].kind).toBe("culture_en_place");
+    expect(comps[0].titre).toContain("aussi la principale");
+  });
+
+  it.runIf(!!recoltee)("sans culture en place connue, seul le repère de la principale seule", () => {
+    const comps = comparaisonsMarge(estimateAssociationEconomics(recoltee!, avecPrecedent(null, null), 1), 1);
+    expect(comps.map((c) => c.kind)).toEqual(["principale_seule"]);
+  });
+
+  it("un couvert n'a aucun repère chiffré", () => {
+    for (const a of recommendCrops(betterave).top_associations.filter((x) => estCouvert(x))) {
+      expect(comparaisonsMarge(estimateAssociationEconomics(a, betterave, 1), 1)).toEqual([]);
+    }
   });
 });
