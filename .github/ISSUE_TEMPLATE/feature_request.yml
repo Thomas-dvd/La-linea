@@ -1,3 +1,4 @@
+---
 name: Proposer une amélioration
 description: Une culture, une donnée, un écran ou un calcul qui manque.
 labels: ["amélioration"]
@@ -6,7 +7,8 @@ body:
     id: besoin
     attributes:
       label: Le besoin
-      description: Qui en a besoin (agriculteur, conseiller…), et pour décider quoi.
+      description: >-
+        Qui en a besoin (agriculteur, conseiller…), et pour décider quoi.
     validations:
       required: true
   - type: textarea
@@ -18,4 +20,6 @@ body:
     id: sources
     attributes:
       label: Sources
-      description: Références agronomiques ou économiques à l'appui (essais, instituts techniques, Agreste…).
+      description: >-
+        Références agronomiques ou économiques à l'appui (essais, instituts
+        techniques, Agreste…).

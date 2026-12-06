@@ -1671,33 +1671,38 @@ def _trouver_ecocrop(sci_key: str, by_sci: dict[str, dict[str, str]]) -> dict[st
     return None
 
 
+def _val(ec: dict[str, str], cle: str, defaut: float) -> float:
+    """Valeur numérique d'un champ EcoCrop, ou la valeur par défaut si le champ est vide ou nul."""
+    return _num(ec.get(cle)) or defaut
+
+
 def _plages_ecocrop(ec: dict[str, str], sci_key: str) -> dict[str, Any]:
     """Plages agronomiques lues dans EcoCrop, avec des valeurs par défaut pour les champs vides."""
     return {
         "ph": {
-            "abs_min": _num(ec.get("PHMIN")) or 5.0,
-            "opt_min": _num(ec.get("PHOPMN")) or 6.0,
-            "opt_max": _num(ec.get("PHOPMX")) or 7.5,
-            "abs_max": _num(ec.get("PHMAX")) or 8.5,
+            "abs_min": _val(ec, "PHMIN", 5.0),
+            "opt_min": _val(ec, "PHOPMN", 6.0),
+            "opt_max": _val(ec, "PHOPMX", 7.5),
+            "abs_max": _val(ec, "PHMAX", 8.5),
         },
         "temp_c": {
-            "abs_min": _num(ec.get("TMIN")) or 2.0,
-            "opt_min": _num(ec.get("TOPMN")) or 12.0,
-            "opt_max": _num(ec.get("TOPMX")) or 24.0,
-            "abs_max": _num(ec.get("TMAX")) or 35.0,
+            "abs_min": _val(ec, "TMIN", 2.0),
+            "opt_min": _val(ec, "TOPMN", 12.0),
+            "opt_max": _val(ec, "TOPMX", 24.0),
+            "abs_max": _val(ec, "TMAX", 35.0),
             "killing_temp_c": _num(ec.get("KTMP")),
         },
         "rain_mm": {
-            "abs_min": _num(ec.get("RMIN")) or 300.0,
-            "opt_min": _num(ec.get("ROPMN")) or 550.0,
-            "opt_max": _num(ec.get("ROPMX")) or 950.0,
-            "abs_max": _num(ec.get("RMAX")) or 1500.0,
+            "abs_min": _val(ec, "RMIN", 300.0),
+            "opt_min": _val(ec, "ROPMN", 550.0),
+            "opt_max": _val(ec, "ROPMX", 950.0),
+            "abs_max": _val(ec, "RMAX", 1500.0),
         },
         "preferred_textures": _map_texture(ec.get("TEXT") or ec.get("TEXTR")),
         "accepted_drainage": _map_drainage(ec.get("DRA") or ec.get("DRAR")),
         "cycle_days": {
-            "min": int(_num(ec.get("GMIN")) or 70),
-            "max": int(_num(ec.get("GMAX")) or 150),
+            "min": int(_val(ec, "GMIN", 70)),
+            "max": int(_val(ec, "GMAX", 150)),
         },
         "source": f"FAO EcoCrop (code {ec.get('EcoPortCode') or sci_key}) + traits agronomiques",
     }

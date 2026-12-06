@@ -1,3 +1,4 @@
+---
 name: Signaler un problème
 description: Un écran faux, un calcul surprenant, une donnée qui ne charge pas.
 labels: ["bug"]
@@ -13,7 +14,9 @@ body:
     id: parcelle
     attributes:
       label: Parcelle ou lieu
-      description: Commune, coordonnées GPS ou identifiant RPG de la parcelle (si le problème en dépend).
+      description: >-
+        Commune, coordonnées GPS ou identifiant RPG de la parcelle (si le
+        problème en dépend).
   - type: textarea
     id: etapes
     attributes:
@@ -34,5 +37,6 @@ body:
     id: console
     attributes:
       label: Message d'erreur
-      description: Copie de la console du navigateur, si elle affiche une erreur.
+      description: >-
+        Copie de la console du navigateur, si elle affiche une erreur.
       render: text

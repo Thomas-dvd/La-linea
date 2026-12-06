@@ -166,38 +166,33 @@ def _to_terra_features(gdf: gpd.GeoDataFrame) -> list[dict[str, Any]]:
     return out
 
 
-@app.get("/api/rpg-complement")
-def get_complement(
-    bbox: str | None = Query(default=None, description="w,s,e,n en EPSG:4326"),
-    lon: float | None = Query(default=None),
-    lat: float | None = Query(default=None),
-    limit: int = Query(default=MAX_FEATURES, ge=1, le=5000),
-) -> JSONResponse:
-    if bbox:
-        try:
-            w, s, e, n = (float(v) for v in bbox.split(","))
-        except ValueError:
-            return JSONResponse(status_code=400, content={"error": "bbox invalide"})
-        # Valeurs finies et emprise bornée : une emprise géante ferait lire tous les fichiers
-        if not all(math.isfinite(v) for v in (w, s, e, n)) or not (0 < e - w <= MAX_BBOX_DEG and 0 < n - s <= MAX_BBOX_DEG):
-            return JSONResponse(status_code=400, content={"error": "bbox invalide ou trop grande"})
-        x1, y1 = _TO_2154.transform(w, s)
-        x2, y2 = _TO_2154.transform(e, n)
-        x3, y3 = _TO_2154.transform(w, n)
-        x4, y4 = _TO_2154.transform(e, s)
-        query_bbox = (min(x1, x2, x3, x4), min(y1, y2, y3, y4), max(x1, x2, x3, x4), max(y1, y2, y3, y4))
-    elif lon is not None and lat is not None:
-        if not (math.isfinite(lon) and math.isfinite(lat)):
-            return JSONResponse(status_code=400, content={"error": "lon/lat invalides"})
-        cx, cy = _TO_2154.transform(lon, lat)
-        query_bbox = (cx - 10.0, cy - 10.0, cx + 10.0, cy + 10.0)
-    else:
-        return JSONResponse(status_code=400, content={"error": "Fournissez bbox ou lon/lat."})
+def _emprise_bbox(bbox: str) -> tuple[float, float, float, float] | str:
+    """Emprise Lambert 93 d'une bbox « w,s,e,n » en WGS84, ou message d'erreur si elle est invalide ou trop grande."""
+    try:
+        w, s, e, n = (float(v) for v in bbox.split(","))
+    except ValueError:
+        return "bbox invalide"
+    # Valeurs finies et emprise bornée : une emprise géante ferait lire tous les fichiers
+    finies = all(math.isfinite(v) for v in (w, s, e, n))
+    if not finies or not (0 < e - w <= MAX_BBOX_DEG and 0 < n - s <= MAX_BBOX_DEG):
+        return "bbox invalide ou trop grande"
+    coins = [_TO_2154.transform(x, y) for x, y in ((w, s), (e, n), (w, n), (e, s))]
+    xs = [c[0] for c in coins]
+    ys = [c[1] for c in coins]
+    return (min(xs), min(ys), max(xs), max(ys))
 
+
+def _emprise_point(lon: float, lat: float) -> tuple[float, float, float, float] | str:
+    """Petit carré de 20 m autour d'un point WGS84, en Lambert 93, ou message d'erreur."""
+    if not (math.isfinite(lon) and math.isfinite(lat)):
+        return "lon/lat invalides"
+    cx, cy = _TO_2154.transform(lon, lat)
+    return (cx - 10.0, cy - 10.0, cx + 10.0, cy + 10.0)
+
+
+def _lire_parcelles(query_bbox: tuple[float, float, float, float], limit: int) -> list[gpd.GeoDataFrame]:
+    """Lit les fichiers régionaux qui recoupent l'emprise, sans dépasser `limit` parcelles au total."""
     candidates = [entry for entry in _INDEX if _bounds_intersect(entry.bounds, query_bbox)]
-    if not candidates:
-        return JSONResponse(content={"type": "FeatureCollection", "features": []})
-
     frames: list[gpd.GeoDataFrame] = []
     remaining = limit
     for entry in candidates:
@@ -206,11 +201,31 @@ def get_complement(
         try:
             gdf = pyogrio.read_dataframe(entry.path, bbox=query_bbox, columns=KEEP_COLUMNS, max_features=remaining)
         except Exception:
+            # Fichier sans toutes les colonnes attendues : lecture complète
             gdf = pyogrio.read_dataframe(entry.path, bbox=query_bbox, max_features=remaining)
         if not gdf.empty:
             frames.append(gdf)
             remaining -= len(gdf)
+    return frames
 
+
+@app.get("/api/rpg-complement")
+def get_complement(
+    bbox: str | None = Query(default=None, description="w,s,e,n en EPSG:4326"),
+    lon: float | None = Query(default=None),
+    lat: float | None = Query(default=None),
+    limit: int = Query(default=MAX_FEATURES, ge=1, le=5000),
+) -> JSONResponse:
+    if bbox:
+        emprise = _emprise_bbox(bbox)
+    elif lon is not None and lat is not None:
+        emprise = _emprise_point(lon, lat)
+    else:
+        emprise = "Fournissez bbox ou lon/lat."
+    if isinstance(emprise, str):
+        return JSONResponse(status_code=400, content={"error": emprise})
+
+    frames = _lire_parcelles(emprise, limit)
     if not frames:
         return JSONResponse(content={"type": "FeatureCollection", "features": []})
 

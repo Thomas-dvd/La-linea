@@ -76,7 +76,7 @@ Pause, rejouer, passer une étape : boutons en bas de l'écran.
 
 Les démos répondent aussi sans le préfixe sur https://terra-three-woad.vercel.app/demo1. Le code est dans
 [src/demo/](src/demo/) (scénarios déclaratifs, moteur de lecture testé, surcouche des légendes). Les vidéos
-de [docs/demo/](docs/demo/) se régénèrent avec `bun scripts/enregistrer-demos.ts` (Chrome et ffmpeg).
+de [docs/demo/](docs/demo/) sont enregistrées avec Chrome et ffmpeg par un script gardé hors du dépôt (voir [docs/demo/README.md](docs/demo/README.md)).
 
 ## Captures
 
@@ -132,7 +132,6 @@ Aucune configuration n'est nécessaire. Seul l'assistant demande des variables c
 | `bun --bun tsc -b` | vérification des types |
 | `bun --bun vitest run` | tests |
 | `bun --bun vite build` | build de production (base `/terra/`) |
-| `bun scripts/enregistrer-demos.ts` | vidéos MP4 et GIF des démos, dans `docs/demo/` |
 
 ## Variables d'environnement
 
@@ -161,7 +160,7 @@ ReportPdf/         rapport PDF de 4 pages
 api/copilot.ts     relais de l'assistant (fonction serverless Vercel)
 docs/              documentation
 integrations/      intégration au site Helix
-scripts/           serveur local du RPG complété, enregistrement des vidéos de démo
+scripts/           serveur local du RPG complété
 legacy/            scripts de génération des données
 supabase/          schéma SQL des comptes (non utilisé par le code actuel)
 *.html             points d'entrée : index.html (production), variantes v2 à v10, versions.html

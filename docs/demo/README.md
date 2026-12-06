@@ -23,12 +23,7 @@ Pour l'association retenue, une étape peut préférer un nom (`prefere`) parmi 
 
 ## Vidéos
 
-`demoN.mp4` (1280×720, 60 s au plus) et `demoN.gif` (8 Mo au plus) se régénèrent avec :
-
-```bash
-bun scripts/enregistrer-demos.ts            # les trois démos
-bun scripts/enregistrer-demos.ts demo2      # une seule
-```
-
-Le script lance Vite sur le port 5195 si besoin (ou utilise `TERRA_URL`), pilote Chrome sans fenêtre par
-le protocole DevTools et assemble les images avec ffmpeg (`FFMPEG`, défaut `/opt/homebrew/bin/ffmpeg`).
+`demoN.mp4` (1280×720, 60 s au plus) et `demoN.gif` (8 Mo au plus) sont produits par un script
+d'enregistrement gardé hors du dépôt, avec les outils de déploiement de l'équipe. Il lance Vite sur le
+port 5195 si besoin (ou utilise `TERRA_URL`), pilote un Chrome local sans fenêtre par le protocole
+DevTools et assemble les images avec ffmpeg (`FFMPEG`, défaut `/opt/homebrew/bin/ffmpeg`).
