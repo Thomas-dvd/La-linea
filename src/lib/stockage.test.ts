@@ -1,3 +1,4 @@
+// Tests unitaires de lib/stockage.
 import { beforeEach, describe, expect, it } from "vitest";
 import { ecrireStockage, entretenirCache, oublierReponse } from "./stockage";
 
@@ -14,7 +15,9 @@ beforeEach(() => {
       if (total > quota) throw new Error("QuotaExceededError");
       m.set(k, v);
     },
-    removeItem: (k: string) => void m.delete(k),
+    removeItem: (k: string) => {
+      m.delete(k);
+    },
   };
   (globalThis as unknown as { localStorage: unknown }).localStorage = new Proxy(cible, {
     ownKeys: () => [...m.keys()],

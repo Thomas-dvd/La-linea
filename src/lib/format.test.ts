@@ -1,3 +1,4 @@
+// Tests unitaires de lib/format.
 import { describe, expect, it } from "vitest";
 import { arrondi, nombreFr, signeFr } from "./format";
 import { eur, fmt } from "./geo";

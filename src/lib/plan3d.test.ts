@@ -1,3 +1,4 @@
+// Tests unitaires de lib/plan3d.
 import { describe, expect, it } from "vitest";
 import type { Polygon } from "geojson";
 import { ASSOCIATIONS, PLANTS, type AssociationRecommendation } from "../../Recommendation";

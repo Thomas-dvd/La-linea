@@ -1,3 +1,7 @@
+/**
+ * Profil de parcelle stable d'une visite à l'autre : les services de sol et de climat répondent parfois
+ * partiellement, on garde en mémoire le profil le plus complet obtenu pour chaque parcelle.
+ */
 import type { ParcelProfile } from "../../Recommendation";
 import { ecrireStockage } from "./stockage";
 

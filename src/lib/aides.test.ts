@@ -1,3 +1,4 @@
+// Tests unitaires de lib/aides.
 import { describe, expect, it } from "vitest";
 import { ASSOCIATIONS, PLANTS, type AssociationRecommendation } from "../../Recommendation";
 import { computeAides } from "./aides";

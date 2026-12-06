@@ -1,3 +1,7 @@
+/**
+ * Aides publiques ouvertes par une culture associée : écorégime, aides couplées de la PAC et MAEC,
+ * avec leur éligibilité, leur barème, une estimation pour la parcelle et leurs sources.
+ */
 import { PLANTS, type AssociationRecommendation, type PlantSpec } from "../../Recommendation";
 import { estCouvert, ficheAssociation } from "./implantation";
 import { planSpec } from "./plan3d";
@@ -89,6 +93,12 @@ const SRC_MONTANTS_COUPLES = {
 const SRC_TELEPAC = { label: "telepac", url: "https://telepac.agriculture.gouv.fr" };
 const SRC_PAC = { label: "La PAC en France (ministère de l'Agriculture)", url: "https://agriculture.gouv.fr/pac" };
 
+/** Barème légumineuses de l'écorégime : 3 points dès 10 %, 2 points dès 5 % ou plus de 5 ha. */
+function pointsLegumineuses(part: number, parcelHa: number): number {
+  if (part >= 0.1) return 3;
+  return part >= 0.05 || parcelHa > 5 ? 2 : 0;
+}
+
 function paliers(part: number, seuils: [number, number][]): number {
   let pts = 0;
   for (const [s, p] of seuils) if (part >= s - 1e-9) pts = p;
@@ -147,7 +157,7 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
   let points: number;
   /** Aide couplée ouverte par le code retenu (une seule aide couplée par surface) */
   let aideCouplee: "graines" | "fourrageres" | null = null;
-  const ptsLegumineuses = part >= 0.1 ? 3 : part >= 0.05 || parcelHa > 5 ? 2 : 0;
+  const ptsLegumineuses = pointsLegumineuses(part, parcelHa);
   const ptsAutres = paliers(part, [[0.05, 1], [0.1, 2], [0.25, 3], [0.5, 4], [0.75, 5]]);
   const ptsPrairies = paliers(part, [[0.05, 2], [0.3, 3], [0.5, 4]]);
   const LEG = "Protéagineux et légumineuses fourragères";
@@ -288,17 +298,24 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
   // 2 et 3. Aides couplées aux légumineuses : une seule par surface, et seulement pour les codes
   // que l'annexe de la notice déclare éligibles (MPC 001, MLC 001, MLG 001, MLF).
   const pct = (x: number) => `${Math.round(x * 100)} %`;
-  const exclusion = couvert
-    ? "Couvert non récolté : une jachère n'ouvre pas droit aux aides couplées, réservées aux cultures récoltées."
-    : bandes
-      ? "Cultures en bandes déclarées en inter-rangs (CID / CIT) : la notice telepac les exclut des aides couplées. Aucun texte ne dit si chaque bande peut être déclarée en parcelle séparée : à faire valider par la DDT(M). Semées en mélange sur le rang, les mêmes espèces se déclarent comme un mélange (MPC, MLC ou CPL selon les espèces)."
-      : null;
+  let exclusion: string | null = null;
+  if (couvert)
+    exclusion = "Couvert non récolté : une jachère n'ouvre pas droit aux aides couplées, réservées aux cultures récoltées.";
+  else if (bandes)
+    exclusion =
+      "Cultures en bandes déclarées en inter-rangs (CID / CIT) : la notice telepac les exclut des aides couplées. Aucun texte ne dit si chaque bande peut être déclarée en parcelle séparée : à faire valider par la DDT(M). Semées en mélange sur le rang, les mêmes espèces se déclarent comme un mélange (MPC, MLC ou CPL selon les espèces).";
   const raisonCode = codeTelepac
     ? `Déclaré en ${codeTelepac.code} (${codeTelepac.libelle}), ce mélange n'ouvre pas droit à cette aide : l'annexe de la notice la réserve à d'autres codes.`
     : "Ce type de mélange n'ouvre pas droit à cette aide.";
 
   if (grainLegumes.length) {
     const elig: Eligibilite = !exclusion && aideCouplee === "graines" ? "possible" : "non";
+    const motifMelange = seulementLegumineuses
+      ? "mélange de légumineuses (MLF), éligible."
+      : `les légumineuses à graines font ${pct(partGraines)} des semences en poids, au-dessus du seuil de 50 %. La notice ne dit pas si ce seuil se compte en poids ou en nombre de graines : en nombre, la part des légumineuses, aux graines plus lourdes, est plus faible. À confirmer avec le semencier.`;
+    let refus = raisonCode;
+    if (partLeg <= 0.5 && !seulementLegumineuses)
+      refus = `Les légumineuses ne font que ${pct(partLeg)} des semences en poids : il en faut plus de 50 % du mélange semé.`;
     aides.push({
       id: "couple-graines",
       titre: "Aide couplée aux légumineuses à graines",
@@ -307,10 +324,8 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
       pourquoi:
         exclusion ??
         (elig === "possible"
-          ? `${grainLegumes.map((p) => p.common_name).join(", ")} récoltés en grain : ${seulementLegumineuses ? "mélange de légumineuses (MLF), éligible." : `les légumineuses à graines font ${pct(partGraines)} des semences en poids, au-dessus du seuil de 50 %. La notice ne dit pas si ce seuil se compte en poids ou en nombre de graines : en nombre, la part des légumineuses, aux graines plus lourdes, est plus faible. À confirmer avec le semencier.`}`
-          : partLeg <= 0.5 && !seulementLegumineuses
-            ? `Les légumineuses ne font que ${pct(partLeg)} des semences en poids : il en faut plus de 50 % du mélange semé.`
-            : raisonCode),
+          ? `${grainLegumes.map((p) => p.common_name).join(", ")} récoltés en grain : ${motifMelange}`
+          : refus),
       montant: `${COUPLE_LEG_GRAINES_2025.toLocaleString("fr-FR")} €/ha (montant définitif de la campagne 2025, fixé chaque année)`,
       estimationEur: elig === "non" ? undefined : parcelHa * COUPLE_LEG_GRAINES_2025,
       estimationLabel: "pour cette parcelle, au montant 2025, si les conditions sont remplies",
@@ -328,6 +343,12 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
   if (forageLegumes.length) {
     const rate = opts.montagne ? COUPLE_LEG_FOURRAGERES_MONTAGNE_2025 : COUPLE_LEG_FOURRAGERES_PLAINE_2025;
     const elig: Eligibilite = !exclusion && aideCouplee === "fourrageres" ? "possible" : "non";
+    // Motif du refus, du plus déterminant au plus général
+    let refus = raisonCode;
+    if (aideCouplee === "graines")
+      refus = "Une même surface ne peut recevoir qu'une seule aide couplée : ici, celle des légumineuses à graines.";
+    else if (partLeg <= 0.5)
+      refus = `Les légumineuses ne font que ${pct(partLeg)} des semences en poids, avec les doses de la fiche de semis : il en faut plus de 50 % du mélange semé, en nombre de graines. Un mélange plus riche en légumineuses peut le rendre éligible.`;
     aides.push({
       id: "couple-fourrageres",
       titre: "Aide couplée aux légumineuses fourragères",
@@ -337,11 +358,7 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
         exclusion ??
         (elig === "possible"
           ? `${forageLegumes.map((p) => p.common_name).join(", ")} : éligible si les légumineuses dépassent 50 % du mélange semé, compté en nombre de graines (ici ${pct(partLeg)} en poids, à confirmer avec le semencier), et si vous êtes éleveur ou sous contrat avec un éleveur.`
-          : aideCouplee === "graines"
-            ? "Une même surface ne peut recevoir qu'une seule aide couplée : ici, celle des légumineuses à graines."
-            : partLeg <= 0.5
-              ? `Les légumineuses ne font que ${pct(partLeg)} des semences en poids, avec les doses de la fiche de semis : il en faut plus de 50 % du mélange semé, en nombre de graines. Un mélange plus riche en légumineuses peut le rendre éligible.`
-              : raisonCode),
+          : refus),
       montant: `${COUPLE_LEG_FOURRAGERES_PLAINE_2025.toLocaleString("fr-FR")} €/ha en plaine et piémont, ${COUPLE_LEG_FOURRAGERES_MONTAGNE_2025.toLocaleString("fr-FR")} €/ha en montagne (montants définitifs 2025)`,
       estimationEur: elig === "non" ? undefined : parcelHa * rate,
       estimationLabel: "pour cette parcelle, au montant 2025, si les conditions sont remplies",
