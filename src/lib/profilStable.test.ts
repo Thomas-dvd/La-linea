@@ -40,6 +40,10 @@ beforeEach(() => {
 function profil(climat: string, erreurs: Record<string, string> = {}, marque = ""): ParcelProfile {
   return {
     metadata: { sources: { climate: climat }, ...(Object.keys(erreurs).length ? { errors: erreurs } : {}) },
+    parcel: {},
+    soil: {},
+    climate: {},
+    relief_and_environment: {},
     marque,
   } as unknown as ParcelProfile;
 }
@@ -88,5 +92,19 @@ describe("profil stable par parcelle", () => {
     stockage.setItem("terra:profil:v1", "{pas du json");
     expect(profilMemorise("E")).toBeNull();
     expect(stabiliserProfil("E", profil(OM))).toBeTruthy();
+  });
+
+  it("ignore une entrée mémorisée abîmée au lieu de la renvoyer comme profil", () => {
+    stockage.setItem(
+      "terra:profil:v1",
+      JSON.stringify({ F: { t: 1, q: 3, p: { metadata: {} } }, G: { t: 1, q: 3, p: "texte" }, H: null }),
+    );
+    expect(profilMemorise("F")).toBeNull();
+    expect(profilMemorise("G")).toBeNull();
+    expect(profilMemorise("H")).toBeNull();
+    // un nouveau chargement remplace l'entrée abîmée
+    const frais = profil(OM, {}, "frais");
+    expect(stabiliserProfil("F", frais)).toBe(frais);
+    expect((profilMemorise("F") as unknown as { marque: string }).marque).toBe("frais");
   });
 });

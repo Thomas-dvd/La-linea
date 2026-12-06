@@ -14,6 +14,7 @@ import { estCouvert, ficheAssociation } from "../lib/implantation";
 import { etapesSaison, moisLabel } from "../lib/suivi";
 import { profilApproche } from "../lib/profilStable";
 import "./Parcours.css";
+import { nombreFr } from "../lib/format";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
 export type EtapeParcours = "verdict" | "champ" | "duel" | "fiche" | "saison";
@@ -71,7 +72,7 @@ function defilerVers(el: HTMLElement | null | undefined, marge = 56) {
   else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - marge, behavior: calme ? "auto" : "smooth" });
 }
 
-const nf = (n: number, d = 0) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
+const nf = (n: number, d = 0) => nombreFr(n, d, "0");
 const signe = (n: number) => (n >= 0 ? "+" : "−");
 const euros = (n: number) => {
   const r = Math.round(n);
@@ -213,7 +214,11 @@ export default function Parcours({
         ? "Essayez sur une bande :"
         : "Plutôt pas ici :";
 
-  const blocGain = !couvert && (
+  const blocGain = !couvert && eco.nonChiffre ? (
+    <div className="pc-gain">
+      <span>Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ.</span>
+    </div>
+  ) : !couvert && (
     <div className="pc-gain">
       <strong className={eco.gainHa >= 0 ? "" : "is-neg"}>{euros(eco.gainHa)}</strong>
       <span>
@@ -361,13 +366,15 @@ export default function Parcours({
         <div className="pc-counter">
           <span>Marge par hectare</span>
           <strong>
-            <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />
+            {eco.nonChiffre ? "n.d." : <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />}
           </strong>
         </div>
         <div className="pc-counter">
           <span>Azote à acheter</span>
           <strong>
-            <Compteur valeur={apres ? eco.azoteDoseKgHa - eco.azoteEviteKgHa : eco.azoteDoseKgHa} suffixe=" kg/ha" />
+            {eco.nonChiffre ? "n.d." : (
+              <Compteur valeur={apres ? eco.azoteDoseKgHa - eco.azoteEviteKgHa : eco.azoteDoseKgHa} suffixe=" kg/ha" />
+            )}
           </strong>
         </div>
         {seche && (
@@ -415,7 +422,7 @@ export default function Parcours({
       commune={commune}
       parcelleId={parcelleId}
       niveau={niveau.label}
-      gainHa={couvert ? null : eco.gainHa}
+      gainHa={couvert || eco.nonChiffre ? null : eco.gainHa}
       reference={refBas}
       questions={dec.questions}
       vigilance={vigilance}

@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { ecrireStockage, entretenirCache } from "./lib/stockage";
+import { chargerParcellesSauvees, CLE_PARCELLES_SAUVEES } from "./lib/parcellesSauvees";
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { buildReportPdf } from "../ReportPdf";
@@ -65,6 +66,7 @@ import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
+import { useMenuDeroulant } from "./components/menuDeroulant";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
@@ -178,23 +180,7 @@ const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string 
 
 const ONBOARDING_KEY = "terra:onboarding-done:v1";
 
-const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
-
-function loadSavedParcels(): SavedParcel[] {
-  try {
-    const raw = localStorage.getItem(SAVED_STORAGE_KEY);
-    const data: unknown = raw ? JSON.parse(raw) : [];
-    // Données d'une ancienne version ou modifiées à la main : on ne garde que les entrées lisibles
-    return Array.isArray(data)
-      ? data.filter(
-          (p): p is SavedParcel =>
-            !!p && typeof p.id === "string" && typeof p.lon === "number" && typeof p.lat === "number" && !!p.feature?.geometry,
-        )
-      : [];
-  } catch {
-    return [];
-  }
-}
+const SAVED_STORAGE_KEY = CLE_PARCELLES_SAUVEES;
 
 function combineParcels(parcels: RpgFeature[]): RpgFeature | null {
   if (parcels.length === 0) return null;
@@ -314,6 +300,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [pendingSources, setPendingSources] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
+  const exportEnCours = useRef(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
 
@@ -336,6 +324,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
   const [moreOpen, setMoreOpen] = useState(false);
+  // Menus de l'en-tête : utilisables au clavier et au toucher, pas seulement au survol
+  const menuParcelles = useMenuDeroulant();
+  const menuAssoc = useMenuDeroulant();
 
   // Les associations se calculent dès que le profil de la parcelle est prêt (fiche et recommandation)
   useEffect(() => {
@@ -376,7 +367,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
 
   // Parcelles sauvegardées (localStorage)
-  const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(loadSavedParcels);
+  const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(chargerParcellesSauvees);
 
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
@@ -407,7 +398,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           setError(null);
         }
       } catch {
-        if (!cancelled) setSuggestions([]);
+        // Service de recherche en panne (502, délai dépassé) : le dire plutôt qu'une liste vide muette
+        if (!cancelled) {
+          setSuggestions([]);
+          setError("La recherche est indisponible pour le moment. Réessayez dans un instant.");
+        }
       }
     }, 220);
 
@@ -473,7 +468,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setCalculating(false);
     setRecommendation(null);
     setPlanChoice(null);
+    setPdfError(false);
     setActivePanel(panelDepart);
+    // Sans parcelle, plus rien à charger : l'indicateur de chargement de l'ancienne parcelle s'arrête
+    setProfileLoading(false);
+    setPendingSources([]);
     profilePromiseRef.current = null;
 
     const combined = combineParcels(nextList);
@@ -556,6 +555,15 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       }
       return full;
     });
+    // Échec imprévu du calcul du profil : on arrête l'attente (sinon « Calcul en cours » sans fin)
+    // et on laisse l'erreur remonter à l'appelant ; un nouveau clic relance le calcul
+    promise.catch(() => {
+      if (profilePromiseRef.current?.id === id) {
+        profilePromiseRef.current = null;
+        setPendingSources([]);
+        setProfileLoading(false);
+      }
+    });
 
     profilePromiseRef.current = { id, promise };
     return promise;
@@ -601,10 +609,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         const parcelId = String(activeParcel.properties.id_parcel);
         const activeProfile =
           isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
-        // Une autre parcelle a été choisie pendant le calcul : ce résultat ne la concerne pas
-        if (profilePromiseRef.current && profilePromiseRef.current.id !== parcelId) return;
+        // Une autre parcelle a été choisie (ou la sélection vidée) pendant le calcul : ce résultat ne la concerne pas
+        if (profilePromiseRef.current?.id !== parcelId) return;
         const res = recommendCrops(activeProfile);
         setRecommendation(res);
+      } catch (err) {
+        console.error("Calcul des associations impossible :", err);
       } finally {
         setCalculating(false);
       }
@@ -612,8 +622,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }
 
   async function handleExportPdf() {
-    if (!activeParcel) return;
+    // Double clic (barre latérale + fiche) : un seul export à la fois
+    if (!activeParcel || exportEnCours.current) return;
+    exportEnCours.current = true;
+    const parcelId = String(activeParcel.properties.id_parcel);
     setExportingPdf(true);
+    setPdfError(false);
     try {
       const [lon, lat] = centroidOf(activeParcel.geometry);
       const [activeProfile, detectedRegion] = await Promise.all([
@@ -621,7 +635,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         detectParcelRegion(lat, lon).catch(() => null),
       ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
-      if (!recommendation) setRecommendation(recs);
+      // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
+      if (!recommendation && profilePromiseRef.current?.id === parcelId) setRecommendation(recs);
       const doc = buildReportPdf({
         profile: activeProfile,
         recommendations: recs,
@@ -647,7 +662,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       doc.save(`rapport_terra_${safeId}.pdf`);
     } catch (err) {
       console.error("Erreur lors de l'export PDF :", err);
+      setPdfError(true);
     } finally {
+      exportEnCours.current = false;
       setExportingPdf(false);
     }
   }
@@ -904,6 +921,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <>
             <RecommendationCard
               result={recommendation}
+              selectedId={chosenAssoc?.id ?? null}
               onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
             />
           </>
@@ -1374,7 +1392,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         />
       )}
 
-      <div className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}>
+      {/* Accueil plein écran (dialogue modal) : l'application derrière ne doit pas recevoir le focus clavier */}
+      <div
+        className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}
+        inert={showOnboarding && !activeParcel ? true : undefined}
+      >
         <aside className="app-sidebar" aria-label="Navigation">
           <div className="sb-brand">
             <div className="sb-brand-row">
@@ -1406,12 +1428,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           </div>
 
           {(!v1 || activeParcel || savedParcels.length > 0) && (
-          <div className="sb-parcel-wrap">
+          <div className="sb-parcel-wrap" {...(savedParcels.length > 0 ? menuParcelles.conteneur : {})}>
             <button
               type="button"
               className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
-              onClick={() => (activeParcel ? void openLeftPanel("info") : focusSearch())}
+              onClick={(e) => {
+                if (savedParcels.length > 0) menuParcelles.ouvrirAuClic(e);
+                if (activeParcel) void openLeftPanel("info");
+                else focusSearch();
+              }}
               title={activeParcel ? `${parcelTitle} · ${parcelSub}` : "Aucune parcelle"}
+              aria-haspopup={savedParcels.length > 0 ? "menu" : undefined}
+              aria-expanded={savedParcels.length > 0 ? menuParcelles.ouvert : undefined}
             >
               <span className="sb-parcel-icon" aria-hidden="true">
                 <MapPin size={15} />
@@ -1436,13 +1464,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         type="button"
                         className="sb-parcel-menu-item"
                         role="menuitem"
-                        onClick={() => handleSelectSaved(item)}
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => {
+                          handleSelectSaved(item);
+                          menuParcelles.fermer();
+                        }}
                       >
                         <strong>{item.label}</strong>
                         <small>{item.surfaceHa.toFixed(2).replace(".", ",")} ha</small>
                       </button>
                       <button
                         type="button"
+                        role="menuitem"
                         className="sb-parcel-menu-remove"
                         onClick={() => handleRemoveSaved(item.id)}
                         aria-label={`Supprimer ${item.label}`}
@@ -1531,10 +1564,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               className="sb-pdf"
               onClick={() => void handleExportPdf()}
               disabled={!dataReady || exportingPdf}
-              title="Télécharger le rapport PDF"
+              title={pdfError ? "Le rapport n'a pas pu être créé. Cliquez pour réessayer." : "Télécharger le rapport PDF"}
             >
               {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
-              <span>{exportingPdf ? "Préparation…" : "Télécharger le PDF"}</span>
+              <span aria-live="polite">
+                {exportingPdf ? "Préparation…" : pdfError ? "Échec du PDF, réessayer" : "Télécharger le PDF"}
+              </span>
             </button>
             )}
             {v1 && (
@@ -1560,8 +1595,20 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </div>
             <div className="main-head-actions">
               {activeParcel && chosenAssoc && activePanel !== "doc" && (
-                <div className="main-assoc-wrap">
-                  <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
+                <div
+                  className="main-assoc-wrap"
+                  {...(recommendation && recommendation.top_associations.length > 0 ? menuAssoc.conteneur : {})}
+                >
+                  <button
+                    type="button"
+                    className="main-assoc"
+                    onClick={(e) => {
+                      if (recommendation && recommendation.top_associations.length > 0) menuAssoc.ouvrirAuClic(e);
+                      void openLeftPanel("reco");
+                    }}
+                    aria-haspopup={recommendation && recommendation.top_associations.length > 0 ? "menu" : undefined}
+                    aria-expanded={recommendation && recommendation.top_associations.length > 0 ? menuAssoc.ouvert : undefined}
+                  >
                     <Sprout size={15} />
                     <span>{chosenAssoc.name}</span>
                     {recommendation && recommendation.top_associations.length > 0 && (
@@ -1579,7 +1626,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                             type="button"
                             role="menuitem"
                             className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
-                            onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                            aria-current={isActive ? "true" : undefined}
+                            onClick={() => {
+                              setPlanChoice({ kind: "mixte", score: a.score, item: a });
+                              menuAssoc.fermer();
+                            }}
                           >
                             <strong>{a.name}</strong>
                             <small>{Math.round(a.score)} %</small>
@@ -1673,6 +1724,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     <>
                       <RecommendationCard
                         result={recommendation}
+                        selectedId={chosenAssoc?.id ?? null}
                         onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
                       />
                     </>

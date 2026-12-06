@@ -19,6 +19,7 @@ import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import { askAssistant } from "./Assistant";
 import "./DecisionCard.css";
 import { profilApproche } from "../lib/profilStable";
+import { nombreFr, signeFr } from "../lib/format";
 
 interface DecisionCardProps {
   assoc: AssociationRecommendation;
@@ -39,7 +40,7 @@ const VERDICT: Record<Verdict, { label: string; className: string }> = {
   deconseille: { label: "Peu adapté", className: "is-no" },
 };
 
-const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
+const eur = (n: number) => `${nombreFr(n, 0, "0")} €`;
 
 export default function DecisionCard({
   assoc,
@@ -62,7 +63,8 @@ export default function DecisionCard({
 
   const verdict = VERDICT[dec.verdict];
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
-  const gainPositif = eco.gainHa >= 0;
+  // Arrondi d'abord : -0,3 €/ha s'affiche « +0 € », pas « −0 € »
+  const gainPositif = Math.round(eco.gainHa) >= 0;
 
   const toggle = (i: number) =>
     setCoches((prev) => {
@@ -114,13 +116,23 @@ export default function DecisionCard({
           <span className="dc-kpi-icon">{gainPositif ? <TrendingUp size={16} /> : <TrendingDown size={16} />}</span>
           <small>Ce que vous gagnez</small>
           <strong className={gainPositif ? "" : "is-neg"}>
-            {gainPositif ? "+" : "−"}
-            {eur(Math.abs(eco.gainHa))}
-            <em> /ha</em>
+            {eco.nonChiffre ? "n.d." : (
+              <>
+                {gainPositif ? "+" : "−"}
+                {eur(Math.abs(eco.gainHa))}
+                <em> /ha</em>
+              </>
+            )}
           </strong>
           <span>
-            soit {gainPositif ? "+" : "−"}
-            {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ
+            {eco.nonChiffre ? (
+              "pas de référence économique fiable pour ces légumes"
+            ) : (
+              <>
+                soit {signeFr(eco.gainHa * parcelHa)}
+                {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ
+              </>
+            )}
           </span>
           {profilApproche(profile) && (
           <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>

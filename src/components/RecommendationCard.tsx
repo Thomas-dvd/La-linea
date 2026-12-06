@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Calendar,
@@ -24,6 +24,8 @@ interface RecommendationCardProps {
   result: RecommendationResult;
   /** Association affichée (onglet actif), pour la dessiner sur la parcelle */
   onSelect?: (assoc: AssociationRecommendation) => void;
+  /** Association déjà retenue ailleurs (en-tête, fiche) : l'onglet ouvert au départ, au lieu de la n°1 */
+  selectedId?: string | null;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -205,19 +207,39 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
-export default function RecommendationCard({ result, onSelect }: RecommendationCardProps) {
-  const [showAll, setShowAll] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(0);
+export default function RecommendationCard({ result, onSelect, selectedId = null }: RecommendationCardProps) {
+  // Position de l'association retenue parmi les 9 affichables (0 si elle n'y est pas)
+  const indexDe = (id: string | null) => {
+    const i = id ? result.top_associations.slice(0, 9).findIndex((a) => a.id === id) : -1;
+    return i < 0 ? 0 : i;
+  };
+  // Sans cela, ouvrir ce panneau remettait l'association n°1 à la place de celle choisie dans l'en-tête
+  const [showAll, setShowAll] = useState(() => indexDe(selectedId) >= 3);
+  const [selectedIdx, setSelectedIdx] = useState(() => indexDe(selectedId));
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
   const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
   const canExpand = result.top_associations.length > 3;
 
   useEffect(() => {
-    setShowAll(false);
-    setSelectedIdx(0);
+    const i = indexDe(selectedIdRef.current);
+    setShowAll(i >= 3);
+    setSelectedIdx(i);
     setExpandedGains({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
+
+  // Association changée depuis l'en-tête pendant que ce panneau est ouvert : l'onglet suit
+  useEffect(() => {
+    if (!selectedId) return;
+    const i = result.top_associations.slice(0, 9).findIndex((a) => a.id === selectedId);
+    if (i < 0) return;
+    if (i >= 3) setShowAll(true);
+    setSelectedIdx(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   useEffect(() => {
     if (!showAll && selectedIdx >= 3) {

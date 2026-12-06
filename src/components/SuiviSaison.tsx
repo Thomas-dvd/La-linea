@@ -16,6 +16,7 @@ import { estimateAssociationEconomics, PLANTS, type AssociationRecommendation, t
 import { economie } from "../lib/decision";
 import { etapesSaison, etatsEtapes, moisLabel, type EtatEtape, type Suivi } from "../lib/suivi";
 import "./SuiviSaison.css";
+import { nombreFr } from "../lib/format";
 
 interface SuiviSaisonProps {
   suivi: Suivi;
@@ -65,7 +66,7 @@ function messageGel(assoc: AssociationRecommendation): string {
   return `${liste(fragiles)} ${fragiles.length > 1 ? "sont plus sensibles" : "est plus sensible"} au gel que ${liste(autres)} : surveillez la levée après ce gel.`;
 }
 
-const nf = (n: number, d = 0) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
+const nf = (n: number, d = 0) => nombreFr(n, d, "0");
 const jourCourt = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
 const jourLong = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long" });

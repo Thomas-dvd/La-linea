@@ -5,6 +5,7 @@ import { aspectLabel, textureClass } from "../../Soildata";
 import { areaHa, fmt } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
+import { lireSaisie } from "../lib/saisieProfil";
 
 export function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
   const polygons =
@@ -191,12 +192,6 @@ function makeDraft(profile: ParcelProfile): EditDraft {
   };
 }
 
-function parseNum(raw: string, fallback: number | null): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return fallback;
-  const n = Number(trimmed.replace(",", "."));
-  return Number.isFinite(n) ? n : fallback;
-}
 
 interface ParcelCardProps {
   parcel: RpgFeature;
@@ -244,37 +239,33 @@ export default function ParcelCard({
   const saveEdit = () => {
     if (!profile || !draft || !onUpdateProfile) return;
 
-    const clay = parseNum(draft.clayPct, profile.soil.texture.clay_pct);
-    const silt = parseNum(draft.siltPct, profile.soil.texture.silt_pct);
-    const sand = parseNum(draft.sandPct, profile.soil.texture.sand_pct);
+    const clay = lireSaisie(draft.clayPct, profile.soil.texture.clay_pct, 0, 100);
+    const silt = lireSaisie(draft.siltPct, profile.soil.texture.silt_pct, 0, 100);
+    const sand = lireSaisie(draft.sandPct, profile.soil.texture.sand_pct, 0, 100);
     const computedTexture =
       clay != null && sand != null && silt != null
         ? textureClass(clay, sand, silt)
         : profile.soil.texture.texture_class;
 
-    const ph = parseNum(draft.ph, profile.soil.ph);
-    const mo = parseNum(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct);
-    const cec = parseNum(draft.cec, profile.soil.fertility.cec_cmol_kg);
-    const awc = parseNum(draft.awcMm, profile.soil.drainage.available_water_capacity_mm);
-    const coarse = parseNum(
-      draft.coarsePct,
-      profile.soil.depth_and_stoniness.coarse_fragments_pct,
-    );
+    const ph = lireSaisie(draft.ph, profile.soil.ph, 3, 10);
+    const mo = lireSaisie(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct, 0, 100);
+    const cec = lireSaisie(draft.cec, profile.soil.fertility.cec_cmol_kg, 0, 200);
+    const awc = lireSaisie(draft.awcMm, profile.soil.drainage.available_water_capacity_mm, 0, 500);
+    const coarse = lireSaisie(draft.coarsePct, profile.soil.depth_and_stoniness.coarse_fragments_pct, 0, 100);
 
-    const meanT = parseNum(draft.meanTempC, profile.climate.temperatures.annual_mean_c);
-    const annualRain = parseNum(draft.annualRainMm, profile.climate.precipitation.annual_mm);
-    const annualEtp = parseNum(
-      draft.annualEtpMm,
-      profile.climate.evapotranspiration.annual_etp_mm,
-    );
-    const summerDeficit = parseNum(
+    const meanT = lireSaisie(draft.meanTempC, profile.climate.temperatures.annual_mean_c, -30, 40);
+    const annualRain = lireSaisie(draft.annualRainMm, profile.climate.precipitation.annual_mm, 0, 5000);
+    const annualEtp = lireSaisie(draft.annualEtpMm, profile.climate.evapotranspiration.annual_etp_mm, 0, 3000);
+    const summerDeficit = lireSaisie(
       draft.summerDeficitMm,
       profile.climate.evapotranspiration.summer_deficit_mm,
+      -2000,
+      2000,
     );
-    const frostDays = parseNum(draft.frostDays, profile.climate.frost.frost_days_per_year);
+    const frostDays = lireSaisie(draft.frostDays, profile.climate.frost.frost_days_per_year, 0, 366);
 
-    const alt = parseNum(draft.altitudeM, profile.relief_and_environment.altitude_m);
-    const slope = parseNum(draft.slopePct, profile.relief_and_environment.slope_pct);
+    const alt = lireSaisie(draft.altitudeM, profile.relief_and_environment.altitude_m, -500, 5000);
+    const slope = lireSaisie(draft.slopePct, profile.relief_and_environment.slope_pct, 0, 300);
 
     const updated: ParcelProfile = {
       ...profile,

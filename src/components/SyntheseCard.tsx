@@ -130,11 +130,13 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardP
       </div>
 
       <p className="syn-note">
-        Même calcul que le Comparatif : marge de la culture mixte {eco.zone ? `(${eco.zone}, rendements et cours de référence) ` : ""}
+        {eco.nonChiffre
+          ? "Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ. "
+          : <>Même calcul que le Comparatif : marge de la culture mixte {eco.zone ? `(${eco.zone}, rendements et cours de référence) ` : ""}
         {eco.cultureSeule
           ? `comparée à ${eco.cultureSeule.espece} seul(e) sur ce champ, chiffré(e) avec les mêmes données (${fmt(eco.margeActuelleHa)} €/ha).`
-          : `comparée à une marge de référence de ${fmt(eco.margeActuelleHa)} €/ha.`} Azote de référence {fmt(eco.azoteDoseKgHa)} kg N/ha pour la culture principale seule (160 pour le blé, Agreste), 5,9 kg CO₂e par kg d'azote
-        minéral évité. Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
+          : `comparée à une marge de référence de ${fmt(eco.margeActuelleHa)} €/ha.`} Azote de référence {fmt(eco.azoteDoseKgHa)} kg N/ha pour la culture principale seule (166 pour le blé, Agreste), 5,9 kg CO₂e par kg d'azote
+        minéral évité. </>}Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
         votre conseiller et sur telepac.
       </p>
     </section>

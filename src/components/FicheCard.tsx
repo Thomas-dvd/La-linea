@@ -22,6 +22,7 @@ import { aidesCulturesMixtes, ANNEES, decision, economie, resilience, type Verdi
 import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import "./FicheCard.css";
 import { profilApproche } from "../lib/profilStable";
+import { nombreFr, signeFr } from "../lib/format";
 
 /** Voiture thermique, fabrication comprise : 0,142 kg CO₂e/km (ADEME, Impact CO₂) */
 const CO2E_VOITURE_KG_KM = 0.142;
@@ -63,8 +64,9 @@ const DETAILS: { page: Page; label: string; desc: string; icon: LucideIcon }[] =
   { page: "doc", label: "Méthodes et sources", desc: "Comment TERRA calcule", icon: BookOpen },
 ];
 
-const nf = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d });
-const signe = (n: number) => (n >= 0 ? "+" : "−");
+// Sans « -0 » ni « NaN » : une valeur arrondie à zéro s'affiche « +0 »
+const nf = (n: number, d = 0) => nombreFr(n, d, "0");
+const signe = (n: number) => signeFr(n);
 
 export default function FicheCard({
   assoc,
@@ -114,10 +116,12 @@ export default function FicheCard({
         </span>
         <h2 className="fp-headline">
           {assoc.name}{" "}
-          <span className={eco.gainHa >= 0 ? "fp-pos" : "fp-neg"}>
-            {signe(eco.gainHa)}
-            {nf(Math.abs(eco.gainHa))} €/ha
-          </span>
+          {!eco.nonChiffre && (
+            <span className={Math.round(eco.gainHa) >= 0 ? "fp-pos" : "fp-neg"}>
+              {signe(eco.gainHa)}
+              {nf(Math.abs(eco.gainHa))} €/ha
+            </span>
+          )}
         </h2>
         <p className="fp-standfirst">{dec.phrase}</p>
         {profilApproche(profile) && (
@@ -160,9 +164,13 @@ export default function FicheCard({
           <span className="fp-theme-head">
             <Wallet size={15} /> Revenu
           </span>
-          <strong className={eco.gainHa >= 0 ? "" : "fp-neg"}>
-            {signe(gainAn)}
-            {nf(Math.abs(gainAn))} €<em>/an</em>
+          <strong className={Math.round(eco.gainHa) >= 0 ? "" : "fp-neg"}>
+            {eco.nonChiffre ? "n.d." : (
+              <>
+                {signe(gainAn)}
+                {nf(Math.abs(gainAn))} €<em>/an</em>
+              </>
+            )}
           </strong>
           <p>
             sur ce champ, par rapport à {cultureActuelle.toLowerCase()}.{" "}

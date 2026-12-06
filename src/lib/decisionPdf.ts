@@ -3,6 +3,7 @@ import type { FeatureCollection } from "geojson";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
 import { ANNEES, aidesCulturesMixtes, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience, type Verdict } from "./decision";
 import { ficheAssociation, monthsLabel } from "./implantation";
+import { nombreFr, signeFr } from "./format";
 
 /**
  * Page « Votre décision » placée en tête du rapport PDF : la synthèse de l'onglet Synthèse
@@ -55,12 +56,33 @@ export function pdfSafe(text: string): string {
     .replace(/€/g, "EUR")
     .replace(/₂/g, "2")
     .replace(/·/g, "|")
-    .replace(/…/g, "...");
+    .replace(/…/g, "...")
+    .replace(/[“”„]/g, '"')
+    .replace(/[•◦]/g, "-")
+    .replace(/[\u2010\u2011]/g, "-")
+    .replace(/×/g, "x")
+    .replace(/Ł/g, "L")
+    .replace(/ł/g, "l")
+    .replace(/[^\x00-\xff]/g, (c) =>
+      // Reste hors Latin-1 (nom de commune ou de lieu-dit étranger, symbole) : lettre sans accent, sinon rien,
+      // pour que jsPDF n'écrive pas une suite de caractères illisibles
+      c.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x00-\xff]/g, ""),
+    );
 }
 
-const nb = (n: number, digits = 0) => pdfSafe(n.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
+/** Texte tenu sur une seule ligne de largeur `w` (mm), coupé avec « ... » s'il est trop long */
+export function uneLigne(doc: jsPDF, texte: string, w: number): string {
+  const t = pdfSafe(texte);
+  if (doc.getTextWidth(t) <= w) return t;
+  let n = t.length;
+  while (n > 1 && doc.getTextWidth(`${t.slice(0, n).trimEnd()}...`) > w) n--;
+  return `${t.slice(0, n).trimEnd()}...`;
+}
+
+// Sans « -0 », « NaN » ni « ∞ » (voir lib/format)
+const nb = (n: number, digits = 0) => pdfSafe(nombreFr(n, digits, "n.d.", digits));
 const euros = (n: number) => `${nb(Math.round(n))} EUR`;
-const signe = (n: number) => (n >= 0 ? "+" : "-");
+const signe = (n: number) => (signeFr(n) === "−" ? "-" : "+");
 
 function header(doc: jsPDF, sousTitre: string) {
   doc.setFillColor(...C_DARK);
@@ -74,7 +96,8 @@ function header(doc: jsPDF, sousTitre: string) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(195, 212, 203);
-  doc.text(pdfSafe(sousTitre), X0, 18);
+  // Commune au nom long : la ligne ne doit pas passer sous « Votre decision » ni sortir de la page
+  doc.text(uneLigne(doc, sousTitre, W - 30), X0, 18);
   doc.setFontSize(8);
   doc.text("Votre decision", 196, 14, { align: "right" });
 }
@@ -156,10 +179,10 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...v.ink);
-  doc.text(pdfSafe(`${v.label}  |  ${assoc.name}`), X0 + 6, y + 6);
+  doc.text(uneLigne(doc, `${v.label}  |  ${assoc.name}`, W - 12), X0 + 6, y + 6);
   doc.setFontSize(13);
   doc.setTextColor(...C_TEXT);
-  doc.text(pdfSafe(dec.titre), X0 + 6, y + 12.5);
+  doc.text(uneLigne(doc, dec.titre, W - 12), X0 + 6, y + 12.5);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(...C_TEXT);
@@ -171,8 +194,10 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   const kpis: { label: string; valeur: string; detail: string }[] = [
     {
       label: "Marge en plus",
-      valeur: `${signe(gainAn)}${euros(Math.abs(gainAn))}/an`,
-      detail: `${signe(eco.gainHa)}${nb(Math.abs(Math.round(eco.gainHa)))} EUR/ha | marge ${nb(Math.round(eco.margeMixteHa))} contre ${nb(eco.margeActuelleHa)}`,
+      valeur: eco.nonChiffre ? "Non chiffree" : `${signe(gainAn)}${euros(Math.abs(gainAn))}/an`,
+      detail: eco.nonChiffre
+        ? "Pas de reference economique fiable pour ces legumes"
+        : `${signe(eco.gainHa)}${nb(Math.abs(Math.round(eco.gainHa)))} EUR/ha | marge ${nb(Math.round(eco.margeMixteHa))} contre ${nb(eco.margeActuelleHa)}`,
     },
     {
       label: "Aide couplee possible",
@@ -360,7 +385,7 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.4);
       doc.setTextColor(...C_TEXT);
-      doc.text(pdfSafe(`Marge : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
+      doc.text(pdfSafe(p.margeNonChiffree ? "Marge : non chiffree" : `Marge : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
       doc.text(pdfSafe(`Aide couplee possible : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
       doc.text(pdfSafe(`Azote evite : ${nb(Math.round(p.azoteEviteKg))} kg | ${nb(p.co2eEviteT, 1)} t CO2e`), x + 3.5, y + 17.2);
     });

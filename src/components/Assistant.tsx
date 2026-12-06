@@ -83,7 +83,8 @@ export default function Assistant({ getDossier, sujet }: AssistantProps) {
         const res = await fetch(`${import.meta.env.BASE_URL}api/copilot`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: next, dossier }),
+          // Le serveur ne lit que les 12 derniers messages : inutile d'envoyer tout l'historique
+          body: JSON.stringify({ messages: next.slice(-12), dossier }),
           signal: ctrl.signal,
         });
         if (!res.ok || !res.body) {

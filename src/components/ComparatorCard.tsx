@@ -52,7 +52,7 @@ function buildComparisonRows(
   const rows: ComparisonRow[] = [
     {
       id: "profit",
-      label: "Marge brute réelle estimée",
+      label: "Marge brute estimée",
       currentText: `${fmt(currentProfitHa, 0)} €/ha`,
       projectedText: `${fmt(econ.grossMarginEurHa, 0)} €/ha`,
       deltaText: `${profitDeltaHa >= 0 ? "+" : ""}${fmt(profitDeltaHa, 0)} €/ha`,
@@ -61,7 +61,7 @@ function buildComparisonRows(
       note: `Produit brut ${fmt(econ.grossRevenueEurHa, 0)} €/ha (${fmt(econ.totalYieldQha, 1)} q/ha) moins ${fmt(econ.costs.totalOperationalEurHa, 0)} €/ha de charges réelles.`,
       details:
         `Calcul basé sur la rétention hydrique FAO-33 de la parcelle, le facteur régional ${econ.agresteZone} (×${econ.agresteFactor.toFixed(2)}), les cours des matières premières et le LER (${econ.lerMid.toFixed(2)}). ` +
-        `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage réel (${fmt(econ.costs.sortingEurHa, 0)} €) et mécanisation (${fmt(econ.costs.mechanizationEurHa, 0)} €).`,
+        `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage (${fmt(econ.costs.sortingEurHa, 0)} €) et passage de semis supplémentaire (${fmt(econ.costs.mechanizationEurHa, 0)} €). La mécanisation de base n'entre pas dans une marge brute.`,
     },
     {
       id: "fertilizer",
@@ -290,7 +290,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, chosen }: C
           <span>Engrais : <strong>{fmt(econ.costs.fertilizerEurHa, 0)} €/ha</strong></span>
           <span>Phytos : <strong>{fmt(econ.costs.phytoEurHa, 0)} €/ha</strong></span>
           <span>Triage réel : <strong>{fmt(econ.costs.sortingEurHa, 0)} €/ha</strong></span>
-          <span>Mécanisation : <strong>{fmt(econ.costs.mechanizationEurHa, 0)} €/ha</strong></span>
+          <span>Semis en deux passages : <strong>{fmt(econ.costs.mechanizationEurHa, 0)} €/ha</strong></span>
           <span>Total charges : <strong>{fmt(econ.costs.totalOperationalEurHa, 0)} €/ha</strong></span>
         </div>
       </div>

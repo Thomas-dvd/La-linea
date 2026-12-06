@@ -81,10 +81,11 @@ export function assistantDossier(opts: {
       points_attention: a.warnings,
       economie: {
         zone_agreste: econ.agresteZone,
-        marge_actuelle_eur_ha: eco.margeActuelleHa,
-        marge_mixte_eur_ha: eco.margeMixteHa,
-        gain_eur_ha: eco.gainHa,
-        gain_eur_an_parcelle: Math.round(eco.gainHa * parcelHa),
+        marge_actuelle_eur_ha: eco.nonChiffre ? null : eco.margeActuelleHa,
+        marge_mixte_eur_ha: eco.nonChiffre ? null : eco.margeMixteHa,
+        marge_non_chiffree: eco.nonChiffre === true,
+        gain_eur_ha: eco.nonChiffre ? null : eco.gainHa,
+        gain_eur_an_parcelle: eco.nonChiffre ? null : Math.round(eco.gainHa * parcelHa),
         ...(estCouvert(a)
           ? { couvert_non_recolte: "Couvert d'interculture ou jachère : aucune récolte ni produit, seul le coût des semences compte. Aucune aide couplée." }
           : {}),
@@ -144,7 +145,7 @@ export function assistantDossier(opts: {
         return {
           part_pct: Math.round(part * 100),
           surface_ha: r1(e.surfaceHa),
-          gain_marge_eur_an: e.gainMargeEur,
+          gain_marge_eur_an: e.margeNonChiffree ? null : e.gainMargeEur,
           aides_couplees_possibles_sous_conditions_eur_an: e.aidesEur,
           points_ecoregime: e.points,
           azote_evite_kg: e.azoteEviteKg,

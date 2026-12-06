@@ -605,3 +605,10 @@
   border-radius: 999px;
   backdrop-filter: blur(4px);
 }
+
+/* Téléphone et tablette : liens secondaires faciles à toucher (40 px) */
+@media (max-width: 900px) {
+  .onb-v1 .onb-links button {
+    min-height: 40px;
+  }
+}

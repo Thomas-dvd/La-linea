@@ -866,7 +866,7 @@ export function buildReportPdf({
         ["Engrais & azote", `${fmt(econ.costs.fertilizerEurHa, " EUR/ha")} (-${econ.nSavingRatePct}%)`],
         ["Produits phytosanitaires", `${fmt(econ.costs.phytoEurHa, " EUR/ha")} (-${econ.pSavingRatePct}%)`],
         ["Triage & separation", `${fmt(econ.costs.sortingEurHa, " EUR/ha")}`],
-        ["Mecanisation", `${fmt(econ.costs.mechanizationEurHa, " EUR/ha")}`],
+        ["Semis en deux passages", `${fmt(econ.costs.mechanizationEurHa, " EUR/ha")}`],
       ],
       109,
       y + 6.5,
