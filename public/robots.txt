@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.helix-agence.fr/terra/sitemap.xml
