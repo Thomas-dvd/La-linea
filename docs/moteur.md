@@ -238,7 +238,7 @@ LER moyen (`resilience`).
 |---|---|---|
 | Itinéraire technique | doses, stratégie de semis, tri | `buildTechnicalItinerary` (`Recommendation/itinerary.ts`) |
 | Rotation sur plusieurs années | plan de rotation | `buildMultiYearRotation` (`Recommendation/rotation.ts`) |
-| Climat 2040 et 2050 | deltas TRACC (+2 °C et +2,7 °C) appliqués au profil, puis nouveau classement | `projectParcelClimate`, `compareClimateHorizons` (`Recommendation/climateProjection.ts`) |
+| Climat 2040 et 2050 | part du réchauffement TRACC restant depuis 2016-2025 (2050 : +0,8 °C France, +0,5 °C Hauts-de-France ; 2040 interpolé) appliquée au profil, puis nouveau classement | `projectParcelClimate`, `compareClimateHorizons` (`Recommendation/climateProjection.ts`) |
 | Aides PAC | écorégime, aides couplées, code telepac (campagne 2026) | `computeAides` (`src/lib/aides.ts`) |
 
 ## Tests

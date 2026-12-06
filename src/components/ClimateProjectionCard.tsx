@@ -25,7 +25,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
   const enHausse = proj.risingAssociations.filter((a) => a.scoreDelta > 0);
 
   return (
-    <section className="block-card climate-proj-card" aria-label="Projections climatiques DRIAS">
+    <section className="block-card climate-proj-card" aria-label="Projections climatiques TRACC">
       <div className="rot-head">
         <div>
           <h2 className="reco-title">
@@ -33,8 +33,9 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
             Projections climatiques ({proj.scenarioLabel})
           </h2>
           <p className="reco-sub">
-            Comparaison des associations optimales aujourd'hui vs dans {horizon === "2040" ? "15 ans" : "25 ans"} sur cette parcelle
+            Comparaison des associations optimales aujourd'hui et à l'horizon {horizon} sur cette parcelle
           </p>
+          <p className="reco-sub">{proj.referenceLabel}</p>
         </div>
 
         <div className="horizon-switch" role="group" aria-label="Horizon TRACC">
@@ -62,7 +63,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
         </div>
 
         <div className="clim-delta-tile">
-          <small>Pluies d'été (Juin–Août)</small>
+          <small>Pluies d'été (juin à août)</small>
           <strong>
             {fmt(d.todaySummerRainMm, 0)} → {fmt(d.futureSummerRainMm, 0)} mm
           </strong>
