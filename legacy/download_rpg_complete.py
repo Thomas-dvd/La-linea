@@ -19,6 +19,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 BASE_URL = "https://entrepot.recherche.data.gouv.fr"
+
+
+def _exiger_https(url: str) -> str:
+    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    if urllib.parse.urlparse(url).scheme != "https":
+        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    return url
 DEFAULT_DATAVERSE = "rpg_complete_2023"
 CHUNK_SIZE = 1024 * 1024  # 1 MiB
 
@@ -33,7 +40,7 @@ class DataFile:
 
 def api_get_json(path: str) -> dict:
     url = f"{BASE_URL}{path}"
-    req = urllib.request.Request(url, headers={"User-Agent": "rpg-complete-downloader/1.0"})
+    req = urllib.request.Request(_exiger_https(url), headers={"User-Agent": "rpg-complete-downloader/1.0"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -99,7 +106,7 @@ def download_file(df: DataFile, dest_dir: Path) -> Path:
 
     part_path = dest_path.with_suffix(dest_path.suffix + ".part")
     url = f"{BASE_URL}/api/access/datafile/{df.file_id}"
-    req = urllib.request.Request(url, headers={"User-Agent": "rpg-complete-downloader/1.0"})
+    req = urllib.request.Request(_exiger_https(url), headers={"User-Agent": "rpg-complete-downloader/1.0"})
 
     downloaded = 0
     with urllib.request.urlopen(req, timeout=120) as resp, open(part_path, "wb") as out:

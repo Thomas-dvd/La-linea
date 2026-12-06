@@ -12,11 +12,19 @@ from __future__ import annotations
 import csv
 import io
 import json
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 ECOCROP_URL = "https://raw.githubusercontent.com/OpenCLIM/ecocrop/main/EcoCrop_DB.csv"
+
+
+def _exiger_https(url: str) -> str:
+    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    if urllib.parse.urlparse(url).scheme != "https":
+        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    return url
 OUT_PATH = Path(__file__).resolve().parents[1] / "Recommendation" / "data" / "plants.json"
 
 ECOCROP_SYNONYMS: dict[str, str] = {
@@ -1618,7 +1626,7 @@ RAIN_FRENCH_OVERRIDES: dict[str, dict[str, float]] = {
 
 def main() -> None:
     print(f"Téléchargement de {ECOCROP_URL}...")
-    req = urllib.request.Request(ECOCROP_URL, headers={"User-Agent": "LaLinea-EcoCrop/1.0"})
+    req = urllib.request.Request(_exiger_https(ECOCROP_URL), headers={"User-Agent": "LaLinea-EcoCrop/1.0"})
     raw_bytes = urllib.request.urlopen(req, timeout=30).read()
     text = raw_bytes.decode("utf-8", errors="replace")
 

@@ -18,9 +18,17 @@ import ssl
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = "https://api.vercel.com"
+
+
+def _exiger_https(url: str) -> str:
+    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    if urllib.parse.urlparse(url).scheme != "https":
+        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    return url
 SKIP_DIRS = {"node_modules", "dist", "docs"}  # plus tout dossier caché (.git, .vercel…)
 SKIP_ROOT_DIRS = {"data"}
 
@@ -62,7 +70,7 @@ def api(method, path, body=None, headers=None):
     url = f"{API}{path}"
     if TEAM:
         url += f"{'&' if '?' in path else '?'}teamId={TEAM}"
-    req = urllib.request.Request(url, data=data, method=method, headers=h)
+    req = urllib.request.Request(_exiger_https(url), data=data, method=method, headers=h)
     try:
         with urllib.request.urlopen(req, timeout=120, context=CTX) as r:
             return json.loads(r.read() or b"{}")
