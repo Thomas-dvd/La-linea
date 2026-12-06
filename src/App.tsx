@@ -3,7 +3,7 @@
  * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
  * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType } from "react";
 import {
   BookOpen,
   Droplets,
@@ -34,7 +34,6 @@ import { entretenirCache } from "./lib/stockage";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
-import { detectParcelRegion, type DetectedRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { MapTarget } from "./components/SearchMap";
 import type SearchMapComposant from "./components/SearchMap";
@@ -54,7 +53,7 @@ import MenuAssociation from "./components/MenuAssociation";
 import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
 import { routeDemo } from "./demo/moteur";
 import { estCouvert } from "./lib/implantation";
-import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
+import type { UnifiedRecommendation } from "./lib/plan3d";
 import type { ContexteApp, LeftPanel } from "./components/app/contexteApp";
 import { rendreSuivi } from "./components/app/SuiviPanneau";
 import { rendreDetailSite } from "./components/app/DetailSite";
@@ -67,6 +66,7 @@ import { useEcranEtroit } from "./hooks/useEcranEtroit";
 import { useParcellesSauvees } from "./hooks/useParcellesSauvees";
 import { useChargementDiffere } from "./hooks/useChargementDiffere";
 import { useProfilParcelle } from "./hooks/useProfilParcelle";
+import { useExportPdf } from "./hooks/useExportPdf";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -123,23 +123,6 @@ const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.D
 const LecteurDemo = lazy(() => import("./demo/LecteurDemo"));
 const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
-
-/**
- * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
- * il n'est utile qu'au clic sur « Rapport PDF » et ne doit pas retarder l'ouverture de l'application.
- * La promesse est gardée : un seul téléchargement, même après plusieurs exports.
- */
-let modulesPdf: Promise<[typeof import("../ReportPdf"), typeof import("./lib/decisionPdf")]> | null = null;
-function chargerModulesPdf() {
-  if (!modulesPdf) {
-    modulesPdf = Promise.all([import("../ReportPdf"), import("./lib/decisionPdf")]);
-    // Échec réseau : on oublie la promesse pour qu'un nouveau clic retente le chargement
-    modulesPdf.catch(() => {
-      modulesPdf = null;
-    });
-  }
-  return modulesPdf;
-}
 
 /** Navigation de l'application : sections et pages */
 type NavGroup = { label: string; collapsible?: boolean; items: { id: LeftPanel; label: string; icon: LucideIcon }[] };
@@ -261,23 +244,6 @@ const PAGES_AVEC_CALCUL: LeftPanel[] = [
 /** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
 const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
 
-/**
- * Plan de semis en bandes de l'association retenue, pour la page « Votre décision » du rapport PDF :
- * au-delà de 2 % de pente, les bandes suivent les courbes de niveau (perpendiculaires à la pente).
- */
-function planEnBandes(parcel: RpgFeature, choice: UnifiedRecommendation, profile: ParcelProfile | null) {
-  const aspect = profile?.relief_and_environment.aspect_deg ?? null;
-  const slope = profile?.relief_and_environment.slope_pct ?? 0;
-  const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
-  return buildPlan(parcel.geometry, planSpec(choice), {}, bearing);
-}
-
-/** Lieu affiché dans le PDF : « Commune (dép.) - Région », ou la région seule. */
-function libelleLieu(region: DetectedRegion): string {
-  const commune = region.commune ? `${region.commune} (${region.departmentCode}) - ` : "";
-  return commune + region.regionName;
-}
-
 /** Surface en hectares au format français, deux décimales au plus. */
 function haFr(ha: number): string {
   return ha.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
@@ -341,9 +307,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     idProfilCourant,
   } = useProfilParcelle();
   const [calculating, setCalculating] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
-  const [pdfError, setPdfError] = useState(false);
-  const exportEnCours = useRef(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
 
@@ -477,56 +440,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     }
   }
 
-  async function handleExportPdf() {
-    // Double clic (barre latérale + fiche) : un seul export à la fois
-    if (!activeParcel || exportEnCours.current) return;
-    exportEnCours.current = true;
-    const parcelId = String(activeParcel.properties.id_parcel);
-    setExportingPdf(true);
-    setPdfError(false);
-    try {
-      const [lon, lat] = centroidOf(activeParcel.geometry);
-      const [activeProfile, detectedRegion, [{ buildReportPdf }, { addDecisionPage }]] = await Promise.all([
-        isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
-        detectParcelRegion(lat, lon).catch(() => null),
-        chargerModulesPdf(),
-      ]);
-      const recs = recommendation ?? recommendCrops(activeProfile);
-      // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
-      if (!recommendation && idProfilCourant() === parcelId) setRecommendation(recs);
-      const doc = buildReportPdf({
-        profile: activeProfile,
-        recommendations: recs,
-        geometry: activeParcel.geometry,
-        surfaceHa: parcelHa,
-        detectedRegion,
-      });
-      // Page « Votre décision » en tête : l'association retenue, comme dans l'onglet Synthèse
-      const assoc = planChoice?.kind === "mixte" ? planChoice.item : recs.top_associations[0];
-      if (assoc) {
-        addDecisionPage(doc, {
-          assoc,
-          profile: activeProfile,
-          parcelHa,
-          plan:
-            planChoice?.kind === "mixte" && planChoice.item.id === assoc.id
-              ? planEnBandes(activeParcel, planChoice, activeProfile)
-              : null,
-          terresArablesHa: Math.max(savedHa, parcelHa),
-          lieu: detectedRegion ? libelleLieu(detectedRegion) : null,
-        });
-      }
-      const safeId = (activeProfile.parcel.id_parc ?? "parcelle").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
-      doc.save(`rapport_terra_${safeId}.pdf`);
-    } catch (err) {
-      console.error("Erreur lors de l'export PDF :", err);
-      setPdfError(true);
-    } finally {
-      exportEnCours.current = false;
-      setExportingPdf(false);
-    }
-  }
-
   function handleSaveCurrent() {
     if (!activeParcel) return;
     const item = toSavedParcel(activeParcel);
@@ -552,8 +465,19 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
-  // Profil prêt : le bouton PDF devient actif, on précharge le générateur pendant un moment calme
-  useChargementDiffere(chargerModulesPdf, 1500, dataReady);
+  const { exportingPdf, pdfError, setPdfError, handleExportPdf } = useExportPdf({
+    activeParcel,
+    profile,
+    isProfileEdited,
+    ensureProfile,
+    idProfilCourant,
+    recommendation,
+    setRecommendation,
+    planChoice,
+    parcelHa,
+    savedHa,
+    dataReady,
+  });
   const needsReco = PAGES_AVEC_CALCUL.includes(activePanel);
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
