@@ -45,6 +45,8 @@
 }
 .demo-carton-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
   margin-top: 10px;
 }
@@ -61,6 +63,7 @@
   font: inherit;
   font-size: 15px;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 .demo-carton-actions a {
@@ -183,7 +186,7 @@
     gap: 4px;
   }
   .demo-legende {
-    bottom: calc(66px + env(safe-area-inset-bottom));
+    bottom: calc(72px + env(safe-area-inset-bottom));
     width: calc(100% - 24px);
   }
   .demo-controles button,
@@ -196,5 +199,13 @@
   }
   .demo-carton h2 {
     text-wrap: balance;
+  }
+}
+/* Écran plié (Galaxy Fold, 280 px) : boutons de fin sur une ligne chacun, sans débordement */
+@media (max-width: 340px) {
+  .demo-carton-actions button,
+  .demo-carton-actions a {
+    padding: 10px 14px;
+    font-size: 14px;
   }
 }
