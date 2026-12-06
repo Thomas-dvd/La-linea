@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import {
   BookOpen,
   Droplets,
@@ -40,6 +40,7 @@ import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { ParcelGeometry } from "./lib/types";
 import type { MapTarget } from "./components/SearchMap";
+import type SearchMapComposant from "./components/SearchMap";
 // Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
 import "maplibre-gl/dist/maplibre-gl.css";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
@@ -73,10 +74,26 @@ import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
  * Carte (MapLibre, la plus grosse dépendance) dans un fichier à part : l'interface s'affiche sans l'attendre.
  * Le téléchargement part dès l'évaluation de ce module (et dès le HTML grâce au modulepreload ajouté au build),
  * en parallèle du reste ; en attendant, un emplacement vide de même classe garde la mise en page.
+ * Pas de React.lazy ici : React retarde d'environ 300 ms l'affichage d'un contenu suspendu, la carte
+ * apparaît dès que son code est prêt.
  */
-const moduleCarte = import("./components/SearchMap");
-const SearchMap = lazy(() => moduleCarte);
+type ProprietesCarte = ComponentProps<typeof SearchMapComposant>;
+let carteChargee: ComponentType<ProprietesCarte> | null = null;
+const moduleCarte = import("./components/SearchMap").then((m) => (carteChargee = m.default));
+moduleCarte.catch((err) => console.error("Chargement de la carte impossible :", err));
 const attenteCarte = <div className="map-slot" />;
+function SearchMap(props: ProprietesCarte) {
+  const [Carte, setCarte] = useState(() => carteChargee);
+  useEffect(() => {
+    if (Carte) return;
+    let actif = true;
+    moduleCarte.then((C) => actif && setCarte(() => C)).catch(() => {});
+    return () => {
+      actif = false;
+    };
+  }, [Carte]);
+  return Carte ? <Carte {...props} /> : attenteCarte;
+}
 
 /** Dossier scientifique (texte Markdown de 46 ko) chargé à l'ouverture de la Documentation */
 let moduleDoc: Promise<typeof import("./components/Documentation")> | null = null;
@@ -1355,17 +1372,15 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <div className="s2-body">
             <section className="s2-map app-map" aria-label="Carte">
               <section className="map-section" aria-label="Carte des parcelles">
-                  <Suspense fallback={attenteCarte}>
-                    <SearchMap
-                      target={target}
-                      selectedParcels={selectedParcels}
-                      savedParcels={savedParcelFeatures}
-                      onSelectParcel={handleSelectParcel}
-                      onCreateCustomParcel={handleCreateCustomParcel}
-                      masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
-                      drawRequest={drawRequest}
-                    />
-                  </Suspense>
+                  <SearchMap
+                    target={target}
+                    selectedParcels={selectedParcels}
+                    savedParcels={savedParcelFeatures}
+                    onSelectParcel={handleSelectParcel}
+                    onCreateCustomParcel={handleCreateCustomParcel}
+                    masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
+                    drawRequest={drawRequest}
+                  />
                 </section>
             </section>
 
@@ -1967,16 +1982,14 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                 </div>
 
           <section className="map-section" aria-label="Carte des parcelles">
-                  <Suspense fallback={attenteCarte}>
-                    <SearchMap
-                      target={target}
-                      selectedParcels={selectedParcels}
-                      savedParcels={savedParcelFeatures}
-                      onSelectParcel={handleSelectParcel}
-                      onCreateCustomParcel={handleCreateCustomParcel}
-                      drawRequest={drawRequest}
-                    />
-                  </Suspense>
+                  <SearchMap
+                    target={target}
+                    selectedParcels={selectedParcels}
+                    savedParcels={savedParcelFeatures}
+                    onSelectParcel={handleSelectParcel}
+                    onCreateCustomParcel={handleCreateCustomParcel}
+                    drawRequest={drawRequest}
+                  />
                 </section>
 
           <div className="map-below">
