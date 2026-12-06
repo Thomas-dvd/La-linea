@@ -1,4 +1,5 @@
 import type { ParcelProfile } from "../../Recommendation";
+import { ecrireStockage } from "./stockage";
 
 /**
  * Profil stable par parcelle.
@@ -44,43 +45,13 @@ function lireTout(): Record<string, Entree> {
   }
 }
 
-/** Libère de la place en retirant la moitié la plus ancienne du cache réseau (clés « terra:cache: ») */
-function purgerCacheReseau() {
-  try {
-    const cles = Object.keys(localStorage).filter((k) => k.startsWith("terra:cache:"));
-    const datees = cles.map((k) => {
-      let t = 0;
-      try {
-        const v: unknown = JSON.parse(localStorage.getItem(k) ?? "null");
-        const o = v as { t?: number; at?: number; ts?: number; exp?: number; expires?: number } | null;
-        t = Number(o?.t ?? o?.at ?? o?.ts ?? o?.exp ?? o?.expires ?? 0) || 0;
-      } catch {
-        /* entrée illisible : la retirer en premier */
-      }
-      return { k, t };
-    });
-    datees.sort((a, b) => a.t - b.t);
-    for (const { k } of datees.slice(0, Math.ceil(datees.length / 2))) localStorage.removeItem(k);
-  } catch {
-    /* stockage indisponible */
-  }
-}
-
 function ecrireTout(tout: Record<string, Entree>) {
   const ids = Object.keys(tout).sort((a, b) => tout[b].t - tout[a].t);
   const garde: Record<string, Entree> = {};
   for (const id of ids.slice(0, MAX_PARCELLES)) garde[id] = tout[id];
   const texte = JSON.stringify(garde);
-  try {
-    localStorage.setItem(CLE, texte);
-  } catch {
-    purgerCacheReseau();
-    try {
-      localStorage.setItem(CLE, texte);
-    } catch {
-      /* quota toujours dépassé : le profil reste en mémoire seulement */
-    }
-  }
+  // si le quota reste dépassé, le profil reste en mémoire seulement
+  ecrireStockage(CLE, texte);
 }
 
 /** Le meilleur profil déjà obtenu pour cette parcelle, ou null */

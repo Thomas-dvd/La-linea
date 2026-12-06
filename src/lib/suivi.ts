@@ -1,6 +1,7 @@
 import { buildTechnicalItinerary, PLANTS, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
 import type { SavedParcel } from "../components/SavedParcelsCard";
 import { ficheAssociation, MONTHS } from "./implantation";
+import { ecrireStockage } from "./stockage";
 
 /**
  * Suivi de saison d'une culture mixte sur un champ : les étapes de l'année, ce qui est fait,
@@ -52,11 +53,8 @@ export function chargerSuivis(): Record<string, Suivi> {
 }
 
 export function enregistrerSuivis(s: Record<string, Suivi>) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    /* stockage plein ou désactivé : le suivi reste en mémoire */
-  }
+  // stockage plein ou désactivé : le suivi reste en mémoire
+  ecrireStockage(KEY, JSON.stringify(s));
 }
 
 export interface EtapeSaison {

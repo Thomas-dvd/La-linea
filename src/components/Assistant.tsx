@@ -68,11 +68,23 @@ export default function Assistant({ getDossier, sujet }: AssistantProps) {
       setInput("");
       setBusy(true);
       busyRef.current = true;
+      // Le dossier est calculé à part : une erreur de calcul ne doit pas passer pour une coupure réseau
+      let dossier: unknown = null;
+      try {
+        dossier = getDossier();
+      } catch {
+        dossier = null;
+      }
+      // Pas d'attente infinie : 90 s au plus pour toute la réponse, 25 s au plus sans rien recevoir
+      const ctrl = new AbortController();
+      const delaiTotal = setTimeout(() => ctrl.abort(), 90_000);
+      let delaiSilence = setTimeout(() => ctrl.abort(), 25_000);
       try {
         const res = await fetch(`${import.meta.env.BASE_URL}api/copilot`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: next, dossier: getDossier() }),
+          body: JSON.stringify({ messages: next, dossier }),
+          signal: ctrl.signal,
         });
         if (!res.ok || !res.body) {
           const err = await res.json().catch(() => null);
@@ -93,12 +105,24 @@ export default function Assistant({ getDossier, sujet }: AssistantProps) {
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
+          clearTimeout(delaiSilence);
+          delaiSilence = setTimeout(() => ctrl.abort(), 25_000);
           acc += dec.decode(value, { stream: true });
           setMsgs([...next, { role: "assistant", content: acc }]);
         }
       } catch {
-        setMsgs([...next, { role: "assistant", content: "Impossible de joindre l'assistant. Vérifiez votre connexion." }]);
+        setMsgs([
+          ...next,
+          {
+            role: "assistant",
+            content: ctrl.signal.aborted
+              ? "L'assistant met trop de temps à répondre. Reposez votre question dans un instant."
+              : "Impossible de joindre l'assistant. Vérifiez votre connexion.",
+          },
+        ]);
       } finally {
+        clearTimeout(delaiTotal);
+        clearTimeout(delaiSilence);
         setBusy(false);
         busyRef.current = false;
       }

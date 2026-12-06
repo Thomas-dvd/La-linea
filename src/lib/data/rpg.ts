@@ -2,6 +2,7 @@ import type { Feature, FeatureCollection, Polygon } from "geojson";
 import type { ParcelGeometry } from "../types";
 import { fetchJson } from "../../../Soildata/http";
 import { RPG_CROP_LABELS } from "./rpgCodes";
+import { oublierReponse } from "../stockage";
 
 /** Registre Parcellaire Graphique — API Carto IGN (module RPG v2). */
 const API = "https://apicarto.ign.fr/api/rpg/v2";
@@ -73,10 +74,22 @@ function bboxPolygon([w, s, e, n]: [number, number, number, number]): Polygon {
 
 async function query(year: number, geom: object, start = 0): Promise<FeatureCollection<ParcelGeometry, RpgProps>> {
   const url = `${API}?annee=${year}&geom=${encodeURIComponent(JSON.stringify(geom))}${start ? `&_start=${start}` : ""}`;
-  return fetchJson(url, { label: `RPG ${year} (IGN)`, timeoutMs: 40000, ttlMs: 1000 * 60 * 60 * 24 * 30 });
+  const fc = await fetchJson<FeatureCollection<ParcelGeometry, RpgProps>>(url, {
+    label: `RPG ${year} (IGN)`,
+    timeoutMs: 40000,
+    ttlMs: 1000 * 60 * 60 * 24 * 30,
+  });
+  // Réponse 200 mais sans parcelles (maintenance, erreur) : ne pas la garder 30 jours en cache
+  if (!Array.isArray(fc?.features)) {
+    oublierReponse(url);
+    throw new Error(`RPG ${year} (IGN) : réponse invalide`);
+  }
+  return fc;
 }
 
 async function fetchComplementInBbox(bbox: [number, number, number, number]): Promise<RpgFeature[]> {
+  // Le serveur du RPG complété n'existe qu'en développement (proxy Vite) : inutile de l'appeler en ligne
+  if (!import.meta.env.DEV) return [];
   try {
     const [w, s, e, n] = bbox.map((v) => Math.round(v * 1e5) / 1e5);
     const fc = await fetchJson<FeatureCollection<ParcelGeometry, RpgProps>>(

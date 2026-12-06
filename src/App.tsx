@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
+import { ecrireStockage, entretenirCache } from "./lib/stockage";
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { buildReportPdf } from "../ReportPdf";
@@ -372,12 +373,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedParcels));
-    } catch {
-      /* stockage plein : on ignore */
-    }
+    ecrireStockage(SAVED_STORAGE_KEY, JSON.stringify(savedParcels));
   }, [savedParcels]);
+
+  // Une fois au démarrage : le cache réseau est gardé sous un budget pour ne pas bloquer les sauvegardes
+  useEffect(() => {
+    entretenirCache();
+  }, []);
 
   useEffect(() => {
     const trimmed = query.trim();

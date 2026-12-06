@@ -1,4 +1,5 @@
 import { fetchJson } from "../../../Soildata/http";
+import { oublierReponse } from "../stockage";
 
 export interface GeocodeResult {
   label: string;
@@ -34,6 +35,10 @@ export async function geocode(q: string): Promise<GeocodeResult[]> {
   if (q.trim().length < 3) return [];
   const url = `https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=6`;
   const data = await fetchJson<GeoplateformeResponse>(url, { label: "Géocodage IGN", ttlMs: 1000 * 60 * 60 * 24 });
+  if (!Array.isArray(data?.features)) {
+    oublierReponse(url);
+    throw new Error("Géocodage IGN : réponse invalide");
+  }
   return data.features.map((f) => ({
     label: f.properties.label,
     context: f.properties.context ?? "",

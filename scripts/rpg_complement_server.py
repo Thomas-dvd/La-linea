@@ -7,6 +7,7 @@ Lancement :
 from __future__ import annotations
 
 import json
+import math
 import os
 import struct
 from contextlib import asynccontextmanager
@@ -33,6 +34,7 @@ DATA_DIR = Path(
 )
 KEEP_COLUMNS = ["id_parc", "surf_ha", "culture", "gc_rpg"]
 MAX_FEATURES = 2000
+MAX_BBOX_DEG = 0.25  # côté maximal d'une emprise demandée, en degrés
 
 
 @dataclass
@@ -170,12 +172,17 @@ def get_complement(
             w, s, e, n = (float(v) for v in bbox.split(","))
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "bbox invalide"})
+        # Valeurs finies et emprise bornée : une emprise géante ferait lire tous les fichiers
+        if not all(math.isfinite(v) for v in (w, s, e, n)) or not (0 < e - w <= MAX_BBOX_DEG and 0 < n - s <= MAX_BBOX_DEG):
+            return JSONResponse(status_code=400, content={"error": "bbox invalide ou trop grande"})
         x1, y1 = _TO_2154.transform(w, s)
         x2, y2 = _TO_2154.transform(e, n)
         x3, y3 = _TO_2154.transform(w, n)
         x4, y4 = _TO_2154.transform(e, s)
         query_bbox = (min(x1, x2, x3, x4), min(y1, y2, y3, y4), max(x1, x2, x3, x4), max(y1, y2, y3, y4))
     elif lon is not None and lat is not None:
+        if not (math.isfinite(lon) and math.isfinite(lat)):
+            return JSONResponse(status_code=400, content={"error": "lon/lat invalides"})
         cx, cy = _TO_2154.transform(lon, lat)
         query_bbox = (cx - 10.0, cy - 10.0, cx + 10.0, cy + 10.0)
     else:
