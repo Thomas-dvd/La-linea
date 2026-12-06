@@ -129,6 +129,16 @@ describe("économie : références de rendement", () => {
     expect(vesce.pureYieldQha).toBeLessThanOrEqual(15.8);
     expect(vesce.pureYieldQha).toBeLessThan(seigle.pureYieldQha);
   });
+
+  it("la vesce pure reste dans le rapport à la féverole mesuré par Böhm (Thünen 2011-2013) : 0,59 à 1,16", () => {
+    const econ = estimateAssociationEconomics(SEIGLE_VESCE, profil(null), 1);
+    const vesce = econ.speciesBreakdown.find((b) => b.speciesId === "vesce")!;
+    // féverole SAA 21-25 : 25,2 q/ha
+    expect(vesce.pureYieldQha / 25.2).toBeGreaterThanOrEqual(0.59);
+    expect(vesce.pureYieldQha / 25.2).toBeLessThanOrEqual(1.16);
+    // associée, la vesce produit moins que seule
+    expect(vesce.mixYieldQha).toBeLessThan(vesce.pureYieldQha);
+  });
 });
 
 describe("économie : bilan hydrique de la vesce", () => {
