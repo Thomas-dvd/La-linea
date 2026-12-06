@@ -229,7 +229,20 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       </div>
 
       <aside className="onb-visual" aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}images/terra-champs.jpg`} alt="" fetchPriority="high" />
+        {v1 ? (
+          <img
+            src={`${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg`}
+            srcSet={`${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg 1920w, ${import.meta.env.BASE_URL}images/terra-bandes-3840.jpg 3840w`}
+            sizes="(max-width: 900px) 100vw, 55vw"
+            alt=""
+            fetchPriority="high"
+          />
+        ) : (
+          <img src={`${import.meta.env.BASE_URL}images/terra-champs.jpg`} alt="" fetchPriority="high" />
+        )}
+        {v1 && (
+          <small className="onb-credit">Photo : Konstantin Zhdanov, CC BY-SA 4.0, Wikimedia Commons</small>
+        )}
         <div className="onb-glass">
           <span className="onb-glass-kicker">{v1 ? "Exemple de culture mixte" : "Exemple de résultat"}</span>
           <strong className="onb-glass-title">Blé tendre + Pois protéagineux</strong>

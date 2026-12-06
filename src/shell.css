@@ -1194,8 +1194,10 @@
   flex-wrap: wrap;
 }
 
-.is-v1:not(.is-nav-closed) .sb-collapse {
-  flex: 1 0 100%;
+@media (min-width: 761px) and (max-height: 860px) {
+  .is-v1:not(.is-nav-closed) .sb-collapse {
+    flex: 1 0 100%;
+  }
 }
 
 /* En-tête de page : les boutons gardent leur largeur, le titre et le sous-titre se coupent proprement */

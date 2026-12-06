@@ -591,3 +591,17 @@
     top: 14px;
   }
 }
+
+/* V1 : crédit de la photo (licence CC BY-SA 4.0), discret en haut à droite */
+.onb-v1 .onb-credit {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  color: rgb(255 255 255 / 88%);
+  background: rgb(0 0 0 / 28%);
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+}
