@@ -1,10 +1,10 @@
 """Download (and optionally extract/merge) all regional files of RPG complété from Recherche Data Gouv.
 
 Usage examples:
-    python scripts/download_rpg_complete.py --list
-    python scripts/download_rpg_complete.py --regions 94
-    python scripts/download_rpg_complete.py
-    python scripts/download_rpg_complete.py --merge --format parquet
+    python legacy/download_rpg_complete.py --list
+    python legacy/download_rpg_complete.py --regions 94
+    python legacy/download_rpg_complete.py
+    python legacy/download_rpg_complete.py --merge --format parquet
 """
 
 from __future__ import annotations
