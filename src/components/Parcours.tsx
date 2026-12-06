@@ -334,6 +334,10 @@ export default function Parcours({
     </section>
   );
 
+  // Marge par hectare affichée selon la vue (avant ou avec le mélange)
+
+  const margeHa = apres ? eco.margeMixteHa : eco.margeActuelleHa;
+
   const choisirVue = (v: boolean) => {
     if (etape !== "champ") onEtape("champ");
     onApres(v);
@@ -366,7 +370,7 @@ export default function Parcours({
         <div className="pc-counter">
           <span>Marge par hectare</span>
           <strong>
-            {eco.nonChiffre ? "n.d." : <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />}
+            {eco.nonChiffre ? "n.d." : <Compteur valeur={margeHa} suffixe=" €" />}
           </strong>
         </div>
         <div className="pc-counter">
@@ -578,8 +582,7 @@ export default function Parcours({
         </div>
         <nav className="pc-tabbar" aria-label="Sections">
           {ETAPES.map((e) => {
-            const Icone = ICONES[e.id];
-            return (
+            const Icone = ICONES[e.id];            return (
               <button
                 key={e.id}
                 type="button"
@@ -604,6 +607,10 @@ export default function Parcours({
         <ol>
           {ETAPES.map((e, i) => {
             const Icone = ICONES[e.id];
+            // Pastille de l'étape : icône en mode v6, sinon coche si franchie, sinon numéro
+            let pastille: ReactNode = i + 1;
+            if (mode === "v6") pastille = <Icone size={14} />;
+            else if (i < idx) pastille = <Check size={12} />;
             return (
               <li key={e.id}>
                 <button
@@ -613,7 +620,7 @@ export default function Parcours({
                   onClick={() => aller(e.id)}
                 >
                   <span className="pc-step-n" aria-hidden="true">
-                    {mode === "v6" ? <Icone size={14} /> : i < idx ? <Check size={12} /> : i + 1}
+                    {pastille}
                   </span>
                   <span className="pc-step-l">{e.label}</span>
                   {e.id === "saison" && suiviEnCours && <span className="pc-live" aria-label="suivi en cours" />}

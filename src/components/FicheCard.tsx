@@ -93,6 +93,7 @@ export default function FicheCard({
 
   const niveau = NIVEAUX.find((n) => n.id === dec.verdict) ?? NIVEAUX[1];
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
+  const tenueSeche = seche && seche.mixte - seche.mono >= 0 ? "l'association tient mieux" : "l'association souffre plus";
   const gainAn = eco.gainHa * parcelHa;
   const co2eChampKg = eco.co2eEviteKgHa * parcelHa;
   const kmVoiture = co2eChampKg / CO2E_VOITURE_KG_KM;
@@ -189,7 +190,7 @@ export default function FicheCard({
           </strong>
           <p>
             {seche
-              ? `contre ${seche.mono} % pour ${reference} seul : ${seche.mixte - seche.mono >= 0 ? "l'association tient mieux" : "l'association souffre plus"}.`
+              ? `contre ${seche.mono} % pour ${reference} seul : ${tenueSeche}.`
               : "Disponible dès que le climat de la parcelle est chargé."}
           </p>
         </div>

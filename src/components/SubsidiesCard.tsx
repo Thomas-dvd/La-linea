@@ -128,12 +128,13 @@ export default function SubsidiesCard({
         </div>
 
         <div className="subsidies-region-bar">
-          {detecting ? (
+          {detecting && (
             <span className="subsidies-loc-chip">
               <Loader2 size={13} className="spin" />
               Localisation de la région…
             </span>
-          ) : detected ? (
+          )}
+          {!detecting && detected && (
             <span className="subsidies-loc-chip">
               <MapPin size={13} />
               {detected.commune
@@ -141,7 +142,7 @@ export default function SubsidiesCard({
                 : ""}
               {detected.regionName}
             </span>
-          ) : null}
+          )}
 
           <select
             className="subsidies-region-select"

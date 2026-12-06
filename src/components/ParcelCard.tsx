@@ -168,6 +168,20 @@ function siDefini(valeur: number | null | undefined, rendu: (v: number) => strin
   return valeur == null ? ND : rendu(valeur);
 }
 
+/** Texture « argile · limon · sable » en %, ou « n.d. » sans taux d'argile. */
+function texteTexture(soil: ParcelProfile["soil"] | undefined): string {
+  if (soil?.texture.clay_pct == null) return ND;
+  const t = soil.texture;
+  return `${fmt(t.clay_pct, 0)} % · ${fmt(t.silt_pct, 0)} % · ${fmt(t.sand_pct, 0)} %`;
+}
+
+/** ETP annuelle suivie du bilan hydrique entre parenthèses, ou « n.d. ». */
+function texteEtp(climate: ParcelProfile["climate"] | undefined): string {
+  const evapo = climate?.evapotranspiration;
+  if (evapo?.annual_etp_mm == null) return ND;
+  return `${fmt(evapo.annual_etp_mm, 0)} mm (${fmt(evapo.water_balance_mm, 0)} mm)`;
+}
+
 function makeDraft(profile: ParcelProfile): EditDraft {
   const s = profile.soil;
   const c = profile.climate;
@@ -461,10 +475,8 @@ export default function ParcelCard({
                         placeholder="Sab."
                       />
                     </div>
-                  ) : soil?.texture.clay_pct != null ? (
-                    `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
                   ) : (
-                    ND
+                    texteTexture(soil)
                   )}
                 </dd>
               </div>
@@ -664,10 +676,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, annualEtpMm: e.target.value })}
                       aria-label="ETP annuelle"
                     />
-                  ) : climate?.evapotranspiration.annual_etp_mm != null ? (
-                    `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
                   ) : (
-                    ND
+                    texteEtp(climate)
                   )}
                 </dd>
               </div>
