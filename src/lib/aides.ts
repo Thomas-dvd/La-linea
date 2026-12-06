@@ -18,7 +18,7 @@ import { planSpec } from "./plan3d";
 
 export const AIDES_CAMPAGNE = 2026;
 /** Années de référence des montants indicatifs */
-export const AIDES_ANNEE_MONTANTS = "écorégime 2026 (provisoire), aides couplées 2025";
+export const AIDES_ANNEE_MONTANTS = "écorégime 2026 (arrêté du 20 novembre 2026), aides couplées 2025";
 
 export type Financeur = "UE · 1er pilier PAC (FEAGA)" | "UE · 2nd pilier PAC (FEADER) + État / Région" | "Conditionnalité PAC";
 export type Eligibilite = "oui" | "possible" | "non";
@@ -79,15 +79,20 @@ const VEGETABLES = new Set(["legume_fruit", "legume_racine", "legume_feuille", "
 const GRAMINEES_PRAIRIALES = new Set(["ray_grass", "dactyle"]);
 
 // Repères de montants (€/ha) et leurs sources
-// Écorégime 2026 : arrêté du 16 septembre 2026 (JO du 1er octobre 2026), montants provisoires
-const ECO_BASE_2026 = 45.46;
-const ECO_SUP_2026 = 62.05;
+// Écorégime 2026 : arrêté du 20 novembre 2026 (JO du 27 novembre 2026, NOR AGRT2630821A) modifiant
+// l'arrêté du 16 septembre 2026 (qui fixait 45,46 et 62,05 €/ha). Bonus haies : 20 €/ha.
+// Montants encore révisables par un arrêté ultérieur, comme ceux de 2025 en juin 2026.
+const ECO_BASE_2026 = 46.34;
+const ECO_SUP_2026 = 63.39;
 const ECO_BIO_2026 = 110;
 export const ECO_2026 = { base: ECO_BASE_2026, sup: ECO_SUP_2026, bio: ECO_BIO_2026 };
-// Écorégime 2025 : arrêté du 25 novembre 2025 (JO du 28 novembre 2025) modifiant l'arrêté du 23 septembre 2025
-export const ECO_2025 = { base: 46.34, sup: 63.39, bio: 93.39 };
-// Écorégime 2024 : montants définitifs après révision, cités en comparaison des montants 2025
-// (Réussir, « Aides PAC 2025 : quels sont les montants réévalués », novembre 2025)
+// Écorégime 2025 : arrêté du 5 juin 2026 (JO du 12 juin 2026, NOR AGRT2614150A) modifiant l'arrêté du
+// 23 septembre 2025 ; le niveau bio passe de 93,39 à 101,67 €/ha.
+// https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054237666
+export const ECO_2025 = { base: 46.34, sup: 63.39, bio: 101.67 };
+// Écorégime 2024 : arrêté du 10 juin 2025 (JO du 13 juin 2025) modifiant l'arrêté du 25 septembre 2024
+// (Réussir, « Des aides PAC 2024 revues à la hausse », juin 2025 ; texte Légifrance non consulté)
+// https://www.reussir.fr/des-aides-pac-2024-revues-la-hausse-quels-sont-les-aides-concernees-et-quels-sont-les-nouveaux
 export const ECO_2024 = { base: 48.35, sup: 66.17, bio: 96.17 };
 // Aides couplées : montants définitifs de la campagne 2025 (arrêté du 5 juin 2026)
 const COUPLE_LEG_GRAINES_2025 = 138.04;
@@ -95,8 +100,8 @@ const COUPLE_LEG_FOURRAGERES_PLAINE_2025 = 141.01;
 const COUPLE_LEG_FOURRAGERES_MONTAGNE_2025 = 154;
 
 const SRC_ECO = {
-  label: "Arrêté du 16 septembre 2026, montants provisoires de l'écorégime 2026 (Légifrance)",
-  url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054930379",
+  label: "Arrêté du 20 novembre 2026, montants de l'écorégime 2026 (Légifrance)",
+  url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055150450",
 };
 const SRC_COUPLE = {
   label: "Notice telepac 2025 des aides couplées végétales",
@@ -420,8 +425,8 @@ function aideEcoregime(cl: Classement, ta: number, part: number, opts: AidesOpti
     eligibilite: opts.bio ? "oui" : "possible",
     pourquoi: pourquoiEcoregime(cl, part, opts.bio, surfaceConnue),
     montant: opts.bio
-      ? `${fr(ECO_BIO_2026)} €/ha au niveau bio, montant indicatif provisoire 2026 (${fr(ECO_2025.bio)} €/ha en 2025)`
-      : `Montants indicatifs : ${fr(ECO_BASE_2026)} €/ha au niveau de base, ${fr(ECO_SUP_2026)} €/ha au niveau supérieur (provisoires 2026) ; ${fr(ECO_2025.base)} et ${fr(ECO_2025.sup)} €/ha en 2025, ${fr(ECO_2024.base)} et ${fr(ECO_2024.sup)} €/ha en 2024. Versés sur toutes les surfaces admissibles`,
+      ? `${fr(ECO_BIO_2026)} €/ha au niveau bio, montant indicatif 2026 (arrêté du 20 novembre 2026 ; ${fr(ECO_2025.bio)} €/ha en 2025)`
+      : `Montants indicatifs : ${fr(ECO_BASE_2026)} €/ha au niveau de base, ${fr(ECO_SUP_2026)} €/ha au niveau supérieur en 2026 (arrêté du 20 novembre 2026) ; ${fr(ECO_2025.base)} et ${fr(ECO_2025.sup)} €/ha en 2025, ${fr(ECO_2024.base)} et ${fr(ECO_2024.sup)} €/ha en 2024. Versés sur toutes les surfaces admissibles`,
     estimationEur: ta * ecoRate,
     estimationLabel: `${surfaceConnue ? "sur" : "si cette parcelle était toute votre surface, sur"} ${ta.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ha de terres arables, ${opts.bio ? "au niveau bio" : "si l'exploitation atteint le niveau supérieur"}, au montant indicatif 2026`,
     conditions: [

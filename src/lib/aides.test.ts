@@ -154,8 +154,8 @@ describe("Écorégime : barème des points sur les terres arables", () => {
 
   it("reprend les montants publiés par arrêté pour 2024, 2025 et 2026", () => {
     expect(ECO_2024).toEqual({ base: 48.35, sup: 66.17, bio: 96.17 });
-    expect(ECO_2025).toEqual({ base: 46.34, sup: 63.39, bio: 93.39 });
-    expect(ECO_2026).toEqual({ base: 45.46, sup: 62.05, bio: 110 });
+    expect(ECO_2025).toEqual({ base: 46.34, sup: 63.39, bio: 101.67 });
+    expect(ECO_2026).toEqual({ base: 46.34, sup: 63.39, bio: 110 });
   });
 });
 

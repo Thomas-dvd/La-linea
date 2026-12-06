@@ -79,10 +79,11 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     scope: "europe",
     title: "Écorégime : Voie des pratiques (diversification des cultures)",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    // Montants 2026 : arrêté du 16 septembre 2026 (provisoires). 2025 : arrêté du 25 novembre 2025.
+    // Montants 2026 : arrêté du 20 novembre 2026 (JO du 27/11/2026), modifiant celui du 16 septembre 2026.
+    // 2025 : arrêté du 5 juin 2026 (JO du 12/06/2026), modifiant celui du 23 septembre 2025.
     // Barème : instruction DGPE/SDPAC/2026-438, p. 7-8. Bonus haies : notice telepac 2025 aides découplées.
     amountLabel:
-      "Montants indicatifs 2026 (provisoires) : 45,46 €/ha (base) · 62,05 €/ha (supérieur) · 110 €/ha (bio) ; 2025 : 46,34 · 63,39 · 93,39 €/ha ; sur toute l'exploitation",
+      "Montants indicatifs 2026 (arrêté du 20 novembre 2026) : 46,34 €/ha (base) · 63,39 €/ha (supérieur) · 110 €/ha (bio) ; 2025 : 46,34 · 63,39 · 101,67 €/ha ; sur toute l'exploitation",
     mixedCropLink:
       "Les légumineuses (et les mélanges où elles sont prépondérantes) rapportent 2 points dès 5 % des terres arables ou plus de 5 ha, 3 points dès 10 %. Il faut 4 points pour le niveau de base, 5 pour le supérieur, sur tout l'assolement.",
     conditions:
