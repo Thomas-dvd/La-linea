@@ -1,0 +1,38 @@
+name: Signaler un problème
+description: Un écran faux, un calcul surprenant, une donnée qui ne charge pas.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: constat
+    attributes:
+      label: Ce qui se passe
+      description: Ce que vous avez vu, et ce que vous attendiez.
+    validations:
+      required: true
+  - type: input
+    id: parcelle
+    attributes:
+      label: Parcelle ou lieu
+      description: Commune, coordonnées GPS ou identifiant RPG de la parcelle (si le problème en dépend).
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Pour le reproduire
+      description: Les clics, dans l'ordre.
+      placeholder: |
+        1. Rechercher « Bersée »
+        2. Cliquer sur la parcelle de blé
+        3. Ouvrir « Comparatif »
+    validations:
+      required: true
+  - type: input
+    id: navigateur
+    attributes:
+      label: Navigateur et appareil
+      placeholder: Chrome 140, macOS ; Safari, iPhone…
+  - type: textarea
+    id: console
+    attributes:
+      label: Message d'erreur
+      description: Copie de la console du navigateur, si elle affiche une erreur.
+      render: text

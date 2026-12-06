@@ -1,0 +1,21 @@
+name: Proposer une amélioration
+description: Une culture, une donnée, un écran ou un calcul qui manque.
+labels: ["amélioration"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Qui en a besoin (agriculteur, conseiller…), et pour décider quoi.
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: La proposition
+      description: Ce que TERRA devrait faire ou afficher.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Références agronomiques ou économiques à l'appui (essais, instituts techniques, Agreste…).

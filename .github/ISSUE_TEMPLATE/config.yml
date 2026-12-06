@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Essayer TERRA
+    url: https://www.helix-agence.fr/terra/
+    about: L'application en ligne, sans compte.
+  - name: Voir une démo
+    url: https://www.helix-agence.fr/terra/demo1
+    about: Le parcours complet joué seul, sur un champ de la Pévèle.
+  - name: Signaler une faille de sécurité
+    url: https://github.com/Thomas-dvd/La-linea/security/advisories/new
+    about: En privé, jamais dans une issue publique (voir SECURITY.md).
