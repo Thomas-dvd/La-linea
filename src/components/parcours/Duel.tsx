@@ -11,7 +11,7 @@ import { Compteur, nf } from "./outils";
 const ANNEES_DUEL: { id: Annee; label: string }[] = [
   { id: "normale", label: "Normale" },
   { id: "seche", label: "Sèche" },
-  { id: "tres_seche", label: "Très sèche (type 2022)" },
+  { id: "tres_seche", label: "Très sèche" },
 ];
 
 /* ------------------------------------------------------------------ */
