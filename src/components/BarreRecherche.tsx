@@ -46,7 +46,8 @@ export function useRecherche(onChoisir: (lieu: GeocodeResult) => void) {
     }
 
     let annule = false;
-    const minuterie = window.setTimeout(async () => {
+    // Recherche différée : les erreurs sont traitées dans la fonction, la minuterie ne reçoit pas de promesse
+    const chercher = async () => {
       try {
         const lieux = await geocode(texte);
         if (!annule) {
@@ -60,7 +61,8 @@ export function useRecherche(onChoisir: (lieu: GeocodeResult) => void) {
           setErreur("La recherche est indisponible pour le moment. Réessayez dans un instant.");
         }
       }
-    }, DELAI_SUGGESTIONS_MS);
+    };
+    const minuterie = window.setTimeout(() => void chercher(), DELAI_SUGGESTIONS_MS);
 
     return () => {
       annule = true;
@@ -138,7 +140,7 @@ export function useRecherche(onChoisir: (lieu: GeocodeResult) => void) {
 export default function BarreRecherche({ recherche: r }: { recherche: ReturnType<typeof useRecherche> }) {
   return (
     <div className="search-wrap" ref={r.boiteRef}>
-      <form className="search-bar" role="search" onSubmit={r.valider}>
+      <form className="search-bar" role="search" onSubmit={(e) => void r.valider(e)}>
         {r.enCours ? (
           <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
         ) : (

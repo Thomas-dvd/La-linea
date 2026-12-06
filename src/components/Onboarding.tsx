@@ -57,7 +57,8 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       return;
     }
     setLoading(true);
-    const timer = window.setTimeout(async () => {
+    // Recherche différée : les erreurs sont traitées dans la fonction, la minuterie ne reçoit pas de promesse
+    const chercher = async () => {
       try {
         const found = await geocode(q);
         if (id !== request.current) return;
@@ -72,7 +73,8 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       } finally {
         if (id === request.current) setLoading(false);
       }
-    }, 250);
+    };
+    const timer = window.setTimeout(() => void chercher(), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
 
