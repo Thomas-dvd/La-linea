@@ -14,7 +14,7 @@ const carre = (id: string, x: number, surf: number): RpgFeature => ({
 
 describe("surfaceParcelleHa", () => {
   it("prend la surface déclarée, sinon celle du tracé", () => {
-    expect(surfaceParcelleHa(carre("a", 1.5, 4.2))).toBe(4.2);
+    expect(surfaceParcelleHa(carre("a", 1.5, 4.2))).toBeCloseTo(4.2, 10);
     const trace = carre("b", 1.5, 0);
     expect(surfaceParcelleHa(trace)).toBeCloseTo(areaHa(trace.geometry), 6);
     expect(surfaceParcelleHa(trace)).toBeGreaterThan(50);
@@ -33,7 +33,7 @@ describe("combinerParcelles", () => {
     expect(ilot.geometry.type).toBe("MultiPolygon");
     expect(ilot.geometry.coordinates).toHaveLength(2);
     expect(ilot.properties.id_parcel).toBe("a+b");
-    expect(ilot.properties.surf_parc).toBe(5.33);
+    expect(ilot.properties.surf_parc).toBeCloseTo(5.33, 10);
     expect(ilot.properties.source).toBe("Îlot de 2 parcelles");
   });
 });

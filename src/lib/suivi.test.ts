@@ -183,8 +183,12 @@ describe("suivi : stockage abîmé", () => {
     const m = new Map([["terra:suivi:v1", JSON.stringify(entrees)]]);
     (globalThis as unknown as { localStorage: unknown }).localStorage = {
       getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
+      setItem: (k: string, v: string) => {
+        m.set(k, v);
+      },
+      removeItem: (k: string) => {
+        m.delete(k);
+      },
     };
     return chargerSuivis();
   }

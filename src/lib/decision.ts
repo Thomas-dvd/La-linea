@@ -143,7 +143,8 @@ export function doseAzote(assoc: AssociationRecommendation, engraisPrincipaleHa:
 function azoteEvite(assoc: AssociationRecommendation, taux: number, dose: number): number {
   const ip = principalIndex(assoc);
   const fixatriceAssociee = assoc.species.some((s, i) => i !== ip && PLANT_BY_ID.get(s.id)?.nitrogen_fixer);
-  if (!fixatriceAssociee || !(taux > 0) || !(dose > 0)) return 0;
+  // Number.isNaN : une valeur NaN est rejetée comme une valeur nulle ou négative
+  if (!fixatriceAssociee || Number.isNaN(taux) || taux <= 0 || Number.isNaN(dose) || dose <= 0) return 0;
   if (assoc.species[ip]?.id === "colza") return Math.min(dose, AZOTE_EVITE_COLZA_KG_HA);
   return Math.round(Math.min(dose, dose * (taux / PART_AZOTE_ENGRAIS)));
 }
@@ -581,7 +582,7 @@ export function exploitation(
   profile: ParcelProfile | null = null,
 ): PalierExploitation {
   // Rien à étendre : pas de surface forcée à 0,01 ha qui afficherait des euros et des points fantômes
-  if (!(terresArablesHa > 0) || !(part > 0)) {
+  if (Number.isNaN(terresArablesHa) || terresArablesHa <= 0 || Number.isNaN(part) || part <= 0) {
     return { part, surfaceHa: 0, gainMargeEur: 0, aidesEur: 0, points: 0, azoteEviteKg: 0, co2eEviteT: 0 };
   }
   const surfaceHa = terresArablesHa * part;

@@ -9,7 +9,7 @@ describe("saisie d'une valeur du profil", () => {
   });
 
   it("lit la virgule et les espaces des milliers", () => {
-    expect(lireSaisie("6,8", null, 3, 10)).toBe(6.8);
+    expect(lireSaisie("6,8", null, 3, 10)).toBeCloseTo(6.8, 10);
     expect(lireSaisie("1 250", null, 0, 5000)).toBe(1250);
   });
 
