@@ -545,7 +545,9 @@ function buildAdaptationSummary(
   const { todayMeanTempC: todayT, futureMeanTempC: futureT } = deltas;
   const { todaySummerDeficitMm: todayDef, futureSummerDeficitMm: futureDef } = deltas;
   if (!leaderFuture) return `Simulation TRACC ${horizon} calculée sur la parcelle.`;
-  const climate = `À l'horizon ${horizon}, la hausse de température (+${(futureT - todayT).toFixed(1)} °C) et le creusement du déficit estival (+${futureDef - todayDef} mm)`;
+  const dT = Math.round((futureT - todayT) * 10) / 10;
+  const dDef = futureDef - todayDef;
+  const climate = `À l'horizon ${horizon}, la hausse de température (${dT > 0 ? "+" : ""}${dT.toFixed(1).replace(".", ",")} °C) et le creusement du déficit estival (${dDef > 0 ? "+" : ""}${dDef} mm)`;
   const lead = `« ${leaderFuture.name} » (${leaderFuture.futureScore}/100)`;
   // Une association qui demande de l'irrigation n'est pas présentée comme adaptée en sec.
   return leaderFuture.futureIrrigationMm > 0

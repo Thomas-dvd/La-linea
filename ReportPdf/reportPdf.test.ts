@@ -135,7 +135,7 @@ describe("ReportPdf generator", () => {
     const recs = recommendCrops(sampleProfile, "rendement");
     const txt = buildReportPdf({ profile: sampleProfile, recommendations: recs, surfaceHa: 4.54 }).output();
     expect(txt).toContain("Marge blé dur seul \\(référence\\)");
-    expect(txt).toContain("Écart / ha vs référence");
+    expect(txt).toContain("Écart / ha par rapport à la référence");
     expect(txt).toContain("si cette parcelle était toute votre surface");
     expect(txt).toMatch(/13,8 -> 1\d,\d/);
   });

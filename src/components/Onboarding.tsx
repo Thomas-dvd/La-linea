@@ -21,7 +21,7 @@ interface Props {
 
 const STEPS_V1 = [
   "Trouvez votre parcelle",
-  "Comparez les cultures mixtes adaptées",
+  "Comparez les associations de cultures",
   "Récupérez votre plan et votre rapport PDF",
 ];
 
@@ -222,7 +222,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
           </ol>
 
           <details className="onb-sources onb-in" style={{ "--d": 6 } as React.CSSProperties}>
-            <summary>D’où viennent les données&nbsp;?</summary>
+            <summary>D'où viennent les données&nbsp;?</summary>
             <dl>
               <div><dt>Parcelles</dt><dd>RPG (IGN)</dd></div>
               <div><dt>Sols</dt><dd>SoilGrids (ISRIC)</dd></div>
@@ -252,7 +252,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
           <span className="onb-glass-kicker">{v1 ? "Exemple de culture mixte" : "Exemple de résultat"}</span>
           <strong className="onb-glass-title">Blé tendre + Pois protéagineux</strong>
           <div className="onb-glass-row">
-            <span className="onb-chip">LER 1,15 à 1,28</span>
+            <span className="onb-chip">LER estimé 1,15 à 1,28 (rendement combiné)</span>
             <span className="onb-chip is-wheat">Aide couplée possible sous conditions</span>
           </div>
         </div>

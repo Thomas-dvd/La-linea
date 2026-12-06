@@ -39,7 +39,7 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
         "Climat 2050 : ce que deviennent la chaleur et la pluie dans la Pévèle.",
         "Aides PAC : ce que le mélange peut rapporter en plus.",
       ),
-      { legende: "Paul sait quoi semer, ce qu'il y gagne et comment s'y prendre.", action: { type: "fin" }, duree: 5000 },
+      { legende: "Paul sait quoi semer, ce qu'il peut y gagner (estimation) et comment s'y prendre.", action: { type: "fin" }, duree: 5000 },
     ],
   },
   demo2: {
@@ -60,7 +60,7 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
         "Climat 2050 : des étés plus chauds sur le plateau picard.",
         "Aides PAC : diversification et légumineuses, le détail par hectare.",
       ),
-      { legende: "Sophie allonge sa rotation et nourrit son sol sans engrais en plus.", action: { type: "fin" }, duree: 5000 },
+      { legende: "Sophie peut allonger sa rotation et enrichir son sol sans engrais supplémentaire.", action: { type: "fin" }, duree: 5000 },
     ],
   },
   demo3: {
@@ -81,7 +81,7 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
         "Climat 2050 : moins de pluie l'été, plus de jours chauds sur ses prairies.",
         "Aides PAC : protéagineux et diversification, le détail par hectare.",
       ),
-      { legende: "Marc produit ses protéines à la ferme, champ par champ.", action: { type: "fin" }, duree: 5000 },
+      { legende: "Marc peut produire une partie de ses protéines à la ferme, champ par champ.", action: { type: "fin" }, duree: 5000 },
     ],
   },
 };

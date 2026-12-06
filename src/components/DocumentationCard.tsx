@@ -358,7 +358,7 @@ export default function DocumentationCard({ section }: Readonly<DocumentationCar
       <div className="doc-head">
         <div className="doc-kicker">
           <BookOpen size={14} />
-          <span>Dossier scientifique · Agriculture mixte</span>
+          <span>Dossier scientifique · Polyculture-élevage</span>
         </div>
         <h2 className="doc-title">{section.title}</h2>
       </div>

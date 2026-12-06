@@ -21,6 +21,7 @@ import { economie } from "../lib/decision";
 import { etapesSaison, etatsEtapes, moisLabel, type EtatEtape, type Suivi } from "../lib/suivi";
 import "./SuiviSaison.css";
 import { nombreFr } from "../lib/format";
+import { seul } from "../lib/secheresse";
 
 interface SuiviSaisonProps {
   suivi: Suivi;
@@ -65,7 +66,7 @@ function messageGel(assoc: AssociationRecommendation): string {
   if (!autres.length) {
     return min === 2
       ? "Les espèces du mélange résistent au gel ; évitez seulement de passer avec un outil ce jour-là."
-      : `${liste(fragiles)} craignent le gel : surveillez la levée après ce gel.`;
+      : `${liste(fragiles)} ${fragiles.length > 1 ? "craignent" : "craint"} le gel : surveillez la levée après ce gel.`;
   }
   return `${liste(fragiles)} ${fragiles.length > 1 ? "sont plus sensibles" : "est plus sensible"} au gel que ${liste(autres)} : surveillez la levée après ce gel.`;
 }
@@ -320,7 +321,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                             <li key={b.speciesId}>
                               <span>{b.commonName}</span>
                               <span>
-                                seul {nf(b.pureYieldQha, 1)} q/ha → dans le mélange <strong>{nf(b.mixYieldQha, 1)} q/ha</strong>{" "}
+                                {seul(b.commonName)} {nf(b.pureYieldQha, 1)} q/ha → dans le mélange <strong>{nf(b.mixYieldQha, 1)} q/ha</strong>{" "}
                                 <small>({nf((b.mixYieldQha / b.pureYieldQha) * 100)} %)</small>
                               </span>
                             </li>
@@ -329,7 +330,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                         <p className="ss-compare-total">
                           Ensemble : <strong>{nf(totalRelatif * 100)} %</strong> de ce que donneraient{" "}
                           {especes.length > 2 ? "ces cultures" : "les deux cultures"} seules sur la même surface
-                          {totalRelatif > 1 ? `, soit ${nf((totalRelatif - 1) * 100)} % de production en plus.` : "."}
+                          {totalRelatif > 1 ? `, soit ${nf((totalRelatif - 1) * 100)} % de production en plus (prévision).` : "."}
                         </p>
                       </div>
                     )}

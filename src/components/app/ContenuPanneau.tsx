@@ -147,7 +147,7 @@ export function rendreContenuPanneau(p: ProprietesContenuPanneau): ReactNode {
     // L'association choisie n'est plus proposée après une modification du profil
     return (
       <section className="block-card empty-left-card">
-        <span>Choisissez d'abord une culture mixte dans Recommandations.</span>
+        <span>Choisissez d'abord une culture mixte dans « Toutes les associations ».</span>
       </section>
     );
   return pageResultats(p, activeParcel);

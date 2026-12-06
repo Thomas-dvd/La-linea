@@ -2,6 +2,7 @@
  * Page « Rotation » : enchaînement d'associations sur 3 à 5 ans proposé par le moteur.
  */
 import { useState } from "react";
+import { nombreFr } from "../lib/format";
 import { AlertTriangle, CheckCircle2, Repeat, ShieldCheck, Sprout } from "lucide-react";
 import {
   buildMultiYearRotation,
@@ -27,7 +28,7 @@ export default function RotationPlannerCard({ profile, result }: Readonly<Rotati
             Rotation pluriannuelle ({horizon} ans)
           </h2>
           <p className="reco-sub">
-            Séquence d'associations mixtes optimisée pour couper les maladies, casser les adventices et respecter la BCAE 7
+            Enchaînement d'associations proposé pour couper les maladies, casser les adventices et respecter la BCAE 7
           </p>
         </div>
 
@@ -81,7 +82,7 @@ export default function RotationPlannerCard({ profile, result }: Readonly<Rotati
                 <div className="rot-badges">
                   <span className="tag">{step.seasonType}</span>
                   <span className="tag">
-                    LER {step.association.estimated_ler.min}–{step.association.estimated_ler.max}
+                    LER {nombreFr(step.association.estimated_ler.min, 2)}–{nombreFr(step.association.estimated_ler.max, 2)}
                   </span>
                   <span className="score-pill">{step.association.score}/100</span>
                 </div>

@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { aidesCulturesMixtes, ANNEES, decision, economie, resilience, type Verdict } from "../lib/decision";
+import { aidesCulturesMixtes, ANNEES, baissesRelatives, decision, economie, resilience, type Verdict } from "../lib/decision";
 import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import "./FicheCard.css";
 import { profilApproche } from "../lib/profilStable";
@@ -55,12 +55,12 @@ interface FicheCardProps {
 const NIVEAUX: { id: Verdict; label: string; phrase: string }[] = [
   { id: "deconseille", label: "Peu adapté", phrase: "Le sol ou le climat limitent cette association." },
   { id: "tester", label: "À tester", phrase: "À essayer d'abord sur une partie du champ." },
-  { id: "recommande", label: "Conseillé", phrase: "Adaptée à votre sol et à votre climat." },
+  { id: "recommande", label: "Conseillé", phrase: "Mélange adapté à votre sol et à votre climat." },
 ];
 
 const DETAILS: { page: Page; label: string; desc: string; icon: LucideIcon }[] = [
   { page: "info", label: "Sol et climat", desc: "Texture, pH, réserve utile, pluie", icon: LayoutGrid },
-  { page: "reco", label: "Toutes les associations", desc: "Les 9 propositions et leur plan", icon: Sprout },
+  { page: "reco", label: "Toutes les associations", desc: "Les propositions et leur plan", icon: Sprout },
   { page: "compare", label: "Comparatif", desc: "Rendements, prix et charges", icon: Scale },
   { page: "subsidies", label: "Aides PAC", desc: "Écorégime, aides couplées, région", icon: Landmark },
   { page: "rotation", label: "Rotation", desc: "Enchaînement sur 3 à 5 ans", icon: Repeat },
@@ -96,10 +96,12 @@ export default function FicheCard({
 
   const niveau = NIVEAUX.find((n) => n.id === dec.verdict) ?? NIVEAUX[1];
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
-  const ecartSec = seche ? seche.mixte - seche.mono : 0;
+  // Tenue jugée sur la baisse relative (comme l'écran Sécheresse), pas sur l'écart absolu
+  const baisses = res ? baissesRelatives(res, "tres_seche") : null;
   let tenueSeche = "l'association souffre plus";
-  if (ecartSec > 0) tenueSeche = "l'association tient mieux";
-  else if (ecartSec === 0) tenueSeche = "l'association tient autant";
+  if (baisses && baisses.mixte < baisses.mono) tenueSeche = "l'association tient mieux";
+  else if (baisses && baisses.mixte === baisses.mono) tenueSeche = "l'association tient autant";
+  else if (seche && seche.mixte > seche.mono) tenueSeche = "l'association reste au-dessus mais perd autant ou plus en proportion";
   const gainAn = eco.gainHa * parcelHa;
   const co2eChampKg = eco.co2eEviteKgHa * parcelHa;
   const kmVoiture = co2eChampKg / CO2E_VOITURE_KG_KM;
@@ -191,12 +193,12 @@ export default function FicheCard({
             <Droplets size={15} /> Année très sèche
           </span>
           <strong>
-            {seche ? `${seche.mixte} %` : "—"}
-            <em>{seche ? " de récolte simulée" : ""}</em>
+            {seche ? `${seche.mixte}` : "n.d."}
+            <em>{seche ? " récolte simulée (indice)" : ""}</em>
           </strong>
           <p>
             {seche
-              ? `contre ${seche.mono} % pour ${reference} ${seul(reference)} : ${tenueSeche}.`
+              ? `contre ${seche.mono} pour ${reference} ${seul(reference)} (base 100 = ${reference} ${seul(reference)} en année normale) : ${tenueSeche}.`
               : "Disponible dès que le climat de la parcelle est chargé."}
           </p>
         </div>
@@ -225,7 +227,7 @@ export default function FicheCard({
       {res && (
         <section className="fp-block">
           <h3>Selon l'année</h3>
-          <p className="fp-block-sub">Récolte simulée (bilan hydrique FAO-33), en % d'une année normale en {reference} seul.</p>
+          <p className="fp-block-sub">Récolte simulée (bilan hydrique FAO-56, réponse du rendement FAO-33), en % d'une année normale en {reference} {seul(reference)}.</p>
           <div className="fp-years">
             {ANNEES.map((a) => {
               const r = res.annees.find((x) => x.annee === a.id);
@@ -235,7 +237,7 @@ export default function FicheCard({
                   <span className="fp-year-label">{a.label}</span>
                   <div className="fp-bars">
                     <div className="fp-bar-row">
-                      <span className="fp-bar-name">{res.reference.nom} seul</span>
+                      <span className="fp-bar-name">{res.reference.nom} {seul(res.reference.nom)}</span>
                       <span className="fp-bar">
                         <span className="fp-bar-fill is-mono" style={{ width: `${(r.mono / maxBar) * 100}%` }} />
                       </span>
