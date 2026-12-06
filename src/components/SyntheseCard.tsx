@@ -80,10 +80,11 @@ export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPla
         </div>
         <div className="syn-kpi">
           <Landmark size={16} />
-          <small>Aides culture mixte</small>
-          <strong>{aides.eur > 0 ? `${eur(aides.eur)}/an` : `${aides.points} pt${aides.points > 1 ? "s" : ""}`}</strong>
+          <small>Aide couplée possible</small>
+          <strong>{aides.eur > 0 ? `${eur(aides.eur)}/an` : "Aucune"}</strong>
           <span>
-            {aides.code ? `Code telepac ${aides.code} · ` : ""}
+            {aides.eur > 0 ? "Sous conditions · " : ""}
+            {aides.code ? `code telepac ${aides.code} · ` : ""}
             {aides.points} point{aides.points > 1 ? "s" : ""} d'écorégime
           </span>
         </div>
@@ -247,7 +248,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPla
 
       <p className="syn-note">
         Même calcul que le Comparatif : marge de la culture mixte {eco.zone ? `(${eco.zone}, rendements et cours de référence) ` : ""}
-        comparée à une marge actuelle de {fmt(eco.margeActuelleHa)} €/ha. Azote de référence 160 kg N/ha, 5,6 kg CO₂e par kg d'azote
+        comparée à une marge actuelle de {fmt(eco.margeActuelleHa)} €/ha. Azote de référence 160 kg N/ha (Agreste), 5,9 kg CO₂e par kg d'azote
         minéral évité. Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
         votre conseiller et sur telepac.
       </p>

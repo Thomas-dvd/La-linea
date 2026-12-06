@@ -175,9 +175,9 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
       detail: `${signe(eco.gainHa)}${nb(Math.abs(Math.round(eco.gainHa)))} EUR/ha | marge ${nb(Math.round(eco.margeMixteHa))} contre ${nb(eco.margeActuelleHa)}`,
     },
     {
-      label: "Aides culture mixte",
-      valeur: aides.eur > 0 ? `${euros(aides.eur)}/an` : `${aides.points} pt${aides.points > 1 ? "s" : ""}`,
-      detail: `${aides.code ? `Code telepac ${aides.code} | ` : ""}${aides.points} point${aides.points > 1 ? "s" : ""} d'ecoregime`,
+      label: "Aide couplee possible",
+      valeur: aides.eur > 0 ? `${euros(aides.eur)}/an` : "Aucune",
+      detail: `${aides.eur > 0 ? "Sous conditions | " : ""}${aides.code ? `code telepac ${aides.code} | ` : ""}${aides.points} point${aides.points > 1 ? "s" : ""} d'ecoregime`,
     },
     {
       label: "Azote mineral evite",
@@ -361,7 +361,7 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
       doc.setFontSize(7.4);
       doc.setTextColor(...C_TEXT);
       doc.text(pdfSafe(`Marge : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
-      doc.text(pdfSafe(`Aides : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
+      doc.text(pdfSafe(`Aide couplee possible : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
       doc.text(pdfSafe(`Azote evite : ${nb(Math.round(p.azoteEviteKg))} kg | ${nb(p.co2eEviteT, 1)} t CO2e`), x + 3.5, y + 17.2);
     });
   }

@@ -7,6 +7,8 @@ import {
   type PlantSpec,
 } from "../../Recommendation";
 import { computeAides } from "./aides";
+import { estCouvert } from "./implantation";
+import { planSpec } from "./plan3d";
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -29,8 +31,12 @@ export const HYPOTHESES_DEFAUT: Hypotheses = { profitHa: 450, engraisHa: 180, ph
 
 /** Dose d'azote minéral de référence sur une grande culture (kg N/ha). */
 export const AZOTE_REF_KG_HA = 160;
-/** Émissions évitées par kg d'azote minéral non apporté : fabrication + N₂O au champ (kg CO₂e). */
-export const CO2E_PAR_KG_N = 5.6;
+/**
+ * Émissions évitées par kg d'azote minéral non apporté (kg CO₂e) : N₂O émis au champ seulement, méthode
+ * GIEC 2019 (direct 1 %, indirect par volatilisation et lessivage, PRG 273 de l'AR6). La fabrication de
+ * l'engrais n'est pas comptée : la valeur est prudente.
+ */
+export const CO2E_PAR_KG_N = 5.9;
 const SURCOUT_SEMENCES_TRI_HA = 45;
 
 export interface Economie {
@@ -65,6 +71,24 @@ export function economie(
 
   if (profile) {
     const econ = estimateAssociationEconomics(assoc, profile, 1);
+    if (estCouvert(assoc)) {
+      // Couvert non récolté, semé en interculture : la culture principale reste, le couvert coûte ses semences
+      const semences = Math.round(econ.costs.seedsEurHa);
+      return {
+        lerMoyen,
+        margeActuelleHa: h.profitHa,
+        margeMixteHa: h.profitHa - semences,
+        gainHa: -semences,
+        engraisEconomiseHa: 0,
+        phytosEconomiseHa: 0,
+        tauxAzote: 0,
+        tauxPhytos: 0,
+        azoteEviteKgHa: 0,
+        co2eEviteKgHa: 0,
+        rendementQha: null,
+        zone: econ.agresteZone,
+      };
+    }
     const tauxAzote = econ.nSavingRatePct / 100;
     const azoteEviteKgHa = Math.round(AZOTE_REF_KG_HA * tauxAzote);
     return {
@@ -110,11 +134,16 @@ export function economie(
   };
 }
 
-/** Aides propres à la culture mixte (aides couplées éligibles), en €/an pour la parcelle. */
+/**
+ * Aides couplées possibles pour la culture mixte, en €/an pour la parcelle. Elles restent sous conditions
+ * (composition des semences, élevage pour les fourragères) : jamais un montant acquis.
+ */
 export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: number, terresArablesHa?: number) {
   const res = computeAides(assoc, parcelHa, { terresArablesHa });
   const couplees = res.aides.filter((a) => a.id.startsWith("couple-") && a.eligibilite !== "non" && a.estimationEur);
   return {
+    /** Raison de l'exclusion des aides couplées, s'il y a des légumineuses mais aucune aide possible */
+    exclusion: couplees.length ? null : (res.aides.find((a) => a.id.startsWith("couple-") && a.eligibilite === "non")?.pourquoi ?? null),
     eur: couplees.reduce((s, a) => s + (a.estimationEur ?? 0), 0),
     titres: couplees.map((a) => a.titre),
     points: res.ecoRegime.points,
@@ -228,7 +257,7 @@ export function decision(
   parcelHa: number,
 ): Decision {
   const plants = assoc.species.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
-  const couvert = /interculture|jachère|couvert|mellif/i.test(`${assoc.layout_suggestion} ${assoc.name}`);
+  const couvert = estCouvert(assoc);
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
   const ecartSec = seche ? seche.mixte - seche.mono : 0;
 
@@ -240,14 +269,21 @@ export function decision(
     pour.push(`En année très sèche, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} seul.`);
   if (assoc.synergy_breakdown.pest_protection >= 50)
     pour.push(`Effet barrière contre ravageurs et maladies : ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins estimés.`);
-  if (couvert) pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
+  if (couvert) {
+    pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
+    if (plants.some((p) => p.nitrogen_fixer)) pour.push("La légumineuse du couvert laisse de l'azote à la culture suivante.");
+  }
   for (const r of assoc.reasons.slice(0, 2)) if (pour.length < 5) pour.push(r);
 
   const vigilance: string[] = [...new Set(assoc.warnings)].slice(0, 3);
-  const recolteSeparee = !couvert && plants.length > 1 && plants.some((p) => p.category === "legumineuse");
+  // Bandes alternées : chaque bande se sème et se récolte à part, sans tri
+  const spec = planSpec({ kind: "mixte", score: assoc.score, item: assoc });
+  const bandes = !couvert && spec.members.length > 1 && spec.members.some((m) => m.defaultWidthM > 0);
+  const recolteSeparee = !couvert && !bandes && plants.length > 1 && plants.some((p) => p.category === "legumineuse");
   if (recolteSeparee) vigilance.push("Récolte en mélange : prévoir un tri des graines (trieur de la ferme, de la CUMA ou de la coopérative).");
   const maturites = new Set(plants.map((p) => Math.max(...(p.harvest_months.length ? p.harvest_months : [0]))));
-  if (!couvert && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
+  if (!couvert && !bandes && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
+  if (bandes) vigilance.push("Bandes déclarées en inter-rangs (CID) : pas d'aide couplée sur cette parcelle.");
   if (assoc.score < 60) vigilance.push(`Score d'adaptation à la parcelle moyen (${assoc.score}/100).`);
 
   const questions: Decision["questions"] = [];
@@ -258,32 +294,53 @@ export function decision(
     });
   if (!couvert)
     questions.push({
-      question: "Avez-vous un débouché pour le mélange ou les graines triées ?",
+      question: bandes ? "Avez-vous un débouché pour chacune des cultures ?" : "Avez-vous un débouché pour le mélange ou les graines triées ?",
       aide: "Coopérative, fabricant d'aliment ou autoconsommation par l'élevage : la vente se négocie avant le semis.",
     });
-  questions.push({
-    question: "Votre semoir sème-t-il les espèces ensemble ?",
-    aide: "Un semoir à céréales suffit si les graines se sèment à la même profondeur ; sinon deux passages ou un semoir à double trémie.",
-  });
+  questions.push(
+    bandes
+      ? {
+          question: "Vos outils sont-ils adaptés à la largeur des bandes ?",
+          aide: "Chaque bande se sème et se récolte à part : caler la largeur sur un multiple du semoir, du pulvérisateur et de la coupe de la moissonneuse.",
+        }
+      : {
+          question: "Votre semoir sème-t-il les espèces ensemble ?",
+          aide: "Un semoir à céréales suffit si les graines se sèment à la même profondeur ; sinon deux passages ou un semoir à double trémie.",
+        },
+  );
   if (parcelHa > 15)
     questions.push({
       question: "Voulez-vous d'abord tester sur une partie du champ ?",
       aide: "Une bande de 2 à 5 ha permet de comparer avec le reste de la parcelle la première année, sans risque sur toute la surface.",
     });
 
+  if (couvert)
+    questions.unshift({
+      question: "Pouvez-vous le semer juste après la récolte ?",
+      aide: "Le couvert se sème en interculture, dès la moisson, pour fleurir avant l'hiver ; il ne se récolte pas.",
+    });
+
   let verdict: Verdict;
-  if (assoc.score >= 65 && eco.gainHa >= 0 && ecartSec >= 0) verdict = "recommande";
+  // Un couvert ne se juge pas sur la marge : il ne se récolte pas, il coûte ses semences
+  if (couvert) verdict = assoc.score >= 65 ? "recommande" : assoc.score >= 50 ? "tester" : "deconseille";
+  else if (assoc.score >= 65 && eco.gainHa >= 0 && ecartSec >= 0) verdict = "recommande";
   else if (assoc.score >= 50) verdict = "tester";
   else verdict = "deconseille";
 
-  const titre =
-    verdict === "recommande"
+  const titre = couvert
+    ? verdict === "recommande"
+      ? "Couvert recommandé entre deux cultures"
+      : verdict === "tester"
+        ? "Couvert à tester sur une partie de la parcelle"
+        : "Couvert peu adapté à cette parcelle"
+    : verdict === "recommande"
       ? "Recommandé sur cette parcelle"
       : verdict === "tester"
         ? "À tester sur une partie de la parcelle"
         : "Peu adapté à cette parcelle";
-  const phrase =
-    verdict === "recommande"
+  const phrase = couvert
+    ? `${assoc.name} est un couvert non récolté : il coûte ${Math.abs(Math.round(eco.gainHa))} €/ha de semences, sans récolte ni aide couplée, et sert le sol, ${plants.some((p) => p.nitrogen_fixer) ? "l'azote de la culture suivante " : ""}et les pollinisateurs.`
+    : verdict === "recommande"
       ? `${assoc.name} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`
       : verdict === "tester"
         ? `${assoc.name} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`

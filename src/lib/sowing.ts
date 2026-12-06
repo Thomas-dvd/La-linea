@@ -37,7 +37,7 @@ export const SOWING: Record<string, SowingRef> = {
   // Oléagineux et fibres
   colza: kg(2.5, 2),
   tournesol: kg(5, 4),
-  lin: kg(60, 2),
+  lin: kg(30, 2), // lin oléagineux : 350 à 450 graines/m² (Terres Inovia), PMG ~7 g
   chanvre: kg(50, 2),
   cameline: kg(6, 1),
   // Fourragères et couverts

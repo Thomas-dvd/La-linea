@@ -47,6 +47,35 @@ describe("Aides pour la culture mixte", () => {
   it("utilise le montant bio quand l'exploitation est en bio", () => {
     const eco = computeAides(byId("orge_pois"), 10, { terresArablesHa: 50, bio: true }).aides.find((a) => a.id === "ecoregime")!;
     expect(eco.eligibilite).toBe("oui");
-    expect(eco.estimationEur).toBeCloseTo(50 * 93.39);
+    expect(eco.estimationEur).toBeCloseTo(50 * 110);
+  });
+
+  // Règles vérifiées sur les notices telepac 2025 (aides couplées, cultures et précisions)
+  it("exclut des aides couplées les cultures en bandes déclarées en inter-rangs", () => {
+    const res = computeAides(byId("tournesol_soja"), 10, { terresArablesHa: 100 });
+    expect(res.codeTelepac?.code).toBe("CID");
+    const graines = res.aides.find((a) => a.id === "couple-graines")!;
+    expect(graines.eligibilite).toBe("non");
+    expect(graines.estimationEur).toBeUndefined();
+  });
+
+  it("n'accorde aucune aide couplée à un couvert mellifère non récolté", () => {
+    const res = computeAides(byId("sarrasin_phacelie_trefle"), 10, { terresArablesHa: 100 });
+    expect(res.aides.filter((a) => a.id.startsWith("couple-")).every((a) => a.eligibilite === "non")).toBe(true);
+    // 3 espèces : pas une jachère mellifère (5 espèces minimum), pas de code JAC proposé
+    expect(res.codeTelepac).toBeNull();
+  });
+
+  it("demande des légumineuses prépondérantes dans un mélange avec céréale", () => {
+    const res = computeAides(byId("seigle_vesce"), 10, { terresArablesHa: 100 });
+    expect(res.codeTelepac?.code).toBe("CPL");
+    const f = res.aides.find((a) => a.id === "couple-fourrageres")!;
+    expect(f.eligibilite).toBe("non");
+    expect(f.conditions.join(" ")).toMatch(/5 UGB/);
+  });
+
+  it("utilise les montants définitifs 2025 des aides couplées", () => {
+    const g = computeAides(byId("orge_pois"), 10, { terresArablesHa: 100 }).aides.find((a) => a.id === "couple-graines")!;
+    expect(g.estimationEur).toBeCloseTo(10 * 138.04);
   });
 });

@@ -38,6 +38,14 @@ export interface Implantation {
   couvert: boolean;
 }
 
+/**
+ * Couvert non récolté (interculture, jachère fleurie ou mellifère). Un « couvert productif » fauché
+ * ou pâturé (ray-grass + trèfle) n'en est pas un : il se récolte comme fourrage.
+ */
+export function estCouvert(assoc: AssociationRecommendation): boolean {
+  return /interculture|jachère|mellif/i.test(`${assoc.layout_suggestion} ${assoc.name}`);
+}
+
 /** Milieu d'une fourchette « 60–70 % » ou « 1,5–2,5 cm » ; null si illisible. */
 export function milieuFourchette(txt: string): number | null {
   const nums = (txt.match(/\d+(?:,\d+)?/g) ?? []).map((x) => Number(x.replace(",", ".")));
@@ -125,8 +133,7 @@ export function implantation(
   const fenetreSemis = communSemis.length ? communSemis : (cal?.sowing_months ?? []);
   const fenetreRecolte = communRecolte.length ? communRecolte : (cal?.harvest_months ?? []);
 
-  const layoutText = choice.kind === "mixte" ? choice.item.layout_suggestion : "";
-  const couvert = /interculture|jachère|couvert|mellif/i.test(`${layoutText} ${spec.label}`);
+  const couvert = choice.kind === "mixte" ? estCouvert(choice.item) : /interculture|jachère|mellif/i.test(spec.label);
   const sown = rows.filter((r) => r.kg != null && r.depthCm != null);
   const planted = rows.filter((r) => r.kg == null && r.depthCm != null);
   const smallSeeds = sown.some((r) => (r.depthCm ?? 0) <= 1.5);
@@ -185,7 +192,11 @@ export function implantation(
     etapes.push(
       "Laisser fleurir pour les pollinisateurs, puis détruire mécaniquement (broyage, roulage par gel ou déchaumage) au moins 4 à 6 semaines avant la culture suivante.",
     );
-    etapes.push("Déclaré en jachère mellifère : couvert présent et non récolté du 15 avril au 15 octobre, sans produit phytosanitaire.");
+    etapes.push(
+      n >= 5
+        ? "En jachère mellifère (telepac : code JAC, précision 002) : couvert présent et non récolté ni pâturé du 15 avril au 15 octobre, sans produit phytosanitaire."
+        : `En interculture, la culture principale garde son code telepac. Pour le déclarer en jachère mellifère (code JAC, précision 002), il faut au moins 5 espèces de la liste nationale : ce mélange en a ${n}.`,
+    );
   } else if (mixed && n > 1) {
     etapes.push(
       "Récolter en une fois à la moissonneuse quand l'espèce la plus tardive est mûre, puis séparer les graines au trieur (grilles et alvéolaires).",

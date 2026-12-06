@@ -108,7 +108,7 @@ describe("Aide à la décision", () => {
   it("chiffre le gain de marge et l'azote évité", () => {
     const eco = economie(assoc);
     expect(eco.margeMixteHa).toBeGreaterThan(0);
-    expect(eco.co2eEviteKgHa).toBe(Math.round(eco.azoteEviteKgHa * 5.6));
+    expect(eco.co2eEviteKgHa).toBe(Math.round(eco.azoteEviteKgHa * 5.9));
   });
 
   it("fait perdre plus de rendement à la monoculture qu'à l'association en année sèche", () => {
@@ -136,5 +136,17 @@ describe("Aide à la décision", () => {
     expect(p20.surfaceHa).toBeCloseTo(30);
     expect(p20.gainMargeEur).toBeGreaterThanOrEqual(p5.gainMargeEur);
     expect(p20.points).toBeGreaterThanOrEqual(p5.points);
+  });
+});
+
+describe("Couvert non récolté", () => {
+  const couvert = recommendCrops(beauce).top_associations.find((a) => /mellif/i.test(a.name));
+  it.runIf(!!couvert)("ne compte ni récolte ni azote évité, seulement le coût des semences", () => {
+    const eco = economie(couvert!, undefined, beauce);
+    expect(eco.gainHa).toBeLessThan(0);
+    expect(eco.azoteEviteKgHa).toBe(0);
+    expect(eco.rendementQha).toBeNull();
+    const dec = decision(couvert!, eco, null, 10);
+    expect(dec.phrase).toMatch(/non récolté/);
   });
 });

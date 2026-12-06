@@ -3,7 +3,7 @@ import type { RpgFeature } from "./data/rpg";
 import { cropLabel } from "./data/rpg";
 import { computeAides } from "./aides";
 import { ANNEES, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
-import { implantation, monthsLabel } from "./implantation";
+import { estCouvert, implantation, monthsLabel } from "./implantation";
 import { planSpec, type UnifiedRecommendation } from "./plan3d";
 
 const r1 = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
@@ -80,8 +80,11 @@ export function assistantDossier(opts: {
         marge_mixte_eur_ha: eco.margeMixteHa,
         gain_eur_ha: eco.gainHa,
         gain_eur_an_parcelle: Math.round(eco.gainHa * parcelHa),
-        rendement_total_q_ha: econ.totalYieldQha,
-        par_espece: econ.speciesBreakdown.map((b) => ({
+        ...(estCouvert(a)
+          ? { couvert_non_recolte: "Couvert d'interculture ou jachère : aucune récolte ni produit, seul le coût des semences compte. Aucune aide couplée." }
+          : {}),
+        rendement_total_q_ha: estCouvert(a) ? null : econ.totalYieldQha,
+        par_espece: (estCouvert(a) ? [] : econ.speciesBreakdown).map((b) => ({
           espece: b.commonName,
           recoltee: b.harvested,
           rendement_pur_q_ha: b.pureYieldQha,
@@ -137,7 +140,7 @@ export function assistantDossier(opts: {
           part_pct: Math.round(part * 100),
           surface_ha: r1(e.surfaceHa),
           gain_marge_eur_an: e.gainMargeEur,
-          aides_couplees_eur_an: e.aidesEur,
+          aides_couplees_possibles_sous_conditions_eur_an: e.aidesEur,
           points_ecoregime: e.points,
           azote_evite_kg: e.azoteEviteKg,
           co2e_evite_t: e.co2eEviteT,
