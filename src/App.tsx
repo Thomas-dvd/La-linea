@@ -93,8 +93,14 @@ const NAV: NavGroup[] = [
       { id: "fiche", label: "Fiche parcelle", icon: FileText },
       { id: "info", label: "Informations", icon: LayoutGrid },
       { id: "reco", label: "Recommandations", icon: Sprout },
+    ],
+  },
+  {
+    label: "Organisation",
+    items: [
       { id: "rotation", label: "Rotation", icon: Repeat },
       { id: "itinerary", label: "Itinéraire", icon: Wrench },
+      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
     ],
   },
   {
@@ -103,7 +109,6 @@ const NAV: NavGroup[] = [
       { id: "compare", label: "Comparatif", icon: Scale },
       { id: "subsidies", label: "Aides PAC", icon: Landmark },
       { id: "exploitation", label: "Exploitation", icon: Tractor },
-      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
     ],
   },
   {
@@ -324,23 +329,27 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       const kept = prev?.kind === "mixte" ? top.find((a) => a.id === prev.item.id) : undefined;
       // Champ suivi : on garde l'association choisie au départ du suivi
       const suivie = activeParcel ? suivis[String(activeParcel.properties.id_parcel)] : undefined;
-      // V5 (culture mixte) : à défaut de choix, la première association récoltée plutôt qu'un couvert
+      const fromSuivi = suivie ? top.find((a) => a.id === suivie.assocId) : undefined;
+      if (fromSuivi) return { kind: "mixte", score: fromSuivi.score, item: fromSuivi };
+      if (kept) return { kind: "mixte", score: kept.score, item: kept };
+      // En mode standard : pas de culture pré-sélectionnée tant que l'utilisateur n'a pas choisi
+      if (!agri && !ficheMode && !v5) return null;
       const premiere = (v5 ? top.find((a) => !estCouvert(a)) : undefined) ?? top[0];
-      const item = (suivie ? top.find((a) => a.id === suivie.assocId) : undefined) ?? kept ?? premiere;
-      return { kind: "mixte", score: item.score, item };
+      return { kind: "mixte", score: premiere.score, item: premiere };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  // Les associations se calculent dès que le profil de la parcelle est prêt (fiche et recommandation)
+  // Les associations se calculent dès que le profil complet est prêt, et on bascule sur Recommandations
   useEffect(() => {
-    // Profil complet seulement : un calcul sur un profil partiel donnerait une autre réponse
     if (!profile || profileLoading || recommendation) return;
-    if (!agri && !ficheMode && activePanel !== "fiche") return;
     setRecommendation(recommendCrops(profile));
-  }, [agri, ficheMode, profile, profileLoading, recommendation, activePanel]);
+    if (!agri && !ficheMode && !v5 && activePanel === "info") {
+      setActivePanel("reco");
+    }
+  }, [agri, ficheMode, v5, profile, profileLoading, recommendation, activePanel]);
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return !sessionStorage.getItem(ONBOARDING_KEY);
@@ -353,7 +362,20 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [mapPeek, setMapPeek] = useState(false);
   const [navOpen, setNavOpen] = useState(!ficheMode);
   const [navPeek, setNavPeek] = useState(false);
+  const [assocMenuOpen, setAssocMenuOpen] = useState(false);
   const [assocMenuExpanded, setAssocMenuExpanded] = useState(false);
+  const assocCloseTimer = useRef<number | null>(null);
+  const openAssocMenu = () => {
+    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
+    setAssocMenuOpen(true);
+  };
+  const scheduleCloseAssocMenu = () => {
+    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
+    assocCloseTimer.current = window.setTimeout(() => {
+      setAssocMenuOpen(false);
+      setAssocMenuExpanded(false);
+    }, 280);
+  };
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -684,8 +706,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     activePanel === "exploitation";
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
+  const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
   const chosenAssoc =
-    planChoice?.kind === "mixte" ? planChoice.item : (recommendation?.top_associations[0] ?? null);
+    planChoice?.kind === "mixte"
+      ? planChoice.item
+      : agri || ficheMode || v5
+        ? (recommendation?.top_associations[0] ?? null)
+        : null;
   const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
   const savedParcelFeatures = useMemo(() => savedParcels.map((p) => p.feature), [savedParcels]);
 
@@ -735,9 +762,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
 
   function isDisabled(id: LeftPanel): boolean {
-    if (id === "doc") return false;
-    if (id === "info" || id === "decision" || id === "fiche") return !activeParcel;
-    return !dataReady || calculating;
+    if (id === "doc" || id === "info") return false;
+    if (id === "decision" || id === "fiche") return !activeParcel;
+    if (id === "reco") return !dataReady || calculating;
+    return !dataReady || calculating || (!agri && !ficheMode && !v5 && !hasChosenAssoc);
   }
 
   function focusSearch() {
@@ -1557,12 +1585,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <h1 className="main-title">{meta.title}</h1>
             </div>
             <div className="main-head-actions">
-              {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && (
+              {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && activePanel !== "reco" && (
                 <div
-                  className="main-assoc-wrap"
-                  onMouseLeave={() => setAssocMenuExpanded(false)}
+                  className={`main-assoc-wrap ${assocMenuOpen ? "is-open" : ""}`}
+                  onMouseEnter={openAssocMenu}
+                  onMouseLeave={scheduleCloseAssocMenu}
                 >
-                  <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
+                  <button
+                    type="button"
+                    className="main-assoc"
+                    onClick={() => setAssocMenuOpen((v) => !v)}
+                    aria-expanded={assocMenuOpen}
+                  >
                     <Sprout size={15} />
                     <span>{chosenAssoc.name}</span>
                     {recommendation && recommendation.top_associations.length > 0 && (
@@ -1573,7 +1607,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
                       <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
                       {recommendation.top_associations
-                        .slice(0, assocMenuExpanded ? 9 : 3)
+                        .slice(0, assocMenuExpanded ? 8 : 3)
                         .map((a) => {
                           const isActive = a.id === chosenAssoc.id;
                           return (

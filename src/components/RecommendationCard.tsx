@@ -207,33 +207,29 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
 }
 
 export default function RecommendationCard({ result, selectedAssocId, onSelect }: RecommendationCardProps) {
-  const [showAll, setShowAll] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(0);
+  const initialIdx = selectedAssocId
+    ? result.top_associations.findIndex((a) => a.id === selectedAssocId)
+    : -1;
+  const [showAll, setShowAll] = useState(initialIdx >= 4);
+  const [selectedIdx, setSelectedIdx] = useState(initialIdx);
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
 
-  const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
-  const canExpand = result.top_associations.length > 3;
+  const visibleAssocs = result.top_associations.slice(0, showAll ? 8 : 4);
+  const canExpand = result.top_associations.length > 4;
 
   useEffect(() => {
-    setShowAll(false);
-    setSelectedIdx(0);
-    setExpandedGains({});
-  }, [result]);
-
-  useEffect(() => {
-    if (!showAll && selectedIdx >= 3) {
-      setSelectedIdx(0);
-    }
-  }, [showAll, selectedIdx]);
-
-  useEffect(() => {
-    if (!selectedAssocId) return;
-    const idx = result.top_associations.findIndex((a) => a.id === selectedAssocId);
+    const idx = selectedAssocId
+      ? result.top_associations.findIndex((a) => a.id === selectedAssocId)
+      : -1;
     if (idx >= 0) {
-      if (idx >= 3) setShowAll(true);
+      if (idx >= 4) setShowAll(true);
       setSelectedIdx(idx);
+    } else {
+      setShowAll(false);
+      setSelectedIdx(-1);
     }
-  }, [selectedAssocId, result]);
+    setExpandedGains({});
+  }, [result, selectedAssocId]);
 
   useEffect(() => {
     setExpandedGains({});
@@ -243,12 +239,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
     setExpandedGains((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
-
-  useEffect(() => {
-    if (selected) onSelect?.(selected);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
+  const selected = selectedIdx >= 0 ? (visibleAssocs[selectedIdx] ?? null) : null;
   const gains = selected ? buildGainCards(selected) : [];
 
   return (
@@ -273,7 +264,10 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
               role="tab"
               aria-selected={active}
               className={`top3-tab ${active ? "is-active" : ""}`}
-              onClick={() => setSelectedIdx(idx)}
+              onClick={() => {
+                setSelectedIdx(idx);
+                onSelect?.(assoc);
+              }}
             >
               <div className="top3-tab-left">
                 <span className="rank-num">#{idx + 1}</span>
@@ -290,17 +284,24 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
           <button
             type="button"
             className="top3-more-btn"
-            onClick={() => setShowAll((v) => !v)}
+            onClick={() => {
+              const next = !showAll;
+              setShowAll(next);
+              if (!next && selectedIdx >= 4) {
+                setSelectedIdx(0);
+                if (result.top_associations[0]) onSelect?.(result.top_associations[0]);
+              }
+            }}
           >
             {showAll ? (
               <>
                 <ChevronUp size={14} />
-                <span>Afficher moins (Top 3)</span>
+                <span>Afficher moins (Top 4)</span>
               </>
             ) : (
               <>
                 <ChevronDown size={14} />
-                <span>Afficher plus ({Math.min(9, result.top_associations.length)} propositions)</span>
+                <span>Afficher plus ({Math.min(8, result.top_associations.length)} propositions)</span>
               </>
             )}
           </button>
@@ -308,7 +309,11 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
       )}
 
       {/* Détail complet de l'association sélectionnée */}
-      {selected && (
+      {!selected ? (
+        <p className="reco-sub" style={{ textAlign: "center", padding: "18px 8px 6px" }}>
+          Sélectionnez une culture mixte ci-dessus pour consulter son détail et débloquer toutes les analyses.
+        </p>
+      ) : (
         <div className="assoc-detail" role="tabpanel">
           <div className="assoc-detail-head">
             <div>

@@ -136,7 +136,7 @@ export default function Assistant({ getDossier, sujet }: AssistantProps) {
   useEffect(() => {
     const onAsk = (e: Event) => {
       const q = (e as CustomEvent<string>).detail;
-      setOpen(true);
+      setOpen((v) => (q ? true : !v));
       if (q) void send(q, msgsRef.current);
     };
     window.addEventListener(EVENT, onAsk);
