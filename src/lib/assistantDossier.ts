@@ -1,0 +1,155 @@
+import { estimateAssociationEconomics, type ParcelProfile, type RecommendationResult } from "../../Recommendation";
+import type { RpgFeature } from "./data/rpg";
+import { cropLabel } from "./data/rpg";
+import { computeAides } from "./aides";
+import { ANNEES, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
+import { implantation, monthsLabel } from "./implantation";
+import { planSpec, type UnifiedRecommendation } from "./plan3d";
+
+const r1 = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
+
+/**
+ * Dossier envoyé à l'assistant : tous les chiffres que TERRA a calculés pour la parcelle affichée.
+ * L'assistant ne fait que les expliquer ; il ne recalcule rien côté serveur.
+ */
+export function assistantDossier(opts: {
+  parcel: RpgFeature;
+  parcelHa: number;
+  profile: ParcelProfile | null;
+  recommendation: RecommendationResult | null;
+  chosenId: string | null;
+  terresArablesHa: number;
+}) {
+  const { parcel, parcelHa, profile, recommendation, chosenId, terresArablesHa } = opts;
+  const p = profile;
+
+  const parcelle = {
+    surface_ha: r1(parcelHa),
+    culture_declaree: cropLabel(parcel.properties.code_cultu),
+    terres_arables_exploitation_ha: r1(terresArablesHa),
+    sol: p && {
+      texture: p.soil.texture.texture_class,
+      argile_limon_sable_pct: [p.soil.texture.clay_pct, p.soil.texture.silt_pct, p.soil.texture.sand_pct],
+      ph: p.soil.ph,
+      matiere_organique_pct: p.soil.fertility.organic_matter_pct,
+      drainage: p.soil.drainage.class,
+      reserve_utile_mm: p.soil.drainage.available_water_capacity_mm,
+    },
+    climat: p && {
+      temperature_moyenne_c: p.climate.temperatures.annual_mean_c,
+      pluie_annuelle_mm: p.climate.precipitation.annual_mm,
+      etp_annuelle_mm: p.climate.evapotranspiration.annual_etp_mm,
+      deficit_estival_mm: p.climate.evapotranspiration.summer_deficit_mm,
+      jours_de_gel: p.climate.frost.frost_days_per_year,
+    },
+    relief: p && {
+      altitude_m: p.relief_and_environment.altitude_m,
+      pente_pct: p.relief_and_environment.slope_pct,
+    },
+    historique: p?.history.rotation_history ?? [],
+  };
+
+  if (!recommendation || !p) {
+    return { parcelle, associations: [], note: "Prédictions pas encore calculées : demander à l'agriculteur d'ouvrir l'onglet Prédictions." };
+  }
+
+  const associations = recommendation.top_associations.slice(0, 3).map((a, rang) => {
+    const choice: UnifiedRecommendation = { kind: "mixte", score: a.score, item: a };
+    const eco = economie(a, HYPOTHESES_DEFAUT, p);
+    const econ = estimateAssociationEconomics(a, p, parcelHa);
+    const aides = computeAides(a, parcelHa, { terresArablesHa });
+    const res = resilience(p, a);
+    const dec = decision(a, eco, res, parcelHa);
+    const spec = planSpec(choice);
+    const mixed = spec.members.every((m) => m.defaultWidthM === 0);
+    const areas = mixed ? {} : Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
+    const fiche = implantation(choice, spec, mixed, areas, parcelHa);
+    return {
+      rang: rang + 1,
+      choisie: a.id === chosenId,
+      nom: a.name,
+      score_sur_100: a.score,
+      ler: a.estimated_ler,
+      disposition: a.layout_suggestion,
+      especes: a.species.map((s) => ({ nom: s.common_name, role: s.role, score: s.individual_score })),
+      raisons: a.reasons,
+      points_attention: a.warnings,
+      economie: {
+        zone_agreste: econ.agresteZone,
+        marge_actuelle_eur_ha: eco.margeActuelleHa,
+        marge_mixte_eur_ha: eco.margeMixteHa,
+        gain_eur_ha: eco.gainHa,
+        gain_eur_an_parcelle: Math.round(eco.gainHa * parcelHa),
+        rendement_total_q_ha: econ.totalYieldQha,
+        par_espece: econ.speciesBreakdown.map((b) => ({
+          espece: b.commonName,
+          recoltee: b.harvested,
+          rendement_pur_q_ha: b.pureYieldQha,
+          rendement_en_melange_q_ha: b.mixYieldQha,
+          prix_eur_t: b.priceEurPerT,
+          produit_eur_ha: b.revenueEurHa,
+        })),
+        charges_eur_ha: econ.costs,
+        azote_evite_kg_ha: eco.azoteEviteKgHa,
+        co2e_evite_kg_ha: eco.co2eEviteKgHa,
+      },
+      aides: {
+        type_melange: aides.typeMelange,
+        code_telepac: aides.codeTelepac,
+        ecoregime: aides.ecoRegime,
+        liste: aides.aides.map((x) => ({
+          titre: x.titre,
+          eligibilite: x.eligibilite,
+          pourquoi: x.pourquoi,
+          montant: x.montant,
+          estimation_eur_an: x.estimationEur != null ? Math.round(x.estimationEur) : undefined,
+          demarche: x.demarche,
+        })),
+      },
+      annees: res && {
+        base: `100 = ${res.reference.nom} seul en année normale`,
+        scenarios: res.annees.map((y) => ({
+          annee: ANNEES.find((a2) => a2.id === y.annee)?.label,
+          hypothese: ANNEES.find((a2) => a2.id === y.annee)?.detail,
+          culture_seule: y.mono,
+          culture_mixte: y.mixte,
+          maintien_par_espece_pct: Object.fromEntries(y.especes.map((e) => [e.nom, e.maintien])),
+        })),
+      },
+      semis: {
+        fenetre: monthsLabel(fiche.fenetreSemis),
+        total_kg: fiche.totalKg,
+        especes: fiche.rows.map((row) => ({
+          espece: row.name,
+          surface_ha: r1(row.surfaceHa),
+          dose: row.dose,
+          quantite: row.quantite,
+          profondeur: row.profondeur,
+          mois_de_semis: monthsLabel(row.semis),
+        })),
+        etapes: fiche.etapes,
+      },
+      verdict: { avis: dec.titre, phrase: dec.phrase, pour: dec.pour, vigilance: dec.vigilance },
+      questions_avant_de_semer: dec.questions,
+      exploitation: [0.1, 0.2, 0.3].map((part) => {
+        const e = exploitation(a, terresArablesHa, part, HYPOTHESES_DEFAUT, p);
+        return {
+          part_pct: Math.round(part * 100),
+          surface_ha: r1(e.surfaceHa),
+          gain_marge_eur_an: e.gainMargeEur,
+          aides_couplees_eur_an: e.aidesEur,
+          points_ecoregime: e.points,
+          azote_evite_kg: e.azoteEviteKg,
+          co2e_evite_t: e.co2eEviteT,
+        };
+      }),
+    };
+  });
+
+  return {
+    parcelle,
+    contraintes_du_site: recommendation.site_constraints,
+    associations,
+    hypotheses: `Marge actuelle de référence ${HYPOTHESES_DEFAUT.profitHa} €/ha (modifiable dans le Comparatif). Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
+  };
+}

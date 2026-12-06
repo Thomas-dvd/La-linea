@@ -22,6 +22,8 @@ import {
 
 interface RecommendationCardProps {
   result: RecommendationResult;
+  /** Association affichée (onglet actif), pour la dessiner sur la parcelle */
+  onSelect?: (assoc: AssociationRecommendation) => void;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -203,7 +205,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
-export default function RecommendationCard({ result }: RecommendationCardProps) {
+export default function RecommendationCard({ result, onSelect }: RecommendationCardProps) {
   const [showAll, setShowAll] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
@@ -232,6 +234,11 @@ export default function RecommendationCard({ result }: RecommendationCardProps) 
   }
 
   const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
+
+  useEffect(() => {
+    if (selected) onSelect?.(selected);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   const gains = selected ? buildGainCards(selected) : [];
 
   return (
