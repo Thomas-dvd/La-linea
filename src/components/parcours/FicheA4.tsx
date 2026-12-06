@@ -65,7 +65,7 @@ export default function FicheA4({
           {gainHa != null && (
             <>
               {" "}
-              · {euros(gainHa)}/ha par rapport à {reference} seul, soit {euros(gainHa * parcelHa)} sur la parcelle
+              · marge estimée {euros(gainHa)}/ha/an par rapport à {reference} seul, soit environ {euros(gainHa * parcelHa)}/an sur la parcelle (prix et année de référence)
             </>
           )}
         </p>

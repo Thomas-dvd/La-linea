@@ -112,14 +112,14 @@ function footer(doc: jsPDF) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.8);
   doc.setTextColor(...C_MUTED);
-  doc.text(
+  const note = doc.splitTextToSize(
     pdfSafe(
-      `Gain compare a la culture principale seule sur ce champ, chiffree avec les memes donnees (a defaut, et pour un couvert, a un repere de ${HYPOTHESES_DEFAUT.profitHa} EUR/ha). Rendements Agreste, bilan hydrique FAO-56/33, aides PAC 2023-2027 : le montant officiel est celui de telepac.`,
+      `Gain estime (annee normale, prix moyens 2024-2026) face a la culture principale seule sur ce champ, chiffree avec les memes donnees (a defaut, et pour un couvert : repere de ${HYPOTHESES_DEFAUT.profitHa} EUR/ha). Rendements Agreste, bilan hydrique FAO-56/33. Aides PAC 2023-2027 : le montant officiel est celui de telepac.`,
     ),
-    X0,
-    287.5,
-  );
-  doc.text(pdfSafe("Rapport detaille (sol, climat, rotation, itineraire, climat 2050, aides) dans les pages suivantes."), X0, 291.5);
+    W,
+  ) as string[];
+  doc.text(note.slice(0, 2), X0, 286.3, { lineHeightFactor: 1.15 });
+  doc.text(pdfSafe("Rapport detaille (sol, climat, rotation, itineraire, climat 2050, aides) dans les pages suivantes."), X0, 292.6);
 }
 
 function titre(doc: jsPDF, texte: string, y: number): number {
@@ -181,7 +181,7 @@ function sectionChiffresCles(doc: jsPDF, eco: Economie, aides: Aides, fiche: Fic
   const gainAn = eco.gainHa * parcelHa;
   const kpis: { label: string; valeur: string; detail: string }[] = [
     {
-      label: "Marge en plus",
+      label: "Marge en plus (estimee)",
       valeur: eco.nonChiffre ? "Non chiffree" : `${signe(gainAn)}${euros(Math.abs(gainAn))}/an`,
       detail: eco.nonChiffre
         ? "Pas de reference economique fiable pour ces legumes"
@@ -199,8 +199,8 @@ function sectionChiffresCles(doc: jsPDF, eco: Economie, aides: Aides, fiche: Fic
         .join(" | "),
     },
     {
-      label: "Azote mineral evite",
-      valeur: `${nb(Math.round(eco.azoteEviteKgHa * parcelHa))} kg`,
+      label: "Azote mineral evite (estime)",
+      valeur: `${nb(Math.round(eco.azoteEviteKgHa * parcelHa))} kg/an`,
       detail: `~ ${nb((eco.co2eEviteKgHa * parcelHa) / 1000, 1)} t CO2e evitees par an`,
     },
     {
@@ -234,7 +234,7 @@ function sectionAnneeSeche(doc: jsPDF, res: Resilience, place: Placer, yDepart: 
   let y = place(yDepart, 32);
   y = titre(doc, "Et si l'annee est seche ?", y);
   doc.setFont("helvetica", "normal");
-  y = para(doc, `Rendement relatif, 100 = ${res.reference.nom.toLowerCase()} seul en annee normale.`, X0, y, W, 7.4, C_MUTED) + 1;
+  y = para(doc, `Rendement relatif simule (bilan hydrique FAO), 100 = ${res.reference.nom.toLowerCase()} seul en annee normale.`, X0, y, W, 7.4, C_MUTED) + 1;
   const max = Math.max(100, ...res.annees.flatMap((a) => [a.mono, a.mixte]));
   const labelW = 32;
   const barW = (W - labelW - 6) / 2 - 22;
@@ -386,7 +386,7 @@ function sectionExploitation(
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.4);
     doc.setTextColor(...C_TEXT);
-    doc.text(pdfSafe(p.margeNonChiffree ? "Marge : non chiffree" : `Marge : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
+    doc.text(pdfSafe(p.margeNonChiffree ? "Marge : non chiffree" : `Marge estimee : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
     doc.text(pdfSafe(`Aide couplee possible : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
     doc.text(pdfSafe(`Azote evite : ${nb(Math.round(p.azoteEviteKg))} kg | ${nb(p.co2eEviteT, 1)} t CO2e`), x + 3.5, y + 17.2);
   });

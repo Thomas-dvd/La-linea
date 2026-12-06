@@ -187,7 +187,7 @@ export default function SiteFiche(p: Readonly<ProprietesSiteFiche>) {
           titre={v4 || v5 ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
           sousTitre={
             v4 || v5
-              ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous y gagnez, puis vous accompagne toute la saison."
+              ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous pouvez y gagner (estimation), puis vous accompagne toute la saison."
               : undefined
           }
           onPick={(r) => {

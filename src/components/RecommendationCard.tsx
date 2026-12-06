@@ -119,18 +119,18 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
     {
       id: "productivity",
       title: "Surface équivalente (LER)",
-      badge: minPct > 0 ? `+${minPct} à +${maxPct} %` : `LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}`,
+      badge: minPct > 0 ? `+${minPct} à +${maxPct} % de surface` : `LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}`,
       score: prodScore,
       tone: prodLvl.tone,
       icon: TrendingUp,
       summary:
         minPct > 0
-          ? `Rendement combiné supérieur à la monoculture (LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}) grâce à une meilleure capture de la lumière et des ressources.`
-          : `Occupation optimisée de la parcelle avec un LER estimé de ${assoc.estimated_ler.min} à ${assoc.estimated_ler.max}.`,
+          ? `Rendement combiné attendu supérieur aux cultures seules sur la même surface (LER estimé ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}), grâce à une meilleure capture de la lumière et des ressources.`
+          : `LER estimé de ${assoc.estimated_ler.min} à ${assoc.estimated_ler.max} : pas de gain de surface attendu par rapport aux cultures seules.`,
       details:
         `Le LER (Land Equivalent Ratio) mesure la surface de monoculture nécessaire pour obtenir la même production qu'un hectare en association. ` +
         `Avec un LER entre ${assoc.estimated_ler.min} et ${assoc.estimated_ler.max}, ce mélange valorise mieux le rayonnement solaire, l'eau et les nutriments disponibles sur différents étages végétatifs. ` +
-        `En pratique, cela permet de produire davantage de biomasse ou de grains sur la même parcelle sans augmenter la surface cultivée.`,
+        `Un LER supérieur à 1 signifie qu'on peut produire davantage sur la même parcelle ; ce n'est pas un rendement garanti, il varie avec la conduite et l'année. Fourchette du catalogue TERRA, mesurée dans des essais publiés ou estimée selon l'association.`,
     },
     {
       id: "nitrogen",
@@ -141,7 +141,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       icon: Sprout,
       summary:
         fixers.length > 0
-          ? `${fixers.join(" et ")} ${fixers.length > 1 ? "fixent" : "fixe"} l'azote atmosphérique et réduisent le besoin en engrais minéraux pour le reste du mélange.`
+          ? `${fixers.join(" et ")} ${fixers.length > 1 ? "fixent" : "fixe"} l'azote atmosphérique et peuvent réduire le besoin en engrais minéraux pour le reste du mélange.`
           : `Pas de légumineuse fixatrice directe : le gain repose sur une exploration racinaire complémentaire des reliquats d'azote.`,
       details:
         fixers.length > 0
@@ -173,7 +173,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       icon: ShieldCheck,
       summary:
         pushPull.length > 0
-          ? `Effet barrière physique et répulsif (${pushPull.join(", ")}) qui dilue les ravageurs, freine les maladies foliaires et étouffe les adventices.`
+          ? `Effet barrière physique et répulsif (${pushPull.join(", ")}) qui peut diluer les ravageurs, freiner les maladies foliaires et limiter les adventices.`
           : assoc.reasons[2] ??
             `L'effet barrière du mélange ralentit la propagation des maladies et limite la pression des adventices grâce à la couverture rapide.`,
       details:
@@ -189,11 +189,11 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       icon: CloudSun,
       summary:
         droughtTolerant.length > 0
-          ? `Sécurise la récolte face aux aléas secs grâce à la robustesse de ${droughtTolerant.join(" et ")} et à la compensation entre espèces.`
+          ? `Peut limiter les pertes face aux aléas secs grâce à la robustesse de ${droughtTolerant.join(" et ")} et à la compensation entre espèces.`
           : `Répartit le risque climatique entre plusieurs cycles : si une espèce peine, l'autre compense en partie le rendement.`,
       details:
         `Les espèces associées n'ont pas exactement les mêmes stades critiques vis-à-vis du gel, des coups de chaud ou du manque d'eau. ` +
-        `Si un épisode climatique pénalise une des composantes, la compagne profite de l'espace et de l'eau libérés pour compenser, ce qui stabilise le revenu et la production d'une année sur l'autre.`,
+        `Si un épisode climatique pénalise une des composantes, la compagne profite de l'espace et de l'eau libérés pour compenser, ce qui tend à stabiliser la production et le revenu d'une année sur l'autre.`,
     },
     {
       id: "soil",
@@ -204,7 +204,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       icon: Layers,
       summary:
         rootTypes.length > 1
-          ? `Systèmes racinaires complémentaires (${rootTypes.join(" + ")}) qui décompactent le profil, protègent contre l'érosion et enrichissent le sol.`
+          ? `Systèmes racinaires complémentaires (${rootTypes.join(" + ")}) qui peuvent améliorer la structure du profil et limiter l'érosion.`
           : `Maintient une couverture racinaire continue qui limite le lessivage et préserve la structure de surface.`,
       details:
         `L'association combine des architectures racinaires complémentaires (${rootTypes.join(", ")}) qui travaillent le sol biologiquement : les racines pivotantes fissurent les horizons profonds tandis que les racines fasciculées agrègent la couche de surface. ` +
@@ -416,7 +416,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
 
           {/* Évaluation détaillée de tous les gains */}
           <div className="gains-block">
-            <h4 className="gains-title">Évaluation des gains</h4>
+            <h4 className="gains-title">Bénéfices attendus</h4>
             <div className="gains-grid">
               {gains.map((gain) => {
                 const Icon = gain.icon;
@@ -451,6 +451,9 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
                 );
               })}
             </div>
+            <p className="detail-sources">
+              Indicateurs qualitatifs tirés des synergies du moteur et de la littérature, pas des mesures sur votre parcelle.
+            </p>
           </div>
 
           {selected.warnings.length > 0 && (

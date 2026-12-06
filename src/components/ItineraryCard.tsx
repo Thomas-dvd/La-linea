@@ -67,7 +67,7 @@ export default function ItineraryCard({ profile, result, assoc }: Readonly<Itine
               2. Compatibilité de récolte
             </h3>
             <div className="itin-badges">
-              <span className="gain-pill tone-high">
+              <span className={`gain-pill ${itinerary.harvestCompatibility.status === "Échelonnée" ? "tone-mid" : "tone-high"}`}>
                 {itinerary.harvestCompatibility.status}
               </span>
               <span className="tag">

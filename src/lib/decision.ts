@@ -478,7 +478,7 @@ function phraseVerdict(
   if (eco.nonChiffre && verdict === "tester")
     return `${nom} convient à ce sol et à ce climat, mais sa marge n'est pas chiffrée : aucune référence économique fiable pour ces légumes en plein champ.`;
   if (verdict === "recommande")
-    return `${nom} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`;
+    return `${nom} s'adapte bien à ce sol et à ce climat ; d'après nos estimations, sa marge égale ou dépasse celle de la culture seule et il tient au moins aussi bien en année très sèche simulée.`;
   if (verdict === "tester")
     return `${nom} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`;
   return `${nom} est peu adapté aux conditions de cette parcelle : regardez les autres associations proposées.`;
@@ -505,13 +505,13 @@ function pointsForts(
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
   const ecartSec = seche ? seche.mixte - seche.mono : 0;
   const pour: string[] = [];
-  if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle.`);
+  if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit environ ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle (prix et année de référence).`);
   if (eco.azoteEviteKgHa >= 10)
-    pour.push(`${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare, soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
+    pour.push(`Environ ${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare et par an (estimation), soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
   if (seche && ecartSec > 0)
-    pour.push(`En année très sèche, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} ${seul(res!.reference.nom)}.`);
+    pour.push(`En année très sèche simulée, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} ${seul(res!.reference.nom)} (bilan hydrique FAO-33 simulé).`);
   if (assoc.synergy_breakdown.pest_protection >= 50 && eco.tauxPhytos > 0)
-    pour.push(`Effet barrière contre ravageurs et maladies : ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins estimés.`);
+    pour.push(`Effet barrière contre ravageurs et maladies : environ ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins (estimation, selon la pression de l'année).`);
   if (couvert) {
     pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
     if (plants.some((p) => p.nitrogen_fixer)) pour.push("La légumineuse du couvert laisse de l'azote à la culture suivante.");
@@ -592,7 +592,7 @@ function questionsPratiques(
   if (parcelHa > 15)
     questions.push({
       question: "Voulez-vous d'abord tester sur une partie du champ ?",
-      aide: "Une bande de 2 à 5 ha permet de comparer avec le reste de la parcelle la première année, sans risque sur toute la surface.",
+      aide: "Une bande de 2 à 5 ha permet de comparer avec le reste de la parcelle la première année, en limitant le risque à cette bande.",
     });
 
   if (couvert)
