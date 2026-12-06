@@ -11,24 +11,18 @@ import {
   Landmark,
   LayoutGrid,
   Loader2,
-  MapPin,
   Repeat,
   Scale,
-  ChevronDown,
   FileText,
   Sparkles,
   Sprout,
   ThermometerSun,
   Tractor,
   Wrench,
-  X,
   MessageSquareText,
   CalendarCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  type LucideIcon,
 } from "lucide-react";
 import { entretenirCache } from "./lib/stockage";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
@@ -59,6 +53,7 @@ import { rendreSuivi } from "./components/app/SuiviPanneau";
 import { rendreDetailSite } from "./components/app/DetailSite";
 import { rendrePageSite, rendrePageV4, type OngletDetail, type OngletV4 } from "./components/app/PageSite";
 import { rendreContenuPanneau } from "./components/app/ContenuPanneau";
+import BarreLaterale, { type NavGroup } from "./components/app/BarreLaterale";
 import { useEtapeParcours } from "./hooks/useEtapeParcours";
 import { useCommuneParcelle } from "./hooks/useCommuneParcelle";
 import { useAccueil } from "./hooks/useAccueil";
@@ -78,12 +73,6 @@ import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
  * apparaît dès que son code est prêt.
  */
 type ProprietesCarte = ComponentProps<typeof SearchMapComposant>;
-/** Libellé du bouton PDF selon l'état de l'export. */
-function libelleBoutonPdf(enCours: boolean, echec: unknown): string {
-  if (enCours) return "Préparation…";
-  return echec ? "Échec du PDF, réessayer" : "Télécharger le PDF";
-}
-
 let carteChargee: ComponentType<ProprietesCarte> | null = null;
 const moduleCarte = import("./components/SearchMap").then((m) => (carteChargee = m.default));
 moduleCarte.catch((err) => console.error("Chargement de la carte impossible :", err));
@@ -125,7 +114,6 @@ const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
 
 /** Navigation de l'application : sections et pages */
-type NavGroup = { label: string; collapsible?: boolean; items: { id: LeftPanel; label: string; icon: LucideIcon }[] };
 
 const NAV: NavGroup[] = [
   {
@@ -823,202 +811,38 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}
         inert={showOnboarding && !activeParcel ? true : undefined}
       >
-        {menuReduit && (
-          <>
-            <div
-              className="sb-edge-trigger"
-              onMouseEnter={() => setNavPeek(true)}
-              aria-hidden="true"
-            />
-            {!navPeek && (
-              <button
-                type="button"
-                className="sb-reopen-btn"
-                onClick={() => {
-                  setNavOpen(true);
-                  setNavPeek(false);
-                }}
-                title="Ré-ancrer le menu"
-                aria-label="Ré-ancrer le menu"
-              >
-                <PanelLeftOpen size={16} />
-              </button>
-            )}
-          </>
-        )}
-        <aside
-          className={`app-sidebar ${!navOpen && navPeek ? "is-peek" : ""}`}
-          aria-label="Navigation"
-          onMouseLeave={() => setNavPeek(false)}
-        >
-          <div className="sb-brand">
-            <div className="sb-brand-row">
-              <div className="sb-logos">
-                <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
-                <a
-                  href="https://vca.euratechnologies.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sb-logo-linea-link"
-                  title="Vibe Coding Arena II, EuraTechnologies Lille"
-                >
-                  <img src={byLaLineaLogo} alt="by La Linea" className="sb-logo-linea" />
-                </a>
-              </div>
-              <button
-                type="button"
-                className="sb-toggle"
-                onClick={() => {
-                  setNavOpen((v) => !v);
-                  setNavPeek(false);
-                }}
-                title={navOpen ? "Replier le menu" : "Épingler le menu"}
-                aria-label={navOpen ? "Replier le menu" : "Épingler le menu"}
-                aria-expanded={navOpen}
-              >
-                {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-              </button>
-            </div>
-          </div>
-
-          {(!v1 || activeParcel || savedParcels.length > 0) && (
-          <div className="sb-parcel-wrap" {...(savedParcels.length > 0 ? menuParcelles.conteneur : {})}>
-            <button
-              type="button"
-              className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
-              onClick={(e) => {
-                if (savedParcels.length > 0) menuParcelles.ouvrirAuClic(e);
-                if (activeParcel) void openLeftPanel("info");
-                else focusSearch();
-              }}
-              title={activeParcel ? `${parcelTitle} · ${parcelSub}` : "Aucune parcelle"}
-              aria-haspopup={savedParcels.length > 0 ? "menu" : undefined}
-              aria-expanded={savedParcels.length > 0 ? menuParcelles.ouvert : undefined}
-            >
-              <span className="sb-parcel-icon" aria-hidden="true">
-                <MapPin size={15} />
-              </span>
-              <span className="sb-parcel-text">
-                <strong>{activeParcel ? parcelTitle : "Aucune parcelle"}</strong>
-                <small>{activeParcel ? parcelSub : "Cherchez ou cliquez sur la carte"}</small>
-              </span>
-              {savedParcels.length > 0 && (
-                <ChevronDown size={14} className="sb-parcel-chevron" aria-hidden="true" />
-              )}
-            </button>
-
-            {savedParcels.length > 0 && (
-              <div className="sb-parcel-menu" role="menu" aria-label="Parcelles sauvegardées">
-                <span className="sb-parcel-menu-head">Parcelles sauvegardées</span>
-                {savedParcels.map((item) => {
-                  const isActive = activeParcel && String(activeParcel.properties.id_parcel) === item.id;
-                  return (
-                    <div key={item.id} className={`sb-parcel-menu-row ${isActive ? "is-active" : ""}`}>
-                      <button
-                        type="button"
-                        className="sb-parcel-menu-item"
-                        role="menuitem"
-                        aria-current={isActive ? "true" : undefined}
-                        onClick={() => {
-                          handleSelectSaved(item);
-                          menuParcelles.fermer();
-                        }}
-                      >
-                        <strong>{item.label}</strong>
-                        <small>{item.surfaceHa.toFixed(2).replace(".", ",")} ha</small>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="sb-parcel-menu-remove"
-                        onClick={() => handleRemoveSaved(item.id)}
-                        aria-label={`Supprimer ${item.label}`}
-                        title="Supprimer"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          )}
-
-          <nav className="sb-nav">
-            {nav.map((group) => {
-              const showItems = !group.collapsible || moreOpen || group.items.some((i) => i.id === activePanel);
-              return (
-              <div className="sb-group" key={group.label}>
-                {group.collapsible ? (
-                  <button
-                    type="button"
-                    className={`sb-group-label sb-group-toggle ${showItems ? "is-open" : ""}`}
-                    onClick={() => setMoreOpen((v) => !v)}
-                    aria-expanded={showItems}
-                  >
-                    {group.label}
-                    <ChevronDown size={13} />
-                  </button>
-                ) : (
-                  <span className="sb-group-label">{group.label}</span>
-                )}
-                {showItems && group.items.map((item) => {
-                  const Icon = item.icon;
-                  const disabled = isDisabled(item.id);
-                  const active = activePanel === item.id;
-                  return (
-                    <div key={item.id}>
-                      <button
-                        type="button"
-                        className={`sb-item ${active ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel(item.id)}
-                        disabled={disabled}
-                        aria-current={active ? "page" : undefined}
-                        title={item.label}
-                      >
-                        {calculating && active ? <Loader2 size={16} className="spin" /> : <Icon size={16} />}
-                        <span>{item.label}</span>
-                      </button>
-                      {item.id === "doc" && active && (
-                        <Suspense fallback={null}>
-                          <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
-                        </Suspense>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              );
-            })}
-          </nav>
-
-          <div className="sb-foot">
-            <button
-              type="button"
-              className="sb-item sb-assistant"
-              onClick={() => askAssistant("")}
-              title="Poser une question sur la parcelle"
-            >
-              <MessageSquareText size={16} />
-              <span>Assistant</span>
-            </button>
-            {(!v1 || activeParcel) && (
-            <button
-              type="button"
-              className="sb-pdf"
-              onClick={() => void handleExportPdf()}
-              disabled={!dataReady || exportingPdf}
-              title={pdfError ? "Le rapport n'a pas pu être créé. Cliquez pour réessayer." : "Télécharger le rapport PDF"}
-            >
-              {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
-              <span aria-live="polite">
-                {libelleBoutonPdf(exportingPdf, pdfError)}
-              </span>
-            </button>
-            )}
-          </div>
-        </aside>
+        <BarreLaterale
+          v1={v1}
+          menuReduit={menuReduit}
+          navOpen={navOpen}
+          setNavOpen={setNavOpen}
+          navPeek={navPeek}
+          setNavPeek={setNavPeek}
+          activeParcel={activeParcel}
+          savedParcels={savedParcels}
+          menuParcelles={menuParcelles}
+          parcelTitle={parcelTitle}
+          parcelSub={parcelSub}
+          openLeftPanel={(panel) => void openLeftPanel(panel)}
+          focusSearch={focusSearch}
+          handleSelectSaved={handleSelectSaved}
+          handleRemoveSaved={handleRemoveSaved}
+          nav={nav}
+          moreOpen={moreOpen}
+          setMoreOpen={setMoreOpen}
+          activePanel={activePanel}
+          isDisabled={isDisabled}
+          calculating={calculating}
+          navDocumentation={
+            <Suspense fallback={null}>
+              <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
+            </Suspense>
+          }
+          dataReady={dataReady}
+          exportingPdf={exportingPdf}
+          pdfError={pdfError}
+          exporter={() => void handleExportPdf()}
+        />
 
         <main className="app-main">
           <header className="main-head">
