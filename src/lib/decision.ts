@@ -519,13 +519,33 @@ function pointsForts(
   return pour;
 }
 
+/**
+ * Le moteur émet un déficit FAO-56 par espèce (ex. tournesol 208 mm, soja 255 mm) sans nommer l'espèce.
+ * On n'en garde qu'un : le plus fort, celui que retient aussi l'association pour l'irrigation.
+ */
+export function alertesSansDoublonEau(alertes: string[]): string[] {
+  const motif = /^Déficit hydrique FAO-56 : (\d+) mm(.*)$/;
+  const uniques = [...new Set(alertes)];
+  const eau = uniques.filter((a) => motif.test(a));
+  if (eau.length < 2) return uniques;
+  const max = eau.reduce((a, b) => (Number(motif.exec(b)![1]) > Number(motif.exec(a)![1]) ? b : a));
+  const m = motif.exec(max)!;
+  const libelle = `Déficit hydrique FAO-56 de l'espèce la plus exigeante : ${m[1]} mm${m[2]}`;
+  const out: string[] = [];
+  for (const a of uniques) {
+    if (!motif.test(a)) out.push(a);
+    else if (a === max) out.push(libelle);
+  }
+  return out;
+}
+
 /** Points de vigilance, et le mode de culture retenu (bandes alternées ou récolte en mélange à trier). */
 function pointsVigilance(
   assoc: AssociationRecommendation,
   plants: PlantSpec[],
   couvert: boolean,
 ): { vigilance: string[]; bandes: boolean; recolteSeparee: boolean } {
-  const vigilance: string[] = [...new Set(assoc.warnings)].slice(0, 3);
+  const vigilance: string[] = alertesSansDoublonEau(assoc.warnings).slice(0, 3);
   // Bandes alternées : chaque bande se sème et se récolte à part, sans tri
   const spec = planSpec({ kind: "mixte", score: assoc.score, item: assoc });
   const maraichage = plants.some((p) => ["legume_fruit", "legume_racine", "legume_feuille", "aromatique"].includes(p.category));

@@ -24,6 +24,7 @@ import {
   type PlantSpec,
   type RecommendationResult,
 } from "../../Recommendation";
+import { alertesSansDoublonEau } from "../lib/decision";
 
 interface RecommendationCardProps {
   result: RecommendationResult;
@@ -140,11 +141,11 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       icon: Sprout,
       summary:
         fixers.length > 0
-          ? `${fixers.join(" et ")} fixent l'azote atmosphérique et réduisent le besoin en engrais minéraux pour le reste du mélange.`
+          ? `${fixers.join(" et ")} ${fixers.length > 1 ? "fixent" : "fixe"} l'azote atmosphérique et réduisent le besoin en engrais minéraux pour le reste du mélange.`
           : `Pas de légumineuse fixatrice directe : le gain repose sur une exploration racinaire complémentaire des reliquats d'azote.`,
       details:
         fixers.length > 0
-          ? `${fixers.join(" et ")} vivent en symbiose avec des bactéries du sol (Rhizobium) capables de capter l'azote de l'air (N₂) pour le transformer en azote assimilable. ` +
+          ? `${fixers.join(" et ")} ${fixers.length > 1 ? "vivent" : "vit"} en symbiose avec des bactéries du sol (Rhizobium) capables de capter l'azote de l'air (N₂) pour le transformer en azote assimilable. ` +
             `Une partie de cet azote est directement utilisée par la plante compagne durant le cycle ou restituée via les résidus de culture, ce qui réduit les apports d'engrais azotés de synthèse et les pertes par lessivage.`
           : `Même sans légumineuse fixatrice dans ce mélange, l'association de systèmes racinaires décalés dans le temps et en profondeur permet de mieux intercepter l'azote minéral présent dans le sol avant qu'il ne soit lessivé en profondeur.`,
     },
@@ -456,7 +457,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
             <div className="detail-warnings">
               <AlertTriangle size={14} />
               <ul>
-                {selected.warnings.map((w, i) => (
+                {alertesSansDoublonEau(selected.warnings).map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
               </ul>
