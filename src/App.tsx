@@ -3,10 +3,9 @@
  * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
  * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { entretenirCache } from "./lib/stockage";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
-import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { MapTarget } from "./components/SearchMap";
@@ -20,7 +19,6 @@ import { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
 import Onboarding from "./components/Onboarding";
 import "./components/GettingStarted";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
-import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
 import Assistant from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
 import "./components/Parcours";
@@ -40,12 +38,12 @@ import PanneauCarte from "./components/app/PanneauCarte";
 import { rendreContenuPanneau } from "./components/app/ContenuPanneau";
 import BarreLaterale from "./components/app/BarreLaterale";
 import { useEtapeParcours } from "./hooks/useEtapeParcours";
-import { useCommuneParcelle } from "./hooks/useCommuneParcelle";
 import { useAccueil } from "./hooks/useAccueil";
 import { useParcellesSauvees } from "./hooks/useParcellesSauvees";
 import { useChargementDiffere } from "./hooks/useChargementDiffere";
 import { useProfilParcelle } from "./hooks/useProfilParcelle";
 import { useNavigationApp } from "./hooks/useNavigationApp";
+import { haFr, useParcelleActive } from "./hooks/useParcelleActive";
 import { useExportPdf } from "./hooks/useExportPdf";
 
 /**
@@ -112,11 +110,6 @@ const PAGES_AVEC_CALCUL: LeftPanel[] = [
 
 /** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
 const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
-
-/** Surface en hectares au format français, deux décimales au plus. */
-function haFr(ha: number): string {
-  return ha.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-}
 
 /** Entoure `texte` de `avant` et `apres` s'il est renseigné, sinon chaîne vide. */
 function suffixe(texte: string | null | undefined, apres: string, avant = ""): string {
@@ -188,14 +181,20 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
   );
 
   // Sélection de parcelle + tracé manuel
-  const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
-
-  const activeParcel = useMemo(() => combinerParcelles(selectedParcels), [selectedParcels]);
+  const {
+    selectedParcels,
+    setSelectedParcels,
+    activeParcel,
+    parcelCommuneState,
+    parcelHa,
+    parcelCoords,
+    parcelId,
+    parcelTitle,
+    parcelSub,
+  } = useParcelleActive(v1);
   // V5 à V10 : étape du parcours, repartie du verdict à chaque nouveau champ
   const parcours = useEtapeParcours(activeParcel);
 
-  // Commune de la parcelle, pour l'en-tête
-  const parcelCommuneState = useCommuneParcelle(activeParcel);
 
   const {
     profile,
@@ -353,8 +352,6 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
     setSavedParcels((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
-  const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
   const { exportingPdf, pdfError, setPdfError, handleExportPdf } = useExportPdf({
     activeParcel,
@@ -394,10 +391,6 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
   );
   const assistantSujet = activeParcel ? `${suffixe(chosenAssoc?.name, " · ")}${haFr(parcelHa)} ha` : null;
 
-  let parcelTitle = "";
-  if (selectedParcels.length > 1) parcelTitle = `Îlot de ${selectedParcels.length} parcelles`;
-  else if (activeParcel) parcelTitle = (v1 ? cropLabelCourt : cropLabel)(activeParcel.properties.code_cultu);
-  const parcelSub = activeParcel ? `${haFr(parcelHa)} ha` + suffixe(parcelCommuneState, "", " · ") : "";
 
 
   function isDisabled(id: LeftPanel): boolean {
@@ -443,7 +436,6 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
   ];
 
   // Suivi de saison (toutes les versions) : le champ suivi, l'association retenue au départ du suivi
-  const parcelId = activeParcel ? String(activeParcel.properties.id_parcel) : null;
   const suiviCourant = parcelId ? (suivis[parcelId] ?? null) : null;
   // L'association du suivi : celle enregistrée au départ, même si le classement a changé depuis
   const suiviAssoc = suiviCourant
