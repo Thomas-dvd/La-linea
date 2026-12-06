@@ -33,14 +33,20 @@ const MOIS_COURT: Record<string, string> = {
 };
 
 /** Avertissements du moteur en mots de tous les jours, sans doublon */
+/** Retire la première mention « (score …) » et les blancs qui la précèdent, sans expression à retour arrière */
+function sansScore(a: string): string {
+  const m = /\(score[^)]*\)/i.exec(a);
+  return m ? a.slice(0, m.index).trimEnd() + a.slice(m.index + m[0].length) : a;
+}
+
 function enClair(alertes: string[]): string[] {
   const vus = new Set<string>();
   const out: string[] = [];
   for (const a of alertes) {
-    const eau = a.match(/^Déficit hydrique[^:(]*[:(]\s*(\d+)\s*mm(?:\s*\(pic\s+([\p{L}]+)\.?\))?/u);
+    const eau = /^Déficit hydrique[^:(]*[:(]\s*(\d+)\s*mm(?:\s*\(pic\s+(\p{L}+)\.?\))?/u.exec(a);
     const texte = eau
       ? `Il manque environ ${eau[1]} mm d'eau en été${eau[2] ? `, surtout en ${MOIS_COURT[eau[2].toLowerCase()] ?? eau[2]}` : ""} : un semis précoce ou l'irrigation limite la casse.`
-      : a.replace(/\s*\(score[^)]*\)/i, "");
+      : sansScore(a);
     const cle = eau ? "eau" : texte.slice(0, 40);
     if (vus.has(cle)) continue;
     vus.add(cle);

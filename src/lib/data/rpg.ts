@@ -36,10 +36,23 @@ export function cropLabel(code?: string | null): string {
   if (!code) return "Non déclarée";
   return RPG_CROP_LABELS[code] ?? code;
 }
+/** Retire chaque « (…) » et les blancs qui le précèdent ; parcours linéaire plutôt qu'une expression à retour arrière */
+function retirerParentheses(s: string): string {
+  let out = "";
+  let i = 0;
+  while (i < s.length) {
+    const ouvre = s.indexOf("(", i);
+    const ferme = ouvre < 0 ? -1 : s.indexOf(")", ouvre);
+    if (ferme < 0) break;
+    out += s.slice(i, ouvre).trimEnd();
+    i = ferme + 1;
+  }
+  return out + s.slice(i);
+}
 /** Libellé court pour les titres et la carte : sans la précision entre parenthèses, coupé au premier « - » s'il reste long */
 export function cropLabelCourt(code?: string | null): string {
   const long = cropLabel(code);
-  const sansParentheses = long.replace(/\s*\([^)]*\)/g, "").trim();
+  const sansParentheses = retirerParentheses(long).trim();
   if (sansParentheses.length <= 32) return sansParentheses;
   const tete = sansParentheses.split(" - ")[0].trim();
   return tete.length <= 40 ? tete : `${tete.slice(0, 38).trimEnd()}…`;
