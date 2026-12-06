@@ -1242,3 +1242,44 @@
     max-width: 100%;
   }
 }
+
+/* V1 : une seule commande pour la carte. Sur grand écran, la poignée de la carte suffit ;
+   le bouton de l'en-tête ne sert que quand la carte passe sous la page */
+@media (min-width: 1181px) {
+  .is-v1 .main-map-toggle {
+    display: none;
+  }
+}
+
+/* Pied du menu (assistant, PDF, réduire) toujours visible : seule la liste des pages défile */
+@media (min-width: 761px) {
+  .is-v1 .app-sidebar {
+    overflow: hidden;
+  }
+
+  .is-v1 .sb-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .is-v1 .sb-foot {
+    flex: none;
+  }
+}
+
+/* Sans parcelle, le PDF n'est pas affiché : l'assistant reprend toute la ligne, avec son libellé */
+@media (min-width: 761px) and (max-height: 860px) {
+  .is-v1:not(.is-nav-closed) .sb-foot:not(:has(.sb-pdf)) .sb-assistant {
+    flex: 1 1 auto;
+    width: auto;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .is-v1:not(.is-nav-closed) .sb-foot:not(:has(.sb-pdf)) .sb-assistant span {
+    display: inline;
+  }
+}

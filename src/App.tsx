@@ -1433,6 +1433,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </a>
           </div>
 
+          {(!v1 || activeParcel) && (
           <button
             type="button"
             className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
@@ -1447,6 +1448,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <small>{activeParcel ? parcelSub : "Cherchez ou cliquez sur la carte"}</small>
             </span>
           </button>
+          )}
 
           <nav className="sb-nav">
             {nav.map((group) => {
@@ -1515,6 +1517,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <MessageSquareText size={16} />
               <span>Assistant</span>
             </button>
+            {(!v1 || activeParcel) && (
             <button
               type="button"
               className="sb-pdf"
@@ -1525,6 +1528,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
               <span>{exportingPdf ? "Préparation…" : "Télécharger le PDF"}</span>
             </button>
+            )}
             {v1 && (
               <button
                 type="button"
@@ -1547,7 +1551,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <span className="main-eyebrow">{meta.group}</span>
               <h1 className="main-title">{meta.title}</h1>
               <p className="main-sub">
-                {activePanel === "doc" || !activeParcel ? meta.sub : `${parcelTitle} · ${parcelSub}`}
+                {v1 || activePanel === "doc" || !activeParcel ? meta.sub : `${parcelTitle} · ${parcelSub}`}
               </p>
             </div>
             <div className="main-head-actions">
