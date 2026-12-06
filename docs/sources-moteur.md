@@ -1126,3 +1126,39 @@ Source : https://www.agrobio-bretagne.org/wp-content/uploads/2017/07/FICHE_LEGUM
 - **Capucine** : surtout une plante-piège à pucerons. Ses fleurs se vendent parfois comme fleurs comestibles dans des niches (restaurants, paniers), mais pas dans une association de plein champ standard. Valeur par défaut : non vendue.
 - **Basilic** : souvent associé à la tomate pour son effet de service. Il **peut** être vendu en bottes en vente directe, de façon marginale. Valeur par défaut dans le modèle : non vendu, avec une option « vendu ». **Aucune référence de rendement ni de prix trouvée.**
 
+
+## Annexe G : bornes des plantes (`Recommendation/data/plants.json`)
+
+### Bornes des plantes : révision du 2026-12-06
+
+Le moteur prend la note la plus basse des facteurs (`suitability.ts`) : une borne absolue EcoCrop dépassée donne 0 et sort la culture, quels que soient les autres facteurs. Sur douze vraies parcelles, des bornes trop étroites excluaient des cultures majeures de leur propre région. Les valeurs ci-dessous ont été changées ; toutes les autres restent celles d'EcoCrop ou des calibrations précédentes.
+
+Sources lues :
+- **EcoCrop** : copie de la base FAO EcoCrop, `https://raw.githubusercontent.com/OpenCLIM/ecocrop/main/EcoCrop_DB.csv` (codes EcoPort cités ci-dessous ; colonnes PHMIN/PHOPMN/PHOPMX/PHMAX, RMIN…RMAX, TEXT/TEXTR, DEP).
+- **Holland 2019** : Holland J.E. et al., « Yield responses of arable crops to liming », *European Journal of Agronomy* 105 : 176-188, `https://pmc.ncbi.nlm.nih.gov/articles/PMC6472519` (essai de chaulage longue durée Rothamsted et Woburn, pH 4,4 à 8,0).
+- **Réussir 2023** : M.-P. Crosnier, « pH du sol : les cinq conseils pour bien le piloter », *Réussir Grandes cultures*, 2 octobre 2023, `https://www.reussir.fr/ph-du-sol-les-cinq-conseils-pour-bien-le-piloter` (cite Arvalis, l'ITB et le Comifer).
+- **Réussir/Terrena** : « Grandes cultures : pilotez le pH de vos sols », `https://www.reussir.fr/grandes-cultures/maitriser-le-ph-pour-optimiser-les-rendements` (étude Terrena : environ +6 % de rendement entre les sols les plus acides, pH < 6, et les plus basiques, pH > 6,9 ; Arvalis : pH eau 6 à 6,5 suffit).
+- **Arvalis chaulage** : « Fumure de fonds : les vrai/faux du chaulage », Terre-net/Arvalis, `https://www.terre-net.fr/arvalis/article/180773/les-vrai-faux-du-chaulage` (chaulage urgent sous pH eau 5,5).
+- **FAO-56 tableau 22** : `https://www.fao.org/4/x0490e/x0490e0e.htm` (profondeur racinaire maximale Zr).
+- **Réussir 2021 sorgho** : « Sorgho grain ou fourrage : un développement inexorable », `https://www.reussir.fr/ladepeche/sorgho-grain-ou-fourrage-un-developpement-inexorable` (Lot-et-Garonne puis Indre-et-Loire en tête, extension vers le Centre et le nord de la Loire).
+
+| Espèce | Champ | Avant | Après | Justification |
+|---|---|---|---|---|
+| lin | `ph.opt_max` / `ph.abs_max` | 6,5 / 7,0 | 7,0 / 8,0 | Holland 2019 : pH critique (90 % du rendement maximal) du lin 7,0 à Rothamsted et 8,4 à Woburn, sans baisse décrite jusqu'à pH 8,0 (haut de la plage testée). La borne EcoCrop 7,0 (code 7336) sortait tout le Nord. |
+| betterave | `ph.opt_max` / `ph.abs_max` | 7,0 / 7,5 | 7,5 / 8,5 | Réussir 2023 : l'ITB peut préconiser un pH de 7 à 7,5 ; le Comifer exclut les rotations betteravières de son seuil haut 6,5-6,8. Borne absolue 8,5 : entrée EcoCrop de la betterave sucrière (*Beta vulgaris* var. *saccharifera*, code 48742) ; l'entrée 514 utilisée jusqu'ici est *Beta vulgaris* au sens large. |
+| blé tendre | `ph.abs_min` / `ph.opt_min` | 5,5 / 6,0 | 5,0 / 5,8 | Réussir 2023 : selon l'Institut du végétal (Arvalis), le risque de perte de rendement reste faible tant que le pH eau ne descend pas sous 5,8 (5,5 en sols sableux). Étude Terrena : environ 6 % d'écart moyen entre les sols à pH < 6 et à pH > 6,9, donc pas d'exclusion. |
+| orge | `ph.abs_min` / `ph.opt_min` | 6,0 / 6,5 | 5,0 / 6,0 | Arvalis (Réussir/Terrena) : pH eau 6 à 6,5 suffit pour les céréales. L'orge reste la céréale la plus sensible (toxicité aluminique, Réussir 2023), d'où un optimum plus haut que le blé (pH 5,6 : 60 contre 75). |
+| sorgho | `rain_mm.opt_max` / `rain_mm.abs_max` | 600 / 700 | 1 000 / 3 000 | EcoCrop, autre entrée de la même espèce (*Sorghum bicolor* var. sweet, code 1982) : optimum 500-1 000 mm, absolu 300-3 000 mm. L'entrée 48747 (700 mm) excluait le Sud-Ouest et le Centre, où le sorgho est cultivé (Réussir 2021). Le froid reste le facteur limitant dans le Nord (bilan thermique). |
+| blé tendre, orge | `preferred_textures` | équilibré | équilibré, lourd | EcoCrop, plage absolue de texture (TEXTR) : blé « heavy, medium » (code 2114), orge « heavy, medium, light » (code 1232). Le moteur ne distingue pas optimum et absolu pour la texture. |
+| blé tendre, blé dur | `root_depth` | moyenne | profonde | FAO-56 tableau 22 : blé d'hiver 1,5-1,8 m. Les classes de `waterBalance.ts` valent 0,45 / 0,85 / 1,15 m ; « profonde » (1,15 m) reste prudente. |
+| orge, avoine | `root_depth` | moyenne | profonde | FAO-56 tableau 22 : 1,0-1,5 m ; 0,85 m était sous la plage. |
+| lin | `root_depth` | superficielle | profonde | FAO-56 tableau 22 : lin 1,0-1,5 m. |
+| pois chiche | `root_depth` | profonde | moyenne | FAO-56 tableau 22 : pois chiche 0,6-1,0 m ; 1,15 m surestimait sa réserve en eau. |
+
+Non modifiés :
+- **betterave `root_depth`** : reste « moyenne » (0,85 m). FAO-56 donne 0,7-1,2 m pour la betterave sucrière ; 0,85 m est dans la plage et plus proche du milieu que 1,15 m.
+- **blé dur `rain_mm`** (abs_max 800 mm, EcoCrop 10582) : aucune source lue ne justifie une autre valeur, et l'excès de pluie est un vrai problème du blé dur dans l'Ouest-Océan (moucheture, excès d'eau ; Arvalis cité par Réussir). Le seuil reste abrupt (optimum 700, absolu 800).
+- **pois chiche, humidité** : le schéma n'a pas de champ d'humidité ni de sensibilité aux maladies (ascochytose). Abaisser `rain_mm.abs_max` sous 750 mm exclurait aussi le Sud-Ouest ; le problème relève du moteur, pas des données.
+- Plusieurs bornes de pH du catalogue diffèrent déjà d'EcoCrop (calibration « sols calcaires français » antérieure, non sourcée ici) : blé tendre opt_max 8,0 (EcoCrop 7,0), orge 8,1/8,6 (7,5/8,0), féverole, lentille, luzerne, vesce, colza, tournesol, blé dur, épeautre, sorgho, sainfoin, moutarde. Elles n'ont pas été touchées.
+
+Choix de l'équipe (pas de valeur publiée) : la borne absolue basse 5,0 du blé et de l'orge. Les sources disent que la perte de rendement augmente sous 5,8-6,0 et qu'il faut chauler d'urgence sous 5,5, pas qu'aucune récolte n'est possible ; l'essai de Holland 2019 couvre des pH de 4,4 à 8,0 et ajuste des courbes de rendement continues, sans seuil d'échec.
