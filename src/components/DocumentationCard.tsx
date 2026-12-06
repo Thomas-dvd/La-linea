@@ -1,7 +1,7 @@
 /**
  * Page « Documentation » : une section du dossier scientifique (Markdown) mise en forme.
  */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { AlertCircle, BookOpen, Info } from "lucide-react";
 import type { DocSection } from "../lib/docSections";
 import { decouperInline, decouperItalique } from "../lib/markdownInline";
@@ -42,13 +42,13 @@ function renderInline(raw: string): ReactNode[] {
     }
     if (m.type === "gras") return <strong key={key}>{renderInlineSimple(m.texte)}</strong>;
     if (m.type === "italique") return <em key={key}>{m.texte}</em>;
-    return m.texte;
+    return <Fragment key={key}>{m.texte}</Fragment>;
   });
 }
 
 /** Italique *...* seul (texte d'un lien ou d'un passage en gras). */
 function renderInlineSimple(text: string): ReactNode[] {
-  return decouperItalique(text).map((m, key) => (m.type === "italique" ? <em key={key}>{m.texte}</em> : m.texte));
+  return decouperItalique(text).map((m, key) => (m.type === "italique" ? <em key={key}>{m.texte}</em> : <Fragment key={key}>{m.texte}</Fragment>));
 }
 
 function renderMermaidDiagram(code: string, key: number) {
@@ -312,7 +312,7 @@ function renderMarkdownBlocks(markdown: string): ReactNode[] {
   return blocks;
 }
 
-export default function DocumentationCard({ section }: DocumentationCardProps) {
+export default function DocumentationCard({ section }: Readonly<DocumentationCardProps>) {
   return (
     <article className="block-card doc-card" aria-label={section.title}>
       <div className="doc-head">

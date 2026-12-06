@@ -1,3 +1,4 @@
+/* Suivi de saison : étapes, météo de la semaine et rendement. */
 .ss { display: grid; gap: 22px; max-width: 820px; margin: 0 auto; }
 
 .ss-kicker {

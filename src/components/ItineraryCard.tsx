@@ -15,7 +15,7 @@ interface ItineraryCardProps {
   assoc?: AssociationRecommendation | null;
 }
 
-export default function ItineraryCard({ profile, result, assoc }: ItineraryCardProps) {
+export default function ItineraryCard({ profile, result, assoc }: Readonly<ItineraryCardProps>) {
   const selected = assoc ?? result.top_associations[0];
   if (!selected) return null;
 

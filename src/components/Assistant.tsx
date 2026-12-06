@@ -54,7 +54,7 @@ interface AssistantProps {
   sujet: string | null;
 }
 
-export default function Assistant({ getDossier, sujet }: AssistantProps) {
+export default function Assistant({ getDossier, sujet }: Readonly<AssistantProps>) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");

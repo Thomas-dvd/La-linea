@@ -1,3 +1,4 @@
+// Tests de la barre de recherche : validité d'un lieu saisi.
 import { describe, expect, it } from "vitest";
 import type { GeocodeResult } from "../lib/data/geocode";
 import { lieuValide } from "./BarreRecherche";

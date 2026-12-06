@@ -32,7 +32,7 @@ const STEPS = [
 ];
 
 /** Écran d'accueil plein écran : recherche du champ puis entrée dans l'application. */
-export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre, v1 = false }: Props) {
+export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre, v1 = false }: Readonly<Props>) {
   const etapes = v1 ? STEPS_V1 : STEPS;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
