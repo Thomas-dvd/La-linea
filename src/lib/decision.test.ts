@@ -245,7 +245,7 @@ describe("Gardes", () => {
   });
 
   it("un LER illisible ne produit pas de NaN", () => {
-    const eco = economie(avec({ estimated_ler: { ...modele.estimated_ler, min: NaN, max: NaN } }));
+    const eco = economie(avec({ estimated_ler: { ...modele.estimated_ler, min: Number.NaN, max: Number.NaN } }));
     expect(eco.gainHa).toBe(0);
     expect(Number.isFinite(eco.margeMixteHa)).toBe(true);
   });
