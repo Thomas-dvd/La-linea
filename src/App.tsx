@@ -37,6 +37,8 @@ import ItineraryCard from "./components/ItineraryCard";
 import SyntheseCard from "./components/SyntheseCard";
 import ExploitationCard from "./components/ExploitationCard";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
+import Assistant from "./components/Assistant";
+import { assistantDossier } from "./lib/assistantDossier";
 import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
@@ -464,6 +466,25 @@ export default function App() {
       : defaultStrips
     : null;
 
+  // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
+  const getDossier = useCallback(
+    () =>
+      activeParcel
+        ? assistantDossier({
+            parcel: activeParcel,
+            parcelHa,
+            profile,
+            recommendation,
+            chosenId: chosenAssoc?.id ?? null,
+            terresArablesHa: Math.max(savedHa, parcelHa),
+          })
+        : null,
+    [activeParcel, parcelHa, profile, recommendation, chosenAssoc, savedHa],
+  );
+  const assistantSujet = activeParcel
+    ? `${chosenAssoc ? chosenAssoc.name + " · " : ""}${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha`
+    : null;
+
   return (
     <>
       <header className="site-header">
@@ -797,6 +818,7 @@ export default function App() {
           )}
         </div>
       </div>
+      <Assistant getDossier={getDossier} sujet={assistantSujet} />
     </>
   );
 }

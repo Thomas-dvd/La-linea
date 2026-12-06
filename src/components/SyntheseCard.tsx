@@ -21,6 +21,7 @@ import { implantation, monthsLabel } from "../lib/implantation";
 import { planSpec, type UnifiedRecommendation } from "../lib/plan3d";
 import { stripAreas } from "../lib/strips";
 import { eur, fmt } from "../lib/geo";
+import { askAssistant } from "./Assistant";
 import "./SyntheseCard.css";
 
 interface SyntheseCardProps {
@@ -228,7 +229,14 @@ export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPla
                   </button>
                 </div>
               </div>
-              {reponses[i] === false && <p>{q.aide}</p>}
+              {reponses[i] === false && (
+                <p>
+                  {q.aide}{" "}
+                  <button type="button" className="syn-ask" onClick={() => askAssistant(`Je réponds non à : « ${q.question} ». Que me conseillez-vous pour ce champ ?`)}>
+                    Demander à l'assistant
+                  </button>
+                </p>
+              )}
             </div>
           ))}
         </div>
