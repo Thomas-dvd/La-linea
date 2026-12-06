@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
-import { aspectLabel, textureClass } from "../../Soildata";
+import { aspectLabel, avertissementSecours, textureClass } from "../../Soildata";
 import { fmt, surfaceParcelleHa } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
@@ -337,6 +337,8 @@ export default function ParcelCard({
   const climate = profile?.climate;
   const relief = profile?.relief_and_environment;
   const history = profile?.history?.rotation_history ?? [];
+  // Une source n'a pas répondu : ses valeurs viennent d'une autre parcelle (données de démonstration)
+  const secours = avertissementSecours(profile?.metadata);
 
   return (
     <section className="parcel-info-panel" aria-label="Informations Soildata">
@@ -400,6 +402,8 @@ export default function ParcelCard({
           <span>Chargement Soildata ({pendingSources.join(", ")})…</span>
         </div>
       )}
+
+      {secours && <small className="note-approche" role="note">{secours}</small>}
 
       {profile && (
         <div className="soil-grid">
