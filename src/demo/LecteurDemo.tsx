@@ -108,6 +108,13 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
       }
       case "page":
         p().ouvrir(action.page);
+        if (action.page === "info") {
+          // L'application passe d'elle-même aux recommandations quand le profil est prêt : on revient
+          // sur le profil pour le montrer
+          for (let t = 0; t < 25000 && !p().etat.profilPret; t += 200) await attendre(200);
+          await attendre(300);
+          p().ouvrir("info");
+        }
         if (action.defiler) {
           // Défilement doux du panneau, pour montrer le contenu sous la ligne de flottaison
           await attendre(1800);
