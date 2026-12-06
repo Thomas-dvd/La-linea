@@ -128,7 +128,24 @@ export default defineConfig(({ mode, command }) => {
       },
     },
     optimizeDeps: { exclude: ["maplibre-gl"] },
-    build: { chunkSizeWarningLimit: 2500, ...(input ? { rollupOptions: { input } } : {}) },
+    build: {
+      chunkSizeWarningLimit: 2500,
+      rolldownOptions: {
+        ...(input ? { input } : {}),
+        output: {
+          // Bibliothèques dans leurs propres fichiers : leur nom (empreinte) ne change pas d'un déploiement
+          // à l'autre tant que la version ne bouge pas, le navigateur les garde en cache (immutable).
+          // MapLibre reste chargée à la demande avec la carte.
+          codeSplitting: {
+            groups: [
+              { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              // JavaScript seulement : la feuille de style MapLibre reste dans le CSS principal (voir App.tsx)
+              { name: "maplibre", test: /node_modules[\\/]maplibre-gl[\\/].*\.m?js$/ },
+            ],
+          },
+        },
+      },
+    },
     test: { environment: "node" },
   } as never;
 });
