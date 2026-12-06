@@ -129,8 +129,9 @@ rendement seul = rendement national × facteur régional × facteur eau × facte
   (`fallbackCropRef`) ;
 - facteur régional : zone Agreste déduite de la latitude, de la longitude et de l'altitude
   (`zoneAgreste`), choisi par espèce (`facteurEspece`) ;
-- facteur eau : `min(1, rétention / 80 %)`, rétention bornée entre 40 et 100, 100 si irrigué
-  (`RETENTION_TYPE_PCT`, `rendementPur`) ;
+- facteur eau : `min(1, rétention de la parcelle / rétention du même climat sur un sol de RU 150 mm/m)`,
+  1 si irrigué : seul l'écart dû au sol réduit la moyenne Agreste, qui contient déjà le climat de la zone
+  (`RU_TYPE_MM_PAR_M`, `rendementPur`) ;
 - facteur sol et relief : `0,55 + 0,5 × (0,6 sol + 0,4 relief) / 100`, borné entre 0,60 et 1,05
   (`rendementPur`).
 

@@ -315,8 +315,9 @@ export function partsSemees(assoc: AssociationRecommendation): number[] {
 
 /**
  * Facteurs régionaux : rendement régional / rendement national. Les céréales à paille et les cultures d'hiver
- * suivent le ratio du blé tendre. Le bilan hydrique de la parcelle s'applique ensuite par rapport à une année
- * « type » (RETENTION_TYPE_PCT), pour ne pas compter deux fois la sécheresse déjà incluse dans les moyennes.
+ * suivent le ratio du blé tendre. Le bilan hydrique de la parcelle s'applique ensuite par rapport au même
+ * climat sur un sol de réserve type (RU_TYPE_MM_PAR_M), pour ne pas compter deux fois la sécheresse déjà
+ * incluse dans les moyennes de la zone.
  */
 interface ZoneAgreste {
   label: string;
@@ -478,11 +479,25 @@ function facteurEspece(z: ZoneAgreste, spec: PlantSpec | undefined): number {
   return z.hiver;
 }
 
-/**
- * Rétention FAO-33 d'une année type : les moyennes Agreste incluent déjà le stress hydrique moyen. Le
- * rendement de la parcelle vaut donc moyenne × (rétention de la parcelle / rétention type), sans dépasser 1.
- */
+/** Rétention retenue quand le bilan hydrique ne peut pas être calculé (espèce sans données d'eau). */
 export const RETENTION_TYPE_PCT = 80;
+
+/**
+ * Réserve utile « type » (mm par mètre de sol) servant de référence au facteur eau du rendement. Réglage
+ * sans source publiée : c'est la valeur par défaut du bilan hydrique (waterBalance.ts) quand la RU manque,
+ * proche d'un limon moyen.
+ */
+export const RU_TYPE_MM_PAR_M = 150;
+
+function profilRuType(profile: ParcelProfile): ParcelProfile {
+  return {
+    ...profile,
+    soil: {
+      ...profile.soil,
+      drainage: { ...profile.soil.drainage, available_water_capacity_mm: RU_TYPE_MM_PAR_M },
+    },
+  };
+}
 
 export interface SpeciesEconomicBreakdown {
   speciesId: string;
@@ -562,9 +577,14 @@ function rendementPur(
   const retention = options.irrigated
     ? 100
     : Math.max(40, Math.min(100, wb?.yield_retention_pct ?? RETENTION_TYPE_PCT));
-  // Écart à l'année type : 1 quand la parcelle est dans la moyenne. Pas de bonus au-delà : le facteur
-  // régional porte déjà l'avantage des meilleures régions (sinon un colza de Beauce dépasse 46 q/ha).
-  const facteurEau = Math.min(1, retention / RETENTION_TYPE_PCT);
+  // La moyenne Agreste de la zone inclut déjà le climat moyen de la zone, donc son stress hydrique. Seul
+  // l'écart dû au sol compte : même climat, même culture, avec un sol de réserve type (RU_TYPE_MM_PAR_M).
+  // Pas de bonus au-delà de 1 : le facteur régional porte déjà l'avantage des meilleures régions.
+  const wbType = specEau && wb ? computeWaterBalance(profilRuType(profile), specEau) : null;
+  const facteurEau =
+    options.irrigated || !wb || !wbType
+      ? 1
+      : Math.min(1, wb.yield_retention_pct / Math.max(1, wbType.yield_retention_pct));
 
   const plantEval = spec ? scorePlant(spec, profile, { irrigated: options.irrigated }) : null;
   // Facteur sol + relief (hors eau, déjà prise par FAO-33) borné entre 0,60 et 1,05

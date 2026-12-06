@@ -133,7 +133,7 @@ R = rendement (q/ha), P = prix (€/t), C = charges semences / engrais / phytos 
 | Bilan hydrique | pas journalier, FAO-56 (Allen et al. 1998, chap. 8, éq. 84-86) ; Kc du tableau 12 ; enracinement 0,45 / 0,85 / 1,15 m (tableau 22) ; p = 0,5 | FAO-56 | Référence standard |
 | Réponse du rendement | 1 − Ya/Ym = Ky × (1 − ETa/ETm) ; Ky du tableau 24 de FAO-33 (blé d'hiver 1,0 ; maïs 1,25 ; sorgho 0,9 ; tournesol 0,95 ; soja 0,85 ; pois 1,15 ; betterave 1,0…), analogies pour les espèces absentes | FAO-33 (Doorenbos et Kassam 1979) | Référence standard |
 | Pluie efficace | méthode USDA Soil Conservation Service (FAO CROPWAT) | FAO CROPWAT | Référence standard |
-| Rétention d'une année type (`RETENTION_TYPE_PCT`) | 80 % ; facteur eau = min(1, rétention / 80), rétention bornée entre 40 et 100 % | Choix de modélisation (la sécheresse moyenne est déjà dans les moyennes Agreste) | Choix de l'équipe |
+| Sol de référence du facteur eau (`RU_TYPE_MM_PAR_M`) | 150 mm/m ; facteur eau = min(1, rétention de la parcelle / rétention du même climat avec cette RU) ; 1 si irrigué | Choix de modélisation : la moyenne Agreste contient déjà le climat de la zone, seul l'écart dû au sol est appliqué. 150 mm/m est la valeur par défaut du bilan hydrique | Choix de l'équipe |
 | Culture d'été non conseillée en sec | rétention < 75 %, score plafonné à 45 | Seuil de l'équipe, pas de norme publiée | Choix de l'équipe |
 | Simulateur d'année | sèche : −30 % de pluie, +10 % d'ETP ; très sèche : −50 % de pluie, +20 % d'ETP (« type 2022 ») | Scénarios de l'équipe ; « type 2022 » n'est pas rapproché des données Météo-France | NV |
 
