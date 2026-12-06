@@ -82,6 +82,12 @@ import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
  * apparaît dès que son code est prêt.
  */
 type ProprietesCarte = ComponentProps<typeof SearchMapComposant>;
+/** Libellé du bouton PDF selon l'état de l'export. */
+function libelleBoutonPdf(enCours: boolean, echec: unknown): string {
+  if (enCours) return "Préparation…";
+  return echec ? "Échec du PDF, réessayer" : "Télécharger le PDF";
+}
+
 let carteChargee: ComponentType<ProprietesCarte> | null = null;
 const moduleCarte = import("./components/SearchMap").then((m) => (carteChargee = m.default));
 moduleCarte.catch((err) => console.error("Chargement de la carte impossible :", err));
@@ -91,7 +97,12 @@ function SearchMap(props: ProprietesCarte) {
   useEffect(() => {
     if (Carte) return;
     let actif = true;
-    moduleCarte.then((C) => actif && setCarte(() => C)).catch(() => {});
+    // L'échec du chargement est déjà signalé une fois au niveau du module : la carte reste vide
+    moduleCarte
+      .then((C) => {
+        if (actif) setCarte(() => C);
+      })
+      .catch(() => undefined);
     return () => {
       actif = false;
     };
@@ -324,7 +335,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [detailTab, setDetailTab] = useState<"sol" | "cultures" | "semis" | "argent" | "sources" | null>(null);
   const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
   useEffect(() => enregistrerSuivis(suivis), [suivis]);
-  const panelDepart: LeftPanel = agri ? "decision" : ficheMode ? "fiche" : "info";
+  let panelDepart: LeftPanel = "info";
+  if (agri) panelDepart = "decision";
+  else if (ficheMode) panelDepart = "fiche";
   const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
   // Lieu cherché : la carte s'y rend
   const recherche = useRecherche((lieu) =>
@@ -724,13 +737,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     ? `${chosenAssoc ? chosenAssoc.name + " · " : ""}${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha`
     : null;
 
-  const parcelTitle = activeParcel
-    ? selectedParcels.length > 1
-      ? `Îlot de ${selectedParcels.length} parcelles`
-      : v1
-        ? cropLabelCourt(activeParcel.properties.code_cultu)
-        : cropLabel(activeParcel.properties.code_cultu)
-    : "";
+  let parcelTitle = "";
+  if (selectedParcels.length > 1) parcelTitle = `Îlot de ${selectedParcels.length} parcelles`;
+  else if (activeParcel) parcelTitle = (v1 ? cropLabelCourt : cropLabel)(activeParcel.properties.code_cultu);
   const parcelSub = activeParcel
     ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha` + (parcelCommuneState ? " · " + parcelCommuneState : "")
     : "";
@@ -1509,7 +1518,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             >
               {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
               <span aria-live="polite">
-                {exportingPdf ? "Préparation…" : pdfError ? "Échec du PDF, réessayer" : "Télécharger le PDF"}
+                {libelleBoutonPdf(exportingPdf, pdfError)}
               </span>
             </button>
             )}
