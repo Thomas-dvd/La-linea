@@ -57,6 +57,8 @@ export function convertirSoilGrids(name: string, brute: number, dFactorApi?: num
  * granulométriques USDA (sable 0,05–2 mm, limon 0,002–0,05 mm). Ce n'est pas le triangle GEPPA.
  * Règles : USDA NRCS, Soil Survey Manual (Agriculture Handbook 18, 2017), chap. 3, classes texturales.
  * Les trois fractions sont d'abord ramenées à une somme de 100 (les moyennes SoilGrids ne bouclent pas exactement).
+ * Bornes contrôlées contre les définitions USDA des 12 classes reproduites par la règle de Floride 64E-6.016
+ * « U.S. Department of Agriculture Soil Textural Classification System » : https://flrules.org/gateway/notice_Files.asp?ID=2556840
  */
 export function textureClass(clay: number, sand: number, silt: number): string {
   const total = clay + sand + silt;
@@ -95,6 +97,9 @@ export function libelleDrainage(code: string | null | undefined): string | null 
  * Eau utile volumique (m³/m³) entre capacité au champ (33 kPa) et point de flétrissement (1500 kPa) :
  * fonctions de pédotransfert de Saxton & Rawls (2006), Soil Sci. Soc. Am. J. 70:1569–1578, tableau 1, éq. 1 et 2.
  * Domaine de validité de l'article : argile ≤ 60 %, matière organique ≤ 8 % (valeurs bornées ici).
+ * Sable et argile en fraction décimale, matière organique en % pondéral. Coefficients contrôlés contre
+ * l'implémentation USDA-ARS du modèle WEPP (sous-programme saxpar, même référence) :
+ * https://infosys.ars.usda.gov/svn/code/weps1/branches/weps.src.wepp/src/lib_wepp/saxpar.for
  */
 export function eauUtileSaxtonRawls(sandPct: number, clayPct: number, organicMatterPct: number): number {
   const S = Math.min(100, Math.max(0, sandPct)) / 100;
@@ -107,37 +112,63 @@ export function eauUtileSaxtonRawls(sandPct: number, clayPct: number, organicMat
   return Math.max(0, th33 - th1500);
 }
 
-/** Horizon converti : épaisseur (cm), sable et argile (%), matière organique (%), éléments grossiers (% vol). */
+/**
+ * Horizon converti : épaisseur (cm), sable et argile (%), matière organique (%), éléments grossiers (% vol).
+ * `hautCm` (profondeur du haut de l'horizon) permet de repérer un horizon manquant au milieu du profil.
+ */
 export interface HorizonRu {
   epaisseurCm: number;
   sandPct: number;
   clayPct: number;
   organicMatterPct: number;
   coarsePct: number;
+  hautCm?: number;
 }
 
-/** Eau utile d'une tranche d'horizon (mm) : eau utile × épaisseur × (1 − cailloux). 1 cm de sol à 1 m³/m³ = 10 mm. */
+/**
+ * Eau utile d'une tranche d'horizon (mm) : eau utile × épaisseur × (1 − cailloux). 1 cm de sol à 1 m³/m³ = 10 mm.
+ * SoilGrids donne les éléments grossiers en fraction volumique (cfvo) : c'est directement le Rv de Saxton & Rawls
+ * (2006), eau utile du sol entier = eau utile de la terre fine × (1 − Rv). Densité supposée normale (pas
+ * d'ajustement de compaction : facteur de densité DF = 1 de l'article).
+ */
 function mmTranche(h: HorizonRu, epaisseurCm: number): number {
+  if (!(epaisseurCm > 0)) return 0;
   const cailloux = Math.min(100, Math.max(0, h.coarsePct)) / 100;
   return eauUtileSaxtonRawls(h.sandPct, h.clayPct, h.organicMatterPct) * epaisseurCm * 10 * (1 - cailloux);
 }
 
 /**
  * Réserve utile (mm) sur `profondeurCm`. Si les horizons connus n'atteignent pas cette profondeur,
- * le dernier horizon est prolongé, ce que signale `prolonge`.
+ * le dernier horizon est prolongé ; si un horizon manque au milieu du profil (`hautCm` au-delà de la
+ * profondeur déjà couverte), le trou est comblé par l'horizon du dessus. Les deux cas sont signalés par `prolonge`.
  */
 export function reserveUtile(horizons: HorizonRu[], profondeurCm = RU_PROFONDEUR_CM): { mm: number; prolonge: boolean } {
   let cumul = 0;
   let mm = 0;
+  let prolonge = false;
+  let precedent: HorizonRu | undefined;
   for (const h of horizons) {
     if (cumul >= profondeurCm) break;
-    const ep = Math.min(h.epaisseurCm, profondeurCm - cumul);
+    const haut = h.hautCm ?? cumul;
+    if (haut > cumul) {
+      // Trou dans le profil : comblé par l'horizon du dessus (ou par celui-ci s'il est le premier)
+      const trou = Math.min(haut, profondeurCm) - cumul;
+      mm += mmTranche(precedent ?? h, trou);
+      cumul += trou;
+      prolonge = true;
+      if (cumul >= profondeurCm) break;
+    }
+    // Un horizon qui chevauche la profondeur déjà couverte n'est compté que pour sa partie plus profonde
+    const ep = Math.max(0, Math.min(haut + h.epaisseurCm, profondeurCm) - cumul);
     mm += mmTranche(h, ep);
     cumul += ep;
+    precedent = h;
   }
   const dernier = horizons.at(-1);
-  const prolonge = cumul < profondeurCm && dernier != null;
-  if (dernier && prolonge) mm += mmTranche(dernier, profondeurCm - cumul);
+  if (dernier && cumul < profondeurCm) {
+    mm += mmTranche(dernier, profondeurCm - cumul);
+    prolonge = true;
+  }
   return { mm, prolonge };
 }
 
@@ -219,6 +250,7 @@ export function horizonsRu(data: SoilGridsResponse): HorizonRu[] {
       return [
         {
           epaisseurCm: d.range.bottom_depth - d.range.top_depth,
+          hautCm: d.range.top_depth,
           clayPct: clay,
           sandPct: sand,
           // Carbone organique (g/kg) × 1,724 (facteur de van Bemmelen) ÷ 10 = matière organique (%)
@@ -268,7 +300,7 @@ export function profilDepuisSoilGrids(data: SoilGridsResponse): ExtendedSoilProf
     awcDepthCm: RU_PROFONDEUR_CM,
     awcMethod:
       `Saxton & Rawls (2006) par horizon SoilGrids sur ${RU_PROFONDEUR_CM} cm supposés (profondeur réelle non mesurée), cailloux déduits` +
-      (ru.prolonge ? " ; horizons profonds absents, dernier horizon prolongé" : ""),
+      (ru.prolonge ? " ; horizons absents, comblés par l'horizon voisin" : ""),
     drainageMethod: "présumé d'après la texture de surface (sable ≥ 65 % : filtrant ; argile ≥ 40 % : hydromorphe)",
     textureClass: textureClass(clay, sand, silt),
     source: "SoilGrids 2.0 (ISRIC, CC-BY 4.0), moyenne 0–30 cm, résolution 250 m ; texture selon le triangle USDA",
