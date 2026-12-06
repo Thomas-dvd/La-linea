@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import {
+  BookOpen,
   Calculator,
   FileDown,
   Info,
@@ -37,8 +38,10 @@ import ItineraryCard from "./components/ItineraryCard";
 import SyntheseCard from "./components/SyntheseCard";
 import ExploitationCard from "./components/ExploitationCard";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
+import DocumentationCard from "./components/DocumentationCard";
 import Assistant from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
+import { DOC_SECTIONS } from "./lib/docSections";
 import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
@@ -52,7 +55,8 @@ type LeftPanel =
   | "compare"
   | "subsidies"
   | "synthese"
-  | "exploitation";
+  | "exploitation"
+  | "doc";
 
 const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 
@@ -146,6 +150,8 @@ export default function App() {
     });
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>("info");
+  const [docMenuOpen, setDocMenuOpen] = useState(false);
+  const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
 
   // Parcelles sauvegardées (localStorage)
   const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(loadSavedParcels);
@@ -338,6 +344,7 @@ export default function App() {
 
   async function openLeftPanel(panel: LeftPanel) {
     setActivePanel(panel);
+    if (panel !== "doc") setDocMenuOpen(false);
     if (!activeParcel) return;
 
     if (
@@ -603,10 +610,54 @@ export default function App() {
                     )}
                     <span>Synthèse</span>
                   </button>
+
+                  <button
+                    type="button"
+                    className={`rail-btn ${activePanel === "doc" ? "is-active" : ""}`}
+                    onClick={() => {
+                      if (activePanel === "doc") {
+                        setDocMenuOpen((v) => !v);
+                      } else {
+                        setActivePanel("doc");
+                        setDocMenuOpen(true);
+                      }
+                    }}
+                    aria-expanded={docMenuOpen}
+                  >
+                    <BookOpen size={16} />
+                    <span>Documentation</span>
+                  </button>
+
+                  {docMenuOpen && (
+                    <nav className="rail-submenu" aria-label="Sections de la documentation">
+                      {DOC_SECTIONS.map((sec) => {
+                        const isSecActive = activePanel === "doc" && activeDocId === sec.id;
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            className={`rail-subbtn ${isSecActive ? "is-active" : ""}`}
+                            onClick={() => {
+                              setActiveDocId(sec.id);
+                              setActivePanel("doc");
+                            }}
+                          >
+                            {sec.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  )}
                 </aside>
 
                 <div className="left-content">
-                  {!activeParcel ? (
+                  {activePanel === "doc" ? (
+                    <DocumentationCard
+                      section={
+                        DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
+                      }
+                    />
+                  ) : !activeParcel ? (
                     <section className="block-card empty-left-card">
                       <p>
                         Cliquez sur une parcelle sur la carte à droite (ou utilisez <strong>Tracer</strong> / <strong>Multi</strong>) pour afficher ses informations, ses prédictions mixtes, la rotation 3–5 ans, l'itinéraire technique, le comparatif ou les aides.

@@ -3400,3 +3400,271 @@ body {
     display: none;
   }
 }
+
+/* --- Sous-menu sobre Documentation (texte sans boîte + trait vertical à gauche) --- */
+.rail-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 2px 0 4px 12px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--line-strong, #cfd4ce);
+}
+
+.rail-subbtn {
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.rail-subbtn:hover {
+  color: var(--accent);
+}
+
+.rail-subbtn.is-active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (max-width: 960px) {
+  .rail-submenu {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 4px 0 2px 4px;
+  }
+}
+
+/* --- Bloc Documentation scientifique --- */
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.doc-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.doc-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.doc-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.doc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.doc-h3 {
+  margin: 10px 0 2px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.doc-h4 {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.doc-p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2, #2b312d);
+}
+
+.doc-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-2, #2b312d);
+}
+
+.doc-sublist {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.doc-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.doc-callout svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.doc-callout p {
+  margin: 0;
+}
+
+.doc-callout.is-important {
+  background: var(--accent-soft);
+  border-color: rgba(31, 122, 85, 0.28);
+}
+
+.doc-callout.is-important svg {
+  color: var(--accent);
+}
+
+.doc-callout.is-note {
+  background: var(--warn-bg);
+  border-color: rgba(199, 130, 27, 0.28);
+}
+
+.doc-callout.is-note svg {
+  color: var(--warn-ink);
+}
+
+.doc-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.doc-table th {
+  text-align: left;
+  padding: 9px 10px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.doc-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(226, 228, 224, 0.65);
+  vertical-align: top;
+}
+
+.doc-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-diagram {
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.doc-diagram-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.doc-diagram-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.doc-diagram-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.doc-diagram-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.doc-diagram-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.doc-diagram-arrow {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  padding-left: 8px;
+}
+
+.doc-diagram-node {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.doc-diagram-node.is-accent {
+  background: var(--accent-soft);
+  border-color: rgba(31, 122, 85, 0.28);
+}
+
+.doc-diagram-node strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.doc-diagram-node small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
