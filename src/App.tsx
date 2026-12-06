@@ -745,7 +745,7 @@ export default function App() {
               title="Télécharger le rapport PDF"
             >
               {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
-              <span>{exportingPdf ? "Préparation du rapport…" : "Télécharger le rapport"}</span>
+              <span>{exportingPdf ? "Préparation…" : "Télécharger le PDF"}</span>
             </button>
           </div>
         </aside>
@@ -945,7 +945,7 @@ export default function App() {
                 </section>
 
           <div className="map-below">
-            {activeParcel && (
+            {activeParcel && selectedParcels.length > 1 && (
                   <ParcelSummaryCard
                     parcel={activeParcel}
                     parcels={selectedParcels}
