@@ -251,7 +251,6 @@ export default function SearchMap({
       }),
       "top-right",
     );
-    m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
 
     const marker = new maplibregl.Marker({ color: "#1f7a55" })
       .setLngLat([target.lon, target.lat])
