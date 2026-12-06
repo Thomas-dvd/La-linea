@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   Flower2,
@@ -21,6 +21,7 @@ interface ComparatorCardProps {
   profile: ParcelProfile;
   result: RecommendationResult;
   surfaceHa: number;
+  assoc?: AssociationRecommendation | null;
 }
 
 interface ComparisonRow {
@@ -107,30 +108,14 @@ function buildComparisonRows(
   return rows;
 }
 
-export default function ComparatorCard({ profile, result, surfaceHa }: ComparatorCardProps) {
-  const [showAll, setShowAll] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(0);
+export default function ComparatorCard({ profile, result, surfaceHa, assoc }: ComparatorCardProps) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-
-  const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
-  const canExpand = result.top_associations.length > 3;
 
   const [profitHa, setProfitHa] = useState("450");
   const [fertilizerHa, setFertilizerHa] = useState("180");
   const [pesticideHa, setPesticideHa] = useState("140");
 
-  useEffect(() => {
-    setShowAll(false);
-    setSelectedIdx(0);
-  }, [result]);
-
-  useEffect(() => {
-    if (!showAll && selectedIdx >= 3) {
-      setSelectedIdx(0);
-    }
-  }, [showAll, selectedIdx]);
-
-  const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
+  const selected = assoc ?? result.top_associations[0];
   if (!selected) return null;
 
   const numProfit = Math.max(0, Number(profitHa) || 0);
@@ -192,30 +177,6 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
           />
         </label>
 
-        <label className="comp-field">
-          <div className="comp-field-head">
-            <span>Association comparée</span>
-            {canExpand && (
-              <button
-                type="button"
-                className="comp-more-link"
-                onClick={() => setShowAll((v) => !v)}
-              >
-                {showAll ? "Afficher moins (3)" : `Afficher plus (${Math.min(9, result.top_associations.length)})`}
-              </button>
-            )}
-          </div>
-          <select
-            value={selectedIdx}
-            onChange={(e) => setSelectedIdx(Number(e.target.value))}
-          >
-            {visibleAssocs.map((a, idx) => (
-              <option key={a.id} value={idx}>
-                #{idx + 1} {a.name} ({a.score}/100)
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {/* Détail des rendements réels q/ha (FAO-33 x Agreste) & cours */}

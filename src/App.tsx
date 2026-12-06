@@ -93,7 +93,6 @@ const NAV: NavGroup[] = [
       { id: "fiche", label: "Fiche parcelle", icon: FileText },
       { id: "info", label: "Informations", icon: LayoutGrid },
       { id: "reco", label: "Recommandations", icon: Sprout },
-      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
       { id: "rotation", label: "Rotation", icon: Repeat },
       { id: "itinerary", label: "Itinéraire", icon: Wrench },
     ],
@@ -104,6 +103,7 @@ const NAV: NavGroup[] = [
       { id: "compare", label: "Comparatif", icon: Scale },
       { id: "subsidies", label: "Aides PAC", icon: Landmark },
       { id: "exploitation", label: "Exploitation", icon: Tractor },
+      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
     ],
   },
   {
@@ -353,6 +353,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [mapPeek, setMapPeek] = useState(false);
   const [navOpen, setNavOpen] = useState(!ficheMode);
   const [navPeek, setNavPeek] = useState(false);
+  const [assocMenuExpanded, setAssocMenuExpanded] = useState(false);
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -736,8 +737,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   function isDisabled(id: LeftPanel): boolean {
     if (id === "doc") return false;
     if (id === "info" || id === "decision" || id === "fiche") return !activeParcel;
-    if (id === "subsidies") return !dataReady;
-    if (id === "exploitation" || id === "synthese") return !activeParcel || calculating;
     return !dataReady || calculating;
   }
 
@@ -891,12 +890,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <>
             <RecommendationCard
               result={recommendation}
+              selectedAssocId={chosenAssoc?.id}
               onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
             />
           </>
         );
-      if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} />;
-      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} />;
+      if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} assoc={chosenAssoc} />;
+      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} assoc={chosenAssoc} />;
       if (id === "rotation") return <RotationPlannerCard profile={profile} result={recommendation} />;
       if (id === "climate") return <ClimateProjectionCard profile={profile} />;
       if (id === "exploitation" && chosenAssoc)
@@ -1558,7 +1558,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </div>
             <div className="main-head-actions">
               {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && (
-                <div className="main-assoc-wrap">
+                <div
+                  className="main-assoc-wrap"
+                  onMouseLeave={() => setAssocMenuExpanded(false)}
+                >
                   <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
                     <Sprout size={15} />
                     <span>{chosenAssoc.name}</span>
@@ -1569,21 +1572,35 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   {recommendation && recommendation.top_associations.length > 0 && (
                     <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
                       <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
-                      {recommendation.top_associations.slice(0, 3).map((a) => {
-                        const isActive = a.id === chosenAssoc.id;
-                        return (
-                          <button
-                            key={a.id}
-                            type="button"
-                            role="menuitem"
-                            className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
-                            onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                          >
-                            <strong>{a.name}</strong>
-                            <small>{Math.round(a.score)} %</small>
-                          </button>
-                        );
-                      })}
+                      {recommendation.top_associations
+                        .slice(0, assocMenuExpanded ? 9 : 3)
+                        .map((a) => {
+                          const isActive = a.id === chosenAssoc.id;
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              role="menuitem"
+                              className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
+                              onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                            >
+                              <strong>{a.name}</strong>
+                              <small>{Math.round(a.score)} %</small>
+                            </button>
+                          );
+                        })}
+                      {recommendation.top_associations.length > 3 && (
+                        <button
+                          type="button"
+                          className="main-assoc-menu-more"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAssocMenuExpanded((v) => !v);
+                          }}
+                        >
+                          {assocMenuExpanded ? "Afficher moins" : "Afficher plus"}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1658,6 +1675,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     <>
                       <RecommendationCard
                         result={recommendation}
+                        selectedAssocId={chosenAssoc?.id}
                         onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
                       />
                     </>
@@ -1679,7 +1697,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   ) : activePanel === "rotation" && recommendation && profile ? (
                     <RotationPlannerCard profile={profile} result={recommendation} />
                   ) : activePanel === "itinerary" && recommendation ? (
-                    <ItineraryCard profile={profile} result={recommendation} />
+                    <ItineraryCard profile={profile} result={recommendation} assoc={chosenAssoc} />
                   ) : activePanel === "climate" && profile ? (
                     <ClimateProjectionCard profile={profile} />
                   ) : activePanel === "compare" && recommendation && profile ? (
@@ -1687,6 +1705,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       profile={profile}
                       result={recommendation}
                       surfaceHa={parcelHa}
+                      assoc={chosenAssoc}
                     />
                   ) : (
                     <>

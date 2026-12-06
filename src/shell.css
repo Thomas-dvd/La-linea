@@ -711,6 +711,23 @@
   color: var(--accent);
 }
 
+.main-assoc-menu-more {
+  align-self: flex-start;
+  padding: 5px 10px 3px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 120ms var(--ease);
+}
+
+.main-assoc-menu-more:hover {
+  color: var(--accent);
+}
+
 .app-main .left-content {
   flex: 1 1 auto;
   min-height: 0;

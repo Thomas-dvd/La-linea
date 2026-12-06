@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import { Calendar, Filter, Leaf, Sprout, Wrench } from "lucide-react";
 import {
   buildTechnicalItinerary,
+  type AssociationRecommendation,
   type ParcelProfile,
   type RecommendationResult,
 } from "../../Recommendation";
@@ -9,17 +9,11 @@ import {
 interface ItineraryCardProps {
   profile: ParcelProfile | null;
   result: RecommendationResult;
+  assoc?: AssociationRecommendation | null;
 }
 
-export default function ItineraryCard({ profile, result }: ItineraryCardProps) {
-  const top3 = result.top_associations.slice(0, 3);
-  const [selectedIdx, setSelectedIdx] = useState(0);
-
-  useEffect(() => {
-    setSelectedIdx(0);
-  }, [result]);
-
-  const selected = top3[selectedIdx] ?? top3[0];
+export default function ItineraryCard({ profile, result, assoc }: ItineraryCardProps) {
+  const selected = assoc ?? result.top_associations[0];
   if (!selected) return null;
 
   const itinerary = buildTechnicalItinerary(selected, profile);
@@ -34,28 +28,6 @@ export default function ItineraryCard({ profile, result }: ItineraryCardProps) {
         <p className="reco-sub">
           Densités de semis, compatibilité de récolte, triage et désherbage sans chimie
         </p>
-      </div>
-
-      <div className="top3-tabs" role="tablist" aria-label="Choix du mélange">
-        {top3.map((assoc, idx) => {
-          const active = idx === selectedIdx;
-          return (
-            <button
-              key={assoc.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={`top3-tab ${active ? "is-active" : ""}`}
-              onClick={() => setSelectedIdx(idx)}
-            >
-              <div className="top3-tab-left">
-                <span className="rank-num">#{idx + 1}</span>
-                <strong className="top3-tab-name">{assoc.name}</strong>
-              </div>
-              <span className="score-pill">{assoc.score}/100</span>
-            </button>
-          );
-        })}
       </div>
 
       <div className="itin-sections">

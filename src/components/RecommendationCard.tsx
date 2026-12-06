@@ -23,6 +23,7 @@ import {
 interface RecommendationCardProps {
   result: RecommendationResult;
   /** Association affichée (onglet actif), pour la dessiner sur la parcelle */
+  selectedAssocId?: string | null;
   onSelect?: (assoc: AssociationRecommendation) => void;
 }
 
@@ -205,7 +206,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
-export default function RecommendationCard({ result, onSelect }: RecommendationCardProps) {
+export default function RecommendationCard({ result, selectedAssocId, onSelect }: RecommendationCardProps) {
   const [showAll, setShowAll] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
@@ -224,6 +225,15 @@ export default function RecommendationCard({ result, onSelect }: RecommendationC
       setSelectedIdx(0);
     }
   }, [showAll, selectedIdx]);
+
+  useEffect(() => {
+    if (!selectedAssocId) return;
+    const idx = result.top_associations.findIndex((a) => a.id === selectedAssocId);
+    if (idx >= 0) {
+      if (idx >= 3) setShowAll(true);
+      setSelectedIdx(idx);
+    }
+  }, [selectedAssocId, result]);
 
   useEffect(() => {
     setExpandedGains({});
