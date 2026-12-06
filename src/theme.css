@@ -14,7 +14,7 @@
   --ink: #202923;
   --ink-2: #32443a;
   --muted: #5a675f;
-  --subtle: #7a857d;
+  --subtle: #66726a;
   --line: #e6e7de;
   --line-strong: #cdd2c7;
   --line-focus: #365b43;
@@ -65,7 +65,36 @@ textarea {
   background: var(--accent-soft);
 }
 
-:focus-visible {
+/* Contour clavier sur les éléments cliquables ; les champs ont leur propre état de focus */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="radio"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(input, textarea, select):focus,
+:where(input, textarea, select):focus-visible {
+  outline: none;
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):focus {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+/* Les champs posés dans une barre de recherche n'ont ni bord ni halo propre */
+.search-bar .search-input,
+.search-bar .search-input:focus {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+input:is([type="checkbox"], [type="radio"], [type="range"]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

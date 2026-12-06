@@ -123,6 +123,7 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
           </div>
         </div>
 
+        <div className="impl-table-wrap">
         <table className="impl-table">
           <thead>
             <tr>
@@ -155,6 +156,7 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
             ))}
           </tbody>
         </table>
+        </div>
 
         <ol className="impl-steps">
           {fiche.etapes.map((e) => (

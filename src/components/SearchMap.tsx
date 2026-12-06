@@ -239,7 +239,7 @@ export default function SearchMap({
       "top-right",
     );
 
-    const marker = new maplibregl.Marker({ color: "#1f7a55" })
+    const marker = new maplibregl.Marker({ color: "#365b43" })
       .setLngLat([target.lon, target.lat])
       .addTo(m);
     if (target.hideMarker) {

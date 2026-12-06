@@ -16,6 +16,11 @@ import {
   Tractor,
   Wrench,
   X,
+  MessageSquareText,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
@@ -44,7 +49,7 @@ import GettingStarted from "./components/GettingStarted";
 import { cropLabel } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import DocumentationCard from "./components/DocumentationCard";
-import Assistant from "./components/Assistant";
+import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
 import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
@@ -224,6 +229,8 @@ export default function App() {
     }
   });
   const [drawRequest, setDrawRequest] = useState(0);
+  const [mapOpen, setMapOpen] = useState(true);
+  const [navOpen, setNavOpen] = useState(true);
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -587,7 +594,8 @@ export default function App() {
   }
 
   function focusSearch() {
-    searchBoxRef.current?.querySelector("input")?.focus();
+    setMapOpen(true);
+    requestAnimationFrame(() => searchBoxRef.current?.querySelector("input")?.focus());
   }
 
   const gettingStartedSteps = [
@@ -635,10 +643,22 @@ export default function App() {
         />
       )}
 
-      <div className="app-shell">
+      <div className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${navOpen ? "" : "is-nav-closed"}`}>
         <aside className="app-sidebar" aria-label="Navigation">
           <div className="sb-brand">
-            <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
+            <div className="sb-brand-row">
+              <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
+              <button
+                type="button"
+                className="sb-toggle"
+                onClick={() => setNavOpen((v) => !v)}
+                title={navOpen ? "Replier le menu" : "Déplier le menu"}
+                aria-label={navOpen ? "Replier le menu" : "Déplier le menu"}
+                aria-expanded={navOpen}
+              >
+                {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+              </button>
+            </div>
             <a
               href="https://vca.euratechnologies.com/"
               target="_blank"
@@ -654,6 +674,7 @@ export default function App() {
             type="button"
             className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
             onClick={() => (activeParcel ? void openLeftPanel("info") : focusSearch())}
+            title={activeParcel ? `${parcelTitle} · ${parcelSub}` : "Aucune parcelle"}
           >
             <span className="sb-parcel-icon" aria-hidden="true">
               <MapPin size={15} />
@@ -680,6 +701,7 @@ export default function App() {
                         onClick={() => void openLeftPanel(item.id)}
                         disabled={disabled}
                         aria-current={active ? "page" : undefined}
+                        title={item.label}
                       >
                         {calculating && active ? <Loader2 size={16} className="spin" /> : <Icon size={16} />}
                         <span>{item.label}</span>
@@ -708,9 +730,19 @@ export default function App() {
           <div className="sb-foot">
             <button
               type="button"
+              className="sb-item sb-assistant"
+              onClick={() => askAssistant("")}
+              title="Poser une question sur la parcelle"
+            >
+              <MessageSquareText size={16} />
+              <span>Assistant</span>
+            </button>
+            <button
+              type="button"
               className="sb-pdf"
               onClick={() => void handleExportPdf()}
               disabled={!dataReady || exportingPdf}
+              title="Télécharger le rapport PDF"
             >
               {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
               <span>{exportingPdf ? "Préparation du rapport…" : "Télécharger le rapport"}</span>
@@ -727,12 +759,25 @@ export default function App() {
                 {activePanel === "doc" || !activeParcel ? PANEL_META[activePanel].sub : `${parcelTitle} · ${parcelSub}`}
               </p>
             </div>
-            {activeParcel && chosenAssoc && activePanel !== "doc" && (
-              <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
-                <Sprout size={15} />
-                <span>{chosenAssoc.name}</span>
+            <div className="main-head-actions">
+              {activeParcel && chosenAssoc && activePanel !== "doc" && (
+                <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
+                  <Sprout size={15} />
+                  <span>{chosenAssoc.name}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="main-map-toggle"
+                onClick={() => setMapOpen((v) => !v)}
+                aria-pressed={!mapOpen}
+                aria-label={mapOpen ? "Masquer la carte" : "Afficher la carte"}
+                title={mapOpen ? "Masquer la carte" : "Afficher la carte"}
+              >
+                {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+                <span>{mapOpen ? "Carte" : "Afficher la carte"}</span>
               </button>
-            )}
+            </div>
           </header>
 
           <div className="left-content">
@@ -746,13 +791,7 @@ export default function App() {
                         DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
                       }
                     />
-                  ) : !activeParcel ? (
-                    <section className="block-card empty-left-card">
-                      <p>
-                        Cliquez sur une parcelle sur la carte à droite (ou utilisez <strong>Tracer</strong> / <strong>Multi</strong>) pour afficher ses informations, ses prédictions mixtes, la rotation 3–5 ans, l'itinéraire technique, le comparatif ou les aides.
-                      </p>
-                    </section>
-                  ) : activePanel === "info" ? (
+                  ) : !activeParcel ? null : activePanel === "info" ? (
                     <ParcelCard
                       parcel={activeParcel}
                       profile={profile}
@@ -835,7 +874,7 @@ export default function App() {
           </div>
         </main>
 
-        <section className="app-map" aria-label="Carte">
+        <section className="app-map" aria-label="Carte" aria-hidden={!mapOpen}>
           <div className="search-wrap" ref={searchBoxRef}>
                   <form className="search-bar" role="search" onSubmit={handleSubmit}>
                     {loading ? (
