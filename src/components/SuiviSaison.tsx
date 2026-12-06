@@ -12,7 +12,7 @@ import {
   Sunrise,
   type LucideIcon,
 } from "lucide-react";
-import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
+import { estimateAssociationEconomics, PLANTS, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
 import { economie } from "../lib/decision";
 import { etapesSaison, etatsEtapes, moisLabel, type EtatEtape, type Suivi } from "../lib/suivi";
 import "./SuiviSaison.css";
@@ -44,6 +44,27 @@ const ETAT_LABEL: Record<EtatEtape, string> = {
   "en-retard": "À rattraper",
 };
 
+const PLANT_BY_ID = new Map(PLANTS.map((p) => [p.id, p]));
+const ORDRE_GEL = { sensible: 0, moderee: 1, resistante: 2 } as const;
+const liste = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}` : (xs[0] ?? ""));
+
+/** Ce que le gel veut dire pour ce mélange : les espèces qui le craignent le plus (tolérance des fiches plantes). */
+function messageGel(assoc: AssociationRecommendation): string {
+  const esp = assoc.species
+    .map((s) => ({ nom: s.common_name.toLowerCase(), tol: PLANT_BY_ID.get(s.id)?.frost_tolerance }))
+    .filter((e): e is { nom: string; tol: keyof typeof ORDRE_GEL } => !!e.tol);
+  if (!esp.length) return "Pas de semis ni de passage d'outil ce jour-là.";
+  const min = Math.min(...esp.map((e) => ORDRE_GEL[e.tol]));
+  const fragiles = esp.filter((e) => ORDRE_GEL[e.tol] === min).map((e) => e.nom);
+  const autres = esp.filter((e) => ORDRE_GEL[e.tol] > min).map((e) => e.nom);
+  if (!autres.length) {
+    return min === 2
+      ? "Les espèces du mélange résistent au gel ; évitez seulement de passer avec un outil ce jour-là."
+      : `${liste(fragiles)} craignent le gel : surveillez la levée après ce gel.`;
+  }
+  return `${liste(fragiles)} ${fragiles.length > 1 ? "sont plus sensibles" : "est plus sensible"} au gel que ${liste(autres)} : surveillez la levée après ce gel.`;
+}
+
 const nf = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d });
 const jourCourt = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
@@ -61,10 +82,10 @@ function icone(code: number): LucideIcon {
 }
 
 /** Ce que la météo de la semaine change pour le travail au champ. */
-function conseilsMeteo(jours: Jour[]): { ton: "alerte" | "ok"; texte: string }[] {
+function conseilsMeteo(jours: Jour[], assoc: AssociationRecommendation): { ton: "alerte" | "ok"; texte: string }[] {
   const out: { ton: "alerte" | "ok"; texte: string }[] = [];
   const gel = jours.find((j) => j.tmin <= -2);
-  if (gel) out.push({ ton: "alerte", texte: `Gel ${jourLong(gel.date)} : ${nf(gel.tmin)} °C. Pas de semis ni de passage de herse ce jour-là.` });
+  if (gel) out.push({ ton: "alerte", texte: `Gel ${jourLong(gel.date)} (${nf(gel.tmin)} °C). ${((m) => m.charAt(0).toUpperCase() + m.slice(1))(messageGel(assoc))}` });
   const forte = jours.find((j) => j.pluie >= 15);
   if (forte)
     out.push({
@@ -95,6 +116,12 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
   const focus = etapes[iFocus];
   const nbFaites = etats.filter((e) => e === "faite").length;
   const prevu = useMemo(() => economie(assoc, undefined, profile).rendementQha, [assoc, profile]);
+  // Chaque espèce seule et dans le mélange, sur la même surface (module économie de TERRA)
+  const especes = useMemo(
+    () => (profile ? estimateAssociationEconomics(assoc, profile, 1).speciesBreakdown.filter((b) => b.harvested) : []),
+    [assoc, profile],
+  );
+  const totalRelatif = especes.reduce((acc, b) => acc + (b.pureYieldQha > 0 ? b.mixYieldQha / b.pureYieldQha : 0), 0);
   const [saisie, setSaisie] = useState(suivi.rendementQha != null ? String(suivi.rendementQha) : "");
 
   const [jours, setJours] = useState<Jour[] | null>(null);
@@ -123,7 +150,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
       });
     return () => ctrl.abort();
   }, [lat, lon]);
-  const conseils = jours ? conseilsMeteo(jours) : [];
+  const conseils = jours ? conseilsMeteo(jours, assoc) : [];
 
   const cocher = (id: string) => {
     const faites = { ...suivi.faites };
@@ -256,6 +283,27 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                     >
                       Enregistrer
                     </button>
+                    {especes.length > 1 && (
+                      <div className="ss-compare">
+                        <p className="ss-compare-title">Culture seule ou mélange, sur la même surface</p>
+                        <ul>
+                          {especes.map((b) => (
+                            <li key={b.speciesId}>
+                              <span>{b.commonName}</span>
+                              <span>
+                                seul {nf(b.pureYieldQha, 1)} q/ha → dans le mélange <strong>{nf(b.mixYieldQha, 1)} q/ha</strong>{" "}
+                                <small>({nf((b.mixYieldQha / b.pureYieldQha) * 100)} %)</small>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="ss-compare-total">
+                          Ensemble : <strong>{nf(totalRelatif * 100)} %</strong> de ce que donneraient{" "}
+                          {especes.length > 2 ? "ces cultures" : "les deux cultures"} seules sur la même surface
+                          {totalRelatif > 1 ? `, soit ${nf((totalRelatif - 1) * 100)} % de production en plus.` : "."}
+                        </p>
+                      </div>
+                    )}
                     <p className="ss-yield-cmp">
                       {prevu != null ? <>Prévision TERRA : {nf(prevu, 1)} q/ha.</> : "Pas de prévision pour ce champ."}
                       {ecart != null && (
