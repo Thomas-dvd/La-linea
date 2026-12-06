@@ -2944,44 +2944,43 @@ body {
 
 .floating-pdf-btn {
   position: fixed;
-  left: 20px;
-  bottom: 20px;
+  left: 10px;
+  bottom: 12px;
   z-index: 45;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 16px;
-  border: 1px solid rgba(31, 122, 85, 0.35);
-  border-radius: 999px;
-  background: var(--accent);
-  color: #ffffff;
+  gap: 7px;
+  width: 156px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(20, 23, 21, 0.18);
-  transition: background 140ms ease, transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+  text-align: left;
+  box-shadow: 0 1px 3px rgba(16, 24, 20, 0.04);
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .floating-pdf-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(20, 23, 21, 0.24);
+  border-color: rgba(31, 122, 85, 0.4);
+  color: var(--accent);
 }
 
 .floating-pdf-btn:disabled {
-  opacity: 0.75;
-  cursor: wait;
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 @media (max-width: 520px) {
   .floating-pdf-btn {
     left: 12px;
     bottom: 12px;
-    height: 38px;
-    padding: 0 14px;
-    font-size: 13px;
+    width: auto;
   }
 }
 
@@ -2995,24 +2994,23 @@ body {
 .top3-more-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--ink);
+  gap: 4px;
+  height: auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+  transition: color 140ms ease;
 }
 
 .top3-more-btn:hover {
-  border-color: var(--accent);
   color: var(--accent);
-  background: var(--accent-soft);
+  text-decoration: underline;
+  background: transparent;
 }
 
 .comp-field-head {
