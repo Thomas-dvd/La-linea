@@ -9,13 +9,16 @@ import { planSpec } from "./plan3d";
 /**
  * Aides publiques (France et Union européenne) mobilisables pour une culture mixte.
  *
- * Règles reprises du module de conformité PAC de l'ancienne version (campagne 2026 :
- * instruction écorégime DGPE/SDPAC/2026-438, fiches conditionnalité 2026). Les montants sont des
- * repères publiés pour les campagnes indiquées : ils sont fixés chaque année par arrêté et doivent
- * être confirmés sur telepac.
+ * Sources des règles : instruction technique DGPE/SDPAC/2026-438 du 27/07/2026 (« Instruction
+ * Écorégime 2025 », barème de la voie des pratiques p. 7-8), notices telepac 2025 (aides découplées,
+ * aides couplées végétales, cultures et précisions) et fiche conditionnalité 2025 BCAE 7.
+ * Les montants sont des repères indicatifs publiés pour les campagnes indiquées : ils sont fixés
+ * chaque année par arrêté, souvent révisés après le paiement, et doivent être confirmés sur telepac.
  */
 
 export const AIDES_CAMPAGNE = 2026;
+/** Années de référence des montants indicatifs */
+export const AIDES_ANNEE_MONTANTS = "écorégime 2026 (provisoire), aides couplées 2025";
 
 export type Financeur = "UE · 1er pilier PAC (FEAGA)" | "UE · 2nd pilier PAC (FEADER) + État / Région" | "Conditionnalité PAC";
 export type Eligibilite = "oui" | "possible" | "non";
@@ -50,6 +53,8 @@ export interface AidesResult {
     points: number;
     bareme: string;
     partTerresArables: number;
+    /** Faux si les terres arables de l'exploitation ne sont pas connues : les points supposent alors que la parcelle est toute l'exploitation */
+    surfaceConnue: boolean;
   };
   aides: Aide[];
   demarches: string[];
@@ -60,6 +65,11 @@ export interface AidesOptions {
   terresArablesHa?: number;
   bio?: boolean;
   montagne?: boolean;
+  /**
+   * Vrai si l'agriculteur a confirmé la surface de l'exploitation, même égale à la parcelle.
+   * Par défaut, la surface est tenue pour connue seulement si elle dépasse la parcelle.
+   */
+  surfaceExploitationConnue?: boolean;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -69,17 +79,23 @@ const VEGETABLES = new Set(["legume_fruit", "legume_racine", "legume_feuille", "
 const GRAMINEES_PRAIRIALES = new Set(["ray_grass", "dactyle"]);
 
 // Repères de montants (€/ha) et leurs sources
-// Écorégime : montants de la campagne 2026 (arrêté du 16 septembre 2026)
+// Écorégime 2026 : arrêté du 16 septembre 2026 (JO du 1er octobre 2026), montants provisoires
 const ECO_BASE_2026 = 45.46;
 const ECO_SUP_2026 = 62.05;
 const ECO_BIO_2026 = 110;
+export const ECO_2026 = { base: ECO_BASE_2026, sup: ECO_SUP_2026, bio: ECO_BIO_2026 };
+// Écorégime 2025 : arrêté du 25 novembre 2025 (JO du 28 novembre 2025) modifiant l'arrêté du 23 septembre 2025
+export const ECO_2025 = { base: 46.34, sup: 63.39, bio: 93.39 };
+// Écorégime 2024 : montants définitifs après révision, cités en comparaison des montants 2025
+// (Réussir, « Aides PAC 2025 : quels sont les montants réévalués », novembre 2025)
+export const ECO_2024 = { base: 48.35, sup: 66.17, bio: 96.17 };
 // Aides couplées : montants définitifs de la campagne 2025 (arrêté du 5 juin 2026)
 const COUPLE_LEG_GRAINES_2025 = 138.04;
 const COUPLE_LEG_FOURRAGERES_PLAINE_2025 = 141.01;
 const COUPLE_LEG_FOURRAGERES_MONTAGNE_2025 = 154;
 
 const SRC_ECO = {
-  label: "Arrêté du 16 septembre 2026, montants de l'écorégime 2026 (Légifrance)",
+  label: "Arrêté du 16 septembre 2026, montants provisoires de l'écorégime 2026 (Légifrance)",
   url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054930379",
 };
 const SRC_COUPLE = {
@@ -90,13 +106,19 @@ const SRC_MONTANTS_COUPLES = {
   label: "Arrêté du 5 juin 2026, montants des aides couplées 2025 (Légifrance)",
   url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054237685",
 };
-const SRC_TELEPAC = { label: "telepac", url: "https://telepac.agriculture.gouv.fr" };
+const SRC_BCAE7 = {
+  label: "Fiche technique conditionnalité 2025, BCAE 7 (telepac)",
+  url: "https://isis.telepac.agriculture.gouv.fr/telepac/pdf/conditionnalite/2025/technique/Conditionnalite-2025_fiche-technique_BCAE7_rotation.pdf",
+};
 const SRC_PAC = { label: "La PAC en France (ministère de l'Agriculture)", url: "https://agriculture.gouv.fr/pac" };
 
-/** Barème légumineuses de l'écorégime : 3 points dès 10 %, 2 points dès 5 % ou plus de 5 ha. */
-function pointsLegumineuses(part: number, parcelHa: number): number {
-  if (part >= 0.1) return 3;
-  return part >= 0.05 || parcelHa > 5 ? 2 : 0;
+/**
+ * Barème légumineuses de l'écorégime (instruction DGPE/SDPAC/2026-438, p. 7) :
+ * « Légumineuses ≥ 5 % des TA ou > 5 ha : 2 pts ; ou légumineuses ≥ 10 % des TA : 3 pts ».
+ */
+export function pointsLegumineuses(part: number, surfaceHa: number): number {
+  if (part >= 0.1 - 1e-9) return 3;
+  return part >= 0.05 - 1e-9 || surfaceHa > 5 ? 2 : 0;
 }
 
 function paliers(part: number, seuils: [number, number][]): number {
@@ -105,14 +127,27 @@ function paliers(part: number, seuils: [number, number][]): number {
   return pts;
 }
 
-// Libellés et barèmes de l'écorégime (notice telepac 2025)
+/** Barème « autres cultures » : 5 % : 1 pt ; 10 % : 2 ; 25 % : 3 ; 50 % : 4 ; 75 % : 5 (même source). */
+export const pointsAutresCultures = (part: number) =>
+  paliers(part, [[0.05, 1], [0.1, 2], [0.25, 3], [0.5, 4], [0.75, 5]]);
+/** Barème prairies temporaires et jachères IAE : 5 % : 2 pts ; 30 % : 3 ; 50 % : 4 (même source). */
+export const pointsPrairies = (part: number) => paliers(part, [[0.05, 2], [0.3, 3], [0.5, 4]]);
+/** Céréales d'hiver ou de printemps : 1 pt dès 10 % des terres arables (même source). */
+export const pointsCereales = (part: number) => (part >= 0.1 - 1e-9 ? 1 : 0);
+/** Points requis sur les terres arables : 4 pour le niveau de base, 5 pour le niveau supérieur. */
+export const POINTS_NIVEAU_BASE = 4;
+export const POINTS_NIVEAU_SUPERIEUR = 5;
+
+// Libellés et barèmes de l'écorégime (instruction DGPE/SDPAC/2026-438, p. 7-8)
 const LEG = "Protéagineux et légumineuses fourragères";
 const BAREME_LEG = "≥ 5 % des terres arables ou plus de 5 ha : 2 pts ; ≥ 10 % : 3 pts";
 const BAREME_AUTRES = "≥ 5 % des terres arables : 1 pt ; ≥ 10 % : 2 ; ≥ 25 % : 3 ; ≥ 50 % : 4 ; ≥ 75 % : 5";
 const BAREME_PRAIRIES = "≥ 5 % des terres arables : 2 pts ; ≥ 30 % : 3 ; ≥ 50 % : 4";
+// Notice « cultures et précisions » 2025 : CPL précision 001 récolte en grains, 002 récolte plante entière
 const CPL = {
   code: "CPL",
-  libelle: "Mélange multi-espèces sans graminées prairiales et sans prédominance de légumineuses, précision 001 récolte en grains",
+  libelle:
+    "Mélange multi-espèces sans graminées prairiales et sans prédominance de légumineuses, précision 001 récolte en grains ou 002 récolte plante entière (fourrage) selon la destination",
 };
 
 /** Composition de l'association : groupes d'espèces, mode d'implantation et parts des légumineuses. */
@@ -220,7 +255,7 @@ function classementAutres(c: Composition, typeMelange: string, codeTelepac: Aide
     codeTelepac,
     categorie: "Autres cultures",
     bareme: BAREME_AUTRES,
-    points: paliers(c.part, [[0.05, 1], [0.1, 2], [0.25, 3], [0.5, 4], [0.75, 5]]),
+    points: pointsAutresCultures(c.part),
     aideCouplee: null,
   };
 }
@@ -279,7 +314,7 @@ function classementGraminees(c: Composition): Classement {
     codeTelepac: { code: "PTR", libelle: "Prairie temporaire de 5 ans ou moins et autre mélange avec graminées" },
     categorie: "Prairies temporaires et jachères",
     bareme: BAREME_PRAIRIES,
-    points: paliers(c.part, [[0.05, 2], [0.3, 3], [0.5, 4]]),
+    points: pointsPrairies(c.part),
     aideCouplee: null,
   };
 }
@@ -325,7 +360,7 @@ function classementCereales(c: Composition): Classement {
       : { code: "MCS", libelle: "Mélange de céréales ou pseudo-céréales de printemps entre elles" },
     categorie: c.hiver ? "Céréales d'hiver" : "Céréales de printemps",
     bareme: "≥ 10 % des terres arables : 1 pt",
-    points: c.part >= 0.1 ? 1 : 0,
+    points: pointsCereales(c.part),
     aideCouplee: null,
   };
 }
@@ -340,7 +375,11 @@ function classer(c: Composition): Classement {
     return classementLegumineuses(
       c,
       "Mélange de légumineuses",
-      { code: "MLF", libelle: "Mélange de légumineuses à graines ou fourragères pures" },
+      // Annexe de la notice aides couplées 2025 : MLF précision 001 (grains) pour l'aide aux légumineuses
+      // à graines, précision 002 (plante entière) pour l'aide aux légumineuses fourragères
+      c.grainLegumes.length
+        ? { code: "MLF", libelle: "Mélange de légumineuses à graines ou fourragères pures, précision 001 récolte en grains" }
+        : { code: "MLF", libelle: "Mélange de légumineuses à graines ou fourragères pures, précision 002 récolte plante entière" },
       c.grainLegumes.length ? "graines" : "fourrageres",
     );
   }
@@ -352,37 +391,43 @@ function classer(c: Composition): Classement {
   return classementCereales(c);
 }
 
+const SAISIR_SURFACE =
+  "Saisissez les terres arables de toute l'exploitation : les points se calculent sur l'ensemble de l'assolement, pas sur une parcelle.";
+
 /** Explication de l'écorégime : niveau bio, points apportés, ou simple contribution à l'assolement. */
-function pourquoiEcoregime(cl: Classement, part: number, bio: boolean | undefined): string {
-  if (bio) return "En agriculture biologique, l'écorégime est versé au niveau spécifique bio.";
-  if (cl.points > 0) {
-    const pluriel = cl.points > 1 ? "s" : "";
-    // Sans surface d'exploitation plus grande que le champ, la parcelle fait 100 % des terres arables
-    const hypothese =
-      part >= 0.999 ? " Le calcul suppose que cette parcelle est toute la surface de l'exploitation." : "";
-    return `La parcelle compte dans la catégorie « ${cl.categorie} » et rapporte ${cl.points} point${pluriel} : il en faut 4 pour le niveau de base, 5 pour le niveau supérieur.${hypothese}`;
+function pourquoiEcoregime(cl: Classement, part: number, bio: boolean | undefined, surfaceConnue: boolean): string {
+  if (bio) return "En agriculture biologique (toute l'exploitation certifiée), l'écorégime est versé au niveau spécifique bio.";
+  const pluriel = cl.points > 1 ? "s" : "";
+  const seuils = `il en faut ${POINTS_NIVEAU_BASE} pour le niveau de base, ${POINTS_NIVEAU_SUPERIEUR} pour le niveau supérieur, cumulés sur tout l'assolement`;
+  if (!surfaceConnue) {
+    if (cl.points > 0)
+      return `Surface de l'exploitation non renseignée. Si cette parcelle était toute votre surface en terres arables, elle rapporterait ${cl.points} point${pluriel} dans la catégorie « ${cl.categorie} » (${seuils}). ${SAISIR_SURFACE}`;
+    return `Surface de l'exploitation non renseignée. Même si cette parcelle était toute votre surface en terres arables, elle n'apporterait pas de point dans la catégorie « ${cl.categorie} ». ${SAISIR_SURFACE}`;
   }
+  if (cl.points > 0)
+    return `La parcelle compte dans la catégorie « ${cl.categorie} » et rapporte ${cl.points} point${pluriel} : ${seuils}.`;
   return `Seule, la parcelle n'apporte pas de point dans la catégorie « ${cl.categorie} » (${(part * 100).toFixed(1).replace(".", ",")} % des terres arables) : elle contribue avec le reste de l'assolement.`;
 }
 
 /** 1. Écorégime, estimé sur toutes les terres arables. */
-function aideEcoregime(cl: Classement, ta: number, part: number, opts: AidesOptions): Aide {
+function aideEcoregime(cl: Classement, ta: number, part: number, opts: AidesOptions, surfaceConnue: boolean): Aide {
   const ecoRate = opts.bio ? ECO_BIO_2026 : ECO_SUP_2026;
   return {
     id: "ecoregime",
     titre: "Écorégime (voie des pratiques ou bio)",
     financeur: "UE · 1er pilier PAC (FEAGA)",
-    eligibilite: cl.points > 0 || opts.bio ? "oui" : "possible",
-    pourquoi: pourquoiEcoregime(cl, part, opts.bio),
+    // Une parcelle seule ne donne jamais les 4 points : l'accès dépend de tout l'assolement
+    eligibilite: opts.bio ? "oui" : "possible",
+    pourquoi: pourquoiEcoregime(cl, part, opts.bio, surfaceConnue),
     montant: opts.bio
-      ? `${ECO_BIO_2026.toLocaleString("fr-FR")} €/ha (niveau bio, campagne 2026)`
-      : `${ECO_BASE_2026.toLocaleString("fr-FR")} €/ha au niveau de base, ${ECO_SUP_2026.toLocaleString("fr-FR")} €/ha au niveau supérieur (campagne 2026), sur toutes les surfaces admissibles`,
+      ? `${fr(ECO_BIO_2026)} €/ha au niveau bio, montant indicatif provisoire 2026 (${fr(ECO_2025.bio)} €/ha en 2025)`
+      : `Montants indicatifs : ${fr(ECO_BASE_2026)} €/ha au niveau de base, ${fr(ECO_SUP_2026)} €/ha au niveau supérieur (provisoires 2026) ; ${fr(ECO_2025.base)} et ${fr(ECO_2025.sup)} €/ha en 2025, ${fr(ECO_2024.base)} et ${fr(ECO_2024.sup)} €/ha en 2024. Versés sur toutes les surfaces admissibles`,
     estimationEur: ta * ecoRate,
-    estimationLabel: opts.bio
-      ? `sur ${ta.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ha de terres arables, au niveau bio`
-      : `sur ${ta.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ha de terres arables, si l'exploitation atteint le niveau supérieur`,
+    estimationLabel: `${surfaceConnue ? "sur" : "si cette parcelle était toute votre surface, sur"} ${ta.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ha de terres arables, ${opts.bio ? "au niveau bio" : "si l'exploitation atteint le niveau supérieur"}, au montant indicatif 2026`,
     conditions: [
-      "4 points donnent le niveau de base, 5 points ou plus le niveau supérieur ; les points se cumulent sur tout l'assolement.",
+      `${POINTS_NIVEAU_BASE} points donnent le niveau de base, ${POINTS_NIVEAU_SUPERIEUR} points ou plus le niveau supérieur ; les points se cumulent sur tout l'assolement.`,
+      `Barème des légumineuses : ${BAREME_LEG}.`,
+      "Une exploitation de moins de 10 ha de terres arables reçoit 2 points d'office ; les prairies permanentes en rapportent aussi (1 point dès 10 % de la SAU).",
       "Le niveau est accordé si les exigences de chaque type de surface (terres arables, prairies, cultures permanentes) sont respectées ; une catégorie de moins de 5 % de la surface est exonérée.",
       "Des légumineuses prépondérantes au semis classent le mélange dans la catégorie « Protéagineux et légumineuses fourragères » (jusqu'à 3 points).",
     ],
@@ -390,6 +435,9 @@ function aideEcoregime(cl: Classement, ta: number, part: number, opts: AidesOpti
     source: SRC_ECO,
   };
 }
+
+/** Montant en euros au format français (« 45,46 »). */
+const fr = (x: number) => x.toLocaleString("fr-FR");
 
 /** Part en pourcentage arrondi (« 42 % »). */
 const pct = (x: number) => `${Math.round(x * 100)} %`;
@@ -418,12 +466,12 @@ function aideCoupleeGraines(c: Composition, cl: Classement, exclusion: string | 
     financeur: "UE · 1er pilier PAC (FEAGA)",
     eligibilite: elig,
     pourquoi: exclusion ?? (elig === "possible" ? accord : refus),
-    montant: `${COUPLE_LEG_GRAINES_2025.toLocaleString("fr-FR")} €/ha (montant définitif de la campagne 2025, fixé chaque année)`,
+    montant: `${fr(COUPLE_LEG_GRAINES_2025)} €/ha, montant indicatif (définitif pour la campagne 2025, refixé chaque année)`,
     estimationEur: elig === "non" ? undefined : c.parcelHa * COUPLE_LEG_GRAINES_2025,
-    estimationLabel: "pour cette parcelle, au montant 2025, si les conditions sont remplies",
+    estimationLabel: "pour cette parcelle, au montant indicatif 2025, si les conditions sont remplies",
     conditions: [
-      "Récolte en graines, après le stade de maturité laiteuse.",
-      "En mélange avec des céréales : légumineuses à graines à plus de 50 % du mélange de semences implanté (code MPC, précision 001).",
+      "Récolte en graines, après le stade de maturité laiteuse (code MPC précision 001, ou MLF précision 001 récolte en grains).",
+      "En mélange avec des céréales : protéagineux à plus de 50 % du mélange de semences implanté (code MPC, précision 001).",
       "Une même surface ne peut recevoir qu'une seule aide couplée.",
       "Garder les factures et étiquettes de semences pour justifier la composition du mélange.",
     ],
@@ -449,11 +497,11 @@ function aideCoupleeFourrageres(c: Composition, cl: Classement, exclusion: strin
     financeur: "UE · 1er pilier PAC (FEAGA)",
     eligibilite: elig,
     pourquoi: exclusion ?? (elig === "possible" ? accord : refus),
-    montant: `${COUPLE_LEG_FOURRAGERES_PLAINE_2025.toLocaleString("fr-FR")} €/ha en plaine et piémont, ${COUPLE_LEG_FOURRAGERES_MONTAGNE_2025.toLocaleString("fr-FR")} €/ha en montagne (montants définitifs 2025)`,
+    montant: `${fr(COUPLE_LEG_FOURRAGERES_PLAINE_2025)} €/ha en plaine et piémont, ${fr(COUPLE_LEG_FOURRAGERES_MONTAGNE_2025)} €/ha en montagne, montants indicatifs (définitifs pour la campagne 2025, refixés chaque année)`,
     estimationEur: elig === "non" ? undefined : c.parcelHa * rate,
-    estimationLabel: "pour cette parcelle, au montant 2025, si les conditions sont remplies",
+    estimationLabel: "pour cette parcelle, au montant indicatif 2025, si les conditions sont remplies",
     conditions: [
-      "Légumineuses à plus de 50 % du mélange semé, en nombre de graines.",
+      "Légumineuses fourragères à au moins 50 % des semences à l'implantation, prépondérance comptée en nombre de graines.",
       "Détenir au moins 5 UGB herbivores ou monogastriques, ou avoir un contrat direct de fourniture avec un éleveur.",
       c.graminees.length
         ? "Mélange avec graminées (code MLG) : éligible l'année du semis seulement."
@@ -514,10 +562,14 @@ function aidesSansEstimation(opts: AidesOptions): Aide[] {
       financeur: "Conditionnalité PAC",
       eligibilite: "oui",
       pourquoi:
-        "Le mélange compte comme une culture à part entière : il aide à respecter la diversification (2 ou 3 cultures selon la taille) et la rotation annuelle sur au moins 35 % des terres arables.",
-      conditions: ["Condition du versement de toutes les aides PAC, pas une aide en soi."],
+        "Un mélange à légumineuses prépondérantes (MPC, MLC) ou un CPL forme sa propre catégorie de culture pour la BCAE 7 ; des bandes déclarées en CID ou CIT respectent la rotation par nature.",
+      conditions: [
+        "Condition du versement de toutes les aides PAC, pas une aide en soi.",
+        "Au choix : rotation (sur au moins 35 % des terres arables cultivées, culture principale différente de l'année précédente, plus un critère pluriannuel par parcelle) ou diversification (2 cultures de 10 à 30 ha de terres arables, 3 au-delà).",
+        "Exemptés : 10 ha de terres arables ou moins, exploitation entièrement en bio, ou plus de 75 % des terres arables en herbe, légumineuses ou jachère.",
+      ],
       demarche: "Indiquer le critère choisi (rotation ou diversification) dans la déclaration PAC.",
-      source: SRC_TELEPAC,
+      source: SRC_BCAE7,
     },
   ];
 }
@@ -543,12 +595,15 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
   const saisie = opts.terresArablesHa ?? parcelHa;
   const ta = Math.max(Math.abs(saisie - parcelHa) < 0.01 ? parcelHa : saisie, parcelHa, 0.01);
   const part = parcelHa / ta;
+  // Surface de l'exploitation inconnue : non saisie, ou égale à la parcelle (valeur par défaut des écrans)
+  // sans confirmation. Les points sont alors une hypothèse « si cette parcelle était toute votre surface ».
+  const surfaceConnue = opts.surfaceExploitationConnue ?? ta - parcelHa >= 0.01;
 
   const c = composer(assoc, parcelHa, part);
   const cl = classer(c);
   const { codeTelepac } = cl;
 
-  const aides: Aide[] = [aideEcoregime(cl, ta, part, opts)];
+  const aides: Aide[] = [aideEcoregime(cl, ta, part, opts, surfaceConnue)];
 
   // 2 et 3. Aides couplées aux légumineuses : une seule par surface, et seulement pour les codes
   // que l'annexe de la notice déclare éligibles (MPC 001, MLC 001, MLG 001, MLF).
@@ -571,7 +626,7 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
     typeMelange: cl.typeMelange,
     codeTelepac,
     sansCode: declarationSansCode(c),
-    ecoRegime: { categorie: cl.categorie, points: cl.points, bareme: cl.bareme, partTerresArables: part },
+    ecoRegime: { categorie: cl.categorie, points: cl.points, bareme: cl.bareme, partTerresArables: part, surfaceConnue },
     aides,
     demarches,
   };
