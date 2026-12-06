@@ -34,6 +34,7 @@ import { chargerParcellesSauvees, CLE_PARCELLES_SAUVEES } from "./lib/parcellesS
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { areaHa, centroidOf } from "./lib/geo";
+import { prechaufferConnexions } from "./lib/prechauffage";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
@@ -471,6 +472,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, []);
 
   function selectResult(res: GeocodeResult) {
+    // L'utilisateur va cliquer sur un champ : les services du profil sont contactés à l'avance
+    prechaufferConnexions();
     setQuery(res.label);
     setDropdownOpen(false);
     setError(null);
