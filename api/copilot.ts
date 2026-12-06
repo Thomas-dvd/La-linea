@@ -1,5 +1,7 @@
 import OpenAI from "openai";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 /**
@@ -299,22 +301,46 @@ function construireMessages(parsed: { messages: Message[]; dossier: unknown }): 
 }
 
 /**
- * Échec du flux : message de délai dépassé, rien si le client a fermé l'onglet, sinon journal serveur
- * (statut et code du fournisseur, sans le message qui peut citer la requête) et message générique.
+ * Message de fin quand le flux échoue : délai dépassé, rien si le client a fermé l'onglet, sinon journal
+ * serveur (statut et code du fournisseur, sans le message qui peut citer la requête) et message générique.
  */
-function terminerSurErreur(res: Reponse, err: unknown, horsDelai: boolean, annule: boolean) {
+function messageErreur(err: unknown, horsDelai: boolean, annule: boolean): string | null {
   if (horsDelai) {
     console.error("assistant_error", "timeout");
-    if (!res.writableEnded) res.end("\n\n(Réponse interrompue : délai dépassé.)");
-    return;
+    return "\n\n(Réponse interrompue : délai dépassé.)";
   }
-  if (annule) return;
+  if (annule) return null;
   if (err instanceof OpenAI.APIError) console.error("assistant_error", err.status, err.code ?? "", err.param ?? "", err.type ?? "");
   else console.error("assistant_error", "network", err instanceof Error ? err.name : "");
-  if (err instanceof OpenAI.RateLimitError) res.write("\n\n(Service saturé, réessayez dans un instant.)");
-  else if (err instanceof OpenAI.APIError) res.write("\n\n(L'assistant est momentanément indisponible.)");
-  else res.write("\n\n(Connexion à l'assistant impossible.)");
-  res.end();
+  if (err instanceof OpenAI.RateLimitError) return "\n\n(Service saturé, réessayez dans un instant.)";
+  if (err instanceof OpenAI.APIError) return "\n\n(L'assistant est momentanément indisponible.)";
+  return "\n\n(Connexion à l'assistant impossible.)";
+}
+
+/** Échec avant ou pendant l'envoi : termine la réponse avec le message de fin, si elle est encore ouverte. */
+function terminerSurErreur(res: Reponse, err: unknown, horsDelai: boolean, annule: boolean) {
+  const message = messageErreur(err, horsDelai, annule);
+  if (message === null || res.writableEnded || res.destroyed) return;
+  res.end(message);
+}
+
+type MorceauFlux = { choices: { delta?: { content?: string | null } }[] };
+
+/**
+ * Texte du modèle, morceau par morceau, encodé par `encoderSortie`. Une erreur en cours de flux devient
+ * un message de fin : la réponse se termine proprement au lieu d'être coupée.
+ */
+async function* sortieEncodee(flux: AsyncIterable<MorceauFlux>, etat: () => { horsDelai: boolean; annule: boolean }) {
+  try {
+    for await (const morceau of flux) {
+      const texte = morceau.choices[0]?.delta?.content;
+      if (texte) yield encoderSortie(texte);
+    }
+  } catch (err) {
+    const { horsDelai, annule } = etat();
+    const message = messageErreur(err, horsDelai, annule);
+    if (message !== null) yield message;
+  }
 }
 
 /**
@@ -347,19 +373,15 @@ export default async function handler(req: Requete, res: Reponse) {
     abort.abort();
   }, MAX_RESPONSE_MS);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
-  res.setHeader("X-Content-Type-Options", "nosniff");
   try {
     const convo: ChatCompletionMessageParam[] = [{ role: "system", content: SYSTEM }, ...messages];
     const stream = await client.chat.completions.create(
       { model, stream: true, max_completion_tokens: 2000, reasoning_effort: REASONING_EFFORT, messages: convo },
       { signal: abort.signal },
     );
-    for await (const chunk of stream) {
-      const text = chunk.choices[0]?.delta?.content;
-      // Octets déjà encodés (entités), envoyés en texte brut : rien n'est interprété comme du HTML
-      if (text) res.write(Buffer.from(encoderSortie(text), "utf8"));
-    }
-    res.end();
+    // Texte encodé (entités) relayé par un tube vers la réponse text/plain : rien n'est interprété comme du HTML
+    const etat = () => ({ horsDelai, annule: abort.signal.aborted });
+    await pipeline(Readable.from(sortieEncodee(stream, etat)), res);
   } catch (err) {
     terminerSurErreur(res, err, horsDelai, abort.signal.aborted);
   } finally {
