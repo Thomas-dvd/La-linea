@@ -139,7 +139,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
           </h1>
           <p className="onb-sub onb-in" style={{ "--d": 2 } as React.CSSProperties}>
             {sousTitre ??
-              "Trouvez votre parcelle : TERRA vous dit quelles cultures associer, ce que vous y gagnez et comment les semer."}
+              "Trouvez votre parcelle : TERRA vous dit quelles cultures associer, ce que vous pouvez y gagner (estimation) et comment les semer."}
           </p>
 
           <form

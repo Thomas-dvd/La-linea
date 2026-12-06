@@ -108,7 +108,7 @@ export default function Duel({
         {gagne ? (
           <>
             {EN_ANNEE[annee]}, le
-            mélange rapporte <strong>{nf(ecart)} €</strong> de plus sur ce champ.
+            mélange rapporterait environ <strong>{nf(ecart)} €</strong> de plus sur ce champ (estimation).
           </>
         ) : (
           <>
@@ -198,7 +198,7 @@ export default function Duel({
             </tr>
           )}
           <tr className="pc-total">
-            <th scope="row">Sur tout le champ</th>
+            <th scope="row">Marge brute sur tout le champ, par an</th>
             <td>
               <Compteur valeur={totPure} suffixe=" €" />
             </td>
@@ -209,7 +209,7 @@ export default function Duel({
         </tbody>
       </table>
       <p className="pc-muted">
-        Marge brute estimée sur {nf(parcelHa, 2)} ha, rendements de votre région et climat de la parcelle. Bougez le prix
+        Marge brute estimée sur {nf(parcelHa, 2)} ha, d'après les rendements de votre région (Agreste) et le climat de la parcelle ; vos résultats dépendront de votre conduite et de l'année. Bougez le prix
         ou l'année : les deux colonnes se recalculent.
       </p>
     </section>

@@ -604,7 +604,7 @@ export default function ParcelCard({
               </div>
             </dl>
             <AideDepliable ouvert={Boolean(expandedHelp.soil)} onBasculer={() => toggleHelp("soil")}>
-              La texture, le pH et la matière organique conditionnent la vie microbienne et la disponibilité des nutriments. Une réserve utile (RU) élevée et un bon drainage sécurisent la résilience face aux sécheresses ou aux excès d'eau.
+              La texture, le pH et la matière organique conditionnent la vie microbienne et la disponibilité des nutriments. Une réserve utile (RU) élevée et un bon drainage renforcent la résilience face aux sécheresses ou aux excès d'eau.
             </AideDepliable>
           </div>
 

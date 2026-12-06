@@ -125,7 +125,7 @@ export default function DecisionCard({
       <section className="dc-kpis" aria-label="Chiffres clés">
         <div className="dc-kpi">
           <span className="dc-kpi-icon">{gainPositif ? <TrendingUp size={16} /> : <TrendingDown size={16} />}</span>
-          <small>Ce que vous gagnez</small>
+          <small>Écart de marge estimé</small>
           <strong className={gainPositif ? "" : "is-neg"}>
             {eco.nonChiffre ? "n.d." : (
               <>
@@ -141,7 +141,7 @@ export default function DecisionCard({
             ) : (
               <>
                 soit {signeFr(eco.gainHa * parcelHa)}
-                {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ
+                {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ, face à la culture seule (prix et année de référence)
               </>
             )}
           </span>
@@ -164,7 +164,7 @@ export default function DecisionCard({
             <Droplets size={16} />
           </span>
           <small>Si l'année est très sèche</small>
-          <strong>{seche ? `${seche.mixte} %` : "—"}<em>{seche ? " de récolte" : ""}</em></strong>
+          <strong>{seche ? `${seche.mixte} %` : "—"}<em>{seche ? " de récolte simulée" : ""}</em></strong>
           <span>
             {seche && res
               ? `contre ${seche.mono} % pour ${res.reference.nom.toLowerCase()} seul`

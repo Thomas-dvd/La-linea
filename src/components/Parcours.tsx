@@ -101,7 +101,7 @@ const ICONES: Record<EtapeParcours, typeof Gauge> = {
 /** V7 : ce que l'agriculteur répond pour passer à la suite, et ce que TERRA dit en ouvrant chaque étape */
 const REPONSES: Record<Exclude<EtapeParcours, "verdict">, (ref: string) => string> = {
   champ: () => "Montrez-le-moi sur mon champ",
-  duel: (ref) => `Et face à ${ref} seul, combien je gagne ?`,
+  duel: (ref) => `Et face à ${ref} seul, combien je peux gagner ?`,
   fiche: () => "Préparez-moi la fiche pour la coop",
   saison: () => "Je me lance : on fait comment ?",
 };
@@ -539,7 +539,7 @@ export default function Parcours({
 const DIT_TERRA: Record<EtapeParcours, string> = {
   verdict: "",
   champ: "Le voici sur la carte : d'abord tel qu'il est aujourd'hui, puis avec le mélange.",
-  duel: "Faisons le calcul euro par euro. Bougez le prix ou le type d'année pour voir qui gagne.",
+  duel: "Faisons l'estimation euro par euro. Bougez le prix ou le type d'année pour voir lequel ressort devant.",
   fiche: "Voici votre fiche : à imprimer, ou à montrer à votre coopérative.",
   saison: "Je vous accompagne toute la saison : quoi faire et quand, avec la météo de la semaine.",
 };

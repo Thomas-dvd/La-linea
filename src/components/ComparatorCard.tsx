@@ -62,9 +62,9 @@ function buildComparisonRows(
       deltaText: `${profitDeltaHa >= 0 ? "+" : ""}${fmt(profitDeltaHa, 0)} €/ha`,
       positive: profitDeltaHa >= 0,
       icon: TrendingUp,
-      note: `Produit brut ${fmt(econ.grossRevenueEurHa, 0)} €/ha (${fmt(econ.totalYieldQha, 1)} q/ha) moins ${fmt(econ.costs.totalOperationalEurHa, 0)} €/ha de charges réelles.`,
+      note: `Produit brut ${fmt(econ.grossRevenueEurHa, 0)} €/ha (${fmt(econ.totalYieldQha, 1)} q/ha) moins ${fmt(econ.costs.totalOperationalEurHa, 0)} €/ha de charges opérationnelles estimées.`,
       details:
-        `Calcul basé sur la rétention hydrique FAO-33 de la parcelle, le facteur régional ${econ.agresteZone} (×${econ.agresteFactor.toFixed(2)}), les cours des matières premières et le LER (${econ.lerMid.toFixed(2)}). ` +
+        `Calcul basé sur la rétention hydrique FAO-33 de la parcelle, le facteur régional ${econ.agresteZone} (×${econ.agresteFactor.toFixed(2)}), des prix moyens indicatifs 2024-2026 et le LER (${econ.lerMid.toFixed(2)}). ` +
         `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage (${fmt(econ.costs.sortingEurHa, 0)} €) et passage de semis supplémentaire (${fmt(econ.costs.mechanizationEurHa, 0)} €). La mécanisation de base n'entre pas dans une marge brute.`,
     },
     {
@@ -78,9 +78,9 @@ function buildComparisonRows(
           : `+${fmt(Math.abs(fertDeltaHa), 0)} €/ha`,
       positive: fertDeltaHa >= 0,
       icon: Sprout,
-      note: `Base culture pure principale (${fmt(econ.pureBaselineCosts.fertilizerEurHa, 0)} €/ha) réduite de ${econ.nSavingRatePct} % grâce à la fixation symbiotique.`,
+      note: `Base culture pure principale (${fmt(econ.pureBaselineCosts.fertilizerEurHa, 0)} €/ha) réduite de ${econ.nSavingRatePct} % (estimation : fixation symbiotique, d'après les fermes DEPHY).`,
       details:
-        `En plus de l'économie financière directe, réduire les apports d'azote minéral diminue les émissions de protoxyde d'azote (N₂O), limite le lessivage des nitrates vers les nappes et préserve la vie biologique du sol.`,
+        `En plus de l'économie financière estimée, réduire les apports d'azote minéral diminue les émissions de protoxyde d'azote (N₂O), limite le lessivage des nitrates vers les nappes et préserve la vie biologique du sol.`,
     },
     {
       id: "pesticide",
@@ -93,7 +93,7 @@ function buildComparisonRows(
           : `+${fmt(Math.abs(phytoDeltaHa), 0)} €/ha`,
       positive: phytoDeltaHa >= 0,
       icon: ShieldCheck,
-      note: `Base culture pure (${fmt(econ.pureBaselineCosts.phytoEurHa, 0)} €/ha) réduite de ${econ.pSavingRatePct} % par l'effet barrière et la couverture anti-adventices.`,
+      note: `Base culture pure (${fmt(econ.pureBaselineCosts.phytoEurHa, 0)} €/ha) réduite de ${econ.pSavingRatePct} % (estimation d'après les fermes DEPHY : effet barrière et couverture anti-adventices, à confirmer selon la pression de l'année).`,
       details:
         `La baisse des traitements phytosanitaires réduit l'Indice de Fréquence de Traitement (IFT), protège les insectes pollinisateurs et les auxiliaires naturels (carabes, syrphes) et améliore la qualité de l'eau.`,
     },
@@ -105,9 +105,9 @@ function buildComparisonRows(
       deltaText: `Résilience ${assoc.synergy_breakdown.resilience}/100`,
       positive: true,
       icon: Flower2,
-      note: `Moins de risque de perte totale en cas d'aléa climatique et gain direct pour les auxiliaires, pollinisateurs et la structure du sol.`,
+      note: `Risque réparti entre espèces en cas d'aléa climatique ; bénéfices possibles pour les auxiliaires, les pollinisateurs et la structure du sol (indicateur qualitatif).`,
       details:
-        `Sur le plan écologique et climatique, associer ${assoc.species.length} espèces offre un couvert continu qui protège le sol de l'érosion, stocke davantage de carbone organique et sécurise la récolte même si une des espèces souffre d'un aléa météo.`,
+        `Sur le plan écologique et climatique, associer ${assoc.species.length} espèces offre un couvert continu qui limite l'érosion, peut favoriser le stockage de carbone organique et limite les pertes si une des espèces souffre d'un aléa météo.`,
     },
   ];
 
@@ -155,10 +155,10 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
         <div>
           <h2 className="reco-title">
             <Scale size={18} className="comp-title-icon" />
-            Rendement réel (q/ha) & Marge brute
+            Rendement estimé (q/ha) & Marge brute
           </h2>
           <p className="reco-sub">
-            Croisement bilan hydrique FAO-33 · {econ.agresteZone} · cours des matières premières ({fmt(surfaceHa, 2)} ha)
+            Croisement bilan hydrique FAO-33 · {econ.agresteZone} · prix moyens indicatifs 2024-2026 ({fmt(surfaceHa, 2)} ha)
           </p>
         </div>
       </div>
@@ -199,12 +199,12 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
 
       </div>
 
-      {/* Détail des rendements réels q/ha (FAO-33 x Agreste) & cours */}
+      {/* Détail des rendements estimés q/ha (FAO-33 x Agreste) & prix */}
       <div className="econ-yield-box">
         <div className="econ-yield-head">
           <div className="gain-card-label">
             <Wheat size={15} />
-            <strong>Estimation des rendements réels sur la parcelle</strong>
+            <strong>Estimation des rendements sur la parcelle</strong>
           </div>
           <span className="tag">
             Total {fmt(econ.totalYieldQha, 1)} q/ha · Produit brut {fmt(econ.grossRevenueEurHa, 0)} €/ha
@@ -219,7 +219,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
                 <th>Rétention FAO-33</th>
                 <th>Rendement pur</th>
                 <th>Rendement mélange</th>
-                <th>Cours</th>
+                <th>Prix</th>
                 <th>Produit</th>
               </tr>
             </thead>
@@ -235,7 +235,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
                   <td className="tnum" data-label="Rendement mélange">
                     {sp.harvested ? `${fmt(sp.mixYieldQha, 1)} q/ha` : "Couvert / gélive"}
                   </td>
-                  <td className="tnum" data-label="Cours">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "n.d."}</td>
+                  <td className="tnum" data-label="Prix">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "n.d."}</td>
                   <td className="tnum" data-label="Produit">
                     <strong>{sp.harvested ? `${fmt(sp.revenueEurHa, 0)} €/ha` : "0 €"}</strong>
                   </td>
@@ -249,7 +249,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
           <span>Semences : <strong>{fmt(econ.costs.seedsEurHa, 0)} €/ha</strong></span>
           <span>Engrais : <strong>{fmt(econ.costs.fertilizerEurHa, 0)} €/ha</strong></span>
           <span>Phytos : <strong>{fmt(econ.costs.phytoEurHa, 0)} €/ha</strong></span>
-          <span>Triage réel : <strong>{fmt(econ.costs.sortingEurHa, 0)} €/ha</strong></span>
+          <span>Triage : <strong>{fmt(econ.costs.sortingEurHa, 0)} €/ha</strong></span>
           <span>Semis en deux passages : <strong>{fmt(econ.costs.mechanizationEurHa, 0)} €/ha</strong></span>
           <span>Total charges : <strong>{fmt(econ.costs.totalOperationalEurHa, 0)} €/ha</strong></span>
         </div>
@@ -257,7 +257,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
 
       <div className="comp-banner">
         <div>
-          <span className="comp-banner-label">Marge brute projetée sur {fmt(surfaceHa, 2)} ha</span>
+          <span className="comp-banner-label">Marge brute estimée sur {fmt(surfaceHa, 2)} ha, par an</span>
           <strong className="comp-banner-value">
             {fmt(totalProjected, 0)} €{" "}
             <small>contre {fmt(totalCurrent, 0)} € actuellement</small>

@@ -97,7 +97,10 @@ export default function FicheCard({
 
   const niveau = NIVEAUX.find((n) => n.id === dec.verdict) ?? NIVEAUX[1];
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
-  const tenueSeche = seche && seche.mixte - seche.mono >= 0 ? "l'association tient mieux" : "l'association souffre plus";
+  const ecartSec = seche ? seche.mixte - seche.mono : 0;
+  let tenueSeche = "l'association souffre plus";
+  if (ecartSec > 0) tenueSeche = "l'association tient mieux";
+  else if (ecartSec === 0) tenueSeche = "l'association tient autant";
   const gainAn = eco.gainHa * parcelHa;
   const co2eChampKg = eco.co2eEviteKgHa * parcelHa;
   const kmVoiture = co2eChampKg / CO2E_VOITURE_KG_KM;
@@ -124,7 +127,7 @@ export default function FicheCard({
           {!eco.nonChiffre && (
             <span className={Math.round(eco.gainHa) >= 0 ? "fp-pos" : "fp-neg"}>
               {signe(eco.gainHa)}
-              {nf(Math.abs(eco.gainHa))} €/ha
+              {nf(Math.abs(eco.gainHa))} €/ha/an
             </span>
           )}
         </h2>
@@ -178,7 +181,7 @@ export default function FicheCard({
             )}
           </strong>
           <p>
-            sur ce champ, par rapport à {cultureActuelle.toLowerCase()}.{" "}
+            de marge estimée sur ce champ, par rapport à {cultureActuelle.toLowerCase()} (prix et année de référence).{" "}
             {aides.eur > 0
               ? `Aide PAC possible en plus : ${nf(aides.eur)} €/an, sous conditions.`
               : "Pas d'aide couplée pour ce mélange."}
@@ -190,7 +193,7 @@ export default function FicheCard({
           </span>
           <strong>
             {seche ? `${seche.mixte} %` : "—"}
-            <em>{seche ? " de récolte" : ""}</em>
+            <em>{seche ? " de récolte simulée" : ""}</em>
           </strong>
           <p>
             {seche
@@ -206,12 +209,12 @@ export default function FicheCard({
             {nf(eco.azoteEviteKgHa)} kg<em> d'azote/ha</em>
           </strong>
           <p>
-            d'engrais en moins.{" "}
+            d'engrais minéral en moins par an (estimation).{" "}
             {co2eChampKg >= 1 && (
               <>
-                Soit {nf(co2eChampKg / 1000, 1)} t CO₂e évitées par an,{" "}
+                Soit environ {nf(co2eChampKg / 1000, 1)} t CO₂e évitées par an (émissions de N₂O, facteurs GIEC 2019),{" "}
                 <span className="fp-equiv">
-                  <Car size={13} /> autant que {nf(kmVoiture)} km en voiture.
+                  <Car size={13} /> autant que {nf(kmVoiture)} km en voiture (ADEME).
                 </span>
               </>
             )}
@@ -223,7 +226,7 @@ export default function FicheCard({
       {res && (
         <section className="fp-block">
           <h3>Selon l'année</h3>
-          <p className="fp-block-sub">Récolte en % d'une année normale en {reference} seul.</p>
+          <p className="fp-block-sub">Récolte simulée (bilan hydrique FAO-33), en % d'une année normale en {reference} seul.</p>
           <div className="fp-years">
             {ANNEES.map((a) => {
               const r = res.annees.find((x) => x.annee === a.id);
