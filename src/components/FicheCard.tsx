@@ -27,6 +27,7 @@ import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import "./FicheCard.css";
 import { profilApproche } from "../lib/profilStable";
 import { nombreFr, signeFr } from "../lib/format";
+import { seul } from "../lib/secheresse";
 
 /** Voiture thermique, fabrication comprise : 0,142 kg CO₂e/km (ADEME, Impact CO₂) */
 const CO2E_VOITURE_KG_KM = 0.142;
@@ -197,7 +198,7 @@ export default function FicheCard({
           </strong>
           <p>
             {seche
-              ? `contre ${seche.mono} % pour ${reference} seul : ${tenueSeche}.`
+              ? `contre ${seche.mono} % pour ${reference} ${seul(reference)} : ${tenueSeche}.`
               : "Disponible dès que le climat de la parcelle est chargé."}
           </p>
         </div>

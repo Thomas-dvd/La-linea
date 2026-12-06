@@ -362,7 +362,9 @@ export function lireCacheClimat(lon: number, lat: number, maintenant = Date.now(
     if (!brut) return null;
     const e = JSON.parse(brut) as EntreeCacheClimat;
     if (e.periode !== `${START_YEAR}–${END_YEAR}`) return null;
-    if (!(maintenant - Date.parse(e.date) < CLIMAT_CACHE_TTL_MS)) return null;
+    const age = maintenant - Date.parse(e.date);
+    // Une date dans le futur (horloge reculée) invalide aussi l'entrée
+    if (!(age >= 0 && age < CLIMAT_CACHE_TTL_MS)) return null;
     return e.resume?.monthly?.length === 12 ? e.resume : null;
   } catch {
     return null;
