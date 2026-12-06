@@ -244,18 +244,46 @@ function estPrairie(assoc: AssociationRecommendation): boolean {
   return FOURRAGES.has(assoc.species[0]?.id ?? "");
 }
 
-/**
- * Lentille associée : c'est une culture de lentille, la céréale (ou la cameline) n'est qu'un tuteur semé
- * à 15-20 % de sa dose (Viguier et al. 2018). La lentille est alors l'espèce principale.
- */
-function estLentilleTuteuree(assoc: AssociationRecommendation): boolean {
-  return assoc.species.length === 2 && assoc.species.some((s) => s.id === "lentille");
+/** Rôle qui désigne explicitement l'espèce principale : « culture principale », « céréale principale »… */
+const ROLE_PRINCIPALE = /\bprincipale?\b/i;
+
+/** Indice de la première espèce dont le rôle la déclare principale, -1 sinon. */
+function indicePrincipaleDeclaree(assoc: AssociationRecommendation): number {
+  return assoc.species.findIndex((s) => ROLE_PRINCIPALE.test(s.role ?? ""));
 }
 
-/** Indice de l'espèce principale : celle dont la culture seule sert de comparaison. */
+/**
+ * Lentille associée : c'est une culture de lentille, la céréale (ou la cameline) n'est qu'un tuteur semé
+ * à 15-20 % de sa dose (Viguier et al. 2018). La lentille est alors l'espèce principale. Ce n'est plus le
+ * cas si les données déclarent l'autre espèce « culture principale » : le mélange est alors conduit pour
+ * elle, aux doses habituelles d'une céréale associée.
+ */
+function estLentilleTuteuree(assoc: AssociationRecommendation): boolean {
+  if (assoc.species.length !== 2) return false;
+  const iLentille = assoc.species.findIndex((s) => s.id === "lentille");
+  if (iLentille < 0) return false;
+  const declaree = indicePrincipaleDeclaree(assoc);
+  return declaree < 0 || declaree === iLentille;
+}
+
+/**
+ * Indice de l'espèce principale : celle dont la culture seule sert de comparaison (Comparatif, Décision,
+ * PDF, assistant). Règle, dans l'ordre :
+ * 1. le rôle déclaré dans associations.json (« culture principale ») ;
+ * 2. sinon l'espèce semée à la plus forte part de sa dose pure (partsSemees) : la lentille associée à un
+ *    tuteur (pleine dose contre 20 %, Viguier et al. 2018), la céréale associée à une légumineuse (60 %
+ *    contre 45 %), le colza associé à ses compagnes gélives ;
+ * 3. à égalité, la céréale, puis la première espèce citée.
+ */
 export function principalIndex(assoc: AssociationRecommendation): number {
-  if (estLentilleTuteuree(assoc)) return assoc.species.findIndex((s) => s.id === "lentille");
-  return 0;
+  const declaree = indicePrincipaleDeclaree(assoc);
+  if (declaree >= 0) return declaree;
+  const parts = partsSemees(assoc);
+  if (parts.length === 0) return 0;
+  const max = Math.max(...parts);
+  const candidats = parts.flatMap((p, i) => (p === max ? [i] : []));
+  const cereale = candidats.find((i) => PLANT_BY_ID.get(assoc.species[i].id)?.category === "cereale");
+  return cereale ?? candidats[0] ?? 0;
 }
 
 /**
@@ -512,6 +540,12 @@ export interface AssociationEconomics {
   currentCropReference: ReferenceEconomique | null;
   /** Ancienne référence : espèce principale de l'association cultivée seule (null pour un couvert) */
   principalAloneReference: ReferenceEconomique | null;
+  /**
+   * Culture déclarée au RPG mais sans référence économique (pomme de terre, légumes, prairie…), par exemple
+   * « Pomme de terre de consommation (RPG 2024) » : la comparaison se fait alors à la principale seule et
+   * l'écran doit le dire. null si la culture en place est chiffrée ou inconnue.
+   */
+  currentCropUnpricedLabel: string | null;
 }
 
 /** Rendement de l'espèce cultivée seule sur la parcelle (q/ha ou q MS/ha), et rétention FAO-33 retenue. */
@@ -692,6 +726,22 @@ export function estimateCurrentCropEconomics(
     rpgCode: code,
     rendementNonAjuste: !spec,
   };
+}
+
+/**
+ * Culture déclarée au RPG sur la parcelle mais non chiffrable (pas de référence économique, par exemple
+ * PTC, pomme de terre de consommation) : son libellé et l'année. null si elle est chiffrée ou inconnue.
+ */
+export function currentCropUnpricedLabel(
+  profile: ParcelProfile,
+  options: { irrigated?: boolean } = {},
+): string | null {
+  if (historiqueDeSecours(profile)) return null;
+  const prev = profile.history?.previous_crop;
+  const code = prev?.code_cultu?.trim().toUpperCase() ?? "";
+  if (!code || estimateCurrentCropEconomics(profile, options)) return null;
+  const nom = prev?.label?.trim() || `culture ${code}`;
+  return `${nom} (RPG${prev?.year ? ` ${prev.year}` : ""})`;
 }
 
 /** Lentille associée à un tuteur : 66 % de son rendement seul (Viguier et al. 2018). */
@@ -1051,5 +1101,6 @@ export function estimateAssociationEconomics(
     referenceLabel: reference?.referenceLabel ?? "Aucune référence chiffrable",
     currentCropReference,
     principalAloneReference,
+    currentCropUnpricedLabel: currentCropReference ? null : currentCropUnpricedLabel(profile, options),
   };
 }

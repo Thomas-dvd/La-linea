@@ -11,7 +11,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { ANNEES, conclusionSecheresse, decision, economie, resilience, type Annee } from "../lib/decision";
+import { ANNEES, conclusionSecheresse, decision, economie, noteEnPlaceNonChiffree, resilience, type Annee } from "../lib/decision";
 import { fmt } from "../lib/geo";
 import { seul } from "../lib/secheresse";
 import "./SyntheseCard.css";
@@ -140,7 +140,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
           ? "Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ. "
           : <>Même calcul que le Comparatif : marge de la culture mixte {precisionZone}
         {eco.cultureSeule
-          ? `comparée à ${eco.cultureSeule.espece.toLowerCase()} ${seul(eco.cultureSeule.espece)} sur ce champ, chiffrée avec les mêmes données (${fmt(eco.margeActuelleHa)} €/ha).`
+          ? `comparée à ${eco.cultureSeule.espece.toLowerCase()} ${seul(eco.cultureSeule.espece)} sur ce champ, chiffrée avec les mêmes données (${fmt(eco.margeActuelleHa)} €/ha)${eco.cultureSeule.enPlaceNonChiffree ? ` ; ${noteEnPlaceNonChiffree(eco.cultureSeule.enPlaceNonChiffree)}` : ""}.`
           : `comparée à une marge de référence de ${fmt(eco.margeActuelleHa)} €/ha.`} Azote de référence {fmt(eco.azoteDoseKgHa)} kg N/ha pour la culture principale seule (166 pour le blé, Agreste), 5,9 kg CO₂e par kg d'azote
         minéral évité. </>}Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
         votre conseiller et sur telepac.

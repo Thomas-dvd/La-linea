@@ -1085,6 +1085,12 @@ function drawEconomics(ctx: ReportContext, assoc: Association, startY: number): 
     const detail = `${c.titre} : ${c.libelle}, ${num(c.margeRefHa)} EUR/ha de marge brute${c.rendementNonAjuste ? ", rendement moyen national non ajusté" : ""}`;
     doc.text(uneLigne(doc, detail, 182 - ecartW), 14, yRef);
     yRef += 3.8;
+    if (c.note) {
+      doc.setFont("helvetica", "italic");
+      doc.setTextColor(...C_MUTED);
+      doc.text(uneLigne(doc, c.note, 182), 14, yRef);
+      yRef += 3.8;
+    }
   }
   return yRef + 3;
 }

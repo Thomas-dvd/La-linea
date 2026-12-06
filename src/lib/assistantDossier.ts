@@ -12,7 +12,7 @@ import type { RpgFeature } from "./data/rpg";
 import { cropLabel } from "./data/rpg";
 import { seul } from "./secheresse";
 import { AIDES_ANNEE_MONTANTS, AIDES_CAMPAGNE, computeAides } from "./aides";
-import { ANNEES, decision, type Economie, economie, exploitation, HYPOTHESES_DEFAUT, RESERVE_SURFACE_INCONNUE, resilience } from "./decision";
+import { ANNEES, decision, type Economie, economie, exploitation, HYPOTHESES_DEFAUT, noteEnPlaceNonChiffree, RESERVE_SURFACE_INCONNUE, resilience } from "./decision";
 import { estCouvert, implantation, monthsLabel } from "./implantation";
 import { planSpec, type UnifiedRecommendation } from "./plan3d";
 
@@ -42,7 +42,7 @@ function referenceComparaison(eco: Economie) {
   if (eco.nonChiffre) return null;
   if (eco.cultureSeule)
     return {
-      base: `${eco.cultureSeule.espece} ${seul(eco.cultureSeule.espece)} sur ce champ, chiffré par le même moteur (mêmes rendements, bilan hydrique et prix)`,
+      base: `${eco.cultureSeule.espece} ${seul(eco.cultureSeule.espece)} sur ce champ, chiffré par le même moteur (mêmes rendements, bilan hydrique et prix)${eco.cultureSeule.enPlaceNonChiffree ? ` ; ${noteEnPlaceNonChiffree(eco.cultureSeule.enPlaceNonChiffree)}` : ""}`,
       rendement_q_ha: r1(eco.cultureSeule.rendementQha),
       marge_eur_ha: Math.round(eco.cultureSeule.margeHa),
     };

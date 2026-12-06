@@ -66,12 +66,19 @@ const AZOTE_EVITE_COLZA_KG_HA = 30;
 const SURCOUT_COUVERT_HA = 45;
 
 export interface CultureSeule {
-  /** Espèce principale de l'association (première espèce), cultivée seule */
+  /** Espèce principale de l'association (principalIndex : rôle déclaré, sinon dose semée), cultivée seule */
   espece: string;
+  /** Identifiant de cette espèce */
+  speciesId: string;
   rendementQha: number;
   produitHa: number;
   chargesHa: number;
   margeHa: number;
+  /**
+   * Culture déclarée au RPG mais non chiffrable (« Pomme de terre de consommation (RPG 2024) ») : c'est
+   * pour cela que la comparaison se fait à la principale seule. null si elle est chiffrée ou inconnue.
+   */
+  enPlaceNonChiffree: string | null;
 }
 
 export interface Economie {
@@ -116,11 +123,25 @@ export function cultureSeule(
   const i = principalIndex(assoc);
   const b = econ.speciesBreakdown[i];
   if (!b || !b.harvested) return null;
-  const seule = estimatePureCropEconomics(assoc, profile, i);
+  // Même chiffrage que le repère « principale seule » du Comparatif et du PDF (comparaisonsMarge)
+  const seule = econ.principalAloneReference ?? estimatePureCropEconomics(assoc, profile, i);
   if (!seule) return null;
   const { produitEurHa: produitHa, chargesEurHa: chargesHa, margeBruteEurHa: margeHa } = seule;
   if (![produitHa, chargesHa, margeHa].every(Number.isFinite)) return null;
-  return { espece: b.commonName, rendementQha: seule.pureYieldQha, produitHa, chargesHa, margeHa };
+  return {
+    espece: b.commonName,
+    speciesId: seule.speciesId,
+    rendementQha: seule.pureYieldQha,
+    produitHa,
+    chargesHa,
+    margeHa,
+    enPlaceNonChiffree: econ.currentCropUnpricedLabel ?? null,
+  };
+}
+
+/** Phrase courte qui dit pourquoi la culture en place n'est pas la base, quand elle est connue sans être chiffrée. */
+export function noteEnPlaceNonChiffree(libelle: string | null | undefined): string {
+  return libelle ? `votre culture en place, ${libelle}, n'a pas de référence économique dans TERRA` : "";
 }
 
 /** Une base de comparaison de la marge du mélange, telle qu'affichée dans le Comparatif. */
@@ -137,6 +158,8 @@ export interface ComparaisonMarge {
   ecartTotalEur: number;
   /** Vrai si le rendement de la référence est une moyenne nationale, non ajustée à la parcelle */
   rendementNonAjuste: boolean;
+  /** Précision à afficher sous la ligne, par exemple quand la culture en place (PTC) n'est pas chiffrable */
+  note?: string;
 }
 
 /**
@@ -172,7 +195,12 @@ export function comparaisonsMarge(econ: AssociationEconomics, surfaceHa: number)
     );
     if (meme) return out;
   }
-  out.push(ligne(seule, "Face à la culture principale seule"));
+  const nonChiffree = enPlace ? null : econ.currentCropUnpricedLabel;
+  const principale = ligne(seule, "Face à la culture principale seule");
+  if (nonChiffree) {
+    principale.note = `Pas de comparaison à la culture en place : ${noteEnPlaceNonChiffree(nonChiffree)}.`;
+  }
+  out.push(principale);
   return out;
 }
 
