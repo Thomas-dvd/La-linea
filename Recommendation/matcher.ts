@@ -294,6 +294,18 @@ function scoreAssociation(
     warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
   }
 
+  // Résumé en tête des alertes : une association d'été qui ne mûrit qu'avec une variété très
+  // précoce, ou qui ne tient qu'avec de l'irrigation, doit le dire avant tout le reste.
+  const memberWarns = indivScores.flatMap((s) => s.warnings);
+  if (memberWarns.some((w) => w.startsWith("Possible seulement avec irrigation"))) {
+    warnings.unshift("Association possible seulement avec irrigation sur ce terrain");
+  }
+  if (memberWarns.some((w) => w.startsWith("Somme de températures insuffisante"))) {
+    warnings.unshift("Saison trop fraîche : une espèce n'arrive pas à maturité en année moyenne");
+  } else if (memberWarns.some((w) => w.startsWith("Possible seulement avec une variété très précoce"))) {
+    warnings.unshift("Possible seulement avec des variétés très précoces");
+  }
+
   if (minMemberScore <= 42) {
     rawScore = Math.min(rawScore, minMemberScore + 8);
     warnings.unshift("Espèce limitante dans l'association sur ce terrain");
