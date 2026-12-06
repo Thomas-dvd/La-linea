@@ -22,6 +22,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
 
   const tempDiff = d.futureMeanTempC - d.todayMeanTempC;
   const deficitDiff = d.futureSummerDeficitMm - d.todaySummerDeficitMm;
+  const enHausse = proj.risingAssociations.filter((a) => a.scoreDelta > 0);
 
   return (
     <section className="block-card climate-proj-card" aria-label="Projections climatiques DRIAS">
@@ -84,7 +85,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
             {d.todayHeatDays}→{d.futureHeatDays} j · {d.todayFrostDays}→{d.futureFrostDays} j
           </strong>
           <span className="clim-badge is-neutral">
-            Sécheresse max {d.todayDryDaysMax}→{d.futureDryDaysMax} j
+            Sécheresse max {d.todayDryDaysMax}→{d.futureDryDaysMax}{"\u00a0"}j
           </span>
         </div>
       </div>
@@ -127,10 +128,13 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
                   <span>
                     {item.todayRank ? `Était #${item.todayRank}` : "Nouveau dans le Top 3"}
                   </span>
-                  <span className={`delta-chip ${item.scoreDelta >= 0 ? "is-up" : "is-down"}`}>
-                    {item.scoreDelta >= 0 ? "+" : ""}
-                    {item.scoreDelta} pts
-                  </span>
+                  {/* « +0 pts » n'apporte rien à côté de « Nouveau dans le Top 3 » */}
+                  {(item.todayRank || item.scoreDelta !== 0) && (
+                    <span className={`delta-chip ${item.scoreDelta >= 0 ? "is-up" : "is-down"}`}>
+                      {item.scoreDelta >= 0 ? "+" : ""}
+                      {item.scoreDelta} pts
+                    </span>
+                  )}
                   {item.irrigationDeltaMm > 5 && (
                     <span className="clim-irr">
                       <Droplets size={12} />+{item.irrigationDeltaMm} mm besoin eau
@@ -145,14 +149,17 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
 
       {/* Associations gagnantes et fragilisées */}
       <div className="clim-shifts">
-        {proj.risingAssociations.length > 0 && (
-          <div className="clim-shift-box is-rising">
+        {/* N'afficher que les notes en hausse stricte : une baisse de 1 point n'est pas « favorisée » */}
+        <div className="clim-shift-box is-rising">
             <h4>
               <ArrowUpRight size={14} />
               Associations favorisées en {horizon}
             </h4>
+            {enHausse.length === 0 ? (
+              <p className="clim-shift-empty">Aucune association ne gagne de points sur cette parcelle en {horizon}.</p>
+            ) : (
             <ul>
-              {proj.risingAssociations.map((a) => (
+              {enHausse.map((a) => (
                 <li key={a.id}>
                   <strong>{a.name}</strong> : {a.todayScore} → {a.futureScore}/100 (
                   {a.scoreDelta >= 0 ? "+" : ""}
@@ -160,8 +167,8 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
                 </li>
               ))}
             </ul>
+            )}
           </div>
-        )}
 
         {proj.decliningAssociations.length > 0 && (
           <div className="clim-shift-box is-declining">

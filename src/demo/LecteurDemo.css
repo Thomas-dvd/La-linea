@@ -157,3 +157,16 @@
     transition: none !important;
   }
 }
+
+/* Mobile : légende plus compacte, et marge en bas du contenu pour ne rien masquer pendant la lecture */
+@media (max-width: 760px) {
+  .demo-legende {
+    bottom: 54px;
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  body:has(.demo[data-demo-etat="lecture"]) .app-shell {
+    padding-bottom: 160px;
+  }
+}
