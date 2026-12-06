@@ -144,7 +144,7 @@ function renderMarkdownBlocks(markdown: string): ReactNode[] {
     }
 
     // Titres ### et #### (sans numérotation 1.1., 2.3., etc.)
-    const h3 = trimmed.match(/^###\s+(\S.*)$/);
+    const h3 = /^###\s+(\S.*)$/.exec(trimmed);
     if (h3) {
       blocks.push(
         <h3 key={k++} className="doc-h3">
@@ -155,7 +155,7 @@ function renderMarkdownBlocks(markdown: string): ReactNode[] {
       continue;
     }
 
-    const h4 = trimmed.match(/^####\s+(\S.*)$/);
+    const h4 = /^####\s+(\S.*)$/.exec(trimmed);
     if (h4) {
       blocks.push(
         <h4 key={k++} className="doc-h4">
