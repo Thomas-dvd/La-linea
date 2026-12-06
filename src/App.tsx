@@ -683,6 +683,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const chosenAssoc =
     planChoice?.kind === "mixte" ? planChoice.item : (recommendation?.top_associations[0] ?? null);
   const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
+  const savedParcelFeatures = useMemo(() => savedParcels.map((p) => p.feature), [savedParcels]);
 
   // Plan dessiné sur la carte : celui réglé dans l'onglet Prédictions, sinon le plan par défaut
   // de l'association retenue (bandes perpendiculaires à la pente au-delà de 2 %)
@@ -1236,6 +1237,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   <SearchMap
                     target={target}
                     selectedParcels={selectedParcels}
+                    savedParcels={savedParcelFeatures}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
                     masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
@@ -1748,6 +1750,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   <SearchMap
                     target={target}
                     selectedParcels={selectedParcels}
+                    savedParcels={savedParcelFeatures}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
                     drawRequest={drawRequest}

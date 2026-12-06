@@ -149,9 +149,9 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-6px) scale(0.98);
-  transform-origin: top center;
-  transition: opacity 160ms var(--ease), transform 180ms var(--ease), visibility 160ms;
+  clip-path: inset(0 0 100% 0 round var(--radius-lg));
+  transform: translateY(-4px);
+  transition: opacity 160ms var(--ease), transform 200ms var(--ease), clip-path 200ms var(--ease), visibility 180ms;
 }
 
 .sb-parcel-menu::before {
@@ -168,7 +168,8 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0) scale(1);
+  clip-path: inset(0 0 0 0 round var(--radius-lg));
+  transform: translateY(0);
 }
 
 .sb-parcel-chevron {
@@ -570,9 +571,9 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-6px) scale(0.98);
-  transform-origin: top right;
-  transition: opacity 160ms var(--ease), transform 180ms var(--ease), visibility 160ms;
+  clip-path: inset(0 0 100% 0 round var(--radius-lg));
+  transform: translateY(-4px);
+  transition: opacity 160ms var(--ease), transform 200ms var(--ease), clip-path 200ms var(--ease), visibility 180ms;
 }
 
 .main-assoc-menu::before {
@@ -589,7 +590,8 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0) scale(1);
+  clip-path: inset(0 0 0 0 round var(--radius-lg));
+  transform: translateY(0);
 }
 
 .main-assoc-chevron {

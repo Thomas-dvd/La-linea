@@ -125,8 +125,8 @@ function applyMode(m: maplibregl.Map, mode: ViewMode) {
 
 const CELL = 0.02;
 const MIN_RPG_ZOOM = 13.6;
-const DEFAULT_PITCH = 45;
-const MAX_PITCH = 45;
+const DEFAULT_PITCH = 0;
+const MAX_PITCH = 60;
 
 export interface MapTarget {
   label: string;
@@ -140,6 +140,7 @@ export interface MapTarget {
 interface SearchMapProps {
   target: MapTarget;
   selectedParcels: RpgFeature[];
+  savedParcels?: RpgFeature[];
   onSelectParcel: (parcel: RpgFeature) => void;
   onCreateCustomParcel: (parcel: RpgFeature) => void;
   /** Incrémenté depuis l'extérieur (accueil) pour ouvrir le mode tracé */
@@ -154,6 +155,7 @@ interface SearchMapProps {
 export default function SearchMap({
   target,
   selectedParcels,
+  savedParcels = [],
   onSelectParcel,
   onCreateCustomParcel,
   drawRequest = 0,
@@ -166,6 +168,7 @@ export default function SearchMap({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const animTimerRef = useRef<number | null>(null);
+  const orbitTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -179,13 +182,37 @@ export default function SearchMap({
   modeRef.current = mode;
   const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
 
+  const clearOrbit = () => {
+    if (orbitTimerRef.current !== null) {
+      window.clearTimeout(orbitTimerRef.current);
+      orbitTimerRef.current = null;
+    }
+  };
+
+  /** Petite rotation douce de la caméra autour de la parcelle / de l'adresse sur ~2,6 s. */
+  const scheduleGentleOrbit = (delayMs: number) => {
+    clearOrbit();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    orbitTimerRef.current = window.setTimeout(() => {
+      orbitTimerRef.current = null;
+      const m = mapRef.current;
+      if (!m) return;
+      m.easeTo({
+        bearing: m.getBearing() + 18,
+        pitch: Math.min(MAX_PITCH, Math.max(m.getPitch(), 30)),
+        duration: 2600,
+        easing: (t) => 1 - Math.pow(1 - t, 3),
+      });
+    }, delayMs);
+  };
+
   /** Cadre et centre la parcelle sélectionnée à l'écran, en conservant l'inclinaison. */
-  const fitSelection = (pitch?: number) => {
+  const fitSelection = (pitch?: number, withOrbit = false) => {
     const m = mapRef.current;
     const g = selectedGeomRef.current;
     if (!m || !g) return;
+    clearOrbit();
     const [w, so, e, n] = bboxOf(g);
-    const currentPitch = m.getPitch();
     m.fitBounds(
       [
         [w, so],
@@ -194,11 +221,12 @@ export default function SearchMap({
       {
         padding: marges(80),
         maxZoom: 17.5,
-        pitch: Math.min(MAX_PITCH, pitch ?? (currentPitch > 0 ? currentPitch : DEFAULT_PITCH)),
+        pitch: Math.min(MAX_PITCH, pitch ?? m.getPitch()),
         bearing: m.getBearing(),
         duration: 800,
       },
     );
+    if (withOrbit) scheduleGentleOrbit(820);
   };
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(target.zoom ?? 14.5);
@@ -207,7 +235,12 @@ export default function SearchMap({
   const [isDetached, setIsDetached] = useState(false);
   const [slotHeight, setSlotHeight] = useState<number | null>(null);
   const [cardStyle, setCardStyle] = useState<CSSProperties | undefined>(undefined);
-  const initialTargetRef = useRef(true);
+  const lastTargetKeyRef = useRef(
+    `${target.lon}:${target.lat}:${target.zoom ?? ""}:${target.hideMarker ?? ""}`,
+  );
+  const lastSelectionKeyRef = useRef(
+    selectedParcels.map((p) => String(p.properties.id_parcel)).join(","),
+  );
 
   const [drawMode, setDrawMode] = useState(false);
   const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
@@ -337,6 +370,38 @@ export default function SearchMap({
         paint: { "line-color": "#111111", "line-width": lineWidth, "line-opacity": 0.9 },
       });
 
+      // 2b. Parcelles enregistrées : contour bleu clair épais + volume surélevé
+      m.addSource("saved-rpg", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      m.addLayer({
+        id: "saved-rpg-casing",
+        type: "line",
+        source: "saved-rpg",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#0c4a6e", "line-width": 8.5, "line-opacity": 0.5, "line-blur": 1.2 },
+      });
+      m.addLayer({
+        id: "saved-rpg-line",
+        type: "line",
+        source: "saved-rpg",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#38bdf8", "line-width": 4.8 },
+      });
+      m.addLayer({
+        id: "saved-rpg-extrusion",
+        type: "fill-extrusion",
+        source: "saved-rpg",
+        paint: {
+          "fill-extrusion-color": "#38bdf8",
+          "fill-extrusion-height": 12,
+          "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": 0.4,
+          "fill-extrusion-vertical-gradient": true,
+        },
+      });
+
       // 3. Parcelles sélectionnées : contour doré épais + volume surélevé en 3D
       m.addSource("sel-rpg", {
         type: "geojson",
@@ -462,6 +527,9 @@ export default function SearchMap({
 
     const onMove = () => setZoom(m.getZoom());
     m.on("move", onMove);
+    m.on("mousedown", clearOrbit);
+    m.on("touchstart", clearOrbit);
+    m.on("wheel", clearOrbit);
 
     const ro = new ResizeObserver(() => {
       m.resize();
@@ -469,8 +537,12 @@ export default function SearchMap({
     ro.observe(containerRef.current);
 
     return () => {
+      clearOrbit();
       ro.disconnect();
       m.off("move", onMove);
+      m.off("mousedown", clearOrbit);
+      m.off("touchstart", clearOrbit);
+      m.off("wheel", clearOrbit);
       marker.remove();
       m.remove();
       mapRef.current = null;
@@ -543,16 +615,16 @@ export default function SearchMap({
   }, [ready]);
 
   useEffect(() => {
-    if (initialTargetRef.current) {
-      initialTargetRef.current = false;
-      return;
-    }
+    const key = `${target.lon}:${target.lat}:${target.zoom ?? ""}:${target.hideMarker ?? ""}`;
+    if (key === lastTargetKeyRef.current) return;
+    lastTargetKeyRef.current = key;
     const m = mapRef.current;
     const marker = markerRef.current;
     if (!m || !marker) return;
 
     marker.setLngLat([target.lon, target.lat]);
     marker.getElement().style.display = target.hideMarker ? "none" : "";
+    clearOrbit();
     m.flyTo({
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
@@ -561,6 +633,7 @@ export default function SearchMap({
       duration: 900,
       essential: true,
     });
+    scheduleGentleOrbit(920);
   }, [target.lon, target.lat, target.zoom, target.hideMarker]);
 
   const changeMode = (next: ViewMode) => {
@@ -583,17 +656,35 @@ export default function SearchMap({
     // Cadrage sur l'ensemble de la sélection
     if (!selectedParcels.length) {
       selectedGeomRef.current = null;
+      lastSelectionKeyRef.current = "";
       return;
     }
+    const selKey = selectedParcels.map((p) => String(p.properties.id_parcel)).join(",");
+    const changedSinceLoad = selKey !== lastSelectionKeyRef.current;
+    lastSelectionKeyRef.current = selKey;
+
     selectedGeomRef.current = {
       type: "MultiPolygon",
       coordinates: selectedParcels.flatMap((p) =>
         p.geometry.type === "Polygon" ? [p.geometry.coordinates] : p.geometry.coordinates,
       ),
     };
-    fitSelection();
+    fitSelection(undefined, changedSinceLoad);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedParcels, ready]);
+
+  // Synchroniser les parcelles enregistrées en bleu clair (hors celles déjà sélectionnées en doré)
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const src = m.getSource("saved-rpg") as GeoJSONSource | undefined;
+    if (!src) return;
+    const selectedIds = new Set(selectedParcels.map((p) => String(p.properties.id_parcel)));
+    void src.setData({
+      type: "FeatureCollection",
+      features: savedParcels.filter((p) => !selectedIds.has(String(p.properties.id_parcel))),
+    });
+  }, [savedParcels, selectedParcels, ready]);
 
   // Synchroniser le tracé en cours + curseur croix
   useEffect(() => {
