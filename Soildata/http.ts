@@ -45,7 +45,7 @@ export async function fetchJson<T>(
         }
       }
     } catch {
-      /* stockage indisponible : on ignore */
+      // Stockage indisponible ou entrée illisible : on passe au réseau
     }
     const enCours = inflight.get(url);
     if (enCours) return enCours as Promise<T>;
@@ -54,6 +54,43 @@ export async function fetchJson<T>(
     return p;
   }
   return telecharger<T>(url, timeoutMs, retries, cache, label, valider);
+}
+
+type HttpErrorRelance = HttpError & { retryAfterMs?: number };
+
+/** Erreur d'une réponse non OK ; sur un 429, retient le délai « Retry-After » (plafonné à 10 s). */
+function erreurHttp(res: Response, label: string): HttpErrorRelance {
+  const retryAfter = res.status === 429 ? Number(res.headers.get("Retry-After")) : Number.NaN;
+  const err: HttpErrorRelance = new HttpError(`${label} : HTTP ${res.status}`, res.status);
+  err.retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 10000) : undefined;
+  return err;
+}
+
+/** Réponse 200 inexploitable : erreur 422, sans nouvelle tentative ni mise en cache. */
+function validerReponse<T>(data: T, label: string, valider?: (data: T) => void): void {
+  if (!valider) return;
+  try {
+    valider(data);
+  } catch (e) {
+    throw new HttpError(`${label} : ${(e as Error).message}`, 422);
+  }
+}
+
+function memoriser(url: string, data: unknown): void {
+  memory.set(url, data);
+  try {
+    localStorage.setItem(LS_PREFIX + url, JSON.stringify({ t: Date.now(), v: data }));
+  } catch {
+    // Quota plein ou stockage indisponible : le cache mémoire suffit
+  }
+}
+
+/** Attente avant relance : délai imposé par le serveur, sinon attente croissante (plus longue après un 429). */
+function attenteAvantRelance(err: unknown, status: number | undefined, attempt: number): number {
+  const imposee = (err as { retryAfterMs?: number } | undefined)?.retryAfterMs;
+  if (imposee != null) return imposee;
+  const pas = status === 429 ? 2500 : 800;
+  return pas * (attempt + 1);
 }
 
 async function telecharger<T>(
@@ -70,41 +107,17 @@ async function telecharger<T>(
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) {
-        const retryAfter = res.status === 429 ? Number(res.headers.get("Retry-After")) : Number.NaN;
-        const err = new HttpError(`${label} : HTTP ${res.status}`, res.status);
-        (err as HttpError & { retryAfterMs?: number }).retryAfterMs =
-          Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 10000) : undefined;
-        throw err;
-      }
+      if (!res.ok) throw erreurHttp(res, label);
       const data = (await res.json()) as T;
-      if (valider) {
-        try {
-          valider(data);
-        } catch (e) {
-          // Réponse 200 inexploitable : pas de nouvelle tentative, pas de cache
-          throw new HttpError(`${label} : ${(e as Error).message}`, 422);
-        }
-      }
-      if (cache) {
-        memory.set(url, data);
-        try {
-          localStorage.setItem(LS_PREFIX + url, JSON.stringify({ t: Date.now(), v: data }));
-        } catch {
-          /* quota plein : cache mémoire seulement */
-        }
-      }
+      validerReponse(data, label, valider);
+      if (cache) memoriser(url, data);
       return data;
     } catch (err) {
       lastErr = err;
       const status = err instanceof HttpError ? err.status : undefined;
+      // Erreur client (hors 429) : relancer ne changerait rien
       if (status && status < 500 && status !== 429) break;
-      if (attempt < retries) {
-        const retryAfterMs = (err as { retryAfterMs?: number })?.retryAfterMs;
-        const waitMs =
-          retryAfterMs ?? (status === 429 ? 2500 * (attempt + 1) : 800 * (attempt + 1));
-        await new Promise((r) => setTimeout(r, waitMs));
-      }
+      if (attempt < retries) await new Promise((r) => setTimeout(r, attenteAvantRelance(err, status, attempt)));
     } finally {
       clearTimeout(timer);
     }

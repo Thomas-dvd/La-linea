@@ -1,3 +1,7 @@
+/**
+ * Programme 1 (Soildata) : construit le profil `parcel_profile` d'une parcelle (sol, climat, relief,
+ * historique RPG) en interrogeant les sources en parallèle, avec délais, données de secours et cache mémoire.
+ */
 import { CLIMAT_DELAI_MS, fetchClimate } from "./climate";
 import { RELIEF_DELAI_MS, fetchRelief } from "./relief";
 import { SOILGRIDS_DELAI_MS, fetchSoil, type ExtendedSoilProfile } from "./soil";
@@ -120,6 +124,235 @@ function fallbackReliefGrid(lon: number, lat: number): [number, number][] {
   return pts;
 }
 
+type Soil = Awaited<ReturnType<typeof fetchSoil>>;
+type Climate = Awaited<ReturnType<typeof fetchClimate>>;
+type Relief = Awaited<ReturnType<typeof fetchRelief>>;
+type History = Awaited<ReturnType<typeof fetchRpgHistory>>;
+
+/** État courant de la construction : chaque source vaut null tant qu'elle n'a pas répondu. */
+interface EtatProfil {
+  input: ParcelInput;
+  photo: { minWinter: number; maxSummer: number };
+  soil: Soil | null;
+  climate: Climate | null;
+  relief: Relief | null;
+  history: History;
+  errors: Record<string, string>;
+  secours: Set<ProfileSource>;
+}
+
+/** Arrondi à `decimales` chiffres après la virgule. */
+function arrondi(v: number, decimales: number): number {
+  const f = 10 ** decimales;
+  return Math.round(v * f) / f;
+}
+
+function sectionParcelle(input: ParcelInput) {
+  const surfaceM2Calculee = input.surface_ha == null ? null : Math.round(input.surface_ha * 10000);
+  return {
+    id_parc: input.id_parc ?? null,
+    lat: input.lat,
+    lon: input.lon,
+    surface_ha: input.surface_ha ?? null,
+    surface_m2: input.surface_m2 ?? surfaceM2Calculee,
+    commune_insee: input.commune_insee ?? null,
+    bio: input.bio ?? null,
+  };
+}
+
+function sectionSol(soil: Soil | null) {
+  return {
+    ph: soil ? arrondi(soil.ph, 2) : null,
+    texture: {
+      clay_pct: soil ? arrondi(soil.clayPct, 1) : null,
+      silt_pct: soil ? arrondi(soil.siltPct, 1) : null,
+      sand_pct: soil ? arrondi(soil.sandPct, 1) : null,
+      texture_class: soil?.textureClass ?? null,
+    },
+    drainage: {
+      class: soil?.drainageClass ?? null,
+      available_water_capacity_mm: soil?.availableWaterCapacityMm ?? null,
+      hydromorphic: soil ? soil.drainageClass === "hydromorphe" : null,
+    },
+    depth_and_stoniness: {
+      useful_depth_cm: null,
+      coarse_fragments_pct: soil?.coarseFragmentsPct ?? null,
+    },
+    fertility: {
+      organic_matter_pct: soil?.organicMatterPct ?? null,
+      organic_carbon_g_kg: soil ? arrondi(soil.socGkg, 1) : null,
+      nitrogen_g_kg: soil ? arrondi(soil.nitrogenGkg, 2) : null,
+      phosphorus_mg_kg: null,
+      potassium_mg_kg: null,
+      cec_cmol_kg: soil?.cec == null ? null : arrondi(soil.cec, 1),
+    },
+    salinity_and_limestone: {
+      salinity_ds_m: null,
+      active_limestone_pct: null,
+    },
+    compaction: {
+      bulk_density_g_cm3: soil ? arrondi(soil.bulkDensity, 2) : null,
+    },
+  };
+}
+
+/** Températures et gel : sans données climat, toutes les valeurs sont null (séries mensuelles vides). */
+function sectionTemperaturesEtGel(climate: Climate | null) {
+  const monthlyTemp = climate?.monthly.map((m) => (Number.isFinite(m.tMean) ? arrondi(m.tMean, 1) : null)) ?? [];
+  const debut = climate?.lastSpringFrostDoy;
+  const fin = climate?.firstAutumnFrostDoy;
+  return {
+    temperatures: {
+      annual_mean_c: climate && Number.isFinite(climate.meanTempC) ? arrondi(climate.meanTempC, 1) : null,
+      min_extreme_c: climate?.minExtremeC ?? null,
+      max_extreme_c: climate?.maxExtremeC ?? null,
+      growing_degree_days_base10: climate ? Math.round(climate.gddSummerCrops) : null,
+      gdd_winter_crops: climate ? Math.round(climate.gddWinterCrops) : null,
+      heat_days_per_year: climate ? arrondi(climate.heatDaysPerYear, 1) : null,
+      monthly_mean_c: monthlyTemp,
+    },
+    frost: {
+      last_spring_frost_mm_dd: climate ? doyToMmDd(climate.lastSpringFrostDoy) : null,
+      first_autumn_frost_mm_dd: climate ? doyToMmDd(climate.firstAutumnFrostDoy) : null,
+      frost_free_days: debut != null && fin != null ? Math.max(0, fin - debut) : null,
+      frost_days_per_year: climate ? arrondi(climate.frostDaysPerYear, 1) : null,
+    },
+  };
+}
+
+function sectionPluieEtEvapo(climate: Climate | null) {
+  const monthlyRain = climate?.monthly.map((m) => arrondi(m.rainMm, 1)) ?? [];
+  const monthlyEt0 = climate?.monthly.map((m) => arrondi(m.et0Mm, 1)) ?? [];
+  // Cumul de pluie sur une saison (indices de mois 0 à 11), null sans données climat
+  const sumMonths = (indices: number[]) =>
+    climate ? Math.round(indices.reduce((acc, idx) => acc + (climate.monthly[idx]?.rainMm ?? 0), 0)) : null;
+  return {
+    precipitation: {
+      annual_mm: climate ? Math.round(climate.annualRainMm) : null,
+      heavy_rain_days_per_year: climate ? arrondi(climate.heavyRainDaysPerYear, 1) : null,
+      rain_variability: climate ? arrondi(climate.rainVariability, 3) : null,
+      seasonal_mm: {
+        spring: sumMonths([2, 3, 4]),
+        summer: sumMonths([5, 6, 7]),
+        autumn: sumMonths([8, 9, 10]),
+        winter: sumMonths([11, 0, 1]),
+      },
+      monthly_mm: monthlyRain,
+    },
+    evapotranspiration: {
+      annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
+      // Série mensuelle d'ET0 seulement si elle est complète
+      ...(monthlyEt0.length === 12 ? { monthly_et0_mm: monthlyEt0 } : {}),
+      water_balance_mm: climate ? Math.round(climate.annualRainMm - climate.annualEt0Mm) : null,
+      summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
+      drought_events_per_year: climate?.droughtEventsPerYear ?? null,
+      max_consecutive_dry_days: climate?.maxConsecutiveDryDays ?? null,
+    },
+  };
+}
+
+function sectionClimat(climate: Climate | null, photo: EtatProfil["photo"]) {
+  const { temperatures, frost } = sectionTemperaturesEtGel(climate);
+  const { precipitation, evapotranspiration } = sectionPluieEtEvapo(climate);
+  return {
+    temperatures,
+    frost,
+    precipitation,
+    evapotranspiration,
+    sunshine: {
+      annual_hours: climate?.sunshineHoursPerYear == null ? null : Math.round(climate.sunshineHoursPerYear),
+      solar_radiation_mj_m2_day: climate?.solarRadiationMjM2Day ?? null,
+      photoperiod_min_winter_hours: photo.minWinter,
+      photoperiod_max_summer_hours: photo.maxSummer,
+    },
+    wind: {
+      mean_speed_kmh: climate?.windMeanSpeedKmh ?? null,
+      max_gust_kmh: climate?.windMaxGustKmh ?? null,
+      dominant_direction_deg: climate?.windDominantDirDeg ?? null,
+    },
+  };
+}
+
+function sectionRelief(relief: Relief | null) {
+  return {
+    altitude_m: relief ? Math.round(relief.elevationM) : null,
+    slope_pct: relief ? arrondi(relief.slopePct, 1) : null,
+    aspect_deg: relief?.aspectDeg == null ? null : Math.round(relief.aspectDeg),
+    hedgerows_present: null,
+    shade_level: null,
+    windbreak_present: null,
+    wetland_proximity: null,
+  };
+}
+
+function sectionHistorique(history: History) {
+  const prev = history[0] ?? null;
+  // Deux formes distinctes (et non des champs nullables un à un) : le type du profil en dépend.
+  const previousCrop = prev
+    ? { year: prev.year, code_cultu: prev.code, label: cropLabel(prev.code), botanical_family: null as string | null, catch_crops: [] }
+    : { year: null, code_cultu: null, label: null, botanical_family: null as string | null, catch_crops: [] };
+  return {
+    previous_crop: previousCrop,
+    rotation_history: history.map((h) => ({
+      year: h.year,
+      code_cultu: h.code,
+      label: cropLabel(h.code),
+    })),
+    local_sanitary_pressures: {
+      pests: [],
+      diseases: [],
+    },
+  };
+}
+
+/** Libellé de la source de l'historique : secours, IGN si des millésimes ont été trouvés, sinon null. */
+function sourceHistorique(etat: EtatProfil): string | null {
+  if (etat.secours.has("history")) return "Fallback local (historique de démonstration)";
+  return etat.history.length ? "IGN API Carto RPG v2" : null;
+}
+
+function sectionMetadonnees(etat: EtatProfil) {
+  const { soil, climate, relief, errors, secours } = etat;
+  return {
+    generated_at: new Date().toISOString(),
+    sources: {
+      soil: soil?.source ?? null,
+      climate: climate?.source ?? null,
+      relief: relief?.source ?? null,
+      history: sourceHistorique(etat),
+    },
+    ...(Object.keys(errors).length ? { errors: { ...errors } } : {}),
+    // Sources remplacées par les données de démonstration (absent si toutes les sources ont répondu)
+    ...(secours.size ? { fallback_sources: [...secours] as ProfileSource[] } : {}),
+  };
+}
+
+/** Assemble le JSON `parcel_profile` à partir de l'état courant (sources éventuellement encore absentes). */
+function assemblerProfil(etat: EtatProfil) {
+  return {
+    parcel: sectionParcelle(etat.input),
+    soil: sectionSol(etat.soil),
+    climate: sectionClimat(etat.climate, etat.photo),
+    relief_and_environment: sectionRelief(etat.relief),
+    history: sectionHistorique(etat.history),
+    metadata: sectionMetadonnees(etat),
+  };
+}
+
+/** Profil de parcelle produit par `buildParcelProfile`. */
+export type ParcelProfileJson = ReturnType<typeof assemblerProfil>;
+
+/** Range la réponse d'une source dans l'état du profil. */
+function affecterSource<K extends ProfileSource>(etat: EtatProfil, source: K, valeur: Donnees[K]): void {
+  Object.assign(etat, { [source]: valeur });
+}
+
+/** Message d'erreur d'une source passée en données de secours. */
+function messageSecours(cle: ProfileSource, e: unknown): string {
+  const cause = (e as Error | undefined)?.message ?? `${NOMS[cle]} indisponible`;
+  return `${cause} (données de secours utilisées)`;
+}
+
 /**
  * Programme 1 (Soildata) : prend les coordonnées/infos de la parcelle en entrée
  * et génère le JSON complet `parcel_profile` pour le Programme 2.
@@ -130,225 +363,67 @@ function fallbackReliefGrid(lon: number, lat: number): [number, number][] {
  */
 export async function buildParcelProfile(
   input: ParcelInput,
-  onProgress?: (partial: any, pending: string[]) => void,
-) {
+  onProgress?: (partial: ParcelProfileJson, pending: string[]) => void,
+): Promise<ParcelProfileJson> {
   const { lat, lon } = input;
   const reliefSamples = input.geometry ? sampleInside(input.geometry, 36) : fallbackReliefGrid(lon, lat);
-  const photo = photoperiodBounds(lat);
   const pending = new Set<ProfileSource>(["soil", "climate", "relief", "history"]);
-  const secours = new Set<ProfileSource>();
-
-  let soil: Awaited<ReturnType<typeof fetchSoil>> | null = null;
-  let climate: Awaited<ReturnType<typeof fetchClimate>> | null = null;
-  let relief: Awaited<ReturnType<typeof fetchRelief>> | null = null;
-  let history: Awaited<ReturnType<typeof fetchRpgHistory>> = [];
-  const errors: Record<string, string> = {};
-
-  const assemble = () => {
-    const monthlyRain = climate?.monthly.map((m) => Math.round(m.rainMm * 10) / 10) ?? [];
-    const monthlyEt0 = climate?.monthly.map((m) => Math.round(m.et0Mm * 10) / 10) ?? [];
-    const monthlyTemp =
-      climate?.monthly.map((m) => (Number.isFinite(m.tMean) ? Math.round(m.tMean * 10) / 10 : null)) ?? [];
-
-    const sumMonths = (indices: number[]) =>
-      climate ? Math.round(indices.reduce((acc, idx) => acc + (climate!.monthly[idx]?.rainMm ?? 0), 0)) : null;
-
-    const prev = history[0] ?? null;
-
-    return {
-      parcel: {
-        id_parc: input.id_parc ?? null,
-        lat,
-        lon,
-        surface_ha: input.surface_ha ?? null,
-        surface_m2: input.surface_m2 ?? (input.surface_ha != null ? Math.round(input.surface_ha * 10000) : null),
-        commune_insee: input.commune_insee ?? null,
-        bio: input.bio ?? null,
-      },
-      soil: {
-        ph: soil ? Math.round(soil.ph * 100) / 100 : null,
-        texture: {
-          clay_pct: soil ? Math.round(soil.clayPct * 10) / 10 : null,
-          silt_pct: soil ? Math.round(soil.siltPct * 10) / 10 : null,
-          sand_pct: soil ? Math.round(soil.sandPct * 10) / 10 : null,
-          texture_class: soil?.textureClass ?? null,
-        },
-        drainage: {
-          class: soil?.drainageClass ?? null,
-          available_water_capacity_mm: soil?.availableWaterCapacityMm ?? null,
-          hydromorphic: soil ? soil.drainageClass === "hydromorphe" : null,
-        },
-        depth_and_stoniness: {
-          useful_depth_cm: null,
-          coarse_fragments_pct: soil?.coarseFragmentsPct ?? null,
-        },
-        fertility: {
-          organic_matter_pct: soil?.organicMatterPct ?? null,
-          organic_carbon_g_kg: soil ? Math.round(soil.socGkg * 10) / 10 : null,
-          nitrogen_g_kg: soil ? Math.round(soil.nitrogenGkg * 100) / 100 : null,
-          phosphorus_mg_kg: null,
-          potassium_mg_kg: null,
-          cec_cmol_kg: soil?.cec != null ? Math.round(soil.cec * 10) / 10 : null,
-        },
-        salinity_and_limestone: {
-          salinity_ds_m: null,
-          active_limestone_pct: null,
-        },
-        compaction: {
-          bulk_density_g_cm3: soil ? Math.round(soil.bulkDensity * 100) / 100 : null,
-        },
-      },
-      climate: {
-        temperatures: {
-          annual_mean_c: climate && Number.isFinite(climate.meanTempC) ? Math.round(climate.meanTempC * 10) / 10 : null,
-          min_extreme_c: climate?.minExtremeC ?? null,
-          max_extreme_c: climate?.maxExtremeC ?? null,
-          growing_degree_days_base10: climate ? Math.round(climate.gddSummerCrops) : null,
-          gdd_winter_crops: climate ? Math.round(climate.gddWinterCrops) : null,
-          heat_days_per_year: climate ? Math.round(climate.heatDaysPerYear * 10) / 10 : null,
-          monthly_mean_c: monthlyTemp,
-        },
-        frost: {
-          last_spring_frost_mm_dd: climate ? doyToMmDd(climate.lastSpringFrostDoy) : null,
-          first_autumn_frost_mm_dd: climate ? doyToMmDd(climate.firstAutumnFrostDoy) : null,
-          frost_free_days:
-            climate?.lastSpringFrostDoy != null && climate?.firstAutumnFrostDoy != null
-              ? Math.max(0, climate.firstAutumnFrostDoy - climate.lastSpringFrostDoy)
-              : null,
-          frost_days_per_year: climate ? Math.round(climate.frostDaysPerYear * 10) / 10 : null,
-        },
-        precipitation: {
-          annual_mm: climate ? Math.round(climate.annualRainMm) : null,
-          heavy_rain_days_per_year: climate ? Math.round(climate.heavyRainDaysPerYear * 10) / 10 : null,
-          rain_variability: climate ? Math.round(climate.rainVariability * 1000) / 1000 : null,
-          seasonal_mm: {
-            spring: sumMonths([2, 3, 4]),
-            summer: sumMonths([5, 6, 7]),
-            autumn: sumMonths([8, 9, 10]),
-            winter: sumMonths([11, 0, 1]),
-          },
-          monthly_mm: monthlyRain,
-        },
-        evapotranspiration: {
-          annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
-          ...(monthlyEt0.length === 12 ? { monthly_et0_mm: monthlyEt0 } : {}),
-          water_balance_mm: climate ? Math.round(climate.annualRainMm - climate.annualEt0Mm) : null,
-          summer_deficit_mm: climate ? Math.round(climate.summerDeficitMm) : null,
-          drought_events_per_year: climate?.droughtEventsPerYear ?? null,
-          max_consecutive_dry_days: climate?.maxConsecutiveDryDays ?? null,
-        },
-        sunshine: {
-          annual_hours: climate?.sunshineHoursPerYear != null ? Math.round(climate.sunshineHoursPerYear) : null,
-          solar_radiation_mj_m2_day: climate?.solarRadiationMjM2Day ?? null,
-          photoperiod_min_winter_hours: photo.minWinter,
-          photoperiod_max_summer_hours: photo.maxSummer,
-        },
-        wind: {
-          mean_speed_kmh: climate?.windMeanSpeedKmh ?? null,
-          max_gust_kmh: climate?.windMaxGustKmh ?? null,
-          dominant_direction_deg: climate?.windDominantDirDeg ?? null,
-        },
-      },
-      relief_and_environment: {
-        altitude_m: relief ? Math.round(relief.elevationM) : null,
-        slope_pct: relief ? Math.round(relief.slopePct * 10) / 10 : null,
-        aspect_deg: relief?.aspectDeg != null ? Math.round(relief.aspectDeg) : null,
-        hedgerows_present: null,
-        shade_level: null,
-        windbreak_present: null,
-        wetland_proximity: null,
-      },
-      history: {
-        previous_crop: prev
-          ? {
-              year: prev.year,
-              code_cultu: prev.code,
-              label: cropLabel(prev.code),
-              botanical_family: null as string | null,
-              catch_crops: [],
-            }
-          : {
-              year: null,
-              code_cultu: null,
-              label: null,
-              botanical_family: null as string | null,
-              catch_crops: [],
-            },
-        rotation_history: history.map((h) => ({
-          year: h.year,
-          code_cultu: h.code,
-          label: cropLabel(h.code),
-        })),
-        local_sanitary_pressures: {
-          pests: [],
-          diseases: [],
-        },
-      },
-      metadata: {
-        generated_at: new Date().toISOString(),
-        sources: {
-          soil: soil?.source ?? null,
-          climate: climate?.source ?? null,
-          relief: relief?.source ?? null,
-          history: secours.has("history")
-            ? "Fallback local (historique de démonstration)"
-            : history.length
-              ? "IGN API Carto RPG v2"
-              : null,
-        },
-        ...(Object.keys(errors).length ? { errors: { ...errors } } : {}),
-        // Sources remplacées par les données de démonstration (absent si toutes les sources ont répondu)
-        ...(secours.size ? { fallback_sources: [...secours] as ProfileSource[] } : {}),
-      },
-    };
+  const etat: EtatProfil = {
+    input,
+    photo: photoperiodBounds(lat),
+    soil: null,
+    climate: null,
+    relief: null,
+    history: [],
+    errors: {},
+    secours: new Set<ProfileSource>(),
   };
 
-  const emit = () => onProgress?.(assemble(), [...pending]);
+  const emit = () => onProgress?.(assemblerProfil(etat), [...pending]);
 
   // Parcelle déjà construite pendant cette session : aucune requête
   const cle = cleProfil(lat, lon, reliefSamples);
   const enCache = cacheProfils.get(cle);
   if (enCache) {
-    ({ soil, climate, relief, history } = enCache);
+    Object.assign(etat, enCache);
     pending.clear();
     emit();
-    return assemble();
+    return assemblerProfil(etat);
   }
 
   emit();
 
   /** Interroge une source avec son délai ; en cas d'échec, données de secours marquées comme telles. */
-  const charger = <K extends ProfileSource>(
-    cle: K,
-    appel: () => Promise<Donnees[K]>,
-    affecter: (v: Donnees[K]) => void,
-  ) =>
-    withTimeout(appel(), DELAIS_MS[cle], NOMS[cle])
-      .then(affecter)
+  const charger = <K extends ProfileSource>(source: K, appel: () => Promise<Donnees[K]>) =>
+    withTimeout(appel(), DELAIS_MS[source], NOMS[source])
+      .then((v) => affecterSource(etat, source, v))
       .catch((e: unknown) => {
-        affecter(fallbackData[cle] as Donnees[K]);
-        secours.add(cle);
-        errors[cle] = `${(e as Error)?.message ?? `${NOMS[cle]} indisponible`} (données de secours utilisées)`;
+        affecterSource(etat, source, fallbackData[source] as Donnees[K]);
+        etat.secours.add(source);
+        etat.errors[source] = messageSecours(source, e);
       })
       .finally(() => {
-        pending.delete(cle);
+        pending.delete(source);
         emit();
       });
 
   // Les quatre sources sont indépendantes : interrogées en parallèle
   await Promise.all([
-    charger("soil", () => fetchSoil(lon, lat), (v) => { soil = v; }),
-    charger("climate", () => fetchClimate(lon, lat), (v) => { climate = v; }),
-    charger("relief", () => fetchRelief(reliefSamples), (v) => { relief = v; }),
-    charger("history", () => fetchRpgHistory(lon, lat), (v) => { history = v; }),
+    charger("soil", () => fetchSoil(lon, lat)),
+    charger("climate", () => fetchClimate(lon, lat)),
+    charger("relief", () => fetchRelief(reliefSamples)),
+    charger("history", () => fetchRpgHistory(lon, lat)),
   ]);
 
-  if (!secours.size && soil && climate && relief) {
-    if (cacheProfils.size >= CACHE_MAX) cacheProfils.delete(cacheProfils.keys().next().value!);
+  const { soil, climate, relief, history } = etat;
+  if (!etat.secours.size && soil && climate && relief) {
+    // Cache plein : on retire l'entrée la plus ancienne (ordre d'insertion de la Map)
+    const plusAncienne = cacheProfils.keys().next().value;
+    if (cacheProfils.size >= CACHE_MAX && plusAncienne !== undefined) cacheProfils.delete(plusAncienne);
     cacheProfils.set(cle, { soil, climate, relief, history });
   }
 
-  return assemble();
+  return assemblerProfil(etat);
 }
 
 const LIBELLES_SOURCES: Record<ProfileSource, string> = {
