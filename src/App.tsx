@@ -18,8 +18,6 @@ import {
   Tractor,
   Wrench,
   CalendarCheck,
-  PanelRightClose,
-  PanelRightOpen,
 } from "lucide-react";
 import { entretenirCache } from "./lib/stockage";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
@@ -30,18 +28,21 @@ import type { MapTarget } from "./components/SearchMap";
 import type SearchMapComposant from "./components/SearchMap";
 // Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
 import "maplibre-gl/dist/maplibre-gl.css";
-import { ParcelSummaryCard } from "./components/ParcelCard";
-import SavedParcelsCard, { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
+// Modules rendus par les sous-composants de components/app, importés ici à leur place d'origine :
+// l'ordre de chargement de leurs feuilles de style (cascade CSS) ne change pas
+import "./components/ParcelCard";
+import { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
 import Onboarding from "./components/Onboarding";
-import GettingStarted from "./components/GettingStarted";
+import "./components/GettingStarted";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
 import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
 import Assistant from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
+import "./components/Parcours";
 import type { ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
-import MenuAssociation from "./components/MenuAssociation";
-import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
+import "./components/MenuAssociation";
+import { useRecherche } from "./components/BarreRecherche";
 import { routeDemo } from "./demo/moteur";
 import { estCouvert } from "./lib/implantation";
 import type { UnifiedRecommendation } from "./lib/plan3d";
@@ -49,6 +50,8 @@ import type { ContexteApp, LeftPanel } from "./components/app/contexteApp";
 import { rendreSuivi } from "./components/app/SuiviPanneau";
 import type { OngletDetail, OngletV4 } from "./components/app/PageSite";
 import SiteFiche from "./components/app/SiteFiche";
+import ContenuPrincipal from "./components/app/ContenuPrincipal";
+import PanneauCarte from "./components/app/PanneauCarte";
 import { rendreContenuPanneau } from "./components/app/ContenuPanneau";
 import BarreLaterale, { type NavGroup } from "./components/app/BarreLaterale";
 import { useEtapeParcours } from "./hooks/useEtapeParcours";
@@ -714,117 +717,54 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           exporter={() => void handleExportPdf()}
         />
 
-        <main className="app-main">
-          <header className="main-head">
-            <div className="main-head-text">
-              <h1 className="main-title">{meta.title}</h1>
-            </div>
-            <div className="main-head-actions">
-              {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && activePanel !== "reco" && (
-                <MenuAssociation
-                  choisie={chosenAssoc}
-                  associations={recommendation?.top_associations ?? []}
-                  onChoisir={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                />
-              )}
-            </div>
-          </header>
+        <ContenuPrincipal
+          titre={meta.title}
+          activeParcel={activeParcel}
+          chosenAssoc={chosenAssoc}
+          activePanel={activePanel}
+          recommendation={recommendation}
+          choisir={ctx.choisir}
+          gettingStartedSteps={gettingStartedSteps}
+          rendreContenu={() =>
+            rendreContenuPanneau({
+              ctx,
+              activePanel,
+              needsReco,
+              pageAssociation: PAGES_ASSOCIATION.includes(activePanel),
+              documentation: (
+                <Suspense fallback={null}>
+                  <DocumentationSection activeId={activeDocId} />
+                </Suspense>
+              ),
+              openLeftPanel: (page) => void openLeftPanel(page),
+            })
+          }
+        />
 
-          <div className="left-content">
-            {!activeParcel && activePanel !== "doc" ? (
-              <GettingStarted steps={gettingStartedSteps} />
-            ) : (
-              <>
-                  {rendreContenuPanneau({
-                    ctx,
-                    activePanel,
-                    needsReco,
-                    pageAssociation: PAGES_ASSOCIATION.includes(activePanel),
-                    documentation: (
-                      <Suspense fallback={null}>
-                        <DocumentationSection activeId={activeDocId} />
-                      </Suspense>
-                    ),
-                    openLeftPanel: (page) => void openLeftPanel(page),
-                  })}
-              </>
-            )}
-          </div>
-        </main>
-
-        {!mapOpen && (
-          <>
-            <div
-              className="map-edge-trigger"
-              onMouseEnter={() => setMapPeek(true)}
-              aria-hidden="true"
+        <PanneauCarte
+          mapOpen={mapOpen}
+          setMapOpen={setMapOpen}
+          mapPeek={mapPeek}
+          setMapPeek={setMapPeek}
+          recherche={recherche}
+          carte={
+            <SearchMap
+              target={target}
+              selectedParcels={selectedParcels}
+              savedParcels={savedParcelFeatures}
+              onSelectParcel={handleSelectParcel}
+              onCreateCustomParcel={handleCreateCustomParcel}
+              drawRequest={drawRequest}
             />
-            {!mapPeek && (
-              <button
-                type="button"
-                className="map-reopen-btn"
-                onClick={() => {
-                  setMapOpen(true);
-                  setMapPeek(false);
-                }}
-                title="Ré-ancrer la carte"
-                aria-label="Ré-ancrer la carte"
-              >
-                <PanelRightOpen size={16} />
-              </button>
-            )}
-          </>
-        )}
-
-        <section
-          className={`app-map ${!mapOpen && mapPeek ? "is-peek" : ""}`}
-          aria-label="Carte"
-          aria-hidden={!mapOpen && !mapPeek}
-          onMouseLeave={() => setMapPeek(false)}
-        >
-          <button
-            type="button"
-            className="map-collapse-btn"
-            onClick={() => {
-              setMapOpen((v) => !v);
-              setMapPeek(false);
-            }}
-            title={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
-            aria-label={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
-          >
-            {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </button>
-          <BarreRecherche recherche={recherche} />
-
-          <section className="map-section" aria-label="Carte des parcelles">
-                  <SearchMap
-                    target={target}
-                    selectedParcels={selectedParcels}
-                    savedParcels={savedParcelFeatures}
-                    onSelectParcel={handleSelectParcel}
-                    onCreateCustomParcel={handleCreateCustomParcel}
-                    drawRequest={drawRequest}
-                  />
-                </section>
-
-          <div className="map-below">
-            {activeParcel && selectedParcels.length > 1 && (
-                  <ParcelSummaryCard
-                    parcel={activeParcel}
-                    parcels={selectedParcels}
-                    onRemoveParcel={handleRemoveParcel}
-                    onClearParcels={handleClearParcels}
-                  />
-                )}
-
-                <SavedParcelsCard
-                  saved={savedParcels}
-                  currentParcel={activeParcel}
-                  onSaveCurrent={handleSaveCurrent}
-                  onRemoveSaved={handleRemoveSaved}
-                />
-          </div>
-        </section>
+          }
+          activeParcel={activeParcel}
+          selectedParcels={selectedParcels}
+          handleRemoveParcel={handleRemoveParcel}
+          handleClearParcels={handleClearParcels}
+          savedParcels={savedParcels}
+          handleSaveCurrent={handleSaveCurrent}
+          handleRemoveSaved={handleRemoveSaved}
+        />
       </div>
       {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
       {DEMO && v1 && (
