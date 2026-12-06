@@ -144,7 +144,6 @@ function diagnosticV4(
         alternatives={recommendation.top_associations.slice(0, 3)}
         profile={ctx.profile}
         parcelHa={ctx.parcelHa}
-        terresArablesHa={Math.max(ctx.savedHa, ctx.parcelHa)}
         commune={ctx.commune}
         cultureActuelle={ctx.parcelTitle}
         onChoose={ctx.choisir}
@@ -285,7 +284,6 @@ function ficheSite(
         alternatives={recommendation.top_associations.slice(0, 3)}
         profile={ctx.profile}
         parcelHa={ctx.parcelHa}
-        terresArablesHa={Math.max(ctx.savedHa, ctx.parcelHa)}
         commune={ctx.commune}
         cultureActuelle={ctx.parcelTitle}
         onChoose={ctx.choisir}

@@ -136,7 +136,6 @@ interface ParcoursProps {
   alternatives: AssociationRecommendation[];
   profile: ParcelProfile | null;
   parcelHa: number;
-  terresArablesHa: number;
   commune: string | null;
   parcelleId: string;
   onChoose: (a: AssociationRecommendation) => void;
@@ -154,7 +153,6 @@ export default function Parcours({
   alternatives,
   profile,
   parcelHa,
-  terresArablesHa,
   commune,
   parcelleId,
   onChoose,
@@ -164,7 +162,7 @@ export default function Parcours({
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, terresArablesHa), [assoc, parcelHa, terresArablesHa]);
+  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, undefined, false), [assoc, parcelHa]);
   const fiche = useMemo(() => ficheAssociation(assoc, parcelHa), [assoc, parcelHa]);
   const econ = useMemo(() => (profile ? estimateAssociationEconomics(assoc, profile, 1) : null), [assoc, profile]);
   const couvert = estCouvert(assoc);

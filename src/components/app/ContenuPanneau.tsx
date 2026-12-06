@@ -49,7 +49,6 @@ function pageAssociationRetenue(p: ProprietesContenuPanneau, parcel: RpgFeature)
         alternatives={recommendation.top_associations.slice(0, 3)}
         profile={ctx.profile}
         parcelHa={ctx.parcelHa}
-        terresArablesHa={Math.max(ctx.savedHa, ctx.parcelHa)}
         commune={ctx.commune}
         cultureActuelle={ctx.parcelTitle}
         onChoose={ctx.choisir}
@@ -67,7 +66,6 @@ function pageAssociationRetenue(p: ProprietesContenuPanneau, parcel: RpgFeature)
         alternatives={recommendation.top_associations.slice(0, 3)}
         profile={ctx.profile}
         parcelHa={ctx.parcelHa}
-        terresArablesHa={Math.max(ctx.savedHa, ctx.parcelHa)}
         onChoose={ctx.choisir}
         onExport={ctx.exporter}
         exporting={ctx.exportingPdf}

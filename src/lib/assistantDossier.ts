@@ -5,7 +5,7 @@ import { estimateAssociationEconomics, type ParcelProfile, type RecommendationRe
 import type { RpgFeature } from "./data/rpg";
 import { cropLabel } from "./data/rpg";
 import { computeAides } from "./aides";
-import { ANNEES, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
+import { ANNEES, decision, economie, exploitation, HYPOTHESES_DEFAUT, RESERVE_SURFACE_INCONNUE, resilience } from "./decision";
 import { estCouvert, implantation, monthsLabel } from "./implantation";
 import { planSpec, type UnifiedRecommendation } from "./plan3d";
 
@@ -21,15 +21,27 @@ export function assistantDossier(opts: {
   profile: ParcelProfile | null;
   recommendation: RecommendationResult | null;
   chosenId: string | null;
+  /** Terres arables retenues pour les paliers d'exploitation (parcelles enregistrées, au moins la parcelle) */
   terresArablesHa: number;
+  /**
+   * Vrai seulement si l'agriculteur a saisi ses terres arables. Par défaut, comme sur la carte Aides PAC,
+   * l'écorégime est calculé en tenant la parcelle pour toute la surface, avec la même réserve.
+   */
+  surfaceExploitationConnue?: boolean;
 }) {
   const { parcel, parcelHa, profile, recommendation, chosenId, terresArablesHa } = opts;
+  const surfaceConnue = opts.surfaceExploitationConnue === true;
   const p = profile;
 
   const parcelle = {
     surface_ha: r1(parcelHa),
     culture_declaree: cropLabel(parcel.properties.code_cultu),
-    terres_arables_exploitation_ha: r1(terresArablesHa),
+    terres_arables_exploitation_ha: surfaceConnue ? r1(terresArablesHa) : null,
+    ...(surfaceConnue
+      ? {}
+      : {
+          terres_arables_non_saisies: `Surface de l'exploitation non saisie. Points et euros d'écorégime : ${RESERVE_SURFACE_INCONNUE.toLowerCase()}. Paliers d'exploitation calculés sur ${r1(terresArablesHa)} ha par hypothèse (parcelles enregistrées, au moins cette parcelle). Ne rien présenter comme acquis.`,
+        }),
     sol: p && {
       texture: p.soil.texture.texture_class,
       argile_limon_sable_pct: [p.soil.texture.clay_pct, p.soil.texture.silt_pct, p.soil.texture.sand_pct],
@@ -65,7 +77,11 @@ export function assistantDossier(opts: {
     const choice: UnifiedRecommendation = { kind: "mixte", score: a.score, item: a };
     const eco = economie(a, HYPOTHESES_DEFAUT, p);
     const econ = estimateAssociationEconomics(a, p, parcelHa);
-    const aides = computeAides(a, parcelHa, { terresArablesHa });
+    const aides = computeAides(
+      a,
+      parcelHa,
+      surfaceConnue ? { terresArablesHa, surfaceExploitationConnue: true } : { terresArablesHa: parcelHa, surfaceExploitationConnue: false },
+    );
     const res = resilience(p, a);
     const dec = decision(a, eco, res, parcelHa);
     const spec = planSpec(choice);
@@ -108,13 +124,17 @@ export function assistantDossier(opts: {
       aides: {
         type_melange: aides.typeMelange,
         code_telepac: aides.codeTelepac,
-        ecoregime: aides.ecoRegime,
+        ecoregime: {
+          ...aides.ecoRegime,
+          ...(aides.ecoRegime.surfaceConnue ? {} : { reserve: RESERVE_SURFACE_INCONNUE }),
+        },
         liste: aides.aides.map((x) => ({
           titre: x.titre,
           eligibilite: x.eligibilite,
           pourquoi: x.pourquoi,
           montant: x.montant,
           estimation_eur_an: x.estimationEur != null ? Math.round(x.estimationEur) : undefined,
+          estimation_portee: x.estimationLabel,
           demarche: x.demarche,
         })),
       },
@@ -151,6 +171,7 @@ export function assistantDossier(opts: {
           gain_marge_eur_an: e.margeNonChiffree ? null : e.gainMargeEur,
           aides_couplees_possibles_sous_conditions_eur_an: e.aidesEur,
           points_ecoregime: e.points,
+          ...(surfaceConnue ? {} : { points_ecoregime_hypothese: true }),
           azote_evite_kg: e.azoteEviteKg,
           co2e_evite_t: e.co2eEviteT,
         };

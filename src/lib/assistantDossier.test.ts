@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { recommendCrops, type ParcelProfile } from "../../Recommendation";
 import type { RpgFeature } from "./data/rpg";
 import { assistantDossier } from "./assistantDossier";
+import { RESERVE_SURFACE_INCONNUE } from "./decision";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -119,6 +120,38 @@ describe("assistantDossier", () => {
     expect(json).toContain(chosen.name);
     expect(json.length).toBeLessThan(60_000);
     expect(d).toHaveProperty("parcelle");
+  });
+
+  it("garde la réserve de la carte Aides PAC quand la surface de l'exploitation n'est pas saisie", () => {
+    const chosen = recommendation.top_associations[0];
+    const d = assistantDossier({ parcel, parcelHa: 10, profile: beauce, recommendation, chosenId: chosen.id, terresArablesHa: 40 });
+    expect(d.parcelle.terres_arables_exploitation_ha).toBeNull();
+    expect(JSON.stringify(d.parcelle)).toContain("toute votre surface");
+    const a = d.associations[0];
+    expect(a.aides.ecoregime.surfaceConnue).toBe(false);
+    expect(a.aides.ecoregime).toHaveProperty("reserve", RESERVE_SURFACE_INCONNUE);
+    const eco = a.aides.liste.find((x) => x.titre.startsWith("Écorégime"));
+    expect(eco?.estimation_portee).toContain("si cette parcelle était toute votre surface");
+    // Écorégime estimé sur la parcelle seule, pas sur la somme des parcelles enregistrées
+    expect(a.exploitation.every((e) => "points_ecoregime_hypothese" in e)).toBe(true);
+  });
+
+  it("présente l'écorégime sans réserve quand la surface est saisie", () => {
+    const chosen = recommendation.top_associations[0];
+    const d = assistantDossier({
+      parcel,
+      parcelHa: 10,
+      profile: beauce,
+      recommendation,
+      chosenId: chosen.id,
+      terresArablesHa: 40,
+      surfaceExploitationConnue: true,
+    });
+    expect(d.parcelle.terres_arables_exploitation_ha).toBe(40);
+    const a = d.associations[0];
+    expect(a.aides.ecoregime.surfaceConnue).toBe(true);
+    expect(a.aides.ecoregime).not.toHaveProperty("reserve");
+    expect(JSON.stringify(d)).not.toContain("toute votre surface");
   });
 
   it("reste utilisable sans profil ni prédictions", () => {

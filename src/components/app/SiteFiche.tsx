@@ -39,7 +39,6 @@ interface ProprietesSiteFiche {
   parcours: ReturnType<typeof useEtapeParcours>;
   profile: ParcelProfile | null;
   parcelHa: number;
-  savedHa: number;
   parcelCommuneState: string | null;
   activeParcel: RpgFeature | null;
   showOnboarding: boolean;
@@ -82,7 +81,6 @@ export default function SiteFiche(p: Readonly<ProprietesSiteFiche>) {
     parcours,
     profile,
     parcelHa,
-    savedHa,
     parcelCommuneState,
     activeParcel,
     showOnboarding,
@@ -171,7 +169,6 @@ export default function SiteFiche(p: Readonly<ProprietesSiteFiche>) {
       alternatives={reco.top_associations.slice(0, 3)}
       profile={profile}
       parcelHa={parcelHa}
-      terresArablesHa={Math.max(savedHa, parcelHa)}
       commune={parcelCommuneState}
       parcelleId={String(parcel.properties.id_parcel)}
       onChoose={ctx.choisir}

@@ -22,6 +22,11 @@ export interface DecisionPageInput {
   plan?: FeatureCollection | null;
   /** Terres arables de l'exploitation (parcelles enregistrées), au moins la parcelle */
   terresArablesHa: number;
+  /**
+   * Vrai seulement si l'agriculteur a saisi ses terres arables. Par défaut, la surface n'est qu'une
+   * hypothèse : les points d'écorégime portent alors la même réserve que la carte Aides PAC.
+   */
+  surfaceExploitationConnue?: boolean;
   /** « Commune (dép.) - Région » ou coordonnées */
   lieu?: string | null;
 }
@@ -193,7 +198,8 @@ function sectionChiffresCles(doc: jsPDF, eco: Economie, aides: Aides, fiche: Fic
       detail: [
         aides.eur > 0 ? "Sous conditions" : null,
         aides.code ? "code telepac " + aides.code : null,
-        `${aides.points} point${aides.points > 1 ? "s" : ""} d'ecoregime`,
+        // Sans surface saisie, les points passent sous les chiffres clés, avec leur réserve
+        aides.reservePoints ? null : `${aides.points} point${aides.points > 1 ? "s" : ""} d'ecoregime`,
       ]
         .filter(Boolean)
         .join(" | "),
@@ -226,7 +232,8 @@ function sectionChiffresCles(doc: jsPDF, eco: Economie, aides: Aides, fiche: Fic
     doc.setFont("helvetica", "normal");
     para(doc, k.detail, x + 3.5, y + 17, kW - 7, 6.6, C_MUTED, 3);
   });
-  return y + 30;
+  if (!aides.reservePoints) return y + 30;
+  return para(doc, `Ecoregime : ${aides.points} point${aides.points > 1 ? "s" : ""} ${aides.reservePoints.charAt(0).toLowerCase()}${aides.reservePoints.slice(1)}.`, X0, y + 29, W, 6.8, C_MUTED, 3.2) + 2;
 }
 
 /** Barres de rendement relatif, culture seule et culture mixte, pour chaque type d'année ; renvoie le y suivant. */
@@ -359,19 +366,28 @@ function sectionQuestions(doc: jsPDF, dec: Decision, place: Placer, yDepart: num
   return y + 2;
 }
 
+/** Réserve des paliers quand les terres arables de l'exploitation ne sont pas saisies. */
+export function texteSurfaceHypothese(terresArablesHa: number): string {
+  return `Terres arables de l'exploitation non saisies : ${nb(terresArablesHa, 1)} ha retenus par hypothese (vos parcelles enregistrees, au moins cette parcelle), points d'ecoregime a confirmer.`;
+}
+
 /** Trois paliers (10, 20 et 30 % des terres arables) de l'association sur toute l'exploitation. */
 function sectionExploitation(
   doc: jsPDF,
   assoc: AssociationRecommendation,
   profile: ParcelProfile | null,
   terresArablesHa: number,
+  surfaceConnue: boolean,
   place: Placer,
   yDepart: number,
 ): void {
-  let y = place(yDepart, 30);
+  let y = place(yDepart, surfaceConnue ? 30 : 34);
   y = titre(doc, "Sur votre exploitation", y);
   doc.setFont("helvetica", "normal");
-  y = para(doc, `Si l'association couvre une part de vos ${nb(terresArablesHa, 1)} ha de terres arables :`, X0, y, W, 7.4, C_MUTED) + 1;
+  const intro = surfaceConnue
+    ? `Si l'association couvre une part de vos ${nb(terresArablesHa, 1)} ha de terres arables :`
+    : `${texteSurfaceHypothese(terresArablesHa)} Si l'association couvre une part de ces terres arables :`;
+  y = para(doc, intro, X0, y, W, 7.4, C_MUTED) + 1;
   const paliers = [0.1, 0.2, 0.3].map((p) => exploitation(assoc, terresArablesHa, p, HYPOTHESES_DEFAUT, profile));
   const pW = (W - 2 * 3) / 3;
   paliers.forEach((p, i) => {
@@ -387,6 +403,7 @@ function sectionExploitation(
     doc.setFontSize(7.4);
     doc.setTextColor(...C_TEXT);
     doc.text(pdfSafe(p.margeNonChiffree ? "Marge : non chiffree" : `Marge estimee : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
+    // Sans surface saisie, la réserve des points est dans l'introduction de la section
     doc.text(pdfSafe(`Aide couplee possible : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
     doc.text(pdfSafe(`Azote evite : ${nb(Math.round(p.azoteEviteKg))} kg | ${nb(p.co2eEviteT, 1)} t CO2e`), x + 3.5, y + 17.2);
   });
@@ -395,8 +412,9 @@ function sectionExploitation(
 /** Insère la page « Votre décision » en première position du document. */
 export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   const { assoc, profile, parcelHa, plan, terresArablesHa, lieu } = input;
+  const surfaceConnue = input.surfaceExploitationConnue === true;
   const eco = economie(assoc, undefined, profile);
-  const aides = aidesCulturesMixtes(assoc, parcelHa, terresArablesHa);
+  const aides = aidesCulturesMixtes(assoc, parcelHa, terresArablesHa, surfaceConnue);
   const res = profile ? resilience(profile, assoc) : null;
   const dec = decision(assoc, eco, res, parcelHa);
   const fiche = ficheAssociation(assoc, parcelHa, plan);
@@ -426,5 +444,5 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   if (dec.pour.length || dec.vigilance.length) y = sectionPourVigilance(doc, dec, place, y);
   if (fiche.rows.length) y = sectionFicheSemis(doc, fiche, place, y);
   if (dec.questions.length) y = sectionQuestions(doc, dec, place, y);
-  if (terresArablesHa > 0) sectionExploitation(doc, assoc, profile, terresArablesHa, place, y);
+  if (terresArablesHa > 0) sectionExploitation(doc, assoc, profile, terresArablesHa, surfaceConnue, place, y);
 }
