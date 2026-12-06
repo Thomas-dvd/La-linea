@@ -74,9 +74,9 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
       { legende: "Son champ de maïs de 3,5 ha, entre les prairies du bocage (RPG 2024).", action: { type: "parcelle", lon: 3.85, lat: 50.08 }, duree: 2500, delaiMax: 20000 },
       { legende: "Sol, pluie et évaporation, relief : TERRA mesure ce que ce champ peut porter.", action: { type: "page", page: "info", defiler: true }, duree: 4500, delaiMax: 25000 },
       { legende: "Méteils, céréales et protéagineux : les associations utiles à un élevage.", action: { type: "page", page: "reco", defiler: true }, duree: 5000 },
-      { legende: "Marc retient le méteil seigle + vesce, récolté en grain ici : des protéines produites à la ferme.", action: { type: "choix", rang: 0, prefere: "vesce" }, duree: 2500 },
+      { legende: "Marc retient le méteil seigle + vesce, récolté en grain : des protéines produites à la ferme. TERRA le prévient du risque de fusariose après son maïs.", action: { type: "choix", rang: 0, prefere: "vesce" }, duree: 2500 },
       ...suite(
-        "Comparatif : ce que le mélange rapporte face à la céréale seule.",
+        "Comparatif : la marge du méteil face au seigle seul, en euros par hectare.",
         "Sécheresse : ce que garde le méteil quand les étés secs reviennent dans le bocage.",
         "Climat 2050 : moins de pluie l'été, plus de jours chauds sur ses prairies.",
         "Aides PAC : protéagineux et diversification, le détail par hectare.",
