@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  CircleHelp,
   CloudSun,
   Droplets,
   Sun,
@@ -10,7 +9,6 @@ import {
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
 import { ANNEES, decision, economie, resilience, type Annee } from "../lib/decision";
 import { fmt } from "../lib/geo";
-import { askAssistant } from "./Assistant";
 import "./SyntheseCard.css";
 
 interface SyntheseCardProps {
@@ -27,12 +25,10 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardP
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
 
   const [annee, setAnnee] = useState<Annee>("tres_seche");
-  const [reponses, setReponses] = useState<Record<number, boolean | undefined>>({});
 
   const an = res?.annees.find((a) => a.annee === annee);
   const normale = res?.annees.find((a) => a.annee === "normale");
   const maxBar = Math.max(100, ...(res?.annees.flatMap((a) => [a.mono, a.mixte]) ?? [100]));
-  const pretes = dec.questions.filter((_, i) => reponses[i] !== undefined).length;
 
   return (
     <section className="block-card syn-card" aria-label="Simulation sécheresse">
@@ -130,38 +126,6 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardP
           ) : (
             <p className="syn-muted">Aucun point bloquant relevé sur cette parcelle.</p>
           )}
-        </div>
-      </div>
-
-      <div className="syn-block">
-        <h3 className="syn-title">
-          <CircleHelp size={16} />
-          Avant de vous lancer · {pretes}/{dec.questions.length}
-        </h3>
-        <div className="syn-questions">
-          {dec.questions.map((q, i) => (
-            <div key={q.question} className={`syn-q${reponses[i] === false ? " is-non" : reponses[i] ? " is-oui" : ""}`}>
-              <div className="syn-q-head">
-                <span>{q.question}</span>
-                <div className="syn-q-btns">
-                  <button type="button" className={reponses[i] === true ? "active" : ""} onClick={() => setReponses((r) => ({ ...r, [i]: true }))}>
-                    Oui
-                  </button>
-                  <button type="button" className={reponses[i] === false ? "active" : ""} onClick={() => setReponses((r) => ({ ...r, [i]: false }))}>
-                    Non
-                  </button>
-                </div>
-              </div>
-              {reponses[i] === false && (
-                <p>
-                  {q.aide}{" "}
-                  <button type="button" className="syn-ask" onClick={() => askAssistant(`Je réponds non à : « ${q.question} ». Que me conseillez-vous pour ce champ ?`)}>
-                    Demander à l'assistant
-                  </button>
-                </p>
-              )}
-            </div>
-          ))}
         </div>
       </div>
 
