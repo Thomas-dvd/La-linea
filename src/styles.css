@@ -2971,3 +2971,10 @@ body {
 .comp-more-link:hover {
   text-decoration: underline;
 }
+
+.map-float-icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+}

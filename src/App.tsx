@@ -97,9 +97,8 @@ export default function App() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
 
-  // Sélection simple ou multi-parcelles + tracé manuel
+  // Sélection de parcelle + tracé manuel
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
-  const [multiMode, setMultiMode] = useState(false);
 
   const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
 
@@ -219,24 +218,11 @@ export default function App() {
   }
 
   function handleSelectParcel(parcel: RpgFeature) {
-    const id = String(parcel.properties.id_parcel);
-    if (multiMode) {
-      const exists = selectedParcels.some((p) => String(p.properties.id_parcel) === id);
-      const next = exists
-        ? selectedParcels.filter((p) => String(p.properties.id_parcel) !== id)
-        : [...selectedParcels, parcel];
-      applySelection(next);
-    } else {
-      applySelection([parcel]);
-    }
+    applySelection([parcel]);
   }
 
   function handleCreateCustomParcel(parcel: RpgFeature) {
-    if (multiMode) {
-      applySelection([...selectedParcels, parcel]);
-    } else {
-      applySelection([parcel]);
-    }
+    applySelection([parcel]);
   }
 
   function handleRemoveParcel(id: string) {
@@ -619,8 +605,6 @@ export default function App() {
                   <SearchMap
                     target={target}
                     selectedParcels={selectedParcels}
-                    multiMode={multiMode}
-                    onToggleMultiMode={() => setMultiMode((v) => !v)}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
                   />

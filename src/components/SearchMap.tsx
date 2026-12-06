@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { Check, Layers, Layers2, Loader2, Maximize2, Minimize2, Pencil, X } from "lucide-react";
+import { Check, Layers, Loader2, Maximize2, Minimize2, Pencil, X } from "lucide-react";
 import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
@@ -67,8 +67,6 @@ type Basemap = "ortho" | "plan";
 interface SearchMapProps {
   target: MapTarget;
   selectedParcels: RpgFeature[];
-  multiMode: boolean;
-  onToggleMultiMode: () => void;
   onSelectParcel: (parcel: RpgFeature) => void;
   onCreateCustomParcel: (parcel: RpgFeature) => void;
 }
@@ -76,8 +74,6 @@ interface SearchMapProps {
 export default function SearchMap({
   target,
   selectedParcels,
-  multiMode,
-  onToggleMultiMode,
   onSelectParcel,
   onCreateCustomParcel,
 }: SearchMapProps) {
@@ -120,7 +116,6 @@ export default function SearchMap({
     });
 
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
 
     const marker = new maplibregl.Marker({ color: "#1f7a55" })
       .setLngLat([target.lon, target.lat])
@@ -595,16 +590,16 @@ export default function SearchMap({
           <div className="map-float-left">
             <button
               type="button"
-              className="map-float-btn"
+              className="map-float-btn map-float-icon-btn"
               onClick={() => setBasemap((b) => (b === "ortho" ? "plan" : "ortho"))}
-              title="Changer le fond de carte"
+              title={basemap === "ortho" ? "Passer en vue Plan" : "Passer en vue Satellite"}
+              aria-label={basemap === "ortho" ? "Passer en vue Plan" : "Passer en vue Satellite"}
             >
-              <Layers size={14} />
-              <span>{basemap === "ortho" ? "Satellite" : "Plan"}</span>
+              <Layers size={15} />
             </button>
             <button
               type="button"
-              className={`map-float-btn ${drawMode ? "is-active" : ""}`}
+              className={`map-float-btn map-float-icon-btn ${drawMode ? "is-active" : ""}`}
               onClick={() => {
                 if (drawMode) cancelDraft();
                 else {
@@ -613,33 +608,20 @@ export default function SearchMap({
                 }
               }}
               title="Tracer une parcelle manuellement"
+              aria-label="Tracer une parcelle manuellement"
               aria-pressed={drawMode}
             >
-              <Pencil size={14} />
-              <span>Tracer</span>
+              <Pencil size={15} />
             </button>
             <button
               type="button"
-              className={`map-float-btn ${multiMode ? "is-active" : ""}`}
-              onClick={onToggleMultiMode}
-              title="Sélectionner plusieurs parcelles (îlot / exploitation)"
-              aria-pressed={multiMode}
-            >
-              <Layers2 size={14} />
-              <span>
-                Multi{selectedParcels.length > 1 ? ` (${selectedParcels.length})` : ""}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="map-float-btn"
+              className="map-float-btn map-float-icon-btn"
               onClick={toggleExpand}
               title={isExpanded ? "Réduire la carte" : "Agrandir la carte"}
               aria-label={isExpanded ? "Réduire la carte" : "Agrandir la carte"}
               aria-pressed={isExpanded}
             >
-              {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              <span>{isExpanded ? "Réduire" : "Plein écran"}</span>
+              {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
             {drawMode && (
               <>
