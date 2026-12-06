@@ -13,6 +13,8 @@ export type PageDemo = "info" | "reco" | "compare" | "synthese" | "climate" | "s
 export interface EtatApp {
   parcelle: boolean;
   profilPret: boolean;
+  /** Source « sol » arrivée (ou abandonnée) : la page Informations n'affiche plus « Chargement » pour le sol */
+  solPret: boolean;
   /** Noms des associations classées, null tant que le calcul n'est pas fait */
   associations: string[] | null;
   choisie: string | null;
@@ -57,7 +59,7 @@ export function etapePrete(action: ActionDemo, app: EtatApp): boolean {
     case "parcelle":
       return app.parcelle;
     case "page":
-      if (action.page === "info") return app.profilPret;
+      if (action.page === "info") return app.profilPret && app.solPret;
       return app.profilPret && app.associations !== null;
     case "choix":
       return app.choisie !== null;

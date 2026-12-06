@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import {
+  ArrowDownRight,
   ArrowUpRight,
   Flower2,
   Scale,
@@ -21,6 +22,7 @@ import {
 } from "../../Recommendation";
 import { fmt } from "../lib/geo";
 import { cultureSeule, HYPOTHESES_DEFAUT } from "../lib/decision";
+import { seul } from "../lib/secheresse";
 
 interface ComparatorCardProps {
   profile: ParcelProfile;
@@ -143,6 +145,11 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
   const numProfit = valeur(profitHa, defProfit);
   const numFert = valeur(fertilizerHa, defFert);
   const numPest = valeur(pesticideHa, defPest);
+  // Base de comparaison : la culture principale seule chiffrée sur ce champ (pas forcément la culture en place),
+  // ou les chiffres saisis par l'agriculteur
+  const nomRef = seule ? `${seule.espece} ${seul(seule.espece)}` : "Culture seule";
+  const saisi = profitHa !== null || fertilizerHa !== null || pesticideHa !== null;
+  const libelleRef = saisi ? "Vos chiffres" : `${nomRef} (référence)`;
   const rows = buildComparisonRows(selected, econ, numProfit, numFert, numPest);
 
   const totalCurrent = Math.round(numProfit * surfaceHa);
@@ -165,7 +172,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
 
       <div className="comp-inputs">
         <label className="comp-field">
-          <span>{seule && profitHa === null ? `Marge ${seule.espece} seul(e) (€/ha)` : "Marge actuelle (€/ha)"}</span>
+          <span>{profitHa === null ? `Marge ${nomRef.toLowerCase()} (€/ha)` : "Votre marge (€/ha)"}</span>
           <input
             type="number"
             min={0}
@@ -176,7 +183,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
         </label>
 
         <label className="comp-field">
-          <span>Coût engrais actuel (€/ha)</span>
+          <span>{fertilizerHa === null ? `Coût engrais ${nomRef.toLowerCase()} (€/ha)` : "Votre coût engrais (€/ha)"}</span>
           <input
             type="number"
             min={0}
@@ -187,7 +194,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
         </label>
 
         <label className="comp-field">
-          <span>Coût pesticides actuel (€/ha)</span>
+          <span>{pesticideHa === null ? `Coût pesticides ${nomRef.toLowerCase()} (€/ha)` : "Vos coûts pesticides (€/ha)"}</span>
           <input
             type="number"
             min={0}
@@ -260,11 +267,14 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
           <span className="comp-banner-label">Marge brute projetée sur {fmt(surfaceHa, 2)} ha</span>
           <strong className="comp-banner-value">
             {fmt(totalProjected, 0)} €{" "}
-            <small>contre {fmt(totalCurrent, 0)} € actuellement</small>
+            <small>contre {fmt(totalCurrent, 0)} € {saisi ? "avec vos chiffres" : `pour ${nomRef.toLowerCase()} (référence)`}</small>
           </strong>
         </div>
-        <span className={`comp-delta-pill ${totalDelta >= 0 ? "is-pos" : "is-neg"}`}>
-          <ArrowUpRight size={15} />
+        <span
+          className={`comp-delta-pill ${totalDelta >= 0 ? "is-pos" : "is-neg"}`}
+          style={totalDelta < 0 ? { background: "var(--danger-soft)", color: "var(--danger)" } : undefined}
+        >
+          {totalDelta >= 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
           {totalDelta >= 0 ? "+" : ""}
           {fmt(totalDelta, 0)} € / an
         </span>
@@ -281,14 +291,27 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
                   <Icon size={15} />
                   <strong>{row.label}</strong>
                 </div>
-                <span className={`gain-pill ${row.positive ? "tone-high" : "tone-mid"}`}>
+                <span
+                  className={`gain-pill ${row.positive ? "tone-high" : "tone-mid"}`}
+                  style={
+                    row.id === "profit"
+                      ? {
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
+                          ...(row.positive ? {} : { background: "var(--danger-soft)", color: "var(--danger)" }),
+                        }
+                      : undefined
+                  }
+                >
+                  {row.id === "profit" && (row.positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />)}
                   {row.deltaText}
                 </span>
               </div>
 
               <div className="comp-vs">
                 <div>
-                  <small>Actuel</small>
+                  <small>{libelleRef}</small>
                   <span>{row.currentText}</span>
                 </div>
                 <div className="comp-vs-arrow">→</div>

@@ -687,6 +687,7 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
               etat: {
                 parcelle: !!activeParcel,
                 profilPret: dataReady,
+                solPret: !!profile && !pendingSources.includes("soil"),
                 associations: recommendation ? recommendation.top_associations.map((a) => a.name) : null,
                 choisie: chosenAssoc?.id ?? null,
                 pdfEnCours: exportingPdf,

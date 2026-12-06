@@ -118,7 +118,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   return [
     {
       id: "productivity",
-      title: "Gain de productivité",
+      title: "Surface équivalente (LER)",
       badge: minPct > 0 ? `+${minPct} à +${maxPct} %` : `LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}`,
       score: prodScore,
       tone: prodLvl.tone,
@@ -356,7 +356,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
                 {selected.irrigation_needed_mm != null && (
                   <span className="tag">
                     <Droplets size={13} />
-                    Irrigation : {Math.round(selected.irrigation_needed_mm)} mm/an
+                    Déficit hydrique FAO-56 : {Math.round(selected.irrigation_needed_mm)} mm
                   </span>
                 )}
               </div>

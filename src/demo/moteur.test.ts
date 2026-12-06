@@ -27,7 +27,7 @@ const SCENARIO: ScenarioDemo = {
   ],
 };
 
-const APP: EtatApp = { parcelle: false, profilPret: false, associations: null, choisie: null, pdfEnCours: false };
+const APP: EtatApp = { parcelle: false, profilPret: false, solPret: false, associations: null, choisie: null, pdfEnCours: false };
 
 describe("moteur de lecture des démos", () => {
   it("attend l'état prêt puis affiche l'étape pendant sa durée", () => {
@@ -82,7 +82,8 @@ describe("moteur de lecture des démos", () => {
   it("lit l'état de l'application selon l'action", () => {
     expect(etapePrete({ type: "intro" }, APP)).toBe(true);
     expect(etapePrete({ type: "parcelle", lon: 0, lat: 0 }, APP)).toBe(false);
-    expect(etapePrete({ type: "page", page: "info" }, { ...APP, profilPret: true })).toBe(true);
+    expect(etapePrete({ type: "page", page: "info" }, { ...APP, profilPret: true })).toBe(false);
+    expect(etapePrete({ type: "page", page: "info" }, { ...APP, profilPret: true, solPret: true })).toBe(true);
     expect(etapePrete({ type: "page", page: "reco" }, { ...APP, profilPret: true })).toBe(false);
     expect(etapePrete({ type: "page", page: "reco" }, { ...APP, profilPret: true, associations: [] })).toBe(true);
     expect(etapePrete({ type: "choix", rang: 0 }, { ...APP, choisie: "a" })).toBe(true);
