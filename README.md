@@ -34,10 +34,10 @@
 </p>
 
 <p align="center">
-  <a href="https://www.helix-agence.fr/terra/demo1"><img src="docs/demo/demo1.gif" alt="Démo jouée seule : recherche de Bersée, clic sur un champ de blé de la Pévèle, profil du sol et du climat, associations classées, comparatif, sécheresse, climat 2050, aides PAC et rapport PDF" width="900" /></a>
+  <a href="https://www.helix-agence.fr/terra/demo1"><img src="docs/demo/demo1.webp" alt="Démo jouée seule : recherche de Bersée, clic sur un champ de blé de la Pévèle, profil du sol et du climat, associations classées, comparatif, sécheresse, climat 2050, aides PAC et rapport PDF" width="900" /></a>
 </p>
 
-<p align="center"><sub>Un champ de blé de la Pévèle, près de Lille : du clic sur la parcelle au rapport PDF, avec les vraies données publiques. <a href="https://www.helix-agence.fr/terra/demo1">Voir la démo en direct</a>.</sub></p>
+<p align="center"><sub>Un champ de blé de la Pévèle, près de Lille : du clic sur la parcelle au rapport PDF, avec les vraies données publiques. <a href="https://www.helix-agence.fr/terra/demo1">Voir la démo en direct</a> · <a href="docs/demo/demo1.mp4">Vidéo HD (MP4)</a>.</sub></p>
 
 ## En bref
 
@@ -57,18 +57,23 @@ la PAC (RPG 2024) : l'application déroule son parcours réel (recherche, carte,
 comparatif, sécheresse, climat 2050, aides PAC, rapport PDF) avec les données publiques du moment.
 Pause, rejouer, passer une étape : boutons en bas de l'écran.
 
-<table>
-  <tr>
-    <td width="33%"><a href="https://www.helix-agence.fr/terra/demo1"><img src="docs/demo/demo1.gif" alt="Démo 1 : céréalier dans la Pévèle" /></a></td>
-    <td width="33%"><a href="https://www.helix-agence.fr/terra/demo2"><img src="docs/demo/demo2.gif" alt="Démo 2 : grandes cultures dans le Santerre" /></a></td>
-    <td width="33%"><a href="https://www.helix-agence.fr/terra/demo3"><img src="docs/demo/demo3.gif" alt="Démo 3 : éleveur dans l'Avesnois" /></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="https://www.helix-agence.fr/terra/demo1"><strong>/terra/demo1</strong></a> · <a href="docs/demo/demo1.mp4">MP4</a></td>
-    <td align="center"><a href="https://www.helix-agence.fr/terra/demo2"><strong>/terra/demo2</strong></a> · <a href="docs/demo/demo2.mp4">MP4</a></td>
-    <td align="center"><a href="https://www.helix-agence.fr/terra/demo3"><strong>/terra/demo3</strong></a> · <a href="docs/demo/demo3.mp4">MP4</a></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://www.helix-agence.fr/terra/demo1"><img src="docs/demo/demo1.webp" alt="Démo 1 : céréalier dans la Pévèle" width="900" /></a>
+</p>
+
+<p align="center"><sub>Démo 1 · Bersée (59), Pévèle : Paul, céréalier près de Lille, veut acheter moins d'azote. <a href="https://www.helix-agence.fr/terra/demo1"><strong>/terra/demo1</strong></a> · <a href="docs/demo/demo1.mp4">Vidéo HD (MP4)</a></sub></p>
+
+<p align="center">
+  <a href="https://www.helix-agence.fr/terra/demo2"><img src="docs/demo/demo2.webp" alt="Démo 2 : grandes cultures dans le Santerre" width="900" /></a>
+</p>
+
+<p align="center"><sub>Démo 2 · Estrées-Deniécourt (80), Santerre : Sophie veut garder fertiles ses limons profonds. <a href="https://www.helix-agence.fr/terra/demo2"><strong>/terra/demo2</strong></a> · <a href="docs/demo/demo2.mp4">Vidéo HD (MP4)</a></sub></p>
+
+<p align="center">
+  <a href="https://www.helix-agence.fr/terra/demo3"><img src="docs/demo/demo3.webp" alt="Démo 3 : éleveur dans l'Avesnois" width="900" /></a>
+</p>
+
+<p align="center"><sub>Démo 3 · Cartignies (59), Avesnois : Marc, éleveur laitier, veut produire ses protéines. <a href="https://www.helix-agence.fr/terra/demo3"><strong>/terra/demo3</strong></a> · <a href="docs/demo/demo3.mp4">Vidéo HD (MP4)</a></sub></p>
 
 | Démo | Lieu | Enjeu | Résultat |
 |---|---|---|---|

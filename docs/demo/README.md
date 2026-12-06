@@ -23,7 +23,30 @@ Pour l'association retenue, une étape peut préférer un nom (`prefere`) parmi 
 
 ## Vidéos
 
-`demoN.mp4` (1280×720, 60 s au plus) et `demoN.gif` (8 Mo au plus) sont produits par un script
-d'enregistrement gardé hors du dépôt, avec les outils de déploiement de l'équipe. Il lance Vite sur le
-port 5195 si besoin (ou utilise `TERRA_URL`), pilote un Chrome local sans fenêtre par le protocole
-DevTools et assemble les images avec ffmpeg (`FFMPEG`, défaut `/opt/homebrew/bin/ffmpeg`).
+| Fichier | Définition | Durée | Taille | Usage |
+|---|---|---|---|---|
+| `demo1.mp4`, `demo2.mp4`, `demo3.mp4` | 1920×1080, 30 images/s | 60 s | 8,1 à 8,2 Mo chacun | Vidéo HD, liée depuis le README |
+| `demo1.webp`, `demo2.webp`, `demo3.webp` | 1280×720, 10 images/s | 60 s | 8,7 à 8,9 Mo chacun | Image animée du README, cliquable vers la démo en direct |
+
+Réglages :
+
+- **Capture** : fenêtre de 1280×720 en densité 2 (`deviceScaleFactor: 2`, soit 2560×1440), images JPEG
+  qualité 95 du protocole DevTools, à vitesse réelle tant que la démo tient en 60 s.
+- **MP4** : H.264 (`libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart`), mise à
+  l'échelle lanczos en 1920×1080, sans son.
+- **WebP** : 10 images/s, 1280 px (lanczos), qualité 80, sans accélération. GitHub n'affiche pas les
+  `<video>` pointant vers des fichiers du dépôt ni les images de plus de 10 Mo ; un GIF net à 960 px et
+  8 images/s dépassait déjà 10 Mo, d'où le WebP animé.
+
+Ces fichiers sont produits par un script d'enregistrement gardé hors du dépôt, avec les outils de
+déploiement de l'équipe (`outils/enregistrer-demos.ts`, à côté du dossier du dépôt) :
+
+```bash
+TERRA_DEPOT=/chemin/vers/La-linea bun enregistrer-demos.ts            # les trois démos
+TERRA_DEPOT=/chemin/vers/La-linea bun enregistrer-demos.ts demo2      # une seule
+```
+
+Il lance Vite sur le port 5195 si besoin (ou utilise `TERRA_URL`), pilote un Chrome local sans fenêtre
+par le protocole DevTools (`CHROME`), assemble les images avec ffmpeg (`FFMPEG`, défaut
+`/opt/homebrew/bin/ffmpeg`) et le WebP avec Pillow (`python3`). Les démos interrogent les vraies API :
+il faut une connexion internet. Compter environ 2 minutes par démo.
