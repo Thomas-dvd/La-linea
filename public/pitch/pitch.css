@@ -1,15 +1,54 @@
 /* Pitch TERRA : slides plein cadre, affichées en entier quelle que soit la taille de l'écran */
 html, body { margin: 0; height: 100%; background: #0f2c20; }
-body { overflow: hidden; font: 13px system-ui, sans-serif; }
-.scene { position: relative; width: 100vw; height: 100vh; }
+body { box-sizing: border-box; display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+       overflow: hidden; font: 13px system-ui, sans-serif;
+       padding: env(safe-area-inset-top) env(safe-area-inset-right)
+                env(safe-area-inset-bottom) env(safe-area-inset-left); }
+/* pan-y : le navigateur garde le geste vertical, le balayage horizontal revient au script */
+.scene { position: relative; flex: 1; min-height: 0; touch-action: pan-y pinch-zoom;
+         user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-         opacity: 0; transition: opacity .35s ease; }
+         opacity: 0; transition: opacity .35s ease; -webkit-user-drag: none; }
 .slide.active { opacity: 1; }
-.commandes { position: fixed; right: 14px; bottom: 10px; display: flex; gap: 10px; align-items: center;
+
+/* Grand écran et paysage : commandes discrètes dans le coin, la slide occupe tout l'écran */
+.commandes { position: fixed; right: calc(14px + env(safe-area-inset-right));
+             bottom: calc(10px + env(safe-area-inset-bottom));
+             display: flex; gap: 10px; align-items: center;
              color: #cfb15d; opacity: .55; transition: opacity .2s; }
 .commandes:hover, .commandes:focus-within { opacity: 1; }
-.commandes button { background: none; border: 0; color: inherit; font-size: 22px; line-height: 1;
+.commandes button { background: none; border: 0; color: inherit; font: inherit; font-size: 22px; line-height: 1;
                     cursor: pointer; padding: 2px 6px; }
 .commandes a { color: inherit; text-decoration: none; }
+.commandes :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+.compteur { font-variant-numeric: tabular-nums; }
 :fullscreen .commandes { display: none; }
-@media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+
+/* Écran tactile : cibles de 44 px au moins */
+@media (pointer: coarse) {
+  .commandes { gap: 4px; opacity: .9; }
+  .commandes button, .commandes a { display: inline-flex; align-items: center; justify-content: center;
+                                    box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 0 8px;
+                                    -webkit-tap-highlight-color: transparent; }
+  .commandes button { font-size: 30px; }
+  .commandes a { font-size: 14px; }
+}
+
+/* Paysage tactile : la slide prend toute la hauteur, commandes en colonne dans la marge de droite */
+@media (pointer: coarse) and (orientation: landscape) {
+  body { flex-direction: row; }
+  .commandes { position: static; flex-direction: column; justify-content: center; flex: none;
+               width: 56px; gap: 6px; font-size: 13px; opacity: 1; }
+}
+
+/* Portrait : slide centrée sur toute la largeur, commandes en dessous et non par-dessus */
+@media (orientation: portrait) {
+  body { justify-content: center; }
+  .scene { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100% - 64px); }
+  .commandes { position: static; justify-content: center; gap: 12px; margin-top: 12px;
+               font-size: 15px; opacity: 1; }
+  .commandes button { font-size: 32px; }
+  .commandes .pdf { margin-left: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .slide, .commandes { transition: none; } }
