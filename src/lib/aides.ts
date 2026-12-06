@@ -122,10 +122,13 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
 
   // Parts des légumineuses dans les semences du mélange, en poids (doses de la fiche de semis)
   const fiche = ficheAssociation(assoc, parcelHa);
-  const kgTotal = fiche.rows.reduce((t, r) => t + (r.kg ?? 0), 0);
+  // Parts calculées sur 100 ha : les kg sont arrondis, et sur une petite parcelle l'arrondi changerait
+  // le code telepac et l'éligibilité alors que les doses à l'hectare sont les mêmes
+  const fichePart = ficheAssociation(assoc, 100);
+  const kgTotal = fichePart.rows.reduce((t, r) => t + (r.kg ?? 0), 0);
   const partPoids = (groupe: PlantSpec[]) => {
     const ids = new Set(groupe.map((p) => p.id));
-    const kg = fiche.rows.filter((r) => ids.has(r.id)).reduce((t, r) => t + (r.kg ?? 0), 0);
+    const kg = fichePart.rows.filter((r) => ids.has(r.id)).reduce((t, r) => t + (r.kg ?? 0), 0);
     return kgTotal > 0 ? kg / kgTotal : 0;
   };
   const partGraines = partPoids(grainLegumes);

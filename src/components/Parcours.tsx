@@ -75,7 +75,10 @@ function defilerVers(el: HTMLElement | null | undefined, marge = 56) {
 
 const nf = (n: number, d = 0) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
 const signe = (n: number) => (n >= 0 ? "+" : "−");
-const euros = (n: number) => `${signe(n)}${nf(Math.abs(n))} €`;
+const euros = (n: number) => {
+  const r = Math.round(n);
+  return `${signe(r)}${nf(Math.abs(r))} €`;
+};
 
 /** Chiffre qui défile jusqu'à sa nouvelle valeur (et s'affiche tout de suite si l'utilisateur préfère moins d'animation) */
 function Compteur({ valeur, suffixe = "", decimales = 0 }: { valeur: number; suffixe?: string; decimales?: number }) {
@@ -83,7 +86,9 @@ function Compteur({ valeur, suffixe = "", decimales = 0 }: { valeur: number; suf
   const depart = useRef(valeur);
   useEffect(() => {
     const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const de = depart.current;
+    // une valeur non numérique ne doit pas bloquer le compteur pour la suite
+    if (!Number.isFinite(valeur)) return;
+    const de = Number.isFinite(depart.current) ? depart.current : valeur;
     if (calme || de === valeur) {
       depart.current = valeur;
       setAffiche(valeur);
@@ -188,7 +193,16 @@ export default function Parcours({
   const precedente = ETAPES[idx - 1];
   const aller = (e: EtapeParcours) => {
     onEtape(e);
-    requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
+    requestAnimationFrame(() => {
+      const page = document.querySelector<HTMLElement>(".s2-page");
+      // Sur téléphone, c'est la fenêtre qui défile et non le panneau
+      if (page && page.scrollHeight > page.clientHeight + 1 && getComputedStyle(page).overflowY !== "visible") {
+        page.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        const pc = document.querySelector<HTMLElement>(".pc");
+        if (pc) window.scrollTo({ top: Math.max(0, pc.getBoundingClientRect().top + window.scrollY - 70), behavior: "smooth" });
+      }
+    });
   };
 
   /* ---------------- Les blocs, communs à toutes les interfaces ---------------- */
@@ -655,7 +669,11 @@ function Conversation({
   >[];
 
   return (
-    <div className="pc pc-v7" aria-live="polite">
+    <div className="pc pc-v7">
+      {/* Seule la dernière phrase de TERRA est annoncée, pas toute la conversation */}
+      <p className="sr-only" aria-live="polite">
+        {fil.length > 1 ? DIT_TERRA[fil[fil.length - 1]] : ""}
+      </p>
       {fil.map((e, i) => (
         <div key={e} className="pc-turn" ref={i === fil.length - 1 ? finRef : undefined}>
           {e !== "verdict" && (
@@ -730,6 +748,8 @@ function Recit({
       },
       { root, rootMargin: "-45% 0px -50% 0px" },
     );
+    // Ouvert sur une autre étape (un champ suivi s'ouvre sur « Saison ») : on y va d'abord
+    if (etapeRef.current !== "verdict") defilerVers(refs.current[etapeRef.current] ?? null, 50);
     Object.values(refs.current).forEach((el) => el && obs.observe(el));
     return () => obs.disconnect();
   }, []);
@@ -828,7 +848,8 @@ function Duel({
   const ventePure0 = (refBreak.pureYieldQha / 10) * prix0;
   const chargesPure = Math.max(0, ventePure0 - HYPOTHESES_DEFAUT.profitHa);
   const ventePure = ventePure0 * k * fMono;
-  const margePure = ventePure - chargesPure;
+  // marge de référence du verdict, déplacée de l'écart de vente : à prix et année de base, même gain qu'au verdict
+  const margePure = HYPOTHESES_DEFAUT.profitHa + (ventePure - ventePure0);
 
   const venteRefMix = econ.speciesBreakdown.find((b) => b.speciesId === refBreak.speciesId)?.revenueEurHa ?? 0;
   const venteMix = (venteRefMix * k + (econ.grossRevenueEurHa - venteRefMix)) * fMixte;

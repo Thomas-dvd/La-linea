@@ -69,6 +69,24 @@ export function economie(
 ): Economie {
   const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
 
+  // Couvert sans profil : il ne se récolte pas, il coûte ses semences (forfait), sans gain de rendement
+  if (!profile && estCouvert(assoc)) {
+    return {
+      lerMoyen,
+      margeActuelleHa: h.profitHa,
+      margeMixteHa: h.profitHa - SURCOUT_SEMENCES_TRI_HA,
+      gainHa: -SURCOUT_SEMENCES_TRI_HA,
+      engraisEconomiseHa: 0,
+      phytosEconomiseHa: 0,
+      tauxAzote: 0,
+      tauxPhytos: 0,
+      azoteEviteKgHa: 0,
+      co2eEviteKgHa: 0,
+      rendementQha: null,
+      zone: null,
+    };
+  }
+
   if (profile) {
     const econ = estimateAssociationEconomics(assoc, profile, 1);
     if (estCouvert(assoc)) {
@@ -96,8 +114,9 @@ export function economie(
       margeActuelleHa: h.profitHa,
       margeMixteHa: Math.round(econ.grossMarginEurHa),
       gainHa: Math.round(econ.grossMarginEurHa - h.profitHa),
-      engraisEconomiseHa: Math.round(h.engraisHa - econ.costs.fertilizerEurHa),
-      phytosEconomiseHa: Math.round(h.phytosHa - econ.costs.phytoEurHa),
+      // économies par rapport à la culture principale seule, telle que le moteur la chiffre
+      engraisEconomiseHa: Math.round(econ.pureBaselineCosts.fertilizerEurHa - econ.costs.fertilizerEurHa),
+      phytosEconomiseHa: Math.round(econ.pureBaselineCosts.phytoEurHa - econ.costs.phytoEurHa),
       tauxAzote,
       tauxPhytos: econ.pSavingRatePct / 100,
       azoteEviteKgHa,
@@ -256,6 +275,7 @@ export function decision(
   res: Resilience | null,
   parcelHa: number,
 ): Decision {
+  if (!Number.isFinite(parcelHa) || parcelHa < 0) parcelHa = 0;
   const plants = assoc.species.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
   const couvert = estCouvert(assoc);
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
@@ -371,7 +391,11 @@ export function exploitation(
   h: Hypotheses = HYPOTHESES_DEFAUT,
   profile: ParcelProfile | null = null,
 ): PalierExploitation {
-  const surfaceHa = Math.max(0.01, terresArablesHa * part);
+  // Rien à étendre : pas de surface forcée à 0,01 ha qui afficherait des euros et des points fantômes
+  if (!(terresArablesHa > 0) || !(part > 0)) {
+    return { part, surfaceHa: 0, gainMargeEur: 0, aidesEur: 0, points: 0, azoteEviteKg: 0, co2eEviteT: 0 };
+  }
+  const surfaceHa = terresArablesHa * part;
   const eco = economie(assoc, h, profile);
   const aides = aidesCulturesMixtes(assoc, surfaceHa, terresArablesHa);
   return {

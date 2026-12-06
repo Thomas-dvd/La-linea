@@ -1,3 +1,4 @@
+import { estCouvert } from "./implantation";
 import { describe, expect, it } from "vitest";
 import { recommendCrops, type ParcelProfile } from "../../Recommendation";
 import { decision, economie, exploitation, resilience } from "./decision";
@@ -131,8 +132,10 @@ describe("Aide à la décision", () => {
   });
 
   it("fait monter les aides avec la part de la ferme en culture mixte", () => {
-    const p5 = exploitation(assoc, 150, 0.05);
-    const p20 = exploitation(assoc, 150, 0.2);
+    // un mélange récolté : un couvert, lui, coûte ses semences et son « gain » baisse avec la surface
+    const recolte = result.top_associations.find((a) => !estCouvert(a)) ?? assoc;
+    const p5 = exploitation(recolte, 150, 0.05);
+    const p20 = exploitation(recolte, 150, 0.2);
     expect(p20.surfaceHa).toBeCloseTo(30);
     expect(p20.gainMargeEur).toBeGreaterThanOrEqual(p5.gainMargeEur);
     expect(p20.points).toBeGreaterThanOrEqual(p5.points);
@@ -148,5 +151,19 @@ describe("Couvert non récolté", () => {
     expect(eco.rendementQha).toBeNull();
     const dec = decision(couvert!, eco, null, 10);
     expect(dec.phrase).toMatch(/non récolté/);
+  });
+});
+
+describe("Cas limites", () => {
+  const ASSOCIATIONS_RECO = recommendCrops(beauce).top_associations;
+  const couvert = ASSOCIATIONS_RECO.find((a) => estCouvert(a));
+  it.runIf(!!couvert)("un couvert sans profil coûte ses semences, sans azote évité", () => {
+    const eco = economie(couvert!);
+    expect(eco.gainHa).toBeLessThan(0);
+    expect(eco.azoteEviteKgHa).toBe(0);
+  });
+  it("rien n'est compté sur une ferme sans surface", () => {
+    const p = exploitation(ASSOCIATIONS_RECO[0], 0, 0.2);
+    expect(p).toMatchObject({ surfaceHa: 0, gainMargeEur: 0, aidesEur: 0, points: 0 });
   });
 });

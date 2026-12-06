@@ -994,6 +994,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           </li>
         </ol>
       </div>
+    ) : recommendation && !recommendation.top_associations.length ? (
+      <div className="s2-loading">
+        <h2>Aucune culture mixte adaptée à ce champ</h2>
+        <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA. Essayez un champ voisin.</p>
+      </div>
     ) : !recommendation || !chosenAssoc ? (
       <div className="s2-loading">
         <Loader2 size={22} className="spin" />
@@ -1114,6 +1119,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         v4Page
       ) : (
         <Parcours
+          key={chosenAssoc.id}
           mode={modeParcours}
           etape={v5Etape}
           onEtape={allerEtapeV5}
@@ -1296,6 +1302,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       </span>
                     </li>
                   </ol>
+                </div>
+              ) : recommendation && !recommendation.top_associations.length ? (
+                <div className="s2-loading">
+                  <h2>Aucune culture mixte adaptée à ce champ</h2>
+                  <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.</p>
                 </div>
               ) : !recommendation || !chosenAssoc ? (
                 <div className="s2-loading">
@@ -1533,7 +1544,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
                       }
                     />
-                  ) : !activeParcel ? null : activePanel === "fiche" && recommendation && chosenAssoc ? (
+                  ) : !activeParcel ? null : activePanel === "fiche" && recommendation && !recommendation.top_associations.length ? (
+                    <div className="s2-loading">
+                      <h2>Aucune culture mixte adaptée à ce champ</h2>
+                      <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.</p>
+                    </div>
+                  ) : activePanel === "fiche" && recommendation && chosenAssoc ? (
                     <FicheCard
                       key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
                       assoc={chosenAssoc}

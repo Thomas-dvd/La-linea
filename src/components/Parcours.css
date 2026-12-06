@@ -696,3 +696,12 @@ body:has(.pv-v10) { background: radial-gradient(circle at 30% 20%, #dfe9d6, #c9d
 .pv-v10 .s2-body,
 .pv-v10 .s2-page,
 .pv-v6 .s2-page { min-width: 0; overflow-x: hidden; }
+
+/* V6 : le flou du panneau ferait de lui le repère de la fiche fixe ; à l'impression, on le retire */
+@media print {
+  .pv-v6 .s2-page {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+  }
+}

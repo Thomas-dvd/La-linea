@@ -45,8 +45,8 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     scope: "europe",
     title: "Aide couplée légumineuses à graines & mélanges céréales-protéagineux",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "~131 à 138 €/ha/an",
-    perHaEur: [131, 138],
+    amountLabel: "~138 €/ha/an (montant 2025)",
+    perHaEur: [138, 138],
     mixedCropLink:
       "Couvre les associations céréales + protéagineux (pois, féverole, lupin, soja, lentille, pois chiche) récoltées en grain.",
     conditions:
@@ -59,12 +59,12 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     scope: "europe",
     title: "Aide couplée légumineuses fourragères & méteils",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "~124 à 134 €/ha/an (plaine) · ~154 €/ha (montagne)",
-    perHaEur: [124, 134],
+    amountLabel: "~141 €/ha/an en plaine (montant 2025) · plus en montagne",
+    perHaEur: [141, 141],
     mixedCropLink:
       "Soutient les méteils et mélanges légumineuses (trèfle, luzerne, vesce, pois fourrager) + céréales ou graminées.",
     conditions:
-      "Éligible l'année du semis dès 5 % de légumineuses dans le mélange ; réservé aux éleveurs (≥ 5 UGB) ou via contrat direct avec un éleveur.",
+      "Mélange où les légumineuses sont prépondérantes (plus de 50 % des semences) ; réservé aux éleveurs (≥ 5 UGB) ou via contrat direct avec un éleveur.",
     url: "https://agriculture.gouv.fr/la-pac-2023-2027-en-un-coup-doeil",
     urlLabel: "PAC 2023–2027",
   },
@@ -73,8 +73,7 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     scope: "europe",
     title: "Écorégime — Voie des pratiques (diversification des cultures)",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "~46–48 €/ha (base) · ~63–66 €/ha (supérieur) · ~93–110 €/ha (AB)",
-    perHaEur: [46, 66],
+    amountLabel: "~46–48 €/ha (base) · ~63–66 €/ha (supérieur) · ~93–110 €/ha (AB), sur toute l'exploitation",
     mixedCropLink:
       "Les cultures associées et fixatrices d'azote rapportent des points clés dans le barème de diversification des terres arables (et +20 €/ha en bonus haies).",
     conditions:

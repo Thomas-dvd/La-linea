@@ -189,6 +189,7 @@ export default function SearchMap({
   const modeRef = useRef<ViewMode>("satellite");
   modeRef.current = mode;
   const hadStripsRef = useRef(false);
+  const vue3dRef = useRef(false);
   const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
 
   /** Cadre toute la parcelle sélectionnée à l'écran, en gardant l'inclinaison de la vue. */
@@ -627,14 +628,14 @@ export default function SearchMap({
     const has = !!strips?.features.length;
     void (m.getSource("strips") as GeoJSONSource).setData(strips ?? { type: "FeatureCollection", features: [] });
     m.setLayoutProperty("sel-rpg-fill", "visibility", has ? "none" : "visible");
-    if (has && !hadStripsRef.current && selectedGeomRef.current) {
+    // En vue 3D, c'est l'effet de la vue 3D qui cadre : ne pas couper son animation
+    if (has && !hadStripsRef.current && selectedGeomRef.current && !vue3dRef.current) {
       fitSelection();
     }
     hadStripsRef.current = has;
   }, [strips, ready]);
 
   // Vue 3D demandée de l'extérieur : on cadre la parcelle, incliné et légèrement tourné
-  const vue3dRef = useRef(false);
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready || vue3d === vue3dRef.current) return;

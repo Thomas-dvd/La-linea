@@ -98,3 +98,11 @@ describe("Aides pour la culture mixte", () => {
     }
   });
 });
+
+describe("Aides : indépendantes de la taille de la parcelle", () => {
+  it.each(ASSOCIATIONS.map((a) => [a.id] as const))("même code telepac à 0,05 ha et à 50 ha pour %s", (id) => {
+    const petit = computeAides(byId(id), 0.05, { terresArablesHa: 100 });
+    const grand = computeAides(byId(id), 50, { terresArablesHa: 100 });
+    expect(petit.codeTelepac?.code ?? null).toBe(grand.codeTelepac?.code ?? null);
+  });
+});

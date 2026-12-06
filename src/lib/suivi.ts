@@ -43,8 +43,22 @@ export function chargerSuivis(): Record<string, Suivi> {
           typeof s.faites === "object" &&
           typeof s.parcel?.id === "string" &&
           !!s.parcel.feature?.geometry &&
-          (s.assoc == null || (typeof s.assoc.id === "string" && Array.isArray(s.assoc.species))) &&
-          (s.historique == null || Array.isArray(s.historique)),
+          (s.assoc == null ||
+            (typeof s.assoc.id === "string" &&
+              Array.isArray(s.assoc.species) &&
+              typeof s.assoc.estimated_ler?.min === "number" &&
+              typeof s.assoc.estimated_ler?.max === "number" &&
+              !!s.assoc.synergy_breakdown &&
+              typeof s.assoc.synergy_breakdown === "object")) &&
+          (s.historique == null ||
+            (Array.isArray(s.historique) &&
+              s.historique.every(
+                (h) =>
+                  !!h &&
+                  typeof h.annee === "number" &&
+                  (h.rendementQha === null || typeof h.rendementQha === "number"),
+              ))) &&
+          Number.isFinite(Date.parse(s.campagne ?? s.depuis)),
       ),
     ) as Record<string, Suivi>;
   } catch {
@@ -181,16 +195,27 @@ export type EtatEtape = "faite" | "maintenant" | "bientot" | "plus-tard" | "en-r
 export function etatsEtapes(etapes: EtapeSaison[], faites: Record<string, string>, moisCourant: number): EtatEtape[] {
   const debut = etapes[0].mois[0];
   const off = (m: number) => ecart(debut, m);
-  const cur = off(moisCourant);
-  const semis = etapes.find((e) => e.id === "semis");
+  // Les étapes se suivent : un mois qui tombe avant l'étape précédente appartient à l'année suivante
+  // (une récolte en juillet après une commande en juillet est douze mois plus tard, pas « maintenant »)
+  let precedent = 0;
+  const plagesEtapes = etapes.map((e) => {
+    const ms = e.mois.map(off).map((o) => (o < precedent ? o + 12 : o));
+    const start = Math.min(...ms);
+    precedent = start;
+    return { start, end: Math.max(...ms) };
+  });
+  const iSemis = etapes.findIndex((e) => e.id === "semis");
+  const semis = iSemis >= 0 ? plagesEtapes[iSemis] : null;
+  let cur = off(moisCourant);
+  // Semis fait : on est dans la seconde partie de la campagne si le mois courant précède le semis
+  if (semis && faites[etapes[iSemis].id] && cur < semis.start) cur += 12;
   const rienFait = !etapes.some((e) => faites[e.id]);
-  const finSemis = semis ? Math.max(...semis.mois.map(off)) : 0;
+  const finSemis = semis ? semis.end : 0;
   const campagneSuivante = rienFait && cur > finSemis;
   let premiere = true;
-  return etapes.map((e) => {
+  return etapes.map((e, i) => {
     if (faites[e.id]) return "faite";
-    const start = Math.min(...e.mois.map(off));
-    const end = Math.max(...e.mois.map(off));
+    const { start, end } = plagesEtapes[i];
     let etat: EtatEtape;
     if (campagneSuivante) etat = premiere ? "bientot" : "plus-tard";
     else if (cur >= start && cur <= end) etat = "maintenant";

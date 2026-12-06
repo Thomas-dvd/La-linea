@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ASSOCIATIONS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
-import { etapesSaison, etatsEtapes, moisLabel, plages } from "./suivi";
+import { chargerSuivis, etapesSaison, etatsEtapes, moisLabel, plages, type EtapeSaison } from "./suivi";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -150,5 +150,51 @@ describe("état des étapes", () => {
   });
   it("signale une étape oubliée", () => {
     expect(etatsEtapes(etapes, { commande: "x" }, 12)[1]).toBe("en-retard");
+  });
+});
+
+describe("suivi : campagne qui chevauche deux années", () => {
+  // Luzerne + dactyle : commande en juillet, semis août-septembre, récolte mai à juillet de l'année suivante
+  const etapes: EtapeSaison[] = [
+    { id: "commande", titre: "", detail: "", mois: [7] },
+    { id: "semis", titre: "", detail: "", mois: [8, 9] },
+    { id: "recolte", titre: "", detail: "", mois: [5, 6, 7] },
+  ];
+  it("une récolte en juillet n'est pas « maintenant » en août, juste après la commande", () => {
+    expect(etatsEtapes(etapes, { commande: "x" }, 8)).toEqual(["faite", "maintenant", "plus-tard"]);
+  });
+  it("après le semis, la récolte n'arrive qu'au printemps suivant", () => {
+    const faites = { commande: "x", semis: "x" };
+    expect(etatsEtapes(etapes, faites, 1)[2]).toBe("bientot");
+    expect(etatsEtapes(etapes, faites, 6)[2]).toBe("maintenant");
+    expect(etatsEtapes(etapes, faites, 12)[2]).toBe("bientot");
+  });
+});
+
+describe("suivi : stockage abîmé", () => {
+  const base = {
+    assocId: "a",
+    assocName: "A",
+    depuis: "2026-03-01T00:00:00.000Z",
+    faites: {},
+    parcel: { id: "p", feature: { geometry: {} } },
+  };
+  function charger(entrees: Record<string, unknown>) {
+    const m = new Map([["terra:suivi:v1", JSON.stringify(entrees)]]);
+    (globalThis as unknown as { localStorage: unknown }).localStorage = {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+    return chargerSuivis();
+  }
+  it("écarte une association d'ancien format, un historique abîmé ou une date illisible", () => {
+    const r = charger({
+      ok: base,
+      ancien: { ...base, assoc: { id: "a", species: [] } },
+      histo: { ...base, historique: [null] },
+      date: { ...base, depuis: "pas une date" },
+    });
+    expect(Object.keys(r)).toEqual(["ok"]);
   });
 });
