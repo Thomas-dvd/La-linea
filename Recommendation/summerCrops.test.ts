@@ -41,6 +41,19 @@ describe("cultures d'été : somme de températures, maturité et eau", () => {
     expect(ts!.warnings.join(" ")).not.toMatch(/°C·j/);
   });
 
+  it("laisse mûrir un soja 000 dans le Nord (Terres Inovia : groupes 000 et 00 en Picardie et Normandie)", () => {
+    const tb = summerThermalBalance(plant("soja"), PROFILE_NORD_PEVELE)!;
+    expect(tb.need.base_c).toBe(6);
+    expect(tb.available_gdd).toBeGreaterThanOrEqual(tb.need.need_ref);
+    expect(scorePlant(plant("soja"), PROFILE_NORD_PEVELE).warnings.join(" ")).not.toMatch(/°C·j/);
+  });
+
+  it("ne réserve pas le tournesol à l'irrigation dans le Sud-Ouest (culture conduite en sec)", () => {
+    const s = scorePlant(plant("tournesol"), PROFILE_SUD_OUEST_TOULOUSE);
+    expect(s.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(false);
+    expect(s.score).toBeGreaterThan(45);
+  });
+
   it("annonce « possible seulement avec irrigation » quand le besoin en eau n'est pas couvert", () => {
     const s = scorePlant(plant("mais"), PROFILE_SUD_OUEST_TOULOUSE);
     expect(s.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(true);
