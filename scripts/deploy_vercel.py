@@ -99,7 +99,8 @@ def collect(root):
             with open(p, "rb") as f:
                 b = f.read()
             rel = os.path.relpath(p, root).replace(os.sep, "/")
-            # L'API Vercel identifie chaque fichier par son SHA-1 : empreinte de contenu, pas de sécurité
+            # L'API Vercel identifie chaque fichier par son SHA-1, imposé par l'API (en-tête x-vercel-digest de
+            # POST /v2/files, champ files[].sha de POST /v13/deployments) : empreinte de contenu, pas de sécurité
             files.append({"file": rel, "sha": hashlib.sha1(b, usedforsecurity=False).hexdigest(), "size": len(b), "_b": b})
     return files
 
