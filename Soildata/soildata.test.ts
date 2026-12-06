@@ -39,9 +39,20 @@ function nasaAnnee() {
   return { properties: { parameter: { T2M_MAX: p(18), T2M_MIN: p(6), T2M: p(12), PRECTOTCORR: p(1.8) } } };
 }
 
+/** localStorage en mémoire, vide à chaque test (le cache climat ne doit pas fuir d'un test à l'autre). */
+function stockageMemoire() {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  };
+}
+
 beforeEach(() => {
   viderCacheProfils();
   reinitialiserBlocageOpenMeteo();
+  vi.stubGlobal("localStorage", stockageMemoire());
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -158,9 +169,11 @@ describe("profil : données de secours signalées (bug 3)", () => {
     const p = await buildParcelProfile({ id_parc: "X", lat: 10.5, lon: -20.5 });
     expect(p.metadata.fallback_sources).toEqual(expect.arrayContaining(["soil", "climate", "relief"]));
     for (const message of Object.values(p.metadata.errors ?? {})) expect(message).not.toMatch(/—/);
-    expect(p.metadata.sources.soil).toMatch(/Fallback/);
+    expect(p.metadata.sources.soil).toMatch(/Valeur type, donnée indisponible/);
+    expect(p.metadata.origins).toMatchObject({ soil: "valeur_type", climate: "valeur_type", relief: "valeur_type" });
     const texte = avertissementSecours(p.metadata);
-    expect(texte).toMatch(/démonstration/);
+    expect(texte).toMatch(/Valeurs types/);
+    expect(texte).toMatch(/pas mesurées/);
     expect(texte).toMatch(/sol/);
     expect(texte).not.toMatch(/—/);
   });

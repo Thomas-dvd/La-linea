@@ -144,7 +144,6 @@ function diagnosticV4(
         alternatives={recommendation.top_associations.slice(0, 3)}
         profile={ctx.profile}
         parcelHa={ctx.parcelHa}
-        terresArablesHa={Math.max(ctx.savedHa, ctx.parcelHa)}
         commune={ctx.commune}
         cultureActuelle={ctx.parcelTitle}
         onChoose={ctx.choisir}
@@ -194,8 +193,8 @@ export function rendrePageV4(p: ProprietesPageV4): ReactNode {
         <span className="s2-kicker">Diagnostic culture mixte</span>
         <h1>Quelle culture mixte pour votre champ&nbsp;?</h1>
         <p>
-          Cliquez sur votre champ : TERRA lit le sol et le climat, vous dit quelles cultures associer, ce que vous y
-          gagnez, puis vous accompagne toute la saison.
+          Cliquez sur votre champ : TERRA lit le sol et le climat, vous dit quelles cultures associer, ce que vous pouvez
+          y gagner (estimation), puis vous accompagne toute la saison.
         </p>
         {p.champsSuivis.length > 0 && <ChampsSuivis champs={p.champsSuivis} ouvrir={p.ouvrirSuivi} />}
         <Etapes
@@ -285,7 +284,6 @@ function ficheSite(
         alternatives={recommendation.top_associations.slice(0, 3)}
         profile={ctx.profile}
         parcelHa={ctx.parcelHa}
-        terresArablesHa={Math.max(ctx.savedHa, ctx.parcelHa)}
         commune={ctx.commune}
         cultureActuelle={ctx.parcelTitle}
         onChoose={ctx.choisir}
@@ -336,8 +334,8 @@ export function rendrePageSite(p: ProprietesPageSite): ReactNode {
         <span className="s2-kicker">Culture mixte</span>
         <h1>Cliquez sur votre champ.</h1>
         <p>
-          TERRA lit le sol et le climat de la parcelle, puis vous dit quelles cultures associer, ce que vous y
-          gagnez et comment les semer.
+          TERRA lit le sol et le climat de la parcelle, puis vous dit quelles cultures associer, ce que vous pouvez
+          y gagner (estimation) et comment les semer.
         </p>
         <Etapes
           derniere={

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildMultiYearRotation,
+  rotationPenaltyFromHistory,
+  rotationReturnPenalty,
   buildTechnicalItinerary,
   compareClimateHorizons,
   computeWaterBalance,
@@ -14,6 +16,7 @@ import {
 import { areIncompatible, ASSOCIATIONS } from "./matcher";
 import { growingSeasonMeanTemp } from "./suitability";
 import { projectParcelClimate } from "./climateProjection";
+import { PROFILE_NORD_PEVELE } from "./fixtures.nord-sud";
 import type { PlantSpec } from "./types";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
@@ -365,6 +368,13 @@ describe("Recommendation engine (Programme 2)", () => {
     // Le blé d'hiver esquive la sécheresse estivale -> besoin bien moindre
     expect(wbWheat!.irrigation_needed_mm).toBeLessThan(wbMaize!.irrigation_needed_mm);
 
+    // FAO-33 : blé d'hiver Ky = 1,0, le déficit (ETm − ETa) n'entre qu'une fois dans la perte
+    const attendu = Math.round((1 - wbWheat!.irrigation_needed_mm / wbWheat!.etc_mm) * 100);
+    expect(Math.abs(wbWheat!.yield_retention_pct - attendu)).toBeLessThanOrEqual(1);
+    // FAO-56 : une RU plus grande ne peut qu'abaisser le déficit
+    const solProfond = { ...dryProvence, soil: { ...dryProvence.soil, drainage: { ...dryProvence.soil.drainage, available_water_capacity_mm: 220 } } };
+    expect(computeWaterBalance(solProfond, maize)!.irrigation_needed_mm).toBeLessThan(wbMaize!.irrigation_needed_mm);
+
     // L'intégration dans scorePlant pénalise le maïs sans irrigation et le relève avec irrigation
     const sDry = scorePlant(maize, dryProvence, { irrigated: false });
     const sIrr = scorePlant(maize, dryProvence, { irrigated: true });
@@ -403,7 +413,11 @@ describe("Recommendation engine (Programme 2)", () => {
   it("estimates real yield (q/ha) and gross margin from FAO-33 water balance, Agreste and prices", () => {
     const profile = makeProfile();
     const recs = recommendCrops(profile, "rendement");
-    const cerealLegume = recs.top_associations.find((a) => a.id === "ble_feverole") ?? recs.top_associations[0];
+    // Association céréale + légumineuse récoltée en mélange (donc triée) : blé + féverole, sinon orge + pois
+    const cerealLegume =
+      recs.top_associations.find((a) => a.id === "ble_feverole") ??
+      recs.top_associations.find((a) => a.id === "orge_pois")!;
+    expect(cerealLegume).toBeDefined();
     const econ = estimateAssociationEconomics(cerealLegume, profile, 12.2);
 
     expect(econ.totalYieldQha).toBeGreaterThan(20);
@@ -418,12 +432,15 @@ describe("Recommendation engine (Programme 2)", () => {
     }
   });
 
-  it("projects DRIAS 2050 climate deltas and compares today vs 2050 top associations", () => {
+  it("projects TRACC 2050 climate deltas and compares today vs 2050 top associations", () => {
     const profile = makeProfile();
     const comp = compareClimateHorizons(profile, "2050");
 
     expect(comp.horizon).toBe("2050");
-    expect(comp.climateDeltas.futureMeanTempC).toBeGreaterThan(comp.climateDeltas.todayMeanTempC + 1.5);
+    expect(comp.climateDeltas.futureMeanTempC - comp.climateDeltas.todayMeanTempC).toBeCloseTo(0.8, 1);
+    expect(comp.warmingVsTodayC).toBeCloseTo(0.8, 5);
+    expect(comp.scenarioLabel).toContain("TRACC");
+    expect(comp.referenceLabel).toContain("Horizon 2050");
     expect(comp.climateDeltas.futureSummerRainMm).toBeLessThan(comp.climateDeltas.todaySummerRainMm);
     expect(comp.climateDeltas.futureSummerDeficitMm).toBeGreaterThan(comp.climateDeltas.todaySummerDeficitMm);
     expect(comp.todayTop3).toHaveLength(3);
@@ -481,17 +498,21 @@ describe("Recommendation engine (Programme 2)", () => {
       expect(computeWaterBalance(profile, barley)).not.toEqual(computeWaterBalance(profile, barleyMarch));
     });
 
-    it("pénalise modérément une céréale après une céréale, fortement une famille sensible", () => {
-      const afterMaize = makeProfile({
-        history: {
-          previous_crop: { year: 2024, code_cultu: "MIS", label: "Maïs", botanical_family: null, catch_crops: [] },
-          rotation_history: [],
-          local_sanitary_pressures: { pests: [], diseases: [] },
-        },
-      });
-      const wheat = scorePlant(plant("ble_tendre"), afterMaize);
-      expect(wheat.subscores.rotation).toBe(85);
-      expect(wheat.warnings.some((w) => w.includes("Même famille"))).toBe(true);
+    it("pénalise modérément une paille après une paille, fortement une famille sensible", () => {
+      const after = (code: string, label: string) =>
+        makeProfile({
+          history: {
+            previous_crop: { year: 2024, code_cultu: code, label, botanical_family: null, catch_crops: [] },
+            rotation_history: [],
+            local_sanitary_pressures: { pests: [], diseases: [] },
+          },
+        });
+      const afterWheat = after("BTH", "Blé tendre d'hiver");
+      const barley = scorePlant(plant("orge"), afterWheat);
+      expect(barley.subscores.rotation).toBe(85);
+      expect(barley.warnings.some((w) => w.includes("Même famille"))).toBe(true);
+      // Maïs sur maïs : même groupe, pénalité modérée conservée
+      expect(scorePlant(plant("mais"), after("MIS", "Maïs")).subscores.rotation).toBe(85);
 
       const afterRapeseed = makeProfile({
         history: {
@@ -577,5 +598,153 @@ describe("Recommendation engine (Programme 2)", () => {
       const wheat = plant("ble_tendre");
       expect(computeWaterBalance(future, wheat)!.etc_mm).toBeGreaterThan(computeWaterBalance(profile, wheat)!.etc_mm);
     });
+  });
+});
+
+describe("rotation : délais de retour et classement", () => {
+  const withHistory = (rows: { year: number; code_cultu: string; label: string }[]) =>
+    makeProfile({
+      history: {
+        previous_crop: { ...rows[0], botanical_family: null, catch_crops: [] },
+        rotation_history: rows,
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    } as Partial<ParcelProfile>);
+
+  it("une même culture que le précédent fait baisser le classement", () => {
+    const afterWheat = withHistory([{ year: 2025, code_cultu: "BTH", label: "Blé tendre" }]);
+    const afterSunflower = withHistory([{ year: 2025, code_cultu: "TRN", label: "Tournesol" }]);
+    const rank = (p: ParcelProfile) => {
+      const res = recommendCrops(p, "rendement");
+      const i = res.top_associations.findIndex((a) => a.id === "ble_feverole");
+      return { i: i < 0 ? Infinity : i, assoc: res.top_associations[i] };
+    };
+    const wheat = rank(afterWheat);
+    const sunflower = rank(afterSunflower);
+    expect(wheat.i).toBeGreaterThan(sunflower.i);
+    expect(rotationReturnPenalty(["ble_tendre", "feverole"], afterWheat).penalty).toBeGreaterThan(0);
+    expect(rotationReturnPenalty(["ble_tendre", "feverole"], afterWheat).warnings.join(" ")).toContain("piétin-échaudage");
+    expect(rotationReturnPenalty(["ble_tendre", "feverole"], afterSunflower).penalty).toBe(0);
+  });
+
+  it("applique les délais de retour pois (5 ans), féverole (6 ans) et colza (3 ans)", () => {
+    expect(rotationPenaltyFromHistory(["orge", "pois"], [["ble_tendre"], [], [], ["pois"]]).penalty).toBeGreaterThan(0);
+    expect(rotationPenaltyFromHistory(["orge", "pois"], [["ble_tendre"], [], [], [], ["colza"], ["pois"]]).penalty).toBe(0);
+    expect(rotationPenaltyFromHistory(["ble_tendre", "feverole"], [["colza"], [], [], [], ["feverole"]]).penalty).toBeGreaterThan(0);
+    expect(rotationPenaltyFromHistory(["colza", "feverole"], [["ble_tendre"], ["colza"]]).penalty).toBeGreaterThan(0);
+    expect(rotationPenaltyFromHistory(["colza"], [["ble_tendre"], ["orge"], ["colza"]]).penalty).toBe(0);
+  });
+
+  it("pénalise une céréale à paille après maïs (fusariose, Arvalis)", () => {
+    const res = rotationPenaltyFromHistory(["seigle", "pois"], [["mais"], ["mais"], ["mais"]]);
+    expect(res.penalty).toBeGreaterThan(0);
+    expect(res.warnings.some((w) => w.includes("fusariose"))).toBe(true);
+  });
+
+  it("BCAE 7 : signale une parcelle restée en une seule culture principale sur 4 ans", () => {
+    const profile = withHistory([
+      { year: 2025, code_cultu: "BTH", label: "Blé tendre" },
+      { year: 2024, code_cultu: "BTH", label: "Blé tendre" },
+      { year: 2023, code_cultu: "BTH", label: "Blé tendre" },
+    ]);
+    // Associations à base de blé prises sur une parcelle sans historique : sur celle-ci, le
+    // moteur les écarte déjà du classement à cause des délais de retour.
+    const recs = recommendCrops(withHistory([]), "rendement");
+    const onlyWheat = { ...recs, top_associations: recs.top_associations.filter((a) => a.species[0].id === "ble_tendre") };
+    const plan = buildMultiYearRotation(profile, onlyWheat, 3);
+    expect(plan.steps[0].bcae7Compliant).toBe(false);
+    expect(plan.bcae7GlobalCompliant).toBe(false);
+  });
+});
+
+describe("itinéraire : doses, dates et valeurs supposées", () => {
+  const assocById = (id: string) => {
+    const afterSunflower = makeProfile({
+      history: {
+        previous_crop: { year: 2025, code_cultu: "TRN", label: "Tournesol", botanical_family: null, catch_crops: [] },
+        rotation_history: [{ year: 2025, code_cultu: "TRN", label: "Tournesol" }],
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    } as Partial<ParcelProfile>);
+    const recs = recommendCrops(afterSunflower, "rendement");
+    const a = recs.top_associations.find((x) => x.id === id);
+    if (!a) throw new Error(`association ${id} absente du top`);
+    return a;
+  };
+  const kgRange = (s: string | null) =>
+    s?.match(/(\d+)–(\d+) kg\/ha/)?.slice(1, 3).map(Number);
+
+  it("donne des doses en kg/ha plausibles pour blé + féverole", () => {
+    const itin = buildTechnicalItinerary(assocById("ble_feverole"), makeProfile());
+    const ble = itin.seedingDensities.find((d) => d.speciesId === "ble_tendre")!;
+    const fev = itin.seedingDensities.find((d) => d.speciesId === "feverole")!;
+    const [bLo, bHi] = kgRange(ble.kgPerHa)!;
+    const [fLo, fHi] = kgRange(fev.kgPerHa)!;
+    // Jamais au-delà de la dose pure de référence : 250 grains/m² × 45 g = 112 kg/ha (Arvalis)
+    // et 30 grains/m² × 525 g = 158 kg/ha (Terres Inovia).
+    expect(bLo).toBeGreaterThan(30);
+    expect(bHi).toBeLessThanOrEqual(115);
+    expect(fLo).toBeGreaterThan(30);
+    expect(fHi).toBeLessThanOrEqual(160);
+    expect(ble.grainsPerM2).toMatch(/grains\/m²/);
+    expect(fev.seedSource).toContain("Terres Inovia");
+  });
+
+  it("n'invente pas de kg/ha sans PMG sourcé", () => {
+    const itin = buildTechnicalItinerary(assocById("orge_pois"), makeProfile());
+    expect(itin.seedingDensities.every((d) => d.kgPerHa == null || d.referencePmgG != null)).toBe(true);
+    const pois = itin.seedingDensities.find((d) => d.speciesId === "pois")!;
+    expect(pois.kgPerHa).toBeNull();
+    expect(pois.seedSource).toContain("PMG du lot");
+  });
+
+  it("sème la féverole d'hiver fin octobre à mi-novembre au nord de la Loire", () => {
+    const itin = buildTechnicalItinerary(assocById("ble_feverole"), makeProfile());
+    const fev = itin.seedingDensities.find((d) => d.speciesId === "feverole")!;
+    expect(fev.sowingWindow).toContain("fin octobre à mi-novembre");
+  });
+
+  it("signale les valeurs d'argile et de pente supposées", () => {
+    const p = makeProfile();
+    const partial = {
+      ...p,
+      soil: { ...p.soil, texture: { ...p.soil.texture, clay_pct: null } },
+      relief_and_environment: { ...p.relief_and_environment, slope_pct: null },
+    } as unknown as ParcelProfile;
+    const itin = buildTechnicalItinerary(assocById("ble_feverole"), partial);
+    expect(itin.nonChemicalWeeding.mechanicalPasses).toContain("24 % supposés");
+    expect(itin.nonChemicalWeeding.mechanicalPasses).toContain("2 % supposés");
+    const measured = buildTechnicalItinerary(assocById("ble_feverole"), p);
+    expect(measured.nonChemicalWeeding.mechanicalPasses).not.toContain("supposé");
+  });
+
+  it("sépare céréale et lentille au trieur alvéolaire, pas à la grille ronde", () => {
+    const itin = buildTechnicalItinerary(assocById("ble_lentille"), makeProfile());
+    expect(itin.sortingAndSeparation.method).toContain("alvéolaire");
+  });
+});
+
+describe("Besoin en eau d'une association", () => {
+  it("ne compte que les espèces récoltées : le trèfle blanc sous le colza associé n'est pas irrigué", () => {
+    // Climat réel de la Pévèle (NASA POWER 2016-2025), RU SoilGrids 156 mm/m
+    const profile = structuredClone(PROFILE_NORD_PEVELE);
+    profile.soil.drainage.available_water_capacity_mm = 156;
+    profile.climate.precipitation.monthly_mm = [72, 56.1, 58.6, 40.6, 57.6, 68.8, 51.6, 51.3, 54.9, 70.5, 69.4, 68.6];
+    (profile.climate.evapotranspiration as { monthly_et0_mm?: number[] }).monthly_et0_mm = [
+      12, 23, 47, 73, 98, 113, 120, 105, 72, 40, 17, 10,
+    ];
+    const besoin = (id: string) =>
+      scorePlant(PLANTS.find((p) => p.id === id)!, profile).water_balance?.irrigation_needed_mm ?? null;
+    const trefle = besoin("trefle_blanc");
+    // Le cas testé : le couvert a un déficit d'été plus fort que le colza récolté
+    expect(trefle).not.toBeNull();
+    expect(trefle!).toBeGreaterThan(besoin("colza") ?? 0);
+
+    const colzaAssocie = recommendCrops(profile, "rendement").top_associations.find(
+      (a) => a.id === "colza_feverole_trefle",
+    );
+    expect(colzaAssocie).toBeDefined();
+    expect(colzaAssocie!.irrigation_needed_mm).toBe(besoin("colza"));
+    expect(colzaAssocie!.warnings.some((w) => w.startsWith(`Déficit hydrique FAO-56 : ${trefle} mm`))).toBe(false);
   });
 });

@@ -3,6 +3,7 @@
  * années sèches et verdict (recommandé, à tester, déconseillé). Partagé par les fiches, le rapport et
  * l'assistant pour que tous affichent les mêmes chiffres.
  */
+import { seul as accordSeul } from "./secheresse";
 import {
   computeWaterBalance,
   estimateAssociationEconomics,
@@ -11,6 +12,7 @@ import {
   estChiffrable,
   principalIndex,
   PLANTS,
+  type AssociationEconomics,
   type AssociationRecommendation,
   type ParcelProfile,
   type PlantSpec,
@@ -64,12 +66,19 @@ const AZOTE_EVITE_COLZA_KG_HA = 30;
 const SURCOUT_COUVERT_HA = 45;
 
 export interface CultureSeule {
-  /** Espèce principale de l'association (première espèce), cultivée seule */
+  /** Espèce principale de l'association (principalIndex : rôle déclaré, sinon dose semée), cultivée seule */
   espece: string;
+  /** Identifiant de cette espèce */
+  speciesId: string;
   rendementQha: number;
   produitHa: number;
   chargesHa: number;
   margeHa: number;
+  /**
+   * Culture déclarée au RPG mais non chiffrable (« Pomme de terre de consommation (RPG 2024) ») : c'est
+   * pour cela que la comparaison se fait à la principale seule. null si elle est chiffrée ou inconnue.
+   */
+  enPlaceNonChiffree: string | null;
 }
 
 export interface Economie {
@@ -114,11 +123,85 @@ export function cultureSeule(
   const i = principalIndex(assoc);
   const b = econ.speciesBreakdown[i];
   if (!b || !b.harvested) return null;
-  const seule = estimatePureCropEconomics(assoc, profile, i);
+  // Même chiffrage que le repère « principale seule » du Comparatif et du PDF (comparaisonsMarge)
+  const seule = econ.principalAloneReference ?? estimatePureCropEconomics(assoc, profile, i);
   if (!seule) return null;
   const { produitEurHa: produitHa, chargesEurHa: chargesHa, margeBruteEurHa: margeHa } = seule;
   if (![produitHa, chargesHa, margeHa].every(Number.isFinite)) return null;
-  return { espece: b.commonName, rendementQha: seule.pureYieldQha, produitHa, chargesHa, margeHa };
+  return {
+    espece: b.commonName,
+    speciesId: seule.speciesId,
+    rendementQha: seule.pureYieldQha,
+    produitHa,
+    chargesHa,
+    margeHa,
+    enPlaceNonChiffree: econ.currentCropUnpricedLabel ?? null,
+  };
+}
+
+/** Phrase courte qui dit pourquoi la culture en place n'est pas la base, quand elle est connue sans être chiffrée. */
+export function noteEnPlaceNonChiffree(libelle: string | null | undefined): string {
+  return libelle ? `votre culture en place, ${libelle}, n'a pas de référence économique dans TERRA` : "";
+}
+
+/** Une base de comparaison de la marge du mélange, telle qu'affichée dans le Comparatif. */
+export interface ComparaisonMarge {
+  kind: "culture_en_place" | "principale_seule";
+  /** Début de phrase : « Face à votre culture en place » ou « Face à la culture principale seule » */
+  titre: string;
+  /** Libellé du moteur, par exemple « Betterave sucrière (supposée) en place (RPG 2024) » */
+  libelle: string;
+  margeRefHa: number;
+  /** Marge du mélange moins marge de la référence (€/ha) */
+  ecartHa: number;
+  /** Même écart sur toute la surface (€/an) */
+  ecartTotalEur: number;
+  /** Vrai si le rendement de la référence est une moyenne nationale, non ajustée à la parcelle */
+  rendementNonAjuste: boolean;
+  /** Précision à afficher sous la ligne, par exemple quand la culture en place (PTC) n'est pas chiffrable */
+  note?: string;
+}
+
+/**
+ * Les comparaisons de la marge du mélange : face à la culture déclarée au RPG (quand elle est connue et
+ * chiffrée) et face à la culture principale du mélange cultivée seule. Une seule ligne quand la culture en
+ * place est déjà la principale. Vide pour un couvert ou une principale non récoltée : le Comparatif garde
+ * alors sa base habituelle.
+ */
+export function comparaisonsMarge(econ: AssociationEconomics, surfaceHa: number): ComparaisonMarge[] {
+  const seule = econ.principalAloneReference;
+  if (!seule) return [];
+  const enPlace = econ.currentCropReference;
+  const margeMixteHa = Math.round(econ.grossMarginEurHa);
+  const surface = Number.isFinite(surfaceHa) ? Math.max(0, surfaceHa) : 0;
+  const ligne = (ref: NonNullable<AssociationEconomics["reference"]>, titre: string): ComparaisonMarge => {
+    const margeRefHa = Math.round(ref.margeBruteEurHa);
+    const ecartHa = margeMixteHa - margeRefHa;
+    return {
+      kind: ref.kind,
+      titre,
+      libelle: ref.referenceLabel,
+      margeRefHa,
+      ecartHa,
+      ecartTotalEur: Math.round(ecartHa * surface),
+      rendementNonAjuste: ref.rendementNonAjuste,
+    };
+  };
+  const out: ComparaisonMarge[] = [];
+  if (enPlace && Number.isFinite(enPlace.margeBruteEurHa)) {
+    const meme = enPlace.speciesId === seule.speciesId;
+    out.push(
+      ligne(enPlace, meme ? "Face à votre culture en place, qui est aussi la principale du mélange" : "Face à votre culture en place"),
+    );
+    if (meme) return out;
+  }
+  const nonChiffree = enPlace ? null : econ.currentCropUnpricedLabel;
+  const principale = ligne(seule, "Face à la culture principale seule");
+  if (nonChiffree) {
+    principale.note = `Pas de comparaison à la culture en place : ${noteEnPlaceNonChiffree(nonChiffree)}.`;
+  }
+  out.push(principale);
+  return out;
 }
 
 /**
@@ -324,11 +407,34 @@ function economieSansProfil(assoc: AssociationRecommendation, h: Hypotheses, ler
 }
 
 /**
+ * Réserve affichée à côté des points d'écorégime quand les terres arables de l'exploitation ne sont pas
+ * saisies : même texte que la carte Aides PAC.
+ */
+export const RESERVE_SURFACE_INCONNUE =
+  "Si cette parcelle était toute votre surface (saisissez les terres arables de l'exploitation)";
+
+/**
  * Aides couplées possibles pour la culture mixte, en €/an pour la parcelle. Elles restent sous conditions
  * (composition des semences, élevage pour les fourragères) : jamais un montant acquis.
+ *
+ * Avec `surfaceExploitationConnue` à faux (surface de l'exploitation non saisie par l'agriculteur), les
+ * points d'écorégime sont calculés comme sur la carte Aides PAC : la parcelle tenue pour toute la surface,
+ * avec la réserve `RESERVE_SURFACE_INCONNUE`. Une surface déduite (somme des parcelles enregistrées) n'est
+ * pas une saisie et ne suffit pas.
  */
-export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: number, terresArablesHa?: number) {
-  const res = computeAides(assoc, parcelHa, { terresArablesHa });
+export function aidesCulturesMixtes(
+  assoc: AssociationRecommendation,
+  parcelHa: number,
+  terresArablesHa?: number,
+  surfaceExploitationConnue?: boolean,
+) {
+  const res = computeAides(
+    assoc,
+    parcelHa,
+    surfaceExploitationConnue === false
+      ? { terresArablesHa: parcelHa, surfaceExploitationConnue: false }
+      : { terresArablesHa, surfaceExploitationConnue },
+  );
   const couplees = res.aides.filter((a) => a.id.startsWith("couple-") && a.eligibilite !== "non" && a.estimationEur);
   return {
     /** Raison de l'exclusion des aides couplées, s'il y a des légumineuses mais aucune aide possible */
@@ -336,6 +442,10 @@ export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: 
     eur: couplees.reduce((s, a) => s + (a.estimationEur ?? 0), 0),
     titres: couplees.map((a) => a.titre),
     points: res.ecoRegime.points,
+    /** Faux si les points supposent que la parcelle est toute l'exploitation */
+    surfaceConnue: res.ecoRegime.surfaceConnue,
+    /** Réserve à afficher avec les points, ou null si la surface de l'exploitation est connue */
+    reservePoints: res.ecoRegime.surfaceConnue ? null : RESERVE_SURFACE_INCONNUE,
     code: res.codeTelepac?.code ?? null,
   };
 }
@@ -346,10 +456,16 @@ export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: 
 
 export type Annee = "normale" | "seche" | "tres_seche";
 
+/**
+ * Scénarios d'année : hypothèses de travail, pas des années observées. Repère : Météo-France a annoncé
+ * pour 2022 un déficit de pluie d'environ 25 % sur l'année en France (presse, par ex.
+ * https://reporterre.net/2022-l-annee-la-plus-chaude-jamais-enregistree-en-France-27332) ; le scénario
+ * « très sèche » (−50 %) va donc au-delà de 2022 et n'est plus présenté comme « type 2022 ».
+ */
 export const ANNEES: { id: Annee; label: string; detail: string; pluie: number; et0: number }[] = [
   { id: "normale", label: "Année normale", detail: "Pluies et chaleur moyennes de la parcelle", pluie: 1, et0: 1 },
-  { id: "seche", label: "Année sèche", detail: "−30 % de pluie, +10 % d'évaporation", pluie: 0.7, et0: 1.1 },
-  { id: "tres_seche", label: "Année très sèche", detail: "−50 % de pluie, +20 % d'évaporation (type 2022)", pluie: 0.5, et0: 1.2 },
+  { id: "seche", label: "Année sèche", detail: "Hypothèse : −30 % de pluie, +10 % d'évaporation", pluie: 0.7, et0: 1.1 },
+  { id: "tres_seche", label: "Année très sèche", detail: "Hypothèse : −50 % de pluie, +20 % d'évaporation", pluie: 0.5, et0: 1.2 },
 ];
 
 function profilAnnee(profile: ParcelProfile, pluie: number, et0: number): ParcelProfile {
@@ -391,9 +507,24 @@ export interface Resilience {
 /**
  * Rendement de la monoculture (espèce principale seule) et de l'association selon l'année.
  * Bilan hydrique FAO-56 / FAO-33 du module Recommendation, sur un climat modifié.
- * Chaque espèce est rapportée à son propre rendement en année normale. Dans l'association, les espèces
- * qui tiennent le mieux occupent la place laissée par les autres : la moyenne est pondérée par le
- * maintien de chaque espèce (compensation). Base 100 = monoculture en année normale.
+ * Chaque espèce est rapportée à son propre rendement en année normale (FAO-33 appliqué espèce par espèce,
+ * avec son propre cycle et sa propre profondeur d'enracinement : la complémentarité des cycles et des
+ * racines passe par là, sans bonus ajouté). Base 100 = monoculture en année normale.
+ *
+ * Compensation entre espèces, volontairement prudente : la part de chaque espèce dans le mélange suit
+ * son maintien (moyenne de r pondérée par r). Le mélange tient donc au moins autant que la moyenne simple
+ * de ses espèces et jamais plus que sa meilleure espèce. Si l'espèce principale est la plus tolérante, le
+ * mélange peut perdre autant ou plus qu'elle en relatif : le texte le dit (voir `conclusionSecheresse`).
+ * Sources sur l'effet tampon, réel mais modéré :
+ * - Raseduzzaman et Jensen (2017), Eur. J. Agron. 91, 25-33, doi:10.1016/j.eja.2017.09.009 : méta-analyse
+ *   de 33 études, rendement plus stable (CV plus faible) en association qu'en culture seule, surtout face
+ *   à la légumineuse seule ; résultat de stabilité entre années, pas spécifique à la sécheresse.
+ * - Bedoussac et al. (2015), Agron. Sustain. Dev. 35, 911-935, doi:10.1007/s13593-014-0277-7 : revue sur
+ *   les associations céréale-légumineuse en agriculture biologique (rendement, protéines, adventices,
+ *   usage des ressources du milieu).
+ * - Yu, Stomph, Makowski et van der Werf (2015), Field Crops Res. 184, 133-144 : méta-analyse, le décalage
+ *   des cycles (différenciation temporelle) augmente le LER, surtout dans les mélanges C3/C4.
+ * Aucune de ces sources ne chiffre la compensation en année sèche : la règle ci-dessous est une hypothèse.
  */
 export function resilience(profile: ParcelProfile, assoc: AssociationRecommendation): Resilience | null {
   // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
@@ -427,6 +558,44 @@ export function resilience(profile: ParcelProfile, assoc: AssociationRecommendat
   return { reference: { id: ref.id, nom: ref.common_name }, annees };
 }
 
+/** Baisse (%) de chaque option par rapport à sa propre année normale, arrondie comme à l'écran. */
+export function baissesRelatives(res: Resilience, annee: Annee): { mono: number; mixte: number } | null {
+  const an = res.annees.find((a) => a.annee === annee);
+  const normale = res.annees.find((a) => a.annee === "normale");
+  if (!an || !normale || normale.mono <= 0 || normale.mixte <= 0) return null;
+  return {
+    mono: Math.max(0, 100 - Math.round((an.mono / normale.mono) * 100)),
+    mixte: Math.max(0, 100 - Math.round((an.mixte / normale.mixte) * 100)),
+  };
+}
+
+/**
+ * Phrase de conclusion de l'écran Sécheresse, choisie d'après les chiffres :
+ * - le mélange perd moins en relatif : il tient mieux ;
+ * - il perd autant ou plus mais reste au-dessus : seulement grâce à son rendement combiné ;
+ * - il finit au niveau ou en dessous : il fait moins bien.
+ */
+export function conclusionSecheresse(res: Resilience, annee: Annee): string {
+  const an = res.annees.find((a) => a.annee === annee);
+  const seul = `${res.reference.nom.toLowerCase()} ${accordSeul(res.reference.nom)}`;
+  if (!an) return "";
+  if (annee === "normale") {
+    const ecart = an.mixte - an.mono;
+    if (ecart > 0) return `En année normale, l'association produit ${ecart} points de plus que ${seul} sur la même surface (base 100 = ${seul} en année normale).`;
+    if (ecart < 0) return `En année normale, l'association produit ${-ecart} points de moins que ${seul} sur la même surface (base 100 = ${seul} en année normale).`;
+    return `En année normale, l'association produit autant que ${seul} sur la même surface.`;
+  }
+  const b = baissesRelatives(res, annee);
+  const label = ANNEES.find((a) => a.id === annee)?.label.toLowerCase() ?? "année sèche";
+  if (!b) return "";
+  const pertes = `baisse de ${b.mixte} % contre ${b.mono} % pour ${seul}, chacune rapportée à son année normale`;
+  if (b.mixte < b.mono)
+    return `En ${label}, la culture mixte tient mieux : ${pertes}.`;
+  if (an.mixte > an.mono)
+    return `En ${label}, la culture mixte perd autant ou plus en proportion (${pertes}). Elle reste au-dessus (${an.mixte} contre ${an.mono}, indice base 100 = ${seul} en année normale) seulement grâce à son rendement combiné plus élevé au départ.`;
+  return `En ${label}, la culture mixte fait moins bien : ${pertes}, et elle finit à ${an.mixte} contre ${an.mono} (indice, base 100 = ${seul} en année normale).`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Aide à la décision                                                  */
 /* ------------------------------------------------------------------ */
@@ -434,12 +603,12 @@ export function resilience(profile: ParcelProfile, assoc: AssociationRecommendat
 export type Verdict = "recommande" | "tester" | "deconseille";
 
 const TITRES_COUVERT: Record<Verdict, string> = {
-  recommande: "Couvert recommandé entre deux cultures",
+  recommande: "Couvert conseillé entre deux cultures",
   tester: "Couvert à tester sur une partie de la parcelle",
   deconseille: "Couvert peu adapté à cette parcelle",
 };
 const TITRES_CULTURE: Record<Verdict, string> = {
-  recommande: "Recommandé sur cette parcelle",
+  recommande: "Conseillé sur cette parcelle",
   tester: "À tester sur une partie de la parcelle",
   deconseille: "Peu adapté à cette parcelle",
 };
@@ -471,16 +640,16 @@ function phraseVerdict(
   fixeAzote: boolean,
 ): string {
   if (couvert) {
-    const azote = fixeAzote ? "l'azote de la culture suivante " : "";
-    return `${nom} est un couvert non récolté : il coûte ${Math.abs(Math.round(eco.gainHa))} €/ha de semences, sans récolte ni aide couplée, et sert le sol, ${azote}et les pollinisateurs.`;
+    const azote = fixeAzote ? ", laisse de l'azote à la culture suivante" : "";
+    return `${nom} est un couvert non récolté : il coûte environ ${Math.abs(Math.round(eco.gainHa))} €/ha de semences (estimation), sans récolte ni aide couplée. Il protège le sol${azote} et aide les pollinisateurs.`;
   }
   if (eco.nonChiffre && verdict === "tester")
     return `${nom} convient à ce sol et à ce climat, mais sa marge n'est pas chiffrée : aucune référence économique fiable pour ces légumes en plein champ.`;
   if (verdict === "recommande")
-    return `${nom} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`;
+    return `${nom} s'adapte bien à ce sol et à ce climat ; d'après nos estimations, sa marge égale ou dépasse celle de la culture seule et sa récolte tient au moins aussi bien en année très sèche simulée.`;
   if (verdict === "tester")
     return `${nom} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`;
-  return `${nom} est peu adapté aux conditions de cette parcelle : regardez les autres associations proposées.`;
+  return `${nom} : association peu adaptée aux conditions de cette parcelle. Regardez les autres associations proposées.`;
 }
 
 export interface Decision {
@@ -504,15 +673,17 @@ function pointsForts(
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
   const ecartSec = seche ? seche.mixte - seche.mono : 0;
   const pour: string[] = [];
-  if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle.`);
+  if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit environ ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle (prix et année de référence).`);
   if (eco.azoteEviteKgHa >= 10)
-    pour.push(`${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare, soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
-  if (seche && ecartSec > 0)
-    pour.push(`En année très sèche, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} seul.`);
+    pour.push(`Environ ${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare et par an (estimation), soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
+  // Point fort seulement si le mélange perd moins, en proportion, que la culture seule
+  const baisses = res ? baissesRelatives(res, "tres_seche") : null;
+  if (seche && ecartSec > 0 && baisses && baisses.mixte < baisses.mono)
+    pour.push(conclusionSecheresse(res!, "tres_seche"));
   if (assoc.synergy_breakdown.pest_protection >= 50 && eco.tauxPhytos > 0)
-    pour.push(`Effet barrière contre ravageurs et maladies : ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins estimés.`);
+    pour.push(`Effet barrière contre ravageurs et maladies : environ ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins (estimation, selon la pression de l'année).`);
   if (couvert) {
-    pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
+    pour.push("Couvert fleuri utile aux pollinisateurs, qui couvre le sol entre deux cultures.");
     if (plants.some((p) => p.nitrogen_fixer)) pour.push("La légumineuse du couvert laisse de l'azote à la culture suivante.");
   }
   for (const r of assoc.reasons.slice(0, 2)) if (pour.length < 5) pour.push(r);
@@ -555,7 +726,7 @@ function pointsVigilance(
   const maturites = new Set(plants.map((p) => Math.max(...(p.harvest_months.length ? p.harvest_months : [0]))));
   if (!couvert && !bandes && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
   if (bandes) vigilance.push("Bandes déclarées en inter-rangs (CID ou CIT) : pas d'aide couplée sur cette parcelle.");
-  if (assoc.score < 60) vigilance.push(`Score d'adaptation à la parcelle moyen (${assoc.score}/100).`);
+  if (assoc.score < 60) vigilance.push(`Adaptation à la parcelle moyenne (${assoc.score}/100).`);
   return { vigilance, bandes, recolteSeparee };
 }
 
@@ -570,7 +741,7 @@ function questionsPratiques(
   if (recolteSeparee)
     questions.push({
       question: "Avez-vous accès à un trieur ?",
-      aide: "Sinon, la coopérative ou un négociant trie à façon, en général pour quelques euros par tonne : à demander avant de semer.",
+      aide: "Sinon, la coopérative ou un négociant trie à façon (tarif à demander avant de semer).",
     });
   if (!couvert)
     questions.push({
@@ -591,7 +762,7 @@ function questionsPratiques(
   if (parcelHa > 15)
     questions.push({
       question: "Voulez-vous d'abord tester sur une partie du champ ?",
-      aide: "Une bande de 2 à 5 ha permet de comparer avec le reste de la parcelle la première année, sans risque sur toute la surface.",
+      aide: "Une bande de 2 à 5 ha permet de comparer avec le reste de la parcelle la première année, en limitant le risque à cette bande.",
     });
 
   if (couvert)

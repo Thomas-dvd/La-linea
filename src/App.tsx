@@ -389,6 +389,8 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
             recommendation,
             chosenId: chosenAssoc?.id ?? null,
             terresArablesHa: Math.max(savedHa, parcelHa),
+            // Somme des parcelles enregistrées : une hypothèse, pas une saisie (même réserve que la carte Aides PAC)
+            surfaceExploitationConnue: false,
           })
         : null,
     [activeParcel, parcelHa, profile, recommendation, chosenAssoc, savedHa],
@@ -531,7 +533,6 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
         parcours={parcours}
         profile={profile}
         parcelHa={parcelHa}
-        savedHa={savedHa}
         parcelCommuneState={parcelCommuneState}
         activeParcel={activeParcel}
         showOnboarding={showOnboarding}
@@ -687,6 +688,7 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
               etat: {
                 parcelle: !!activeParcel,
                 profilPret: dataReady,
+                solPret: !!profile && !pendingSources.includes("soil"),
                 associations: recommendation ? recommendation.top_associations.map((a) => a.name) : null,
                 choisie: chosenAssoc?.id ?? null,
                 pdfEnCours: exportingPdf,

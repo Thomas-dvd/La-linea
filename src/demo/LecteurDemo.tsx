@@ -47,6 +47,38 @@ async function parcelleAuPoint(lon: number, lat: number): Promise<RpgFeature | n
   return features.find((f) => booleanPointInPolygon([lon, lat], f.geometry)) ?? null;
 }
 
+/** Sur téléphone, contenu à amener au-dessus de la barre de démo (sinon, on descend de 420 px) */
+const CIBLE_MOBILE: Partial<Record<PageDemo, string>> = { synthese: ".syn-conclusion" };
+
+/**
+ * Fait défiler le panneau. Sur ordinateur, c'est la colonne `.left-content` qui défile ; sur téléphone,
+ * c'est la page entière : on descend alors sans jamais laisser le contenu visé sous la barre ou la légende,
+ * ni faire remonter la carte qui suit le panneau.
+ */
+function defiler(page: PageDemo): number | null {
+  const zone = document.querySelector<HTMLElement>(".left-content");
+  if (!zone) return null;
+  if (zone.scrollHeight > zone.clientHeight + 1) {
+    zone.scrollTo({ top: Math.min(420, zone.scrollHeight), behavior: "smooth" });
+    return null;
+  }
+  if (document.documentElement.scrollHeight <= window.innerHeight + 1) return null;
+  const barre = document.querySelector(".demo-barre")?.getBoundingClientRect();
+  const legende = document.querySelector(".demo-legende")?.getBoundingClientRect();
+  const legendeEnHaut = !!legende && legende.top < window.innerHeight / 2;
+  const haut = legendeEnHaut ? legende.bottom + 12 : 12;
+  const bas = Math.min(barre?.top ?? window.innerHeight, legende && !legendeEnHaut ? legende.top : Infinity) - 12;
+  const selecteur = CIBLE_MOBILE[page];
+  const cible = selecteur ? document.querySelector(selecteur)?.getBoundingClientRect() : undefined;
+  // Bas de la cible juste au-dessus de la barre, mais jamais son haut sous la légende du haut
+  let delta = cible ? Math.min(cible.bottom - bas, cible.top - haut) : 420;
+  delta = Math.min(delta, zone.getBoundingClientRect().bottom - bas);
+  if (delta <= 0) return null;
+  const depart = window.scrollY;
+  window.scrollBy({ top: delta, behavior: "smooth" });
+  return depart;
+}
+
 export default function LecteurDemo({ id, pilote }: { id: string; pilote: PiloteDemo }) {
   const scenario = SCENARIOS[id] ?? SCENARIOS.demo1;
   const piloteRef = useRef(pilote);
@@ -56,6 +88,8 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
   // Action de l'étape en cours terminée (recherche tapée, parcelle trouvée…)
   const actionFaite = useRef<number>(-1);
   const lancee = useRef<number>(-1);
+  // Position de la page avant le défilement de l'étape (téléphone), pour y revenir à l'étape suivante
+  const departPage = useRef<number | null>(null);
 
   // Lance l'action de chaque nouvelle étape, une seule fois
   useEffect(() => {
@@ -111,15 +145,14 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
         if (action.page === "info") {
           // L'application passe d'elle-même aux recommandations quand le profil est prêt : on revient
           // sur le profil pour le montrer
-          for (let t = 0; t < 25000 && !p().etat.profilPret; t += 200) await attendre(200);
+          for (let t = 0; t < 25000 && !(p().etat.profilPret && p().etat.solPret); t += 200) await attendre(200);
           await attendre(300);
           p().ouvrir("info");
         }
         if (action.defiler) {
           // Défilement doux du panneau, pour montrer le contenu sous la ligne de flottaison
           await attendre(1800);
-          const zone = document.querySelector(".left-content");
-          zone?.scrollTo({ top: Math.min(420, zone.scrollHeight), behavior: "smooth" });
+          departPage.current = defiler(action.page);
         }
         return;
       case "choix":
@@ -134,15 +167,20 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
     }
   }
 
-  // Remet le panneau en haut à chaque changement de page
+  // Remet le panneau en haut à chaque changement de page (sur téléphone, la page là où elle était)
   useEffect(() => {
     document.querySelector(".left-content")?.scrollTo({ top: 0 });
+    if (departPage.current !== null) window.scrollTo({ top: departPage.current, behavior: "instant" });
+    departPage.current = null;
   }, [lecture.index]);
 
   const etape = scenario.etapes[Math.min(lecture.index, scenario.etapes.length - 1)];
   const enPause = lecture.pauseDepuis !== null;
   const attente = lecture.pretDepuis === null && maintenant - lecture.debut > 1500;
   const intro = etape.action.type === "intro" && !lecture.termine;
+  // Sur mobile, la conclusion de l'écran Sécheresse tombe en bas de l'écran : la légende passe en haut
+  const enHaut = etape.action.type === "page" && etape.action.page === "synthese";
+  const legendeMasquee = lecture.pretDepuis === null && etape.action.type === "page" && etape.action.page === "info";
   const fin = lecture.termine || etape.action.type === "fin";
   const accueil = import.meta.env.BASE_URL;
 
@@ -164,9 +202,10 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
         </div>
       )}
       {!intro && !fin && (
-        <p className="demo-legende" key={lecture.index}>
-          {etape.legende}
-          {attente && <span className="demo-attente"> Chargement des données…</span>}
+        <p className={`demo-legende${enHaut ? " demo-legende-haut" : ""}`} key={lecture.index}>
+          {/* La légende du profil décrit le sol et le climat : elle attend que les données soient arrivées */}
+          {legendeMasquee ? <span className="demo-attente">Chargement des données…</span> : etape.legende}
+          {!legendeMasquee && attente && <span className="demo-attente"> Chargement des données…</span>}
         </p>
       )}
       <div className="demo-barre">

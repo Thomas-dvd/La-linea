@@ -96,15 +96,16 @@ export function useExportPdf({
       const recs = recommendation ?? recommendCrops(activeProfile);
       // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
       if (!recommendation && idProfilCourant() === parcelId) setRecommendation(recs);
+      // Association retenue : la même pour la page « Votre décision », le comparatif et les aides du rapport
+      const assoc = planChoice?.kind === "mixte" ? planChoice.item : recs.top_associations[0];
       const doc = buildReportPdf({
         profile: activeProfile,
         recommendations: recs,
         geometry: activeParcel.geometry,
         surfaceHa: parcelHa,
         detectedRegion,
+        association: assoc,
       });
-      // Page « Votre décision » en tête : l'association retenue, comme dans l'onglet Synthèse
-      const assoc = planChoice?.kind === "mixte" ? planChoice.item : recs.top_associations[0];
       if (assoc) {
         addDecisionPage(doc, {
           assoc,
@@ -115,6 +116,8 @@ export function useExportPdf({
               ? planEnBandes(activeParcel, planChoice, activeProfile)
               : null,
           terresArablesHa: Math.max(savedHa, parcelHa),
+          // Somme des parcelles enregistrées : une hypothèse, pas une saisie (même réserve que la carte Aides PAC)
+          surfaceExploitationConnue: false,
           lieu: detectedRegion ? libelleLieu(detectedRegion) : null,
         });
       }

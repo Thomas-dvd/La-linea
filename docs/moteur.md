@@ -129,8 +129,9 @@ rendement seul = rendement national × facteur régional × facteur eau × facte
   (`fallbackCropRef`) ;
 - facteur régional : zone Agreste déduite de la latitude, de la longitude et de l'altitude
   (`zoneAgreste`), choisi par espèce (`facteurEspece`) ;
-- facteur eau : `min(1, rétention / 80 %)`, rétention bornée entre 40 et 100, 100 si irrigué
-  (`RETENTION_TYPE_PCT`, `rendementPur`) ;
+- facteur eau : `min(1, rétention de la parcelle / rétention du même climat sur un sol de RU 150 mm/m)`,
+  1 si irrigué : seul l'écart dû au sol réduit la moyenne Agreste, qui contient déjà le climat de la zone
+  (`RU_TYPE_MM_PAR_M`, `rendementPur`) ;
 - facteur sol et relief : `0,55 + 0,5 × (0,6 sol + 0,4 relief) / 100`, borné entre 0,60 et 1,05
   (`rendementPur`).
 
@@ -175,7 +176,9 @@ marge brute du mélange = produit − (semences + engrais + phytos + triage + pa
 (`estimateAssociationEconomics`)
 
 **Culture seule de comparaison** (`estimatePureCropEconomics`) : l'espèce
-principale (la lentille si elle est tuteurée, sinon la première espèce, `principalIndex`), avec le
+principale (`principalIndex` : le rôle « culture principale » déclaré dans associations.json, sinon
+l'espèce semée à la plus forte part de sa dose pure, donc la lentille face à son tuteur et la céréale
+face à une légumineuse, à égalité la céréale puis la première espèce), avec le
 même rendement seul et le même prix, semences, engrais et phytos à pleine dose, sans triage.
 
 ## 6. Gain affiché
@@ -238,7 +241,7 @@ LER moyen (`resilience`).
 |---|---|---|
 | Itinéraire technique | doses, stratégie de semis, tri | `buildTechnicalItinerary` (`Recommendation/itinerary.ts`) |
 | Rotation sur plusieurs années | plan de rotation | `buildMultiYearRotation` (`Recommendation/rotation.ts`) |
-| Climat 2040 et 2050 | deltas TRACC (+2 °C et +2,7 °C) appliqués au profil, puis nouveau classement | `projectParcelClimate`, `compareClimateHorizons` (`Recommendation/climateProjection.ts`) |
+| Climat 2040 et 2050 | part du réchauffement TRACC restant depuis 2016-2025 (2050 : +0,8 °C France, +0,5 °C Hauts-de-France ; 2040 interpolé) appliquée au profil, puis nouveau classement | `projectParcelClimate`, `compareClimateHorizons` (`Recommendation/climateProjection.ts`) |
 | Aides PAC | écorégime, aides couplées, code telepac (campagne 2026) | `computeAides` (`src/lib/aides.ts`) |
 
 ## Tests

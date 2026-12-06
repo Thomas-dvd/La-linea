@@ -19,6 +19,7 @@ import "./Parcours.css";
 import Duel from "./parcours/Duel";
 import FicheA4 from "./parcours/FicheA4";
 import { Compteur, nf } from "./parcours/outils";
+import { seul } from "../lib/secheresse";
 import { BlocAlternatives, BlocAvant, BlocDebouche, BlocGain, BlocPour, titreDuVerdict, type Debouche } from "./parcours/blocsVerdict";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
@@ -60,7 +61,7 @@ function enClair(alertes: string[]): string[] {
   for (const a of alertes) {
     const eau = /^Déficit hydrique[^:(]*[:(]\s*(\d+)\s*mm(?:\s*\(pic\s+(\p{L}+)\.?\))?/u.exec(a);
     const texte = eau
-      ? `Il manque environ ${eau[1]} mm d'eau en été${precisionPic(eau[2])} : un semis précoce ou l'irrigation limite la casse.`
+      ? `Il manque environ ${eau[1]} mm d'eau en été${precisionPic(eau[2])} : un semis précoce ou l'irrigation peut limiter les pertes.`
       : sansScore(a);
     const cle = eau ? "eau" : texte.slice(0, 40);
     if (vus.has(cle)) continue;
@@ -101,7 +102,7 @@ const ICONES: Record<EtapeParcours, typeof Gauge> = {
 /** V7 : ce que l'agriculteur répond pour passer à la suite, et ce que TERRA dit en ouvrant chaque étape */
 const REPONSES: Record<Exclude<EtapeParcours, "verdict">, (ref: string) => string> = {
   champ: () => "Montrez-le-moi sur mon champ",
-  duel: (ref) => `Et face à ${ref} seul, combien je gagne ?`,
+  duel: (ref) => `Et face à ${ref} ${seul(ref)}, combien je peux gagner ?`,
   fiche: () => "Préparez-moi la fiche pour la coop",
   saison: () => "Je me lance : on fait comment ?",
 };
@@ -136,7 +137,6 @@ interface ParcoursProps {
   alternatives: AssociationRecommendation[];
   profile: ParcelProfile | null;
   parcelHa: number;
-  terresArablesHa: number;
   commune: string | null;
   parcelleId: string;
   onChoose: (a: AssociationRecommendation) => void;
@@ -154,7 +154,6 @@ export default function Parcours({
   alternatives,
   profile,
   parcelHa,
-  terresArablesHa,
   commune,
   parcelleId,
   onChoose,
@@ -164,7 +163,7 @@ export default function Parcours({
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, terresArablesHa), [assoc, parcelHa, terresArablesHa]);
+  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, undefined, false), [assoc, parcelHa]);
   const fiche = useMemo(() => ficheAssociation(assoc, parcelHa), [assoc, parcelHa]);
   const econ = useMemo(() => (profile ? estimateAssociationEconomics(assoc, profile, 1) : null), [assoc, profile]);
   const couvert = estCouvert(assoc);
@@ -247,13 +246,13 @@ export default function Parcours({
         <>
           <span className="pc-kicker">Avant / après</span>
           <h2 className="pc-h1">
-            Votre champ, <em>{apres ? "avec le mélange" : `en ${refBas} seul`}</em>
+            Votre champ, <em>{apres ? "avec le mélange" : `en ${refBas} ${seul(refBas)}`}</em>
           </h2>
         </>
       )}
       <div className="pc-switch" role="radiogroup" aria-label="Afficher le champ">
         <button type="button" role="radio" aria-checked={!apres} onClick={() => choisirVue(false)}>
-          Aujourd'hui : {refBas} seul
+          Aujourd'hui : {refBas} {seul(refBas)}
         </button>
         <button type="button" role="radio" aria-checked={apres} onClick={() => choisirVue(true)}>
           Avec {assoc.name}
@@ -262,11 +261,11 @@ export default function Parcours({
       <p className="pc-muted">
         {apres
           ? "La carte montre le mélange semé sur votre parcelle, en 3D (hauteur des plantes exagérée)."
-          : "Passez sur « Avec le mélange » pour le voir pousser sur votre parcelle."}
+          : `Passez sur « Avec ${assoc.name} » pour le voir pousser sur votre parcelle.`}
       </p>
       <div className="pc-counters">
         <div className="pc-counter">
-          <span>Marge par hectare</span>
+          <span>Marge estimée par hectare</span>
           <strong>
             {eco.nonChiffre ? "n.d." : <Compteur valeur={margeHa} suffixe=" €" />}
           </strong>
@@ -281,9 +280,9 @@ export default function Parcours({
         </div>
         {seche && (
           <div className="pc-counter">
-            <span>Récolte en année très sèche</span>
+            <span>Récolte simulée en année très sèche (base 100 = année normale en {refBas} {seul(refBas)})</span>
             <strong>
-              <Compteur valeur={apres ? seche.mixte : seche.mono} suffixe=" %" />
+              <Compteur valeur={apres ? seche.mixte : seche.mono} suffixe="" />
             </strong>
           </div>
         )}
@@ -539,7 +538,7 @@ export default function Parcours({
 const DIT_TERRA: Record<EtapeParcours, string> = {
   verdict: "",
   champ: "Le voici sur la carte : d'abord tel qu'il est aujourd'hui, puis avec le mélange.",
-  duel: "Faisons le calcul euro par euro. Bougez le prix ou le type d'année pour voir qui gagne.",
+  duel: "Faisons l'estimation euro par euro. Bougez le prix ou le type d'année pour voir lequel ressort devant.",
   fiche: "Voici votre fiche : à imprimer, ou à montrer à votre coopérative.",
   saison: "Je vous accompagne toute la saison : quoi faire et quand, avec la météo de la semaine.",
 };

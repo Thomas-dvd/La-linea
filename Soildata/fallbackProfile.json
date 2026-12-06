@@ -12,12 +12,12 @@
     "organicMatterPct": 3.19,
     "drainageClass": "modere",
     "availableWaterCapacityMm": 146,
-    "textureClass": "Limon",
-    "source": "Fallback local (données sol de démonstration)"
+    "textureClass": "Limon franc fin (USDA silt loam)",
+    "source": "Valeur type, donnée indisponible (SoilGrids n’a pas répondu) : non mesurée sur la parcelle"
   },
   "climate": {
     "years": 10,
-    "periodLabel": "2015–2024 (fallback)",
+    "periodLabel": "valeur type, période non applicable",
     "annualRainMm": 725,
     "growingRainMm": 324,
     "annualEt0Mm": 845,
@@ -54,14 +54,14 @@
       { "month": 11, "rainMm": 72, "et0Mm": 20, "tMean": 7.8 },
       { "month": 12, "rainMm": 71, "et0Mm": 13, "tMean": 4.9 }
     ],
-    "source": "Fallback local (données climat de démonstration)"
+    "source": "Valeur type, donnée indisponible (climat non obtenu) : non mesurée sur la parcelle"
   },
   "relief": {
     "elevationM": 138,
     "slopePct": 2.4,
     "aspectDeg": 145,
     "aspectLabel": "Sud-Est",
-    "source": "Fallback local (données relief de démonstration)"
+    "source": "Valeur type, donnée indisponible (altimétrie non obtenue) : non mesurée sur la parcelle"
   },
   "history": [
     { "year": 2024, "code": "BTH", "group": "1" },

@@ -5,6 +5,7 @@
 import type { AssociationRecommendation } from "../../../Recommendation";
 import type { Verdict } from "../../lib/decision";
 import { moisLabel } from "../../lib/suivi";
+import { seul } from "../../lib/secheresse";
 import { euros, nf } from "./outils";
 
 export type Debouche = "oui" | "nsp" | "non";
@@ -35,9 +36,9 @@ export function BlocGain({
     <div className="pc-gain">
       <strong className={gainHa >= 0 ? "" : "is-neg"}>{euros(gainHa)}</strong>
       <span>
-        par hectare et par an, par rapport à {refBas} seul.
+        de marge estimée par hectare et par an, par rapport à {refBas} {seul(refBas)} (prix et année de référence).
         <br />
-        Soit <b>{euros(gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
+        Soit environ <b>{euros(gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
         {approche && (
           <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>
         )}
@@ -46,7 +47,7 @@ export function BlocGain({
   );
 }
 
-/** Ce qui joue en faveur du mélange (trois arguments au plus, plus le gain de surface). */
+/** Ce qui joue en faveur du mélange (trois arguments au plus, plus la surface équivalente LER). */
 export function BlocPour({ verdict, pour, lerMoyen }: Readonly<{ verdict: Verdict; pour: string[]; lerMoyen: number }>) {
   return (
     <div className="pc-card">
@@ -56,7 +57,7 @@ export function BlocPour({ verdict, pour, lerMoyen }: Readonly<{ verdict: Verdic
           <li key={p}>{p}</li>
         ))}
         {lerMoyen > 1.02 && (
-          <li>1 ha en mélange produit autant que {nf(lerMoyen, 2)} ha des mêmes cultures semées séparément.</li>
+          <li>Surface équivalente estimée (LER) : 1 ha en mélange produirait autant que {nf(lerMoyen, 2)} ha des mêmes cultures semées séparément (LER du catalogue, mesuré ou estimé selon l'association).</li>
         )}
       </ul>
     </div>

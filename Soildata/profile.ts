@@ -172,6 +172,11 @@ function sectionSol(soil: Soil | null) {
     drainage: {
       class: soil?.drainageClass ?? null,
       available_water_capacity_mm: soil?.availableWaterCapacityMm ?? null,
+      ...optionnels({
+        available_water_capacity_depth_cm: soil?.awcDepthCm ?? null,
+        available_water_capacity_method: soil?.awcMethod ?? null,
+        class_method: soil?.drainageMethod ?? null,
+      }),
       hydromorphic: soil ? soil.drainageClass === "hydromorphe" : null,
     },
     depth_and_stoniness: {
@@ -180,8 +185,8 @@ function sectionSol(soil: Soil | null) {
     },
     fertility: {
       organic_matter_pct: soil?.organicMatterPct ?? null,
-      organic_carbon_g_kg: soil ? arrondi(soil.socGkg, 1) : null,
-      nitrogen_g_kg: soil ? arrondi(soil.nitrogenGkg, 2) : null,
+      organic_carbon_g_kg: soil?.socGkg == null ? null : arrondi(soil.socGkg, 1),
+      nitrogen_g_kg: soil?.nitrogenGkg == null ? null : arrondi(soil.nitrogenGkg, 2),
       phosphorus_mg_kg: null,
       potassium_mg_kg: null,
       cec_cmol_kg: soil?.cec == null ? null : arrondi(soil.cec, 1),
@@ -191,7 +196,7 @@ function sectionSol(soil: Soil | null) {
       active_limestone_pct: null,
     },
     compaction: {
-      bulk_density_g_cm3: soil ? arrondi(soil.bulkDensity, 2) : null,
+      bulk_density_g_cm3: soil?.bulkDensity == null ? null : arrondi(soil.bulkDensity, 2),
     },
   };
 }
@@ -241,6 +246,7 @@ function sectionPluieEtEvapo(climate: Climate | null) {
     },
     evapotranspiration: {
       annual_etp_mm: climate ? Math.round(climate.annualEt0Mm) : null,
+      ...optionnels({ et0_method: climate?.et0Method ?? null }),
       // Série mensuelle d'ET0 seulement si elle est complète
       ...(monthlyEt0.length === 12 ? { monthly_et0_mm: monthlyEt0 } : {}),
       water_balance_mm: climate ? Math.round(climate.annualRainMm - climate.annualEt0Mm) : null,
@@ -255,6 +261,8 @@ function sectionClimat(climate: Climate | null, photo: EtatProfil["photo"]) {
   const { temperatures, frost } = sectionTemperaturesEtGel(climate);
   const { precipitation, evapotranspiration } = sectionPluieEtEvapo(climate);
   return {
+    /** Service réellement utilisé (Open-Meteo ERA5 ou NASA POWER) et période de référence. */
+    ...optionnels({ provider: climate?.provider ?? null, reference_period: climate?.periodLabel ?? null }),
     temperatures,
     frost,
     precipitation,
@@ -307,8 +315,38 @@ function sectionHistorique(history: History) {
 
 /** Libellé de la source de l'historique : secours, IGN si des millésimes ont été trouvés, sinon null. */
 function sourceHistorique(etat: EtatProfil): string | null {
-  if (etat.secours.has("history")) return "Fallback local (historique de démonstration)";
+  if (etat.secours.has("history")) return "Valeur type, donnée indisponible (RPG non obtenu) : non mesurée sur la parcelle";
   return etat.history.length ? "IGN API Carto RPG v2" : null;
+}
+
+/** Origine des valeurs d'une section du profil. */
+export type OrigineValeur = "service" | "valeur_type" | "en_attente";
+
+function origine(etat: EtatProfil, source: ProfileSource): OrigineValeur {
+  if (etat.secours.has(source)) return "valeur_type";
+  if (source === "history") return "service";
+  return etat[source] == null ? "en_attente" : "service";
+}
+
+/** Champs ajoutés au profil, optionnels dans son type pour rester compatibles avec les profils déjà enregistrés. */
+function optionnels<T extends object>(champs: T): Partial<T> {
+  return champs;
+}
+
+/** Mention à placer à côté de chaque valeur issue du profil de repli. */
+export const MENTION_VALEUR_TYPE = "valeur type, donnée indisponible";
+
+/**
+ * Vrai si les valeurs de la section viennent du profil de repli. Les profils mémorisés avant l'ajout
+ * de `origins` sont reconnus par `fallback_sources` ou par leurs messages d'erreur.
+ */
+export function estValeurType(
+  metadata: { origins?: Partial<Record<string, string>>; fallback_sources?: readonly string[]; errors?: Record<string, string> } | null | undefined,
+  source: ProfileSource,
+): boolean {
+  if (!metadata) return false;
+  if (metadata.origins?.[source]) return metadata.origins[source] === "valeur_type";
+  return (metadata.fallback_sources ?? Object.keys(metadata.errors ?? {})).includes(source);
 }
 
 function sectionMetadonnees(etat: EtatProfil) {
@@ -321,6 +359,19 @@ function sectionMetadonnees(etat: EtatProfil) {
       relief: relief?.source ?? null,
       history: sourceHistorique(etat),
     },
+    /**
+     * Origine des valeurs de chaque section : « service » (estimation du service interrogé pour ces
+     * coordonnées, voir `sources`), « valeur_type » (profil de repli : valeur type, donnée indisponible,
+     * jamais mesurée ici), « en_attente » (source pas encore arrivée). L'interface l'affiche à côté de chaque valeur.
+     */
+    ...optionnels({
+      origins: {
+        soil: origine(etat, "soil"),
+        climate: origine(etat, "climate"),
+        relief: origine(etat, "relief"),
+        history: origine(etat, "history"),
+      },
+    }),
     ...(Object.keys(errors).length ? { errors: { ...errors } } : {}),
     // Sources remplacées par les données de démonstration (absent si toutes les sources ont répondu)
     ...(secours.size ? { fallback_sources: [...secours] as ProfileSource[] } : {}),
@@ -447,5 +498,5 @@ export function avertissementSecours(metadata: {
   );
   if (!sources.length) return null;
   const liste = sources.map((s) => LIBELLES_SOURCES[s]).join(", ");
-  return `Données de démonstration pour : ${liste}. Le service n'a pas répondu ; ces valeurs ne décrivent pas cette parcelle.`;
+  return `Valeurs types, données indisponibles pour : ${liste}. Le service n’a pas répondu : ces valeurs ne sont pas mesurées sur cette parcelle.`;
 }

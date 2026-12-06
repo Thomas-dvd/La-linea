@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { ExternalLink, Euro, Landmark, ListChecks } from "lucide-react";
 import type { AssociationRecommendation } from "../../Recommendation";
-import { AIDES_CAMPAGNE, computeAides, type Eligibilite } from "../lib/aides";
+import { AIDES_ANNEE_MONTANTS, AIDES_CAMPAGNE, computeAides, type Eligibilite } from "../lib/aides";
 import { fmt } from "../lib/geo";
 
 const ELIGIBILITE_LABEL: Record<Eligibilite, string> = {
@@ -20,19 +20,22 @@ interface AidesCardProps {
 }
 
 export default function AidesCard({ assoc, parcelHa }: Readonly<AidesCardProps>) {
-  const [terresArables, setTerresArables] = useState<string>(fmt(parcelHa, 2).replace(/\s/g, ""));
+  // Vide par défaut : sans la surface de l'exploitation, les points d'écorégime ne sont qu'une hypothèse
+  const [terresArables, setTerresArables] = useState<string>("");
   const [bio, setBio] = useState(false);
   const [montagne, setMontagne] = useState(false);
 
   const ta = Number(terresArables.replace(",", "."));
+  const saisie = terresArables.trim() !== "" && Number.isFinite(ta) && ta > 0;
   const res = useMemo(
     () =>
       computeAides(assoc, parcelHa, {
-        terresArablesHa: Number.isFinite(ta) && ta > 0 ? ta : parcelHa,
+        terresArablesHa: saisie ? ta : parcelHa,
+        surfaceExploitationConnue: saisie,
         bio,
         montagne,
       }),
-    [assoc, parcelHa, ta, bio, montagne],
+    [assoc, parcelHa, ta, saisie, bio, montagne],
   );
 
   return (
@@ -56,6 +59,7 @@ export default function AidesCard({ assoc, parcelHa }: Readonly<AidesCardProps>)
             type="text"
             inputMode="decimal"
             value={terresArables}
+            placeholder="à saisir pour calculer les points"
             onChange={(e) => setTerresArables(e.target.value)}
           />
         </label>
@@ -81,7 +85,10 @@ export default function AidesCard({ assoc, parcelHa }: Readonly<AidesCardProps>)
             {res.ecoRegime.points} point{res.ecoRegime.points > 1 ? "s" : ""}
           </strong>
           <span>
-            {fmt(res.ecoRegime.partTerresArables * 100, 1)} % des terres arables · {res.ecoRegime.bareme}
+            {res.ecoRegime.surfaceConnue
+              ? `${fmt(res.ecoRegime.partTerresArables * 100, 1)} % des terres arables`
+              : "Si cette parcelle était toute votre surface (saisissez les terres arables de l'exploitation)"}{" "}
+            · {res.ecoRegime.bareme} · il faut 4 points pour le niveau de base, 5 pour le supérieur
           </span>
         </div>
       </div>
@@ -133,7 +140,7 @@ export default function AidesCard({ assoc, parcelHa }: Readonly<AidesCardProps>)
           ))}
         </ol>
         <p className="aides-note">
-          Montants indicatifs, fixés chaque année par arrêté : à confirmer sur{" "}
+          Montants indicatifs ({AIDES_ANNEE_MONTANTS}), fixés chaque année par arrêté : à confirmer sur{" "}
           <a href="https://telepac.agriculture.gouv.fr" target="_blank" rel="noreferrer">
             telepac
           </a>{" "}

@@ -1,0 +1,1601 @@
+{
+ "source": "SoilGrids 2.0 (ISRIC), https://rest.isric.org/soilgrids/v2.0/properties/query, value=mean, interrogé le 2026-12-06",
+ "cas": {
+  "pevele": {
+   "lat": 50.48,
+   "lon": 3.15,
+   "reponse": {
+    "properties": {
+     "layers": [
+      {
+       "name": "bdod",
+       "unit_measure": {
+        "d_factor": 100
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 134
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 138
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 141
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 153
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 157
+         }
+        }
+       ]
+      },
+      {
+       "name": "cec",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 264
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 189
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 162
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 167
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 159
+         }
+        }
+       ]
+      },
+      {
+       "name": "cfvo",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 67
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 75
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 56
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 62
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 77
+         }
+        }
+       ]
+      },
+      {
+       "name": "clay",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 230
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 263
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 251
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 233
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 240
+         }
+        }
+       ]
+      },
+      {
+       "name": "nitrogen",
+       "unit_measure": {
+        "d_factor": 100
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 540
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 174
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 190
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 160
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 188
+         }
+        }
+       ]
+      },
+      {
+       "name": "phh2o",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 68
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 71
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 71
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 71
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 71
+         }
+        }
+       ]
+      },
+      {
+       "name": "sand",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 216
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 205
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 214
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 219
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 230
+         }
+        }
+       ]
+      },
+      {
+       "name": "silt",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 555
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 532
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 534
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 547
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 530
+         }
+        }
+       ]
+      },
+      {
+       "name": "soc",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 265
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 162
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 141
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 59
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 33
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "santerre": {
+   "lat": 49.87,
+   "lon": 2.82,
+   "reponse": {
+    "properties": {
+     "layers": [
+      {
+       "name": "bdod",
+       "unit_measure": {
+        "d_factor": 100
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 129
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 136
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 139
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 150
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 154
+         }
+        }
+       ]
+      },
+      {
+       "name": "cec",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 273
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 186
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 176
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 158
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 166
+         }
+        }
+       ]
+      },
+      {
+       "name": "cfvo",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 100
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 111
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 89
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 95
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 94
+         }
+        }
+       ]
+      },
+      {
+       "name": "clay",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 295
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 317
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 289
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 301
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 302
+         }
+        }
+       ]
+      },
+      {
+       "name": "nitrogen",
+       "unit_measure": {
+        "d_factor": 100
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 590
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 164
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 221
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 193
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 154
+         }
+        }
+       ]
+      },
+      {
+       "name": "phh2o",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 71
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 75
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 75
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 75
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 71
+         }
+        }
+       ]
+      },
+      {
+       "name": "sand",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 168
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 159
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 174
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 170
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 178
+         }
+        }
+       ]
+      },
+      {
+       "name": "silt",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 536
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 524
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 537
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 529
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 520
+         }
+        }
+       ]
+      },
+      {
+       "name": "soc",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 311
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 141
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 158
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 67
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 38
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "avesnois": {
+   "lat": 50.08,
+   "lon": 3.85,
+   "reponse": {
+    "properties": {
+     "layers": [
+      {
+       "name": "bdod",
+       "unit_measure": {
+        "d_factor": 100
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 134
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 138
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 138
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 157
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 157
+         }
+        }
+       ]
+      },
+      {
+       "name": "cec",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 246
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 186
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 155
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 155
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 149
+         }
+        }
+       ]
+      },
+      {
+       "name": "cfvo",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 104
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 105
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 117
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 125
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 119
+         }
+        }
+       ]
+      },
+      {
+       "name": "clay",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 296
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 301
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 316
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 320
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 327
+         }
+        }
+       ]
+      },
+      {
+       "name": "nitrogen",
+       "unit_measure": {
+        "d_factor": 100
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 512
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 279
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 181
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 138
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 125
+         }
+        }
+       ]
+      },
+      {
+       "name": "phh2o",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 62
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 64
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 64
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 64
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 65
+         }
+        }
+       ]
+      },
+      {
+       "name": "sand",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 106
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 98
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 110
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 107
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 113
+         }
+        }
+       ]
+      },
+      {
+       "name": "silt",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 598
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 600
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 574
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 572
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 559
+         }
+        }
+       ]
+      },
+      {
+       "name": "soc",
+       "unit_measure": {
+        "d_factor": 10
+       },
+       "depths": [
+        {
+         "label": "0-5cm",
+         "range": {
+          "top_depth": 0,
+          "bottom_depth": 5
+         },
+         "values": {
+          "mean": 427
+         }
+        },
+        {
+         "label": "5-15cm",
+         "range": {
+          "top_depth": 5,
+          "bottom_depth": 15
+         },
+         "values": {
+          "mean": 288
+         }
+        },
+        {
+         "label": "15-30cm",
+         "range": {
+          "top_depth": 15,
+          "bottom_depth": 30
+         },
+         "values": {
+          "mean": 152
+         }
+        },
+        {
+         "label": "30-60cm",
+         "range": {
+          "top_depth": 30,
+          "bottom_depth": 60
+         },
+         "values": {
+          "mean": 62
+         }
+        },
+        {
+         "label": "60-100cm",
+         "range": {
+          "top_depth": 60,
+          "bottom_depth": 100
+         },
+         "values": {
+          "mean": 35
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ }
+}

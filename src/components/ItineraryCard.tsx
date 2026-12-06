@@ -8,6 +8,7 @@ import {
   type ParcelProfile,
   type RecommendationResult,
 } from "../../Recommendation";
+import { libellesSemis } from "../lib/itineraireAffichage";
 
 interface ItineraryCardProps {
   profile: ParcelProfile | null;
@@ -41,18 +42,41 @@ export default function ItineraryCard({ profile, result, assoc }: Readonly<Itine
             1. Densités de semis (% de la dose pure)
           </h3>
           <div className="dose-grid">
-            {itinerary.seedingDensities.map((d) => (
-              <div key={d.speciesId} className="dose-card">
-                <div className="dose-head">
-                  <strong>{d.commonName}</strong>
-                  <span className="score-pill">{d.pureDosePct}</span>
+            {itinerary.seedingDensities.map((d) => {
+              const l = libellesSemis(d);
+              return (
+                <div key={d.speciesId} className="dose-card">
+                  <div className="dose-head">
+                    <strong>{d.commonName}</strong>
+                    <span className="score-pill">{d.pureDosePct}</span>
+                  </div>
+                  <span className="dose-meta">
+                    {d.role} · Profondeur {d.sowingDepthCm}
+                  </span>
+                  <dl className="dose-facts">
+                    {l.densite && (
+                      <div>
+                        <dt>Densité</dt>
+                        <dd>{l.densite}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Dose</dt>
+                      <dd>{l.dose}</dd>
+                    </div>
+                    <div>
+                      <dt>Semis</dt>
+                      <dd>{l.fenetre}</dd>
+                    </div>
+                  </dl>
+                  <p className="dose-note">{d.note}</p>
+                  <details className="dose-source">
+                    <summary>Source : {l.sourceCourte}</summary>
+                    <p>{l.source}</p>
+                  </details>
                 </div>
-                <span className="dose-meta">
-                  {d.role} · Profondeur {d.sowingDepthCm}
-                </span>
-                <p className="dose-note">{d.note}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <p className="itin-strategy">
             <strong>Stratégie d'implantation :</strong> {itinerary.sowingStrategy}
@@ -67,7 +91,7 @@ export default function ItineraryCard({ profile, result, assoc }: Readonly<Itine
               2. Compatibilité de récolte
             </h3>
             <div className="itin-badges">
-              <span className="gain-pill tone-high">
+              <span className={`gain-pill ${itinerary.harvestCompatibility.status === "Échelonnée" ? "tone-mid" : "tone-high"}`}>
                 {itinerary.harvestCompatibility.status}
               </span>
               <span className="tag">

@@ -6,12 +6,13 @@ import { useState } from "react";
 import type { AssociationRecommendation } from "../../../Recommendation";
 import type { estimateAssociationEconomics } from "../../../Recommendation/economics";
 import type { Annee, resilience } from "../../lib/decision";
+import { seul } from "../../lib/secheresse";
 import { Compteur, nf } from "./outils";
 
 const ANNEES_DUEL: { id: Annee; label: string }[] = [
   { id: "normale", label: "Normale" },
   { id: "seche", label: "Sèche" },
-  { id: "tres_seche", label: "Très sèche (type 2022)" },
+  { id: "tres_seche", label: "Très sèche" },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -99,7 +100,7 @@ export default function Duel({
         <>
           <span className="pc-kicker">Le duel</span>
           <h2 className="pc-h1">
-            {reference} seul <span className="pc-vs">contre</span> <em>{assoc.name}</em>
+            {reference} {seul(reference)} <span className="pc-vs">contre</span> <em>{assoc.name}</em>
           </h2>
         </>
       )}
@@ -108,12 +109,12 @@ export default function Duel({
         {gagne ? (
           <>
             {EN_ANNEE[annee]}, le
-            mélange rapporte <strong>{nf(ecart)} €</strong> de plus sur ce champ.
+            mélange rapporterait environ <strong>{nf(ecart)} €</strong> de plus sur ce champ (estimation).
           </>
         ) : (
           <>
             {EN_ANNEE[annee]},{" "}
-            {reference.toLowerCase()} seul reste devant de <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ.
+            {reference.toLowerCase()} {seul(reference)} reste devant d'environ <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ (estimation).
           </>
         )}
       </div>
@@ -121,7 +122,7 @@ export default function Duel({
       <div className="pc-controls">
         <label className="pc-slider">
           <span>
-            Prix du {reference.toLowerCase()} <b>{nf(prix)} €/t</b>
+            Prix : {reference.toLowerCase()} <b>{nf(prix)} €/t</b>
           </span>
           <input
             type="range"
@@ -163,7 +164,7 @@ export default function Duel({
             <th scope="col">
               <span className="sr-only">Poste</span>
             </th>
-            <th scope="col">{reference} seul</th>
+            <th scope="col">{reference} {seul(reference)}</th>
             <th scope="col" className="is-mix">
               Mélange
             </th>
@@ -171,7 +172,7 @@ export default function Duel({
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Récolte vendue</th>
+            <th scope="row">Récolte vendue (estimée)</th>
             <td>{nf(ventePure)} €/ha</td>
             <td className="is-mix">{nf(venteMix)} €/ha</td>
           </tr>
@@ -186,19 +187,19 @@ export default function Duel({
           {econ.costs.sortingEurHa > 0 && (
             <tr className="pc-sub">
               <th scope="row">dont tri des graines</th>
-              <td>—</td>
+              <td>0 €/ha</td>
               <td className="is-mix">−{nf(econ.costs.sortingEurHa)} €/ha</td>
             </tr>
           )}
           {aideHa > 0 && (
             <tr>
               <th scope="row">Aide PAC</th>
-              <td>—</td>
+              <td>0 €/ha</td>
               <td className="is-mix">+{nf(aideHa)} €/ha</td>
             </tr>
           )}
           <tr className="pc-total">
-            <th scope="row">Sur tout le champ</th>
+            <th scope="row">Marge brute sur tout le champ, par an</th>
             <td>
               <Compteur valeur={totPure} suffixe=" €" />
             </td>
@@ -209,7 +210,7 @@ export default function Duel({
         </tbody>
       </table>
       <p className="pc-muted">
-        Marge brute estimée sur {nf(parcelHa, 2)} ha, rendements de votre région et climat de la parcelle. Bougez le prix
+        Marge brute estimée sur {nf(parcelHa, 2)} ha, d'après les rendements de votre région (Agreste) et le climat de la parcelle ; vos résultats dépendront de votre conduite et de l'année. Bougez le prix
         ou l'année : les deux colonnes se recalculent.
       </p>
     </section>

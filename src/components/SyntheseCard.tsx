@@ -11,8 +11,9 @@ import {
   Sun,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { ANNEES, decision, economie, resilience, type Annee } from "../lib/decision";
+import { ANNEES, conclusionSecheresse, decision, economie, noteEnPlaceNonChiffree, resilience, type Annee } from "../lib/decision";
 import { fmt } from "../lib/geo";
+import { seul } from "../lib/secheresse";
 import "./SyntheseCard.css";
 
 interface SyntheseCardProps {
@@ -65,11 +66,11 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
                 );
               })}
             </div>
-            <p className="syn-muted">{ANNEES.find((a) => a.id === annee)?.detail}. Rendement relatif, 100 = {res.reference.nom.toLowerCase()} seul en année normale.</p>
+            <p className="syn-muted">{ANNEES.find((a) => a.id === annee)?.detail}. Rendement relatif, 100 = {res.reference.nom.toLowerCase()} {seul(res.reference.nom)} en année normale. La baisse de chaque option est comptée par rapport à sa propre année normale.</p>
 
             <div className="syn-bars">
               <div className="syn-bar-row">
-                <span className="syn-bar-label">{res.reference.nom} seul</span>
+                <span className="syn-bar-label">{res.reference.nom} {seul(res.reference.nom)}</span>
                 <div className="syn-bar-track">
                   <div className="syn-bar is-mono" style={{ width: `${(an.mono / maxBar) * 100}%` }}>
                     {an.mono}
@@ -97,8 +98,8 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
             </div>
             <p className="syn-conclusion">
               {an.annee === "normale"
-                ? `En année normale, l'association produit ${an.mixte - an.mono} points de plus que ${res.reference.nom.toLowerCase()} seul sur la même surface.`
-                : `En ${ANNEES.find((a) => a.id === annee)?.label.toLowerCase()}, la culture mixte garde ${an.mixte} contre ${an.mono} pour ${res.reference.nom.toLowerCase()} seul : les espèces qui tiennent mieux compensent les autres.`}
+                ? `En année normale, l'association produit ${an.mixte - an.mono} points de plus que ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} sur la même surface.`
+                : conclusionSecheresse(res, annee)}
             </p>
           </>
         )}
@@ -139,7 +140,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
           ? "Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ. "
           : <>Même calcul que le Comparatif : marge de la culture mixte {precisionZone}
         {eco.cultureSeule
-          ? `comparée à ${eco.cultureSeule.espece} seul(e) sur ce champ, chiffré(e) avec les mêmes données (${fmt(eco.margeActuelleHa)} €/ha).`
+          ? `comparée à ${eco.cultureSeule.espece.toLowerCase()} ${seul(eco.cultureSeule.espece)} sur ce champ, chiffrée avec les mêmes données (${fmt(eco.margeActuelleHa)} €/ha)${eco.cultureSeule.enPlaceNonChiffree ? ` ; ${noteEnPlaceNonChiffree(eco.cultureSeule.enPlaceNonChiffree)}` : ""}.`
           : `comparée à une marge de référence de ${fmt(eco.margeActuelleHa)} €/ha.`} Azote de référence {fmt(eco.azoteDoseKgHa)} kg N/ha pour la culture principale seule (166 pour le blé, Agreste), 5,9 kg CO₂e par kg d'azote
         minéral évité. </>}Sécheresse simulée avec le bilan hydrique FAO-56 de la parcelle. Estimations à confirmer avec
         votre conseiller et sur telepac.

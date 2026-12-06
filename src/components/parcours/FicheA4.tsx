@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import type { AssociationRecommendation, ParcelProfile } from "../../../Recommendation";
 import type { ficheAssociation } from "../../lib/implantation";
 import { etapesSaison, moisLabel } from "../../lib/suivi";
+import { seul } from "../../lib/secheresse";
 import { euros, nf } from "./outils";
 
 /* ------------------------------------------------------------------ */
@@ -65,7 +66,7 @@ export default function FicheA4({
           {gainHa != null && (
             <>
               {" "}
-              · {euros(gainHa)}/ha par rapport à {reference} seul, soit {euros(gainHa * parcelHa)} sur la parcelle
+              · marge estimée {euros(gainHa)}/ha/an par rapport à {reference} {seul(reference)}, soit environ {euros(gainHa * parcelHa)}/an sur la parcelle (prix et année de référence)
             </>
           )}
         </p>

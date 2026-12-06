@@ -24,13 +24,13 @@ import { askAssistant } from "./Assistant";
 import "./DecisionCard.css";
 import { profilApproche } from "../lib/profilStable";
 import { nombreFr, signeFr } from "../lib/format";
+import { seul } from "../lib/secheresse";
 
 interface DecisionCardProps {
   assoc: AssociationRecommendation;
   alternatives: AssociationRecommendation[];
   profile: ParcelProfile | null;
   parcelHa: number;
-  terresArablesHa: number;
   onChoose: (assoc: AssociationRecommendation) => void;
   onExport: () => void;
   exporting: boolean;
@@ -58,7 +58,6 @@ export default function DecisionCard({
   alternatives,
   profile,
   parcelHa,
-  terresArablesHa,
   onChoose,
   onExport,
   exporting,
@@ -68,7 +67,7 @@ export default function DecisionCard({
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, terresArablesHa), [assoc, parcelHa, terresArablesHa]);
+  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, undefined, false), [assoc, parcelHa]);
   const fiche = useMemo(() => ficheAssociation(assoc, parcelHa), [assoc, parcelHa]);
   const [coches, setCoches] = useState<Set<number>>(new Set());
 
@@ -125,7 +124,7 @@ export default function DecisionCard({
       <section className="dc-kpis" aria-label="Chiffres clés">
         <div className="dc-kpi">
           <span className="dc-kpi-icon">{gainPositif ? <TrendingUp size={16} /> : <TrendingDown size={16} />}</span>
-          <small>Ce que vous gagnez</small>
+          <small>Écart de marge estimé</small>
           <strong className={gainPositif ? "" : "is-neg"}>
             {eco.nonChiffre ? "n.d." : (
               <>
@@ -141,7 +140,7 @@ export default function DecisionCard({
             ) : (
               <>
                 soit {signeFr(eco.gainHa * parcelHa)}
-                {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ
+                {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ, face à la culture seule (prix et année de référence)
               </>
             )}
           </span>
@@ -164,10 +163,10 @@ export default function DecisionCard({
             <Droplets size={16} />
           </span>
           <small>Si l'année est très sèche</small>
-          <strong>{seche ? `${seche.mixte} %` : "—"}<em>{seche ? " de récolte" : ""}</em></strong>
+          <strong>{seche ? `${seche.mixte}` : "n.d."}<em>{seche ? " récolte simulée (indice)" : ""}</em></strong>
           <span>
             {seche && res
-              ? `contre ${seche.mono} % pour ${res.reference.nom.toLowerCase()} seul`
+              ? `contre ${seche.mono} pour ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} (base 100 = ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} en année normale)`
               : "en attente du climat de la parcelle"}
           </span>
         </div>

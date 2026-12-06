@@ -39,7 +39,6 @@ interface ProprietesSiteFiche {
   parcours: ReturnType<typeof useEtapeParcours>;
   profile: ParcelProfile | null;
   parcelHa: number;
-  savedHa: number;
   parcelCommuneState: string | null;
   activeParcel: RpgFeature | null;
   showOnboarding: boolean;
@@ -82,7 +81,6 @@ export default function SiteFiche(p: Readonly<ProprietesSiteFiche>) {
     parcours,
     profile,
     parcelHa,
-    savedHa,
     parcelCommuneState,
     activeParcel,
     showOnboarding,
@@ -171,7 +169,6 @@ export default function SiteFiche(p: Readonly<ProprietesSiteFiche>) {
       alternatives={reco.top_associations.slice(0, 3)}
       profile={profile}
       parcelHa={parcelHa}
-      terresArablesHa={Math.max(savedHa, parcelHa)}
       commune={parcelCommuneState}
       parcelleId={String(parcel.properties.id_parcel)}
       onChoose={ctx.choisir}
@@ -187,7 +184,7 @@ export default function SiteFiche(p: Readonly<ProprietesSiteFiche>) {
           titre={v4 || v5 ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
           sousTitre={
             v4 || v5
-              ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous y gagnez, puis vous accompagne toute la saison."
+              ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous pouvez y gagner (estimation), puis vous accompagne toute la saison."
               : undefined
           }
           onPick={(r) => {

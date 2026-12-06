@@ -56,6 +56,16 @@ describe("Fiche d'implantation", () => {
     expect(fiche.etapes.some((e) => e.includes("trieur"))).toBe(true);
   });
 
+  it("reprend la dose sourcée de l'itinéraire technique pour le blé et la féverole", () => {
+    const choice = mixte("ble_feverole");
+    const fiche = implantation(choice, planSpec(choice), true, {}, 1);
+    const dose = Object.fromEntries(fiche.rows.map((r) => [r.id, r.kg]));
+    // Blé : 220–250 grains/m² × 60–70 % × PMG 45 g = 60–80 kg/ha, milieu 70 (et non 160 × 65 %)
+    expect(dose.ble_tendre).toBe(70);
+    // Féverole, sol inconnu : 20–30 grains/m² × 45–55 % × PMG 525 g = 45–85 kg/ha, milieu 65
+    expect(dose.feverole).toBe(65);
+  });
+
   it("met chaque espèce à sa dose pure sur ses bandes", () => {
     const choice = mixte("tournesol_soja");
     const fiche = implantation(choice, planSpec(choice), false, { Tournesol: 4, Soja: 6 }, 10);

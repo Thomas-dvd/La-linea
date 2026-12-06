@@ -22,11 +22,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { aidesCulturesMixtes, ANNEES, decision, economie, resilience, type Verdict } from "../lib/decision";
+import { aidesCulturesMixtes, ANNEES, baissesRelatives, decision, economie, resilience, type Verdict } from "../lib/decision";
 import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import "./FicheCard.css";
 import { profilApproche } from "../lib/profilStable";
 import { nombreFr, signeFr } from "../lib/format";
+import { seul } from "../lib/secheresse";
 
 /** Voiture thermique, fabrication comprise : 0,142 kg CO₂e/km (ADEME, Impact CO₂) */
 const CO2E_VOITURE_KG_KM = 0.142;
@@ -38,7 +39,6 @@ interface FicheCardProps {
   alternatives: AssociationRecommendation[];
   profile: ParcelProfile | null;
   parcelHa: number;
-  terresArablesHa: number;
   commune: string | null;
   cultureActuelle: string;
   onChoose: (assoc: AssociationRecommendation) => void;
@@ -55,16 +55,16 @@ interface FicheCardProps {
 const NIVEAUX: { id: Verdict; label: string; phrase: string }[] = [
   { id: "deconseille", label: "Peu adapté", phrase: "Le sol ou le climat limitent cette association." },
   { id: "tester", label: "À tester", phrase: "À essayer d'abord sur une partie du champ." },
-  { id: "recommande", label: "Conseillé", phrase: "Adaptée à votre sol et à votre climat." },
+  { id: "recommande", label: "Conseillé", phrase: "Mélange adapté à votre sol et à votre climat." },
 ];
 
 const DETAILS: { page: Page; label: string; desc: string; icon: LucideIcon }[] = [
   { page: "info", label: "Sol et climat", desc: "Texture, pH, réserve utile, pluie", icon: LayoutGrid },
-  { page: "reco", label: "Toutes les associations", desc: "Les 9 propositions et leur plan", icon: Sprout },
+  { page: "reco", label: "Toutes les associations", desc: "Les propositions et leur plan", icon: Sprout },
   { page: "compare", label: "Comparatif", desc: "Rendements, prix et charges", icon: Scale },
   { page: "subsidies", label: "Aides PAC", desc: "Écorégime, aides couplées, région", icon: Landmark },
   { page: "rotation", label: "Rotation", desc: "Enchaînement sur 3 à 5 ans", icon: Repeat },
-  { page: "climate", label: "Climat 2050", desc: "Projection DRIAS de la parcelle", icon: ThermometerSun },
+  { page: "climate", label: "Climat 2050", desc: "Projection TRACC de la parcelle", icon: ThermometerSun },
   { page: "doc", label: "Méthodes et sources", desc: "Comment TERRA calcule", icon: BookOpen },
 ];
 
@@ -77,7 +77,6 @@ export default function FicheCard({
   alternatives,
   profile,
   parcelHa,
-  terresArablesHa,
   commune,
   cultureActuelle,
   onChoose,
@@ -91,13 +90,18 @@ export default function FicheCard({
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, terresArablesHa), [assoc, parcelHa, terresArablesHa]);
+  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, undefined, false), [assoc, parcelHa]);
   const fiche = useMemo(() => ficheAssociation(assoc, parcelHa), [assoc, parcelHa]);
   const [coches, setCoches] = useState<Set<number>>(new Set());
 
   const niveau = NIVEAUX.find((n) => n.id === dec.verdict) ?? NIVEAUX[1];
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
-  const tenueSeche = seche && seche.mixte - seche.mono >= 0 ? "l'association tient mieux" : "l'association souffre plus";
+  // Tenue jugée sur la baisse relative (comme l'écran Sécheresse), pas sur l'écart absolu
+  const baisses = res ? baissesRelatives(res, "tres_seche") : null;
+  let tenueSeche = "l'association souffre plus";
+  if (baisses && baisses.mixte < baisses.mono) tenueSeche = "l'association tient mieux";
+  else if (baisses && baisses.mixte === baisses.mono) tenueSeche = "l'association tient autant";
+  else if (seche && seche.mixte > seche.mono) tenueSeche = "l'association reste au-dessus mais perd autant ou plus en proportion";
   const gainAn = eco.gainHa * parcelHa;
   const co2eChampKg = eco.co2eEviteKgHa * parcelHa;
   const kmVoiture = co2eChampKg / CO2E_VOITURE_KG_KM;
@@ -124,7 +128,7 @@ export default function FicheCard({
           {!eco.nonChiffre && (
             <span className={Math.round(eco.gainHa) >= 0 ? "fp-pos" : "fp-neg"}>
               {signe(eco.gainHa)}
-              {nf(Math.abs(eco.gainHa))} €/ha
+              {nf(Math.abs(eco.gainHa))} €/ha/an
             </span>
           )}
         </h2>
@@ -178,7 +182,7 @@ export default function FicheCard({
             )}
           </strong>
           <p>
-            sur ce champ, par rapport à {cultureActuelle.toLowerCase()}.{" "}
+            de marge estimée sur ce champ, par rapport à {cultureActuelle.toLowerCase()} (prix et année de référence).{" "}
             {aides.eur > 0
               ? `Aide PAC possible en plus : ${nf(aides.eur)} €/an, sous conditions.`
               : "Pas d'aide couplée pour ce mélange."}
@@ -189,12 +193,12 @@ export default function FicheCard({
             <Droplets size={15} /> Année très sèche
           </span>
           <strong>
-            {seche ? `${seche.mixte} %` : "—"}
-            <em>{seche ? " de récolte" : ""}</em>
+            {seche ? `${seche.mixte}` : "n.d."}
+            <em>{seche ? " récolte simulée (indice)" : ""}</em>
           </strong>
           <p>
             {seche
-              ? `contre ${seche.mono} % pour ${reference} seul : ${tenueSeche}.`
+              ? `contre ${seche.mono} pour ${reference} ${seul(reference)} (base 100 = ${reference} ${seul(reference)} en année normale) : ${tenueSeche}.`
               : "Disponible dès que le climat de la parcelle est chargé."}
           </p>
         </div>
@@ -206,12 +210,12 @@ export default function FicheCard({
             {nf(eco.azoteEviteKgHa)} kg<em> d'azote/ha</em>
           </strong>
           <p>
-            d'engrais en moins.{" "}
+            d'engrais minéral en moins par an (estimation).{" "}
             {co2eChampKg >= 1 && (
               <>
-                Soit {nf(co2eChampKg / 1000, 1)} t CO₂e évitées par an,{" "}
+                Soit environ {nf(co2eChampKg / 1000, 1)} t CO₂e évitées par an (émissions de N₂O, facteurs GIEC 2019),{" "}
                 <span className="fp-equiv">
-                  <Car size={13} /> autant que {nf(kmVoiture)} km en voiture.
+                  <Car size={13} /> autant que {nf(kmVoiture)} km en voiture (ADEME).
                 </span>
               </>
             )}
@@ -223,7 +227,7 @@ export default function FicheCard({
       {res && (
         <section className="fp-block">
           <h3>Selon l'année</h3>
-          <p className="fp-block-sub">Récolte en % d'une année normale en {reference} seul.</p>
+          <p className="fp-block-sub">Récolte simulée (bilan hydrique FAO-56, réponse du rendement FAO-33), en % d'une année normale en {reference} {seul(reference)}.</p>
           <div className="fp-years">
             {ANNEES.map((a) => {
               const r = res.annees.find((x) => x.annee === a.id);
@@ -233,7 +237,7 @@ export default function FicheCard({
                   <span className="fp-year-label">{a.label}</span>
                   <div className="fp-bars">
                     <div className="fp-bar-row">
-                      <span className="fp-bar-name">{res.reference.nom} seul</span>
+                      <span className="fp-bar-name">{res.reference.nom} {seul(res.reference.nom)}</span>
                       <span className="fp-bar">
                         <span className="fp-bar-fill is-mono" style={{ width: `${(r.mono / maxBar) * 100}%` }} />
                       </span>

@@ -5,6 +5,7 @@
 import plantsData from "./data/plants.json";
 import associationsData from "./data/associations.json";
 import { scorePlant } from "./suitability";
+import { rotationReturnPenalty } from "./rotation";
 import type {
   AssociationRecommendation,
   AssociationRule,
@@ -120,6 +121,7 @@ interface AssociationContext {
   slopePct: number;
   isHydromorphic: boolean;
   summerDeficit: number;
+  profile: ParcelProfile;
 }
 
 /** Association notée, avec les valeurs brutes qui servent à départager les ex æquo. */
@@ -212,6 +214,12 @@ function applyDroughtPenalty(rawScore: number, specs: PlantSpec[], ctx: Associat
   return rawScore;
 }
 
+/** Compagne gélive (détruite par le gel) ou couvert sous la culture : ni récoltée ni irriguée pour elle-même. */
+function especeDeService(rule: AssociationRule, spec: PlantSpec): boolean {
+  const role = (rule.roles[spec.id] ?? "").toLowerCase();
+  return role.includes("gélive") || spec.category === "couvert";
+}
+
 /** Fiche de recommandation d'une association (espèces, calendrier, irrigation, alertes). */
 function buildAssociationRecommendation(
   rule: AssociationRule,
@@ -224,7 +232,10 @@ function buildAssociationRecommendation(
   const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
   const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
 
-  const waterNeeds = indivScores
+  // Besoin en eau des seules espèces récoltées : une compagne gélive ou un couvert sous la culture n'est
+  // pas irrigué pour lui-même (colza associé du Nord : 154 mm venaient du trèfle blanc, 0 du colza).
+  const recoltees = indivScores.filter((_, i) => !especeDeService(rule, specs[i]));
+  const waterNeeds = (recoltees.length > 0 ? recoltees : indivScores)
     .map((s) => s.water_balance?.irrigation_needed_mm)
     .filter((v): v is number => v != null);
   const assocIrrigationMm = waterNeeds.length > 0 ? Math.max(...waterNeeds) : null;
@@ -234,6 +245,7 @@ function buildAssociationRecommendation(
     name: rule.name,
     score: finalScore,
     estimated_ler: rule.estimated_ler,
+    ler_source: rule.ler_source,
     irrigation_needed_mm: assocIrrigationMm,
     species: specs.map((s, idx) => ({
       id: s.id,
@@ -286,12 +298,38 @@ function scoreAssociation(
   rawScore = applyTypologyAdjustments(rawScore, specs, rule, ctx);
   rawScore = applyDroughtPenalty(rawScore, specs, ctx);
 
+  // Délais de retour (même espèce, légumineuses, pailles après maïs) lus dans l'historique RPG.
+  // Les scores individuels permettent de ne pas recompter ce que la règle de famille du précédent
+  // (`suitability.ts`) a déjà retiré pour la même campagne.
+  const rot = rotationReturnPenalty(
+    specs.map((s) => s.id),
+    ctx.profile,
+    indivScores.map((s) => s.score),
+  );
+  rawScore -= rot.penalty;
+
   const isNiche = NICHE_ASSOCIATION_IDS.has(rule.id);
   if (!ctx.includeNiche && isNiche) return null;
 
-  const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
+  // Le déficit hydrique d'une espèce de service n'est pas un besoin d'irrigation de l'association
+  const memberWarnings = indivScores.flatMap((s, i) =>
+    especeDeService(rule, specs[i]) ? s.warnings.filter((w) => !w.startsWith("Déficit hydrique FAO-56")) : s.warnings,
+  );
+  const warnings = [...new Set([...rot.warnings, ...memberWarnings])];
   if (isNiche) {
     warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
+  }
+
+  // Résumé en tête des alertes : une association d'été qui ne mûrit qu'avec une variété très
+  // précoce, ou qui ne tient qu'avec de l'irrigation, doit le dire avant tout le reste.
+  const memberWarns = indivScores.flatMap((s) => s.warnings);
+  if (memberWarns.some((w) => w.startsWith("Possible seulement avec irrigation"))) {
+    warnings.unshift("Association possible seulement avec irrigation sur ce terrain");
+  }
+  if (memberWarns.some((w) => w.startsWith("Somme de températures insuffisante"))) {
+    warnings.unshift("Saison trop fraîche : une espèce n'arrive pas à maturité en année moyenne");
+  } else if (memberWarns.some((w) => w.startsWith("Possible seulement avec une variété très précoce"))) {
+    warnings.unshift("Possible seulement avec des variétés très précoces");
   }
 
   if (minMemberScore <= 42) {
@@ -315,6 +353,29 @@ function compareScoredAssociations(a: ScoredAssociation, b: ScoredAssociation): 
   if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
   if (b.meanSuitability !== a.meanSuitability) return b.meanSuitability - a.meanSuitability;
   return a.rec.id.localeCompare(b.rec.id);
+}
+
+/**
+ * Liste « cultures individuelles adaptées » (`top_crops`, tableau du rapport PDF) : seulement des
+ * cultures qu'un agriculteur sème pour les récolter seules, selon l'objectif. Sans ce filtre, les
+ * couverts (vesce, trèfle incarnat, phacélie), les plantes compagnes (bourrache, œillet d'Inde) et la
+ * mâche, peu exigeants pour le modèle EcoCrop, arrivaient en tête dans toutes les régions.
+ * - hors maraîchage : grandes cultures (céréales, oléagineux, légumineuses à graines), pomme de terre
+ *   et betterave de plein champ, fourragères semées en pur (prairie temporaire, luzerne) ;
+ * - maraîchage : légumes seulement.
+ * Les couverts et les compagnes restent notés et servent toujours aux associations.
+ */
+const FIELD_CROP_CATEGORIES = new Set(["cereale", "oleagineux", "legumineuse"]);
+const FIELD_SCALE_ROOT_CROPS = new Set(["pomme_de_terre", "betterave"]);
+const FORAGE_CROP_IDS = new Set(["luzerne", "ray_grass", "dactyle", "trefle_violet", "sainfoin"]);
+const VEGETABLE_CATEGORIES = new Set(["legume_fruit", "legume_racine", "legume_feuille"]);
+/** Débouché de niche (contrat de collecte à sécuriser), comme les associations de `NICHE_ASSOCIATION_IDS`. */
+const NICHE_CROP_IDS = new Set(["chanvre", "cameline", "quinoa"]);
+
+export function isListedCrop(crop: CropScore, objective: RecommendationObjective, includeNiche: boolean): boolean {
+  if (objective === "maraichage") return VEGETABLE_CATEGORIES.has(crop.category);
+  if (NICHE_CROP_IDS.has(crop.id) && !includeNiche) return false;
+  return FIELD_CROP_CATEGORIES.has(crop.category) || FIELD_SCALE_ROOT_CROPS.has(crop.id) || FORAGE_CROP_IDS.has(crop.id);
 }
 
 /** pH saisi sur le terrain, s'il est valide et doit remplacer celui du profil ; sinon `null`. */
@@ -350,6 +411,7 @@ export function recommendCrops(
     slopePct: profile.relief_and_environment.slope_pct ?? 0,
     isHydromorphic: Boolean(profile.soil.drainage.hydromorphic),
     summerDeficit: profile.climate.evapotranspiration.summer_deficit_mm ?? 0,
+    profile,
   };
 
   const scoredList: ScoredAssociation[] = [];
@@ -370,7 +432,7 @@ export function recommendCrops(
     generated_at: new Date().toISOString(),
     objective,
     site_constraints: constraints,
-    top_crops: cropScores.slice(0, 8),
+    top_crops: cropScores.filter((c) => isListedCrop(c, objective, ctx.includeNiche)).slice(0, 8),
     top_associations: scoredList.slice(0, 9).map((x) => x.rec),
   };
 }
