@@ -118,6 +118,12 @@ function defaultKy(plant: PlantSpec): number {
   return 1.15;
 }
 
+/**
+ * Profondeur d'enracinement effective (m) par classe, pour la réserve utile (FAO-56, Tableau 22).
+ * Toute autre valeur est traitée comme « profonde ».
+ */
+const ROOT_DEPTH_M: Record<string, number> = { superficielle: 0.45, moyenne: 0.85, profonde: 1.15 };
+
 /** Pluie efficace mensuelle (mm) — méthode USDA Soil Conservation Service (FAO CROPWAT). */
 export function effectiveRain(p: number): number {
   if (p <= 0) return 0;
@@ -213,7 +219,7 @@ export function computeWaterBalance(profile: ParcelProfile, plant: PlantSpec): W
 
   // Réserve facilement utilisable (RFU ≈ 0,5 × RU sur la profondeur d'enracinement, FAO-56 Tableau 22)
   const awcPerM = profile.soil.drainage.available_water_capacity_mm ?? 150;
-  const rootDepthM = plant.root_depth === "superficielle" ? 0.45 : plant.root_depth === "moyenne" ? 0.85 : 1.15;
+  const rootDepthM = ROOT_DEPTH_M[plant.root_depth] ?? ROOT_DEPTH_M.profonde;
   const effectiveRu = awcPerM * rootDepthM;
   const soilReserveMm = Math.min(totalDeficit, 0.5 * effectiveRu);
   const irrigationNeededMm = Math.max(0, totalDeficit - soilReserveMm);
