@@ -104,6 +104,7 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
           className="main-assoc-menu"
           role="menu"
           aria-label="Recommandations de cultures mixtes"
+          tabIndex={-1}
           onKeyDown={onKeyDown}
         >
           <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
