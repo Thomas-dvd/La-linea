@@ -181,6 +181,8 @@ describe("économie : référence « Actuel »", () => {
     expect(econ.reference?.kind).toBe("culture_en_place");
     // 80 t/ha à 35 €/t = 2 800 €/ha de produit
     expect(econ.currentCropReference!.produitEurHa).toBe(2800);
+    // charges ARTB 2024 : 364 + 430 + 432 = 1 226 €/ha
+    expect(econ.currentCropReference!.chargesEurHa).toBe(1226);
     expect(econ.currentCropReference!.rendementNonAjuste).toBe(true);
     // l'ancienne référence reste disponible
     expect(econ.principalAloneReference?.speciesId).toBe("orge");
