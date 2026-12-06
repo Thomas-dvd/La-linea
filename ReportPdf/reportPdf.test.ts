@@ -134,7 +134,8 @@ describe("ReportPdf generator", () => {
   it("reprend les chiffres de l'écran : référence du comparatif, réserve des aides, climat à la française", () => {
     const recs = recommendCrops(sampleProfile, "rendement");
     const txt = buildReportPdf({ profile: sampleProfile, recommendations: recs, surfaceHa: 4.54 }).output();
-    expect(txt).toContain("Marge blé dur seul \\(référence\\)");
+    // Espèce principale de la première association (orge + pois et blé dur + pois chiche sont à égalité)
+    expect(txt).toMatch(/Marge [a-zéèê ]+ seule? \\\(référence\\\)/);
     expect(txt).toContain("Écart / ha par rapport à la référence");
     expect(txt).toContain("si cette parcelle était toute votre surface");
     expect(txt).toMatch(/13,8 -> 1\d,\d/);
