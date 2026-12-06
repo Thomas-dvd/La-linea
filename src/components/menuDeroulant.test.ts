@@ -1,3 +1,4 @@
+// Tests de la navigation au clavier des menus déroulants.
 import { describe, expect, it } from "vitest";
 import { indexClavier } from "./menuDeroulant";
 

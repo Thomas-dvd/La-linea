@@ -31,8 +31,10 @@ const SUGGESTIONS = [
 function renderText(text: string): ReactNode {
   const lines = text.split("\n");
   return lines.map((raw, i) => {
-    const list = /^\s*([-•*]|\d+\.)\s+/.test(raw);
-    const line = list ? raw.replace(/^\s*[-•*]\s+/, "• ").trimStart() : raw;
+    // Espaces de tête retirés avant les motifs : pas de quantificateurs successifs sur les blancs
+    const debut = raw.trimStart();
+    const list = /^(?:[-•*]|\d+\.)\s/.test(debut);
+    const line = list ? debut.replace(/^[-•*]\s+/, "• ") : raw;
     const parts = line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
       part.startsWith("**") && part.endsWith("**") ? <strong key={j}>{part.slice(2, -2)}</strong> : <Fragment key={j}>{part}</Fragment>,
     );
@@ -52,7 +54,7 @@ interface AssistantProps {
   sujet: string | null;
 }
 
-export default function Assistant({ getDossier, sujet }: AssistantProps) {
+export default function Assistant({ getDossier, sujet }: Readonly<AssistantProps>) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");

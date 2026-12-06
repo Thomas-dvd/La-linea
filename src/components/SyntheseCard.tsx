@@ -23,8 +23,9 @@ interface SyntheseCardProps {
 
 const ANNEE_ICONS: Record<Annee, typeof Sun> = { normale: CloudSun, seche: Sun, tres_seche: Droplets };
 
-export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardProps) {
+export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<SyntheseCardProps>) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
+  const precisionZone = eco.zone ? `(${eco.zone}, rendements et cours de référence) ` : "";
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
 
@@ -136,7 +137,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardP
       <p className="syn-note">
         {eco.nonChiffre
           ? "Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ. "
-          : <>Même calcul que le Comparatif : marge de la culture mixte {eco.zone ? `(${eco.zone}, rendements et cours de référence) ` : ""}
+          : <>Même calcul que le Comparatif : marge de la culture mixte {precisionZone}
         {eco.cultureSeule
           ? `comparée à ${eco.cultureSeule.espece} seul(e) sur ce champ, chiffré(e) avec les mêmes données (${fmt(eco.margeActuelleHa)} €/ha).`
           : `comparée à une marge de référence de ${fmt(eco.margeActuelleHa)} €/ha.`} Azote de référence {fmt(eco.azoteDoseKgHa)} kg N/ha pour la culture principale seule (166 pour le blé, Agreste), 5,9 kg CO₂e par kg d'azote

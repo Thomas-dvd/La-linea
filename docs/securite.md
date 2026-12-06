@@ -9,8 +9,8 @@ fichier cité change.
   navigateur (`localStorage`, voir [architecture.md](architecture.md#stockage-dans-le-navigateur)).
 - Un seul secret côté serveur : la clé de l'assistant (`AI_API_KEY`). Elle n'est jamais préfixée
   `VITE_`, donc jamais incluse dans le code envoyé au navigateur.
-- Les fichiers `.env*` sont ignorés par git (sauf `.env.example`) et ne sont pas envoyés par le script de
-  déploiement (`scripts/deploy_vercel.py`).
+- Les fichiers `.env*` sont ignorés par git (sauf `.env.example`) et ne sont pas envoyés lors du
+  déploiement.
 
 ## En-têtes HTTP (projet Vercel `terra`)
 
@@ -95,8 +95,8 @@ qu'en développement.
 
 ## Déploiement
 
-Le script `scripts/deploy_vercel.py` n'ouvre que des adresses `https` et n'envoie ni `.env*`, ni dossiers
-cachés, ni `node_modules`, ni `dist`.
+Le déploiement passe par l'intégration Vercel ou par un script local hors du dépôt ; il n'envoie ni
+`.env*`, ni dossiers cachés, ni `node_modules`, ni `dist`.
 
 ## Intégration continue
 

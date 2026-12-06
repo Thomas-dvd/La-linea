@@ -110,7 +110,7 @@ ReportPdf/         rapport PDF de 4 pages
 api/copilot.ts     relais de l'assistant (fonction serverless Vercel)
 docs/              documentation
 integrations/      intégration au site Helix
-scripts/           déploiement Vercel, serveur local du RPG complété
+scripts/           serveur local du RPG complété
 legacy/            scripts de génération des données
 supabase/          schéma SQL des comptes (non utilisé par le code actuel)
 *.html             points d'entrée : index.html (production), variantes v2 à v10, versions.html

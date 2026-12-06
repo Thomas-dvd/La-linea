@@ -1,3 +1,4 @@
+// Tests de la carte de recommandation : onglets des associations.
 import { describe, expect, it } from "vitest";
 import type { AssociationRecommendation } from "../../Recommendation";
 import { ongletsAssociations } from "./RecommendationCard";

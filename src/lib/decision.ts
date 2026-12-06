@@ -143,7 +143,8 @@ export function doseAzote(assoc: AssociationRecommendation, engraisPrincipaleHa:
 function azoteEvite(assoc: AssociationRecommendation, taux: number, dose: number): number {
   const ip = principalIndex(assoc);
   const fixatriceAssociee = assoc.species.some((s, i) => i !== ip && PLANT_BY_ID.get(s.id)?.nitrogen_fixer);
-  if (!fixatriceAssociee || !(taux > 0) || !(dose > 0)) return 0;
+  // Number.isNaN : une valeur NaN est rejetée comme une valeur nulle ou négative
+  if (!fixatriceAssociee || Number.isNaN(taux) || taux <= 0 || Number.isNaN(dose) || dose <= 0) return 0;
   if (assoc.species[ip]?.id === "colza") return Math.min(dose, AZOTE_EVITE_COLZA_KG_HA);
   return Math.round(Math.min(dose, dose * (taux / PART_AZOTE_ENGRAIS)));
 }
@@ -416,6 +417,56 @@ export function resilience(profile: ParcelProfile, assoc: AssociationRecommendat
 
 export type Verdict = "recommande" | "tester" | "deconseille";
 
+const TITRES_COUVERT: Record<Verdict, string> = {
+  recommande: "Couvert recommandé entre deux cultures",
+  tester: "Couvert à tester sur une partie de la parcelle",
+  deconseille: "Couvert peu adapté à cette parcelle",
+};
+const TITRES_CULTURE: Record<Verdict, string> = {
+  recommande: "Recommandé sur cette parcelle",
+  tester: "À tester sur une partie de la parcelle",
+  deconseille: "Peu adapté à cette parcelle",
+};
+
+/** Verdict d'une association selon son score agronomique, sa marge et sa tenue en année sèche. */
+function verdictAssociation(
+  score: number,
+  couvert: boolean,
+  eco: Pick<Economie, "nonChiffre" | "gainHa">,
+  ecartSec: number,
+): Verdict {
+  // Un couvert ne se juge pas sur la marge : il ne se récolte pas, il coûte ses semences
+  if (couvert) {
+    if (score >= 65) return "recommande";
+    return score >= 50 ? "tester" : "deconseille";
+  }
+  // Sans chiffrage, rien ne permet de dire que l'association rapporte plus : au mieux « à tester »
+  if (eco.nonChiffre) return score >= 50 ? "tester" : "deconseille";
+  if (score >= 65 && eco.gainHa >= 0 && ecartSec >= 0) return "recommande";
+  return score >= 50 ? "tester" : "deconseille";
+}
+
+/** Phrase de synthèse affichée sous le verdict. */
+function phraseVerdict(
+  nom: string,
+  verdict: Verdict,
+  couvert: boolean,
+  eco: Pick<Economie, "nonChiffre" | "gainHa">,
+  fixeAzote: boolean,
+): string {
+  if (couvert) {
+    const azote = fixeAzote ? "l'azote de la culture suivante " : "";
+    return `${nom} est un couvert non récolté : il coûte ${Math.abs(Math.round(eco.gainHa))} €/ha de semences, sans récolte ni aide couplée, et sert le sol, ${azote}et les pollinisateurs.`;
+  }
+  if (eco.nonChiffre && verdict === "tester")
+    return `${nom} convient à ce sol et à ce climat, mais sa marge n'est pas chiffrée : aucune référence économique fiable pour ces légumes en plein champ.`;
+  if (verdict === "recommande")
+    return `${nom} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`;
+  if (verdict === "tester")
+    return `${nom} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`;
+  return `${nom} est peu adapté aux conditions de cette parcelle : regardez les autres associations proposées.`;
+}
+
 export interface Decision {
   verdict: Verdict;
   titre: string;
@@ -500,35 +551,9 @@ export function decision(
       aide: "Le couvert se sème en interculture, dès la moisson, pour fleurir avant l'hiver ; il ne se récolte pas.",
     });
 
-  let verdict: Verdict;
-  // Un couvert ne se juge pas sur la marge : il ne se récolte pas, il coûte ses semences
-  if (couvert) verdict = assoc.score >= 65 ? "recommande" : assoc.score >= 50 ? "tester" : "deconseille";
-  // sans chiffrage, rien ne permet de dire que l'association rapporte plus : au mieux « à tester »
-  else if (eco.nonChiffre) verdict = assoc.score >= 50 ? "tester" : "deconseille";
-  else if (assoc.score >= 65 && eco.gainHa >= 0 && ecartSec >= 0) verdict = "recommande";
-  else if (assoc.score >= 50) verdict = "tester";
-  else verdict = "deconseille";
-
-  const titre = couvert
-    ? verdict === "recommande"
-      ? "Couvert recommandé entre deux cultures"
-      : verdict === "tester"
-        ? "Couvert à tester sur une partie de la parcelle"
-        : "Couvert peu adapté à cette parcelle"
-    : verdict === "recommande"
-      ? "Recommandé sur cette parcelle"
-      : verdict === "tester"
-        ? "À tester sur une partie de la parcelle"
-        : "Peu adapté à cette parcelle";
-  const phrase = couvert
-    ? `${assoc.name} est un couvert non récolté : il coûte ${Math.abs(Math.round(eco.gainHa))} €/ha de semences, sans récolte ni aide couplée, et sert le sol, ${plants.some((p) => p.nitrogen_fixer) ? "l'azote de la culture suivante " : ""}et les pollinisateurs.`
-    : eco.nonChiffre && verdict === "tester"
-      ? `${assoc.name} convient à ce sol et à ce climat, mais sa marge n'est pas chiffrée : aucune référence économique fiable pour ces légumes en plein champ.`
-      : verdict === "recommande"
-      ? `${assoc.name} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`
-      : verdict === "tester"
-        ? `${assoc.name} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`
-        : `${assoc.name} est peu adapté aux conditions de cette parcelle : regardez les autres associations proposées.`;
+  const verdict = verdictAssociation(assoc.score, couvert, eco, ecartSec);
+  const titre = (couvert ? TITRES_COUVERT : TITRES_CULTURE)[verdict];
+  const phrase = phraseVerdict(assoc.name, verdict, couvert, eco, plants.some((p) => p.nitrogen_fixer));
 
   return { verdict, titre, phrase, pour, vigilance, questions };
 }
@@ -557,7 +582,7 @@ export function exploitation(
   profile: ParcelProfile | null = null,
 ): PalierExploitation {
   // Rien à étendre : pas de surface forcée à 0,01 ha qui afficherait des euros et des points fantômes
-  if (!(terresArablesHa > 0) || !(part > 0)) {
+  if (Number.isNaN(terresArablesHa) || terresArablesHa <= 0 || Number.isNaN(part) || part <= 0) {
     return { part, surfaceHa: 0, gainMargeEur: 0, aidesEur: 0, points: 0, azoteEviteKg: 0, co2eEviteT: 0 };
   }
   const surfaceHa = terresArablesHa * part;

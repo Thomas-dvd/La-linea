@@ -32,6 +32,20 @@ def _exiger_https(url: str) -> str:
     return url
 
 
+def _ouvrir_https(req: urllib.request.Request, timeout: float, context=None):
+    """Ouvre la requête avec un client limité à https : pas de file://, ftp:// ni http://, même après une redirection."""
+    client = urllib.request.OpenerDirector()
+    for gestionnaire in (
+        urllib.request.HTTPSHandler(context=context),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.HTTPRedirectHandler(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.UnknownHandler(),
+    ):
+        client.add_handler(gestionnaire)
+    return client.open(req, timeout=timeout)
+
+
 OUT_PATH = Path(__file__).resolve().parents[1] / "Recommendation" / "data" / "plants.json"
 
 ECOCROP_SYNONYMS: dict[str, str] = {
@@ -1635,7 +1649,7 @@ def _charger_ecocrop() -> dict[str, dict[str, str]]:
     """Télécharge la base FAO EcoCrop et l'indexe par nom scientifique (première ligne retenue)."""
     print(f"Téléchargement de {ECOCROP_URL}...")
     req = urllib.request.Request(_exiger_https(ECOCROP_URL), headers={"User-Agent": "LaLinea-EcoCrop/1.0"})
-    raw_bytes = urllib.request.urlopen(req, timeout=30).read()
+    raw_bytes = _ouvrir_https(req, 30).read()
     text = raw_bytes.decode("utf-8", errors="replace")
 
     by_sci: dict[str, dict[str, str]] = {}

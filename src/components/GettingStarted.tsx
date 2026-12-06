@@ -18,7 +18,7 @@ interface Props {
 }
 
 /** Liste de démarrage : progression du parcours et étape courante mise en avant. */
-export default function GettingStarted({ steps }: Props) {
+export default function GettingStarted({ steps }: Readonly<Props>) {
   const total = steps.length;
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.findIndex((s) => !s.done);

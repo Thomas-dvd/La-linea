@@ -1,3 +1,7 @@
+/**
+ * Parcours guidé de l'exploitant : verdict, champ, duel économique, fiche imprimable et suivi de
+ * saison, une étape à la fois (variantes d'affichage v5 et v6).
+ */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CalendarCheck, Check, FileText, Gauge, Map as MapIcon, Printer, Scale } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
@@ -33,14 +37,20 @@ const MOIS_COURT: Record<string, string> = {
 };
 
 /** Avertissements du moteur en mots de tous les jours, sans doublon */
+/** Retire la première mention « (score …) » et les blancs qui la précèdent, sans expression à retour arrière */
+function sansScore(a: string): string {
+  const m = /\(score[^)]*\)/i.exec(a);
+  return m ? a.slice(0, m.index).trimEnd() + a.slice(m.index + m[0].length) : a;
+}
+
 function enClair(alertes: string[]): string[] {
   const vus = new Set<string>();
   const out: string[] = [];
   for (const a of alertes) {
-    const eau = a.match(/^Déficit hydrique[^:(]*[:(]\s*(\d+)\s*mm(?:\s*\(pic\s+([\p{L}]+)\.?\))?/u);
+    const eau = /^Déficit hydrique[^:(]*[:(]\s*(\d+)\s*mm(?:\s*\(pic\s+(\p{L}+)\.?\))?/u.exec(a);
     const texte = eau
       ? `Il manque environ ${eau[1]} mm d'eau en été${eau[2] ? `, surtout en ${MOIS_COURT[eau[2].toLowerCase()] ?? eau[2]}` : ""} : un semis précoce ou l'irrigation limite la casse.`
-      : a.replace(/\s*\(score[^)]*\)/i, "");
+      : sansScore(a);
     const cle = eau ? "eau" : texte.slice(0, 40);
     if (vus.has(cle)) continue;
     vus.add(cle);
@@ -80,7 +90,7 @@ const euros = (n: number) => {
 };
 
 /** Chiffre qui défile jusqu'à sa nouvelle valeur (et s'affiche tout de suite si l'utilisateur préfère moins d'animation) */
-function Compteur({ valeur, suffixe = "", decimales = 0 }: { valeur: number; suffixe?: string; decimales?: number }) {
+function Compteur({ valeur, suffixe = "", decimales = 0 }: Readonly<{ valeur: number; suffixe?: string; decimales?: number }>) {
   const [affiche, setAffiche] = useState(valeur);
   const depart = useRef(valeur);
   useEffect(() => {
@@ -167,7 +177,7 @@ export default function Parcours({
   onChoose,
   saison,
   suiviEnCours,
-}: ParcoursProps) {
+}: Readonly<ParcoursProps>) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
@@ -334,6 +344,10 @@ export default function Parcours({
     </section>
   );
 
+  // Marge par hectare affichée selon la vue (avant ou avec le mélange)
+
+  const margeHa = apres ? eco.margeMixteHa : eco.margeActuelleHa;
+
   const choisirVue = (v: boolean) => {
     if (etape !== "champ") onEtape("champ");
     onApres(v);
@@ -366,7 +380,7 @@ export default function Parcours({
         <div className="pc-counter">
           <span>Marge par hectare</span>
           <strong>
-            {eco.nonChiffre ? "n.d." : <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />}
+            {eco.nonChiffre ? "n.d." : <Compteur valeur={margeHa} suffixe=" €" />}
           </strong>
         </div>
         <div className="pc-counter">
@@ -578,8 +592,7 @@ export default function Parcours({
         </div>
         <nav className="pc-tabbar" aria-label="Sections">
           {ETAPES.map((e) => {
-            const Icone = ICONES[e.id];
-            return (
+            const Icone = ICONES[e.id];            return (
               <button
                 key={e.id}
                 type="button"
@@ -604,6 +617,10 @@ export default function Parcours({
         <ol>
           {ETAPES.map((e, i) => {
             const Icone = ICONES[e.id];
+            // Pastille de l'étape : icône en mode v6, sinon coche si franchie, sinon numéro
+            let pastille: ReactNode = i + 1;
+            if (mode === "v6") pastille = <Icone size={14} />;
+            else if (i < idx) pastille = <Check size={12} />;
             return (
               <li key={e.id}>
                 <button
@@ -613,7 +630,7 @@ export default function Parcours({
                   onClick={() => aller(e.id)}
                 >
                   <span className="pc-step-n" aria-hidden="true">
-                    {mode === "v6" ? <Icone size={14} /> : i < idx ? <Check size={12} /> : i + 1}
+                    {pastille}
                   </span>
                   <span className="pc-step-l">{e.label}</span>
                   {e.id === "saison" && suiviEnCours && <span className="pc-live" aria-label="suivi en cours" />}
@@ -650,7 +667,7 @@ function Conversation({
   verdictTitre,
   refBas,
   expert,
-}: {
+}: Readonly<{
   etape: EtapeParcours;
   onEtape: (e: EtapeParcours) => void;
   blocs: Record<EtapeParcours, (titre?: boolean) => ReactNode>;
@@ -658,7 +675,7 @@ function Conversation({
   verdictTitre: string;
   refBas: string;
   expert: ReactNode;
-}) {
+}>) {
   // Le fil : les étapes déjà ouvertes, dans l'ordre (une étape choisie ailleurs s'y ajoute)
   const [fil, setFil] = useState<EtapeParcours[]>(() => (etape === "verdict" ? ["verdict"] : ["verdict", etape]));
   const finRef = useRef<HTMLDivElement | null>(null);
@@ -729,14 +746,14 @@ function Recit({
   titreVerdict,
   assoc,
   expert,
-}: {
+}: Readonly<{
   etape: EtapeParcours;
   onEtape: (e: EtapeParcours) => void;
   blocs: Record<EtapeParcours, (titre?: boolean) => ReactNode>;
   titreVerdict: string;
   assoc: AssociationRecommendation;
   expert: ReactNode;
-}) {
+}>) {
   const refs = useRef<Partial<Record<EtapeParcours, HTMLElement | null>>>({});
   const onEtapeRef = useRef(onEtape);
   onEtapeRef.current = onEtape;
@@ -804,6 +821,13 @@ function Recit({
 /* Le duel : la culture seule contre le mélange, euro par euro          */
 /* ------------------------------------------------------------------ */
 
+/** Début de phrase du verdict selon le type d'année choisi. */
+const EN_ANNEE: Record<Annee, string> = {
+  normale: "En année normale",
+  seche: "En année sèche",
+  tres_seche: "En année très sèche",
+};
+
 function Duel({
   titre = true,
   assoc,
@@ -815,7 +839,7 @@ function Duel({
   aidesEur,
   couvert,
   margeSeuleHa,
-}: {
+}: Readonly<{
   titre?: boolean;
   assoc: AssociationRecommendation;
   econ: ReturnType<typeof estimateAssociationEconomics> | null;
@@ -827,7 +851,7 @@ function Duel({
   couvert: boolean;
   /** Marge de la culture seule, la même que celle du verdict */
   margeSeuleHa: number;
-}) {
+}>) {
   const refBreak = econ?.speciesBreakdown.find((b) => b.speciesId === refId) ?? econ?.speciesBreakdown[0];
   const prix0 = refBreak?.priceEurPerT ?? 200;
   const [prix, setPrix] = useState(Math.round(prix0));
@@ -886,12 +910,12 @@ function Duel({
       <div className={`pc-winner ${gagne ? "is-mix" : "is-pure"}`} role="status">
         {gagne ? (
           <>
-            {annee === "normale" ? "En année normale" : annee === "seche" ? "En année sèche" : "En année très sèche"}, le
+            {EN_ANNEE[annee]}, le
             mélange rapporte <strong>{nf(ecart)} €</strong> de plus sur ce champ.
           </>
         ) : (
           <>
-            {annee === "normale" ? "En année normale" : annee === "seche" ? "En année sèche" : "En année très sèche"},{" "}
+            {EN_ANNEE[annee]},{" "}
             {reference.toLowerCase()} seul reste devant de <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ.
           </>
         )}
@@ -1012,7 +1036,7 @@ function FicheA4({
   vigilance,
   rows,
   totalKg,
-}: {
+}: Readonly<{
   assoc: AssociationRecommendation;
   profile: ParcelProfile | null;
   parcelHa: number;
@@ -1025,7 +1049,7 @@ function FicheA4({
   vigilance: string[];
   rows: ReturnType<typeof ficheAssociation>["rows"];
   totalKg: number;
-}) {
+}>) {
   const etapes = useMemo(
     () => etapesSaison(assoc, parcelHa, profile, new Date().getMonth() + 1).filter((e) => !e.saisie),
     [assoc, parcelHa, profile],

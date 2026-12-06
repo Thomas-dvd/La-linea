@@ -87,8 +87,12 @@ describe("climat : quota Open-Meteo (429)", () => {
     const stockage = new Map<string, string>();
     vi.stubGlobal("sessionStorage", {
       getItem: (k: string) => stockage.get(k) ?? null,
-      setItem: (k: string, v: string) => void stockage.set(k, v),
-      removeItem: (k: string) => void stockage.delete(k),
+      setItem: (k: string, v: string) => {
+        stockage.set(k, v);
+      },
+      removeItem: (k: string) => {
+        stockage.delete(k);
+      },
     });
     const appels = simulerFetch([
       [/archive-api\.open-meteo/, () => new Response("quota", { status: 429, headers: { "Retry-After": "60" } })],
@@ -202,7 +206,7 @@ describe("profil : données de secours signalées (bug 3)", () => {
 
     const n = appels.length;
     const p2 = await buildParcelProfile(entree);
-    expect(appels.length).toBe(n);
+    expect(appels).toHaveLength(n);
     expect(p2.soil.ph).toBe(p.soil.ph);
   });
 

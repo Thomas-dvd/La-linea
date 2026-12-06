@@ -14,7 +14,7 @@ interface RotationPlannerCardProps {
   result: RecommendationResult;
 }
 
-export default function RotationPlannerCard({ profile, result }: RotationPlannerCardProps) {
+export default function RotationPlannerCard({ profile, result }: Readonly<RotationPlannerCardProps>) {
   const [horizon, setHorizon] = useState<3 | 4 | 5>(4);
   const plan = buildMultiYearRotation(profile, result, horizon);
 

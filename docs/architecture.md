@@ -71,7 +71,7 @@ flowchart TD
 | `api/` | fonction serverless Vercel de l'assistant |
 | `docs/` | documentation ; `agriculture_mixte_dossier_complet.md` est affiché dans l'onglet Documentation (`src/lib/docSections.ts:1`) |
 | `integrations/helix/` | intégration au site Helix (réécritures, page de présentation) |
-| `scripts/` | déploiement Vercel, serveur local du RPG complété |
+| `scripts/` | serveur local du RPG complété |
 | `legacy/` | scripts Python de génération des données (EcoCrop, RPG) |
 | `supabase/migrations/` | schéma SQL des comptes ; pas utilisé par le code actuel |
 | `public/` | favicon, images |

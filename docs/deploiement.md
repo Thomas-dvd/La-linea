@@ -29,15 +29,11 @@ Depuis `main` à jour, après une CI verte :
 ```bash
 git switch main && git pull --ff-only
 bun --bun tsc -b && bun --bun vitest run && bun --bun vite build
-VERCEL_TEAM_ID=<identifiant de l'équipe> python3 scripts/deploy_vercel.py . terra vite
 ```
 
-Le script `scripts/deploy_vercel.py` :
-
-- passe par l'API REST de Vercel, sans le CLI ;
-- lit le jeton dans `VERCEL_TOKEN`, sinon dans le fichier d'authentification du CLI Vercel ;
-- envoie les fichiers du dépôt, sauf `.env*`, dossiers cachés, `node_modules`, `dist` et `data/` ;
-- crée un déploiement de production (le build se fait chez Vercel) et attend l'état `READY`.
+Le déploiement se fait ensuite par l'intégration Git de Vercel (projet `terra`), ou par un script local
+conservé hors du dépôt. Dans les deux cas, le build se fait chez Vercel et les fichiers `.env*`,
+dossiers cachés, `node_modules`, `dist` et `data/` ne sont pas envoyés.
 
 Vérifier ensuite https://www.helix-agence.fr/terra/ et https://terra-three-woad.vercel.app.
 

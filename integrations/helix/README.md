@@ -27,7 +27,7 @@ navigateur ──► www.helix-agence.fr/terra/*  ──(rewrite Vercel)──�
    python3 integrations/helix/build_terra_page.py <site>/fr/helix-ai/index.html <site>/fr/terra/index.html /terra
    ```
    puis ajouter `https://www.helix-agence.fr/fr/terra/` au `sitemap.xml`.
-4. Déployer le site : `python3 scripts/deploy_vercel.py <site> helix`.
+4. Déployer le site sur le projet Vercel `helix` (intégration Vercel ou script local hors du dépôt).
 
 ## Vérifier
 

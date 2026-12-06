@@ -1,3 +1,7 @@
+/**
+ * Fiche de l'association choisie : verdict, chiffres clés (marge, aides, sécheresse, carbone),
+ * export PDF et accès aux pages de détail.
+ */
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -83,7 +87,7 @@ export default function FicheCard({
   exportReady,
   hideMore = false,
   kicker = "Votre champ",
-}: FicheCardProps) {
+}: Readonly<FicheCardProps>) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
@@ -93,6 +97,7 @@ export default function FicheCard({
 
   const niveau = NIVEAUX.find((n) => n.id === dec.verdict) ?? NIVEAUX[1];
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
+  const tenueSeche = seche && seche.mixte - seche.mono >= 0 ? "l'association tient mieux" : "l'association souffre plus";
   const gainAn = eco.gainHa * parcelHa;
   const co2eChampKg = eco.co2eEviteKgHa * parcelHa;
   const kmVoiture = co2eChampKg / CO2E_VOITURE_KG_KM;
@@ -189,7 +194,7 @@ export default function FicheCard({
           </strong>
           <p>
             {seche
-              ? `contre ${seche.mono} % pour ${reference} seul : ${seche.mixte - seche.mono >= 0 ? "l'association tient mieux" : "l'association souffre plus"}.`
+              ? `contre ${seche.mono} % pour ${reference} seul : ${tenueSeche}.`
               : "Disponible dès que le climat de la parcelle est chargé."}
           </p>
         </div>

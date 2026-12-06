@@ -1,3 +1,4 @@
+// Tests unitaires de lib/decisionPdf.
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { recommendCrops, type ParcelProfile } from "../../Recommendation";

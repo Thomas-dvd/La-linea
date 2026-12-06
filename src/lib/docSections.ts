@@ -44,7 +44,7 @@ function splitEnjeux(md: string): DocSection[] {
   };
 
   for (const line of lines) {
-    const m = line.match(/^###\s+Enjeu\s+(\d+)[ \t]*:[ \t]*(\S.*)$/);
+    const m = /^###\s+Enjeu\s+(\d+)[ \t]*:[ \t]*(\S.*)$/.exec(line);
     if (m) {
       flushEnjeu();
       currentNum = m[1];
@@ -68,7 +68,7 @@ function parseSections(raw: string): DocSection[] {
 
   const flush = () => {
     if (!currentTitle) return;
-    const numMatch = currentTitle.match(/^(\d+)\./);
+    const numMatch = /^(\d+)\./.exec(currentTitle);
     const num = numMatch?.[1] ?? String(sections.length + 1);
     if (EXCLUDED_SECTIONS.has(num)) return;
 
@@ -90,7 +90,7 @@ function parseSections(raw: string): DocSection[] {
   };
 
   for (const line of lines) {
-    const m = line.match(/^##\s+(\S.*)$/);
+    const m = /^##\s+(\S.*)$/.exec(line);
     if (m) {
       flush();
       currentTitle = m[1].trim();

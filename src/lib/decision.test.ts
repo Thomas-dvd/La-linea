@@ -1,3 +1,4 @@
+// Tests unitaires de lib/decision.
 import { estCouvert } from "./implantation";
 import { describe, expect, it } from "vitest";
 import { agresteRegionalFactor, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";

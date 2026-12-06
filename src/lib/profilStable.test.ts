@@ -1,3 +1,4 @@
+// Tests unitaires de lib/profilStable.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ParcelProfile } from "../../Recommendation";
 import { profilApproche, profilMemorise, qualiteProfil, stabiliserProfil } from "./profilStable";

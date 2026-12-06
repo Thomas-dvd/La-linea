@@ -59,7 +59,22 @@ export function milieuFourchette(txt: string): number | null {
 }
 
 const fmt = (n: number, d = 0) => nombreFr(n, d, "n.d.");
-const roundKg = (x: number) => (x >= 100 ? Math.round(x / 5) * 5 : x >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
+/** Arrondi lisible d'une dose : au 5 kg au-delà de 100, au kg au-delà de 10, sinon au dixième. */
+function roundKg(x: number): number {
+  if (x >= 100) return Math.round(x / 5) * 5;
+  if (x >= 10) return Math.round(x);
+  return Math.round(x * 10) / 10;
+}
+/**
+ * Part de la dose pure d'une espèce dans un mélange : celle de l'itinéraire quand elle est connue,
+ * sinon une part égale entre les espèces. Une culture seule ou en bandes garde la dose pure.
+ */
+function facteurDose(mixed: boolean, n: number, pctItin: number | null): number {
+  if (!mixed || n <= 1) return 1;
+  return pctItin == null ? 1 / n : pctItin / 100;
+}
+
+const libelleProfondeur = (depthCm: number | null) => (depthCm == null ? "n.d." : `${fmt(depthCm, 1)} cm`);
 const roundPlants = (x: number) => (x >= 10000 ? Math.round(x / 500) * 500 : Math.round(x / 10) * 10);
 
 /** Mois communs au plus grand nombre d'espèces (tous si possible). */
@@ -100,7 +115,7 @@ export function implantation(
     const it = itin?.get(m.id);
     const surfaceHa = mixed ? parcelHa : (areas[m.name] ?? 0);
     const pctItin = it ? milieuFourchette(it.pureDosePct) : null;
-    const factor = mixed && n > 1 ? (pctItin != null ? pctItin / 100 : 1 / n) : 1;
+    const factor = facteurDose(mixed, n, pctItin);
     const depthItin = it ? milieuFourchette(it.sowingDepthCm) : null;
     const depthCm = depthItin ?? ref?.depthCm ?? null;
     let dose = "n.d.";
@@ -109,7 +124,8 @@ export function implantation(
     if (ref?.mode === "kg") {
       const d = ref.doseKgHa * factor;
       kg = roundKg(d * surfaceHa);
-      dose = `${fmt(roundKg(d), 1)} kg/ha${pctItin != null ? ` (${it!.pureDosePct} de la dose pure)` : ""}`;
+      const partPure = it && pctItin != null ? ` (${it.pureDosePct} de la dose pure)` : "";
+      dose = `${fmt(roundKg(d), 1)} kg/ha${partPure}`;
       quantite = `${fmt(kg, 1)} kg`;
     } else if (ref?.mode === "plants") {
       const per = plantsPerHa(ref.rowCm, ref.plantCm) * factor;
@@ -125,7 +141,7 @@ export function implantation(
       quantite,
       kg,
       depthCm,
-      profondeur: it ? it.sowingDepthCm : depthCm != null ? `${fmt(depthCm, 1)} cm` : "n.d.",
+      profondeur: it ? it.sowingDepthCm : libelleProfondeur(depthCm),
       semis: plant?.sowing_months ?? [],
       recolte: plant?.harvest_months ?? [],
     };

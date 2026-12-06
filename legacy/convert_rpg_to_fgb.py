@@ -6,7 +6,7 @@ Avantages :
 - Index spatial intégré -> requêtes bbox en ~10-30 ms
 
 Usage :
-    .venv\\Scripts\\python.exe scripts\\convert_rpg_to_fgb.py
+    .venv\\Scripts\\python.exe legacy\\convert_rpg_to_fgb.py
 """
 
 from __future__ import annotations

@@ -19,7 +19,7 @@ interface AidesCardProps {
   parcelHa: number;
 }
 
-export default function AidesCard({ assoc, parcelHa }: AidesCardProps) {
+export default function AidesCard({ assoc, parcelHa }: Readonly<AidesCardProps>) {
   const [terresArables, setTerresArables] = useState<string>(fmt(parcelHa, 2).replace(/\s/g, ""));
   const [bio, setBio] = useState(false);
   const [montagne, setMontagne] = useState(false);

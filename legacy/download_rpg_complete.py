@@ -1,10 +1,10 @@
 """Download (and optionally extract/merge) all regional files of RPG complété from Recherche Data Gouv.
 
 Usage examples:
-    python scripts/download_rpg_complete.py --list
-    python scripts/download_rpg_complete.py --regions 94
-    python scripts/download_rpg_complete.py
-    python scripts/download_rpg_complete.py --merge --format parquet
+    python legacy/download_rpg_complete.py --list
+    python legacy/download_rpg_complete.py --regions 94
+    python legacy/download_rpg_complete.py
+    python legacy/download_rpg_complete.py --merge --format parquet
 """
 
 from __future__ import annotations
@@ -33,6 +33,20 @@ def _exiger_https(url: str) -> str:
     return url
 
 
+def _ouvrir_https(req: urllib.request.Request, timeout: float, context=None):
+    """Ouvre la requête avec un client limité à https : pas de file://, ftp:// ni http://, même après une redirection."""
+    client = urllib.request.OpenerDirector()
+    for gestionnaire in (
+        urllib.request.HTTPSHandler(context=context),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.HTTPRedirectHandler(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.UnknownHandler(),
+    ):
+        client.add_handler(gestionnaire)
+    return client.open(req, timeout=timeout)
+
+
 DEFAULT_DATAVERSE = "rpg_complete_2023"
 CHUNK_SIZE = 1024 * 1024  # 1 MiB
 
@@ -48,7 +62,7 @@ class DataFile:
 def api_get_json(path: str) -> dict:
     url = f"{BASE_URL}{path}"
     req = urllib.request.Request(_exiger_https(url), headers={"User-Agent": "rpg-complete-downloader/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with _ouvrir_https(req, 60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -106,7 +120,7 @@ def download_file(df: DataFile, dest_dir: Path) -> Path:
     req = urllib.request.Request(_exiger_https(url), headers={"User-Agent": "rpg-complete-downloader/1.0"})
 
     downloaded = 0
-    with urllib.request.urlopen(req, timeout=120) as resp, open(part_path, "wb") as out:
+    with _ouvrir_https(req, 120) as resp, open(part_path, "wb") as out:
         total = int(resp.headers.get("Content-Length") or df.filesize or 0)
         while True:
             chunk = resp.read(CHUNK_SIZE)

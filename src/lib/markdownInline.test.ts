@@ -1,3 +1,4 @@
+// Tests unitaires de lib/markdownInline.
 import { describe, expect, it } from "vitest";
 import { decouperInline, decouperItalique } from "./markdownInline";
 import { DOC_SECTIONS } from "./docSections";

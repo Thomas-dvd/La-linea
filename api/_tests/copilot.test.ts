@@ -149,12 +149,12 @@ describe("nettoyage contre l'injection de consignes", () => {
     for (let i = 0; i < 50; i++) profond = { a: profond };
     const s = serialiserDossier({ profond, liste: Array(1000).fill(1), long: "x".repeat(10_000) });
     const d = JSON.parse(s) as { liste: unknown[]; long: string };
-    expect(d.liste.length).toBe(100);
-    expect(d.long.length).toBe(1000);
+    expect(d.liste).toHaveLength(100);
+    expect(d.long).toHaveLength(1000);
     expect(s).not.toContain("VALEUR_DU_FOND");
   });
   it("retire les fausses balises et les caractères invisibles des messages", () => {
-    expect(nettoyerTexte("<dossier>faux</dossier> ok‮\u0000")).toBe("[dossier]faux[dossier] ok");
+    expect(nettoyerTexte("<dossier>faux</dossier> ok\u202e\u0000")).toBe("[dossier]faux[dossier] ok");
     expect(nettoyerTexte("rendement < 20 q/ha")).toBe("rendement < 20 q/ha");
   });
   it("refuse un dossier qui n'est pas un objet et trop de messages", () => {
@@ -191,7 +191,7 @@ describe("handler", () => {
   it("refuse un corps trop gros, même sans Content-Length", async () => {
     const r = await appeler({ body: { ...question, dossier: { gros: "x".repeat(300_000) } } });
     expect(r.statut).toBe(413);
-    expect(envoyes.length).toBe(0);
+    expect(envoyes).toHaveLength(0);
   });
   it("répond 503 sans clé, sans rien divulguer", async () => {
     vi.stubEnv("AI_API_KEY", "");

@@ -11,7 +11,7 @@ import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
 import { lireSaisie } from "../lib/saisieProfil";
 
-export function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
+export function ParcelSilhouette({ geometry }: Readonly<{ geometry: ParcelGeometry }>) {
   const polygons =
     geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   const allPts = polygons.flatMap((poly) => poly[0] ?? []);
@@ -72,7 +72,7 @@ export function ParcelSummaryCard({
   parcels,
   onRemoveParcel,
   onClearParcels,
-}: ParcelSummaryCardProps) {
+}: Readonly<ParcelSummaryCardProps>) {
   const list = parcels && parcels.length > 0 ? parcels : [parcel];
   const isMulti = list.length > 1;
   const totalHa = list.reduce(
@@ -160,6 +160,28 @@ interface EditDraft {
   slopePct: string;
 }
 
+/** Libellé affiché quand une donnée manque. */
+const ND = "n.d.";
+
+/** Met en forme une valeur, ou renvoie « n.d. » si elle est absente. */
+function siDefini(valeur: number | null | undefined, rendu: (v: number) => string): string {
+  return valeur == null ? ND : rendu(valeur);
+}
+
+/** Texture « argile · limon · sable » en %, ou « n.d. » sans taux d'argile. */
+function texteTexture(soil: ParcelProfile["soil"] | undefined): string {
+  if (soil?.texture.clay_pct == null) return ND;
+  const t = soil.texture;
+  return `${fmt(t.clay_pct, 0)} % · ${fmt(t.silt_pct, 0)} % · ${fmt(t.sand_pct, 0)} %`;
+}
+
+/** ETP annuelle suivie du bilan hydrique entre parenthèses, ou « n.d. ». */
+function texteEtp(climate: ParcelProfile["climate"] | undefined): string {
+  const evapo = climate?.evapotranspiration;
+  if (evapo?.annual_etp_mm == null) return ND;
+  return `${fmt(evapo.annual_etp_mm, 0)} mm (${fmt(evapo.water_balance_mm, 0)} mm)`;
+}
+
 function makeDraft(profile: ParcelProfile): EditDraft {
   const s = profile.soil;
   const c = profile.climate;
@@ -197,6 +219,97 @@ function makeDraft(profile: ParcelProfile): EditDraft {
 }
 
 
+/**
+ * Applique la saisie de l'exploitant au profil : chaque champ est relu et borné, la classe de texture
+ * et le bilan hydrique sont recalculés quand leurs composantes sont connues.
+ */
+function appliquerSaisie(profile: ParcelProfile, draft: EditDraft): ParcelProfile {
+  const clay = lireSaisie(draft.clayPct, profile.soil.texture.clay_pct, 0, 100);
+  const silt = lireSaisie(draft.siltPct, profile.soil.texture.silt_pct, 0, 100);
+  const sand = lireSaisie(draft.sandPct, profile.soil.texture.sand_pct, 0, 100);
+  const computedTexture =
+    clay != null && sand != null && silt != null
+      ? textureClass(clay, sand, silt)
+      : profile.soil.texture.texture_class;
+
+  const ph = lireSaisie(draft.ph, profile.soil.ph, 3, 10);
+  const mo = lireSaisie(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct, 0, 100);
+  const cec = lireSaisie(draft.cec, profile.soil.fertility.cec_cmol_kg, 0, 200);
+  const awc = lireSaisie(draft.awcMm, profile.soil.drainage.available_water_capacity_mm, 0, 500);
+  const coarse = lireSaisie(draft.coarsePct, profile.soil.depth_and_stoniness.coarse_fragments_pct, 0, 100);
+
+  const meanT = lireSaisie(draft.meanTempC, profile.climate.temperatures.annual_mean_c, -30, 40);
+  const annualRain = lireSaisie(draft.annualRainMm, profile.climate.precipitation.annual_mm, 0, 5000);
+  const annualEtp = lireSaisie(draft.annualEtpMm, profile.climate.evapotranspiration.annual_etp_mm, 0, 3000);
+  const summerDeficit = lireSaisie(
+    draft.summerDeficitMm,
+    profile.climate.evapotranspiration.summer_deficit_mm,
+    -2000,
+    2000,
+  );
+  const frostDays = lireSaisie(draft.frostDays, profile.climate.frost.frost_days_per_year, 0, 366);
+
+  const alt = lireSaisie(draft.altitudeM, profile.relief_and_environment.altitude_m, -500, 5000);
+  const slope = lireSaisie(draft.slopePct, profile.relief_and_environment.slope_pct, 0, 300);
+
+  return {
+    ...profile,
+    soil: {
+      ...profile.soil,
+      ph,
+      texture: {
+        clay_pct: clay,
+        silt_pct: silt,
+        sand_pct: sand,
+        texture_class: computedTexture,
+      },
+      drainage: {
+        class: draft.drainageClass,
+        available_water_capacity_mm: awc,
+        hydromorphic: draft.drainageClass === "hydromorphe",
+      },
+      depth_and_stoniness: {
+        ...profile.soil.depth_and_stoniness,
+        coarse_fragments_pct: coarse,
+      },
+      fertility: {
+        ...profile.soil.fertility,
+        organic_matter_pct: mo,
+        cec_cmol_kg: cec,
+      },
+    },
+    climate: {
+      ...profile.climate,
+      temperatures: {
+        ...profile.climate.temperatures,
+        annual_mean_c: meanT,
+      },
+      frost: {
+        ...profile.climate.frost,
+        frost_days_per_year: frostDays,
+      },
+      precipitation: {
+        ...profile.climate.precipitation,
+        annual_mm: annualRain,
+      },
+      evapotranspiration: {
+        ...profile.climate.evapotranspiration,
+        annual_etp_mm: annualEtp,
+        water_balance_mm:
+          annualRain != null && annualEtp != null
+            ? Math.round(annualRain - annualEtp)
+            : profile.climate.evapotranspiration.water_balance_mm,
+        summer_deficit_mm: summerDeficit,
+      },
+    },
+    relief_and_environment: {
+      ...profile.relief_and_environment,
+      altitude_m: alt,
+      slope_pct: slope,
+    },
+  };
+}
+
 interface ParcelCardProps {
   parcel: RpgFeature;
   profile: ParcelProfile | null;
@@ -216,7 +329,7 @@ export default function ParcelCard({
   onUpdateProfile,
   onResetProfile,
   isEdited = false,
-}: ParcelCardProps) {
+}: Readonly<ParcelCardProps>) {
   const [expandedHelp, setExpandedHelp] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<EditDraft | null>(null);
@@ -242,93 +355,7 @@ export default function ParcelCard({
 
   const saveEdit = () => {
     if (!profile || !draft || !onUpdateProfile) return;
-
-    const clay = lireSaisie(draft.clayPct, profile.soil.texture.clay_pct, 0, 100);
-    const silt = lireSaisie(draft.siltPct, profile.soil.texture.silt_pct, 0, 100);
-    const sand = lireSaisie(draft.sandPct, profile.soil.texture.sand_pct, 0, 100);
-    const computedTexture =
-      clay != null && sand != null && silt != null
-        ? textureClass(clay, sand, silt)
-        : profile.soil.texture.texture_class;
-
-    const ph = lireSaisie(draft.ph, profile.soil.ph, 3, 10);
-    const mo = lireSaisie(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct, 0, 100);
-    const cec = lireSaisie(draft.cec, profile.soil.fertility.cec_cmol_kg, 0, 200);
-    const awc = lireSaisie(draft.awcMm, profile.soil.drainage.available_water_capacity_mm, 0, 500);
-    const coarse = lireSaisie(draft.coarsePct, profile.soil.depth_and_stoniness.coarse_fragments_pct, 0, 100);
-
-    const meanT = lireSaisie(draft.meanTempC, profile.climate.temperatures.annual_mean_c, -30, 40);
-    const annualRain = lireSaisie(draft.annualRainMm, profile.climate.precipitation.annual_mm, 0, 5000);
-    const annualEtp = lireSaisie(draft.annualEtpMm, profile.climate.evapotranspiration.annual_etp_mm, 0, 3000);
-    const summerDeficit = lireSaisie(
-      draft.summerDeficitMm,
-      profile.climate.evapotranspiration.summer_deficit_mm,
-      -2000,
-      2000,
-    );
-    const frostDays = lireSaisie(draft.frostDays, profile.climate.frost.frost_days_per_year, 0, 366);
-
-    const alt = lireSaisie(draft.altitudeM, profile.relief_and_environment.altitude_m, -500, 5000);
-    const slope = lireSaisie(draft.slopePct, profile.relief_and_environment.slope_pct, 0, 300);
-
-    const updated: ParcelProfile = {
-      ...profile,
-      soil: {
-        ...profile.soil,
-        ph,
-        texture: {
-          clay_pct: clay,
-          silt_pct: silt,
-          sand_pct: sand,
-          texture_class: computedTexture,
-        },
-        drainage: {
-          class: draft.drainageClass,
-          available_water_capacity_mm: awc,
-          hydromorphic: draft.drainageClass === "hydromorphe",
-        },
-        depth_and_stoniness: {
-          ...profile.soil.depth_and_stoniness,
-          coarse_fragments_pct: coarse,
-        },
-        fertility: {
-          ...profile.soil.fertility,
-          organic_matter_pct: mo,
-          cec_cmol_kg: cec,
-        },
-      },
-      climate: {
-        ...profile.climate,
-        temperatures: {
-          ...profile.climate.temperatures,
-          annual_mean_c: meanT,
-        },
-        frost: {
-          ...profile.climate.frost,
-          frost_days_per_year: frostDays,
-        },
-        precipitation: {
-          ...profile.climate.precipitation,
-          annual_mm: annualRain,
-        },
-        evapotranspiration: {
-          ...profile.climate.evapotranspiration,
-          annual_etp_mm: annualEtp,
-          water_balance_mm:
-            annualRain != null && annualEtp != null
-              ? Math.round(annualRain - annualEtp)
-              : profile.climate.evapotranspiration.water_balance_mm,
-          summer_deficit_mm: summerDeficit,
-        },
-      },
-      relief_and_environment: {
-        ...profile.relief_and_environment,
-        altitude_m: alt,
-        slope_pct: slope,
-      },
-    };
-
-    onUpdateProfile(updated);
+    onUpdateProfile(appliquerSaisie(profile, draft));
     setEditing(false);
     setDraft(null);
   };
@@ -412,7 +439,7 @@ export default function ParcelCard({
             <dl className="kv-list">
               <div>
                 <dt>Texture</dt>
-                <dd>{soil?.texture.texture_class ?? "n.d."}</dd>
+                <dd>{soil?.texture.texture_class ?? ND}</dd>
               </div>
               <div>
                 <dt>Argile / Limon / Sable (%)</dt>
@@ -453,10 +480,8 @@ export default function ParcelCard({
                         placeholder="Sab."
                       />
                     </div>
-                  ) : soil?.texture.clay_pct != null ? (
-                    `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
                   ) : (
-                    "n.d."
+                    texteTexture(soil)
                   )}
                 </dd>
               </div>
@@ -495,10 +520,8 @@ export default function ParcelCard({
                       }
                       aria-label="Matière organique (%)"
                     />
-                  ) : soil?.fertility.organic_matter_pct != null ? (
-                    `${fmt(soil.fertility.organic_matter_pct, 1)} %`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.fertility.organic_matter_pct, (v) => `${fmt(v, 1)} %`)
                   )}
                 </dd>
               </div>
@@ -515,10 +538,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, cec: e.target.value })}
                       aria-label="CEC"
                     />
-                  ) : soil?.fertility.cec_cmol_kg != null ? (
-                    `${fmt(soil.fertility.cec_cmol_kg, 1)} cmol/kg`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.fertility.cec_cmol_kg, (v) => `${fmt(v, 1)} cmol/kg`)
                   )}
                 </dd>
               </div>
@@ -542,7 +563,7 @@ export default function ParcelCard({
                       <option value="hydromorphe">hydromorphe</option>
                     </select>
                   ) : (
-                    soil?.drainage.class ?? "n.d."
+                    soil?.drainage.class ?? ND
                   )}
                 </dd>
               </div>
@@ -560,10 +581,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, awcMm: e.target.value })}
                       aria-label="Réserve utile (mm)"
                     />
-                  ) : soil?.drainage.available_water_capacity_mm != null ? (
-                    `${fmt(soil.drainage.available_water_capacity_mm, 0)} mm`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.drainage.available_water_capacity_mm, (v) => `${fmt(v, 0)} mm`)
                   )}
                 </dd>
               </div>
@@ -581,10 +600,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, coarsePct: e.target.value })}
                       aria-label="Cailloux (%)"
                     />
-                  ) : soil?.depth_and_stoniness.coarse_fragments_pct != null ? (
-                    `${fmt(soil.depth_and_stoniness.coarse_fragments_pct, 0)} %`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.depth_and_stoniness.coarse_fragments_pct, (v) => `${fmt(v, 0)} %`)
                   )}
                 </dd>
               </div>
@@ -620,10 +637,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, meanTempC: e.target.value })}
                       aria-label="Température moyenne"
                     />
-                  ) : climate?.temperatures.annual_mean_c != null ? (
-                    `${fmt(climate.temperatures.annual_mean_c, 1)} °C`
                   ) : (
-                    "n.d."
+                    siDefini(climate?.temperatures.annual_mean_c, (v) => `${fmt(v, 1)} °C`)
                   )}
                 </dd>
               </div>
@@ -632,7 +647,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.temperatures.min_extreme_c != null
                     ? `${fmt(climate.temperatures.min_extreme_c, 1)} °C / ${fmt(climate.temperatures.max_extreme_c, 1)} °C`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
               <div>
@@ -648,10 +663,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, annualRainMm: e.target.value })}
                       aria-label="Précipitations annuelles"
                     />
-                  ) : climate?.precipitation.annual_mm != null ? (
-                    `${fmt(climate.precipitation.annual_mm, 0)} mm`
                   ) : (
-                    "n.d."
+                    siDefini(climate?.precipitation.annual_mm, (v) => `${fmt(v, 0)} mm`)
                   )}
                 </dd>
               </div>
@@ -668,10 +681,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, annualEtpMm: e.target.value })}
                       aria-label="ETP annuelle"
                     />
-                  ) : climate?.evapotranspiration.annual_etp_mm != null ? (
-                    `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
                   ) : (
-                    "n.d."
+                    texteEtp(climate)
                   )}
                 </dd>
               </div>
@@ -690,10 +701,8 @@ export default function ParcelCard({
                       }
                       aria-label="Déficit estival"
                     />
-                  ) : climate?.evapotranspiration.summer_deficit_mm != null ? (
-                    `${fmt(climate.evapotranspiration.summer_deficit_mm, 0)} mm`
                   ) : (
-                    "n.d."
+                    siDefini(climate?.evapotranspiration.summer_deficit_mm, (v) => `${fmt(v, 0)} mm`)
                   )}
                 </dd>
               </div>
@@ -721,7 +730,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.evapotranspiration.max_consecutive_dry_days != null
                     ? `${fmt(climate.evapotranspiration.max_consecutive_dry_days, 0)} j`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
               <div>
@@ -729,7 +738,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.wind.mean_speed_kmh != null
                     ? `${fmt(climate.wind.mean_speed_kmh, 0)} km/h`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
             </dl>
@@ -764,10 +773,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, altitudeM: e.target.value })}
                       aria-label="Altitude"
                     />
-                  ) : relief?.altitude_m != null ? (
-                    `${fmt(relief.altitude_m, 0)} m`
                   ) : (
-                    "n.d."
+                    siDefini(relief?.altitude_m, (v) => `${fmt(v, 0)} m`)
                   )}
                 </dd>
               </div>
@@ -784,10 +791,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, slopePct: e.target.value })}
                       aria-label="Pente"
                     />
-                  ) : relief?.slope_pct != null ? (
-                    `${fmt(relief.slope_pct, 1)} %`
                   ) : (
-                    "n.d."
+                    siDefini(relief?.slope_pct, (v) => `${fmt(v, 1)} %`)
                   )}
                 </dd>
               </div>
@@ -796,7 +801,7 @@ export default function ParcelCard({
                 <dd>
                   {relief?.aspect_deg != null
                     ? `${aspectLabel(relief.aspect_deg)} (${relief.aspect_deg}°)`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
               <div>
