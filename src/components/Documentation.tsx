@@ -11,7 +11,7 @@ function sectionActive(activeId: string | null) {
 }
 
 /** Sous-menu de la barre latérale : une entrée par section */
-export function DocumentationNav({ activeId, onSelect }: { activeId: string | null; onSelect: (id: string) => void }) {
+export function DocumentationNav({ activeId, onSelect }: Readonly<{ activeId: string | null; onSelect: (id: string) => void }>) {
   const courant = activeId ?? DOC_SECTIONS[0]?.id ?? "sec-1";
   return (
     <div className="sb-sub">
@@ -30,7 +30,7 @@ export function DocumentationNav({ activeId, onSelect }: { activeId: string | nu
 }
 
 /** Section choisie */
-export function DocumentationSection({ activeId }: { activeId: string | null }) {
+export function DocumentationSection({ activeId }: Readonly<{ activeId: string | null }>) {
   return <DocumentationCard section={sectionActive(activeId)} />;
 }
 

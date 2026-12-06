@@ -235,7 +235,7 @@ export function ongletsAssociations(
   };
 }
 
-export default function RecommendationCard({ result, selectedAssocId, onSelect }: RecommendationCardProps) {
+export default function RecommendationCard({ result, selectedAssocId, onSelect }: Readonly<RecommendationCardProps>) {
   const associations = result.top_associations;
   const [deplieDemande, setDeplieDemande] = useState(false);
   // Détails « En savoir plus » ouverts, par association et par gain (clé « association:gain »)

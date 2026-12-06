@@ -80,7 +80,7 @@ const euros = (n: number) => {
 };
 
 /** Chiffre qui défile jusqu'à sa nouvelle valeur (et s'affiche tout de suite si l'utilisateur préfère moins d'animation) */
-function Compteur({ valeur, suffixe = "", decimales = 0 }: { valeur: number; suffixe?: string; decimales?: number }) {
+function Compteur({ valeur, suffixe = "", decimales = 0 }: Readonly<{ valeur: number; suffixe?: string; decimales?: number }>) {
   const [affiche, setAffiche] = useState(valeur);
   const depart = useRef(valeur);
   useEffect(() => {
@@ -167,7 +167,7 @@ export default function Parcours({
   onChoose,
   saison,
   suiviEnCours,
-}: ParcoursProps) {
+}: Readonly<ParcoursProps>) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
@@ -650,7 +650,7 @@ function Conversation({
   verdictTitre,
   refBas,
   expert,
-}: {
+}: Readonly<{
   etape: EtapeParcours;
   onEtape: (e: EtapeParcours) => void;
   blocs: Record<EtapeParcours, (titre?: boolean) => ReactNode>;
@@ -658,7 +658,7 @@ function Conversation({
   verdictTitre: string;
   refBas: string;
   expert: ReactNode;
-}) {
+}>) {
   // Le fil : les étapes déjà ouvertes, dans l'ordre (une étape choisie ailleurs s'y ajoute)
   const [fil, setFil] = useState<EtapeParcours[]>(() => (etape === "verdict" ? ["verdict"] : ["verdict", etape]));
   const finRef = useRef<HTMLDivElement | null>(null);
@@ -729,14 +729,14 @@ function Recit({
   titreVerdict,
   assoc,
   expert,
-}: {
+}: Readonly<{
   etape: EtapeParcours;
   onEtape: (e: EtapeParcours) => void;
   blocs: Record<EtapeParcours, (titre?: boolean) => ReactNode>;
   titreVerdict: string;
   assoc: AssociationRecommendation;
   expert: ReactNode;
-}) {
+}>) {
   const refs = useRef<Partial<Record<EtapeParcours, HTMLElement | null>>>({});
   const onEtapeRef = useRef(onEtape);
   onEtapeRef.current = onEtape;
@@ -815,7 +815,7 @@ function Duel({
   aidesEur,
   couvert,
   margeSeuleHa,
-}: {
+}: Readonly<{
   titre?: boolean;
   assoc: AssociationRecommendation;
   econ: ReturnType<typeof estimateAssociationEconomics> | null;
@@ -827,7 +827,7 @@ function Duel({
   couvert: boolean;
   /** Marge de la culture seule, la même que celle du verdict */
   margeSeuleHa: number;
-}) {
+}>) {
   const refBreak = econ?.speciesBreakdown.find((b) => b.speciesId === refId) ?? econ?.speciesBreakdown[0];
   const prix0 = refBreak?.priceEurPerT ?? 200;
   const [prix, setPrix] = useState(Math.round(prix0));
@@ -1012,7 +1012,7 @@ function FicheA4({
   vigilance,
   rows,
   totalKg,
-}: {
+}: Readonly<{
   assoc: AssociationRecommendation;
   profile: ParcelProfile | null;
   parcelHa: number;
@@ -1025,7 +1025,7 @@ function FicheA4({
   vigilance: string[];
   rows: ReturnType<typeof ficheAssociation>["rows"];
   totalKg: number;
-}) {
+}>) {
   const etapes = useMemo(
     () => etapesSaison(assoc, parcelHa, profile, new Date().getMonth() + 1).filter((e) => !e.saisie),
     [assoc, parcelHa, profile],

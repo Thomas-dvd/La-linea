@@ -15,7 +15,7 @@ interface ClimateProjectionCardProps {
   profile: ParcelProfile;
 }
 
-export default function ClimateProjectionCard({ profile }: ClimateProjectionCardProps) {
+export default function ClimateProjectionCard({ profile }: Readonly<ClimateProjectionCardProps>) {
   const [horizon, setHorizon] = useState<ClimateHorizon>("2050");
   const proj = compareClimateHorizons(profile, horizon);
   const d = proj.climateDeltas;

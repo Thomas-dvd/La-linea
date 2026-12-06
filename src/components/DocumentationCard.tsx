@@ -312,7 +312,7 @@ function renderMarkdownBlocks(markdown: string): ReactNode[] {
   return blocks;
 }
 
-export default function DocumentationCard({ section }: DocumentationCardProps) {
+export default function DocumentationCard({ section }: Readonly<DocumentationCardProps>) {
   return (
     <article className="block-card doc-card" aria-label={section.title}>
       <div className="doc-head">

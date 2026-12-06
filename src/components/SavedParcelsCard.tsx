@@ -27,7 +27,7 @@ export default function SavedParcelsCard({
   currentParcel,
   onSaveCurrent,
   onRemoveSaved,
-}: SavedParcelsCardProps) {
+}: Readonly<SavedParcelsCardProps>) {
   const currentId = currentParcel ? String(currentParcel.properties.id_parcel) : null;
   const alreadySaved = currentId ? saved.some((s) => s.id === currentId) : false;
 

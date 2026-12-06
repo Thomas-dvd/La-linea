@@ -113,7 +113,7 @@ function conseilsMeteo(jours: Jour[], assoc: AssociationRecommendation): { ton: 
   return out;
 }
 
-export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon, onChange, onStop }: SuiviSaisonProps) {
+export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon, onChange, onStop }: Readonly<SuiviSaisonProps>) {
   const debutCampagne = suivi.campagne ?? suivi.depuis;
   const moisRef = new Date(debutCampagne).getMonth() + 1;
   const etapes = useMemo(() => etapesSaison(assoc, parcelHa, profile, moisRef), [assoc, parcelHa, profile, moisRef]);

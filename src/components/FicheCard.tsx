@@ -83,7 +83,7 @@ export default function FicheCard({
   exportReady,
   hideMore = false,
   kicker = "Votre champ",
-}: FicheCardProps) {
+}: Readonly<FicheCardProps>) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);

@@ -160,7 +160,7 @@ export default function SearchMap({
   onCreateCustomParcel,
   drawRequest = 0,
   masqueDroite = 0,
-}: SearchMapProps) {
+}: Readonly<SearchMapProps>) {
   const masqueRef = useRef(masqueDroite);
   masqueRef.current = masqueDroite;
   const marges = (base: number) => ({ top: base, bottom: base, left: base, right: base + masqueRef.current });

@@ -140,7 +140,7 @@ export function useRecherche(onChoisir: (lieu: GeocodeResult) => void) {
   };
 }
 
-export default function BarreRecherche({ recherche: r }: { recherche: ReturnType<typeof useRecherche> }) {
+export default function BarreRecherche({ recherche: r }: Readonly<{ recherche: ReturnType<typeof useRecherche> }>) {
   return (
     <div className="search-wrap" ref={r.boiteRef}>
       <form className="search-bar" role="search" onSubmit={(e) => void r.valider(e)}>

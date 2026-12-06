@@ -35,7 +35,7 @@ export default function SubsidiesCard({
   lon,
   surfaceHa,
   onClose,
-}: SubsidiesCardProps) {
+}: Readonly<SubsidiesCardProps>) {
   const [tab, setTab] = useState<FilterTab>("all");
   const [detected, setDetected] = useState<DetectedRegion | null>(null);
   const [detecting, setDetecting] = useState(true);

@@ -114,7 +114,7 @@ function buildComparisonRows(
   return rows;
 }
 
-export default function ComparatorCard({ profile, result, surfaceHa, assoc }: ComparatorCardProps) {
+export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Readonly<ComparatorCardProps>) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   // null = valeur calculée sur ce champ (culture principale seule) ; une saisie la remplace

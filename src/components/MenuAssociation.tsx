@@ -24,7 +24,7 @@ interface MenuAssociationProps {
   onChoisir: (a: AssociationRecommendation) => void;
 }
 
-export default function MenuAssociation({ choisie, associations, onChoisir }: MenuAssociationProps) {
+export default function MenuAssociation({ choisie, associations, onChoisir }: Readonly<MenuAssociationProps>) {
   const [ouvert, setOuvert] = useState(false);
   const [deplie, setDeplie] = useState(false);
   const minuterie = useRef<number | null>(null);

@@ -11,7 +11,7 @@ import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
 import { lireSaisie } from "../lib/saisieProfil";
 
-export function ParcelSilhouette({ geometry }: { geometry: ParcelGeometry }) {
+export function ParcelSilhouette({ geometry }: Readonly<{ geometry: ParcelGeometry }>) {
   const polygons =
     geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   const allPts = polygons.flatMap((poly) => poly[0] ?? []);
@@ -72,7 +72,7 @@ export function ParcelSummaryCard({
   parcels,
   onRemoveParcel,
   onClearParcels,
-}: ParcelSummaryCardProps) {
+}: Readonly<ParcelSummaryCardProps>) {
   const list = parcels && parcels.length > 0 ? parcels : [parcel];
   const isMulti = list.length > 1;
   const totalHa = list.reduce(
@@ -216,7 +216,7 @@ export default function ParcelCard({
   onUpdateProfile,
   onResetProfile,
   isEdited = false,
-}: ParcelCardProps) {
+}: Readonly<ParcelCardProps>) {
   const [expandedHelp, setExpandedHelp] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<EditDraft | null>(null);

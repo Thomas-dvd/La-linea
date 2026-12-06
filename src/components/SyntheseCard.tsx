@@ -23,7 +23,7 @@ interface SyntheseCardProps {
 
 const ANNEE_ICONS: Record<Annee, typeof Sun> = { normale: CloudSun, seche: Sun, tres_seche: Droplets };
 
-export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardProps) {
+export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<SyntheseCardProps>) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
