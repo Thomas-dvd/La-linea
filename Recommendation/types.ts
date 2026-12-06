@@ -59,6 +59,18 @@ export interface PlantSpec {
   source: string;
 }
 
+/**
+ * Provenance de la fourchette de LER d'une association :
+ * - "publie" : LER ou rendement de mélange publié pour ce couple d'espèces ;
+ * - "analogie" : donnée publiée pour un couple proche ou un type de mélange voisin ;
+ * - "estimation" : aucune donnée publiée trouvée, fourchette fixée à dire d'expert.
+ */
+export interface LerSource {
+  statut: "publie" | "analogie" | "estimation";
+  reference: string;
+  url?: string;
+}
+
 export interface AssociationRule {
   id: string;
   name: string;
@@ -67,6 +79,8 @@ export interface AssociationRule {
   species_ids: string[];
   roles: Record<string, string>;
   estimated_ler: { min: number; max: number };
+  /** Provenance de `estimated_ler` (renseignée pour tout le catalogue). */
+  ler_source?: LerSource;
   layout_suggestion: string;
   reasons: string[];
   sources: string[];
@@ -103,6 +117,7 @@ export interface AssociationRecommendation {
   name: string;
   score: number;
   estimated_ler: { min: number; max: number };
+  ler_source?: LerSource;
   irrigation_needed_mm?: number | null;
   species: {
     id: string;
