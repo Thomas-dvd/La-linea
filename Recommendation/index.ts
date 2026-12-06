@@ -4,7 +4,15 @@
 export { recommendCrops, PLANTS, ASSOCIATIONS } from "./matcher";
 export { scorePlant, ecocropTrapScore } from "./suitability";
 export { computeWaterBalance, effectiveRain, kcAt } from "./waterBalance";
-export { buildMultiYearRotation, type RotationPlan, type RotationStep } from "./rotation";
+export {
+  buildMultiYearRotation,
+  rotationReturnPenalty,
+  rotationPenaltyFromHistory,
+  applyRotationPenalties,
+  type RotationPlan,
+  type RotationStep,
+  type RotationPenalty,
+} from "./rotation";
 export {
   buildTechnicalItinerary,
   type TechnicalItinerary,
