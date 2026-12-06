@@ -93,7 +93,7 @@ imp = "".join(f'<div class="trr-card"><h3>{t}</h3><p>{d}</p></div>' for t, d in 
 stp = "".join(f'<div class="trr-step"><span>{n}</span><h3>{t}</h3><p>{d}</p></div>' for n, t, d in steps)
 
 content = f'''<style>
-.trr-hero{{padding:150px 0 70px;text-align:center}}
+.trr-hero{{padding:56px 0 60px;text-align:center}}
 .trr-eyebrow{{display:inline-block;font-size:12.5px;letter-spacing:1.5px;text-transform:uppercase;color:#2f6b45;background:#e4efdf;border-radius:999px;padding:6px 14px;margin-bottom:22px;font-weight:600}}
 .trr-hero h1{{font-size:clamp(34px,5.4vw,60px);font-weight:500;line-height:1.05;margin:0 auto 20px;max-width:15ch}}
 .trr-lead{{font-size:clamp(16px,1.7vw,19px);color:#5f5a52;max-width:44rem;margin:0 auto 34px;line-height:1.6}}
@@ -118,7 +118,7 @@ content = f'''<style>
 .trr-band h2{{color:#f7f4ea}}
 .trr-band p{{color:rgba(247,244,234,.8);max-width:40rem;margin:0 auto 28px;line-height:1.6}}
 .trr-note{{font-size:13.5px;color:#8a847c;max-width:46rem;margin:22px auto 0;line-height:1.6;text-align:center}}
-@media(max-width:900px){{.trr-grid,.trr-grid4,.trr-steps{{grid-template-columns:1fr}}.trr-hero{{padding-top:120px}}}}
+@media(max-width:900px){{.trr-grid,.trr-grid4,.trr-steps{{grid-template-columns:1fr}}.trr-hero{{padding-top:48px}}}}
 </style>
 <section class="trr-hero"><div {WRAP}>
 <span class="trr-eyebrow">Tech for Good · Cultures mixtes</span>
@@ -133,11 +133,6 @@ content = f'''<style>
 <h2 class="trr-h2 font-display text-foreground">De la question au semis, sur un seul outil</h2>
 <p class="trr-sub">TERRA ne fait qu'une chose, et la fait jusqu'au bout : vous dire quoi mélanger sur ce champ, et vous aider à le faire.</p>
 <div class="trr-grid">{cards}</div>
-</div></section>
-<section class="pt-6 pb-16"><div {WRAP}>
-<h2 class="trr-h2 font-display text-foreground">Moins de gaspillage, chiffré champ par champ</h2>
-<p class="trr-sub">Chaque mélange conseillé vient avec ce qu'il économise : engrais, traitements, récoltes perdues. Accessible gratuitement aux petites exploitations comme aux grandes.</p>
-<div class="trr-grid4">{imp}</div>
 </div></section>
 <section class="pt-6 pb-16"><div {WRAP}>
 <h2 class="trr-h2 font-display text-foreground">Comment ça marche</h2>
