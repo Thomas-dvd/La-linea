@@ -111,7 +111,7 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
         if (action.page === "info") {
           // L'application passe d'elle-même aux recommandations quand le profil est prêt : on revient
           // sur le profil pour le montrer
-          for (let t = 0; t < 25000 && !p().etat.profilPret; t += 200) await attendre(200);
+          for (let t = 0; t < 25000 && !(p().etat.profilPret && p().etat.solPret); t += 200) await attendre(200);
           await attendre(300);
           p().ouvrir("info");
         }
@@ -143,6 +143,7 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
   const enPause = lecture.pauseDepuis !== null;
   const attente = lecture.pretDepuis === null && maintenant - lecture.debut > 1500;
   const intro = etape.action.type === "intro" && !lecture.termine;
+  const legendeMasquee = lecture.pretDepuis === null && etape.action.type === "page";
   const fin = lecture.termine || etape.action.type === "fin";
   const accueil = import.meta.env.BASE_URL;
 
@@ -165,8 +166,9 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
       )}
       {!intro && !fin && (
         <p className="demo-legende" key={lecture.index}>
-          {etape.legende}
-          {attente && <span className="demo-attente"> Chargement des données…</span>}
+          {/* Une légende de page décrit ce que la page montre : elle attend que les données soient arrivées */}
+          {legendeMasquee ? <span className="demo-attente">Chargement des données…</span> : etape.legende}
+          {!legendeMasquee && attente && <span className="demo-attente"> Chargement des données…</span>}
         </p>
       )}
       <div className="demo-barre">

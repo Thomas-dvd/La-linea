@@ -357,7 +357,10 @@ function pourquoiEcoregime(cl: Classement, part: number, bio: boolean | undefine
   if (bio) return "En agriculture biologique, l'écorégime est versé au niveau spécifique bio.";
   if (cl.points > 0) {
     const pluriel = cl.points > 1 ? "s" : "";
-    return `La parcelle compte dans la catégorie « ${cl.categorie} » et rapporte ${cl.points} point${pluriel} sur les 4 (niveau de base) ou 5 (niveau supérieur) nécessaires.`;
+    // Sans surface d'exploitation plus grande que le champ, la parcelle fait 100 % des terres arables
+    const hypothese =
+      part >= 0.999 ? " Le calcul suppose que cette parcelle est toute la surface de l'exploitation." : "";
+    return `La parcelle compte dans la catégorie « ${cl.categorie} » et rapporte ${cl.points} point${pluriel} : il en faut 4 pour le niveau de base, 5 pour le niveau supérieur.${hypothese}`;
   }
   return `Seule, la parcelle n'apporte pas de point dans la catégorie « ${cl.categorie} » (${(part * 100).toFixed(1).replace(".", ",")} % des terres arables) : elle contribue avec le reste de l'assolement.`;
 }

@@ -578,11 +578,11 @@ export default function ParcelCard({
                       aria-label="Drainage"
                     >
                       <option value="filtrant">filtrant</option>
-                      <option value="modere">modere</option>
+                      <option value="modere">modéré</option>
                       <option value="hydromorphe">hydromorphe</option>
                     </select>
                   ) : (
-                    soil?.drainage.class ?? ND
+                    (soil?.drainage.class === "modere" ? "modéré" : soil?.drainage.class) ?? ND
                   )}
                 </dd>
               </div>
