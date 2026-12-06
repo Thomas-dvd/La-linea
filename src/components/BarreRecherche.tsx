@@ -5,6 +5,7 @@
  * lieu et doit remplir la même barre. `BarreRecherche` n'en est que l'affichage.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { prechaufferConnexions } from "../lib/prechauffage";
 import { Loader2, MapPin, Search, X } from "lucide-react";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
 
@@ -78,6 +79,8 @@ export function useRecherche(onChoisir: (lieu: GeocodeResult) => void) {
   }, []);
 
   function choisir(lieu: GeocodeResult) {
+    // L'utilisateur va cliquer sur un champ : les services du profil sont contactés à l'avance
+    prechaufferConnexions();
     setSaisie(lieu.label);
     setListeOuverte(false);
     setErreur(null);

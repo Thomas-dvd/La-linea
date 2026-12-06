@@ -3,7 +3,7 @@
  * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
  * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import {
   BookOpen,
   Droplets,
@@ -37,13 +37,14 @@ import { ecrireStockage, entretenirCache } from "./lib/stockage";
 import { chargerParcellesSauvees, CLE_PARCELLES_SAUVEES } from "./lib/parcellesSauvees";
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
-import { buildReportPdf } from "../ReportPdf";
-import { addDecisionPage } from "./lib/decisionPdf";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
 import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
-import SearchMap, { type MapTarget } from "./components/SearchMap";
+import type { MapTarget } from "./components/SearchMap";
+import type SearchMapComposant from "./components/SearchMap";
+// Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
+import "maplibre-gl/dist/maplibre-gl.css";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import AidesCard from "./components/AidesCard";
@@ -62,10 +63,8 @@ import SuiviSaison from "./components/SuiviSaison";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
 import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
-import DocumentationCard from "./components/DocumentationCard";
 import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
-import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
 import MenuAssociation from "./components/MenuAssociation";
@@ -74,6 +73,63 @@ import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
+
+/**
+ * Carte (MapLibre, la plus grosse dépendance) dans un fichier à part : l'interface s'affiche sans l'attendre.
+ * Le téléchargement part dès l'évaluation de ce module (et dès le HTML grâce au modulepreload ajouté au build),
+ * en parallèle du reste ; en attendant, un emplacement vide de même classe garde la mise en page.
+ * Pas de React.lazy ici : React retarde d'environ 300 ms l'affichage d'un contenu suspendu, la carte
+ * apparaît dès que son code est prêt.
+ */
+type ProprietesCarte = ComponentProps<typeof SearchMapComposant>;
+let carteChargee: ComponentType<ProprietesCarte> | null = null;
+const moduleCarte = import("./components/SearchMap").then((m) => (carteChargee = m.default));
+moduleCarte.catch((err) => console.error("Chargement de la carte impossible :", err));
+const attenteCarte = <div className="map-slot" />;
+function SearchMap(props: ProprietesCarte) {
+  const [Carte, setCarte] = useState(() => carteChargee);
+  useEffect(() => {
+    if (Carte) return;
+    let actif = true;
+    moduleCarte.then((C) => actif && setCarte(() => C)).catch(() => {});
+    return () => {
+      actif = false;
+    };
+  }, [Carte]);
+  return Carte ? <Carte {...props} /> : attenteCarte;
+}
+
+/** Dossier scientifique (texte Markdown de 46 ko) chargé à l'ouverture de la Documentation */
+let moduleDoc: Promise<typeof import("./components/Documentation")> | null = null;
+function chargerDoc() {
+  if (!moduleDoc) {
+    moduleDoc = import("./components/Documentation");
+    moduleDoc.catch(() => {
+      moduleDoc = null;
+    });
+  }
+  return moduleDoc;
+}
+const DocumentationNav = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationNav })));
+const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationSection })));
+const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
+
+/**
+ * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
+ * il n'est utile qu'au clic sur « Rapport PDF » et ne doit pas retarder l'ouverture de l'application.
+ * La promesse est gardée : un seul téléchargement, même après plusieurs exports.
+ */
+let modulesPdf: Promise<[typeof import("../ReportPdf"), typeof import("./lib/decisionPdf")]> | null = null;
+function chargerModulesPdf() {
+  if (!modulesPdf) {
+    modulesPdf = Promise.all([import("../ReportPdf"), import("./lib/decisionPdf")]);
+    // Échec réseau : on oublie la promesse pour qu'un nouveau clic retente le chargement
+    modulesPdf.catch(() => {
+      modulesPdf = null;
+    });
+  }
+  return modulesPdf;
+}
 
 type LeftPanel =
   | "fiche"
@@ -381,7 +437,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       }
     }
   }, [showOnboarding]);
-  const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
+  // Nul tant qu'aucune section n'est choisie : la première est affichée
+  const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
   // Parcelles sauvegardées (localStorage)
   const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(chargerParcellesSauvees);
@@ -395,6 +452,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   // Une fois au démarrage : le cache réseau est gardé sous un budget pour ne pas bloquer les sauvegardes
   useEffect(() => {
     entretenirCache();
+  }, []);
+
+  // Documentation téléchargée après le démarrage, hors du chemin critique : ouverture instantanée ensuite
+  useEffect(() => {
+    const timer = window.setTimeout(() => void chargerDoc().catch(() => {}), 4000);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function applySelection(nextList: RpgFeature[]) {
@@ -552,9 +615,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setPdfError(false);
     try {
       const [lon, lat] = centroidOf(activeParcel.geometry);
-      const [activeProfile, detectedRegion] = await Promise.all([
+      const [activeProfile, detectedRegion, [{ buildReportPdf }, { addDecisionPage }]] = await Promise.all([
         isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
         detectParcelRegion(lat, lon).catch(() => null),
+        chargerModulesPdf(),
       ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
       // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
@@ -619,6 +683,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
+  // Profil prêt : le bouton PDF devient actif, on précharge le générateur pendant un moment calme
+  useEffect(() => {
+    if (!dataReady) return;
+    const timer = window.setTimeout(() => void chargerModulesPdf().catch(() => {}), 1500);
+    return () => window.clearTimeout(timer);
+  }, [dataReady]);
   const needsReco = PAGES_AVEC_CALCUL.includes(activePanel);
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
@@ -819,7 +889,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             isEdited={isProfileEdited}
           />
         );
-      if (id === "doc") return DOC_SECTIONS.map((sec) => <DocumentationCard key={sec.id} section={sec} />);
+      if (id === "doc")
+        return (
+          <Suspense fallback={null}>
+            <DocumentationComplete />
+          </Suspense>
+        );
       if (!recommendation || !profile) return <p className="s2-muted">Calcul en cours…</p>;
       if (id === "suivi") return suiviPanel();
       if (id === "reco")
@@ -1399,18 +1474,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         <span>{item.label}</span>
                       </button>
                       {item.id === "doc" && active && (
-                        <div className="sb-sub">
-                          {DOC_SECTIONS.map((sec) => (
-                            <button
-                              key={sec.id}
-                              type="button"
-                              className={`sb-subitem ${activeDocId === sec.id ? "is-active" : ""}`}
-                              onClick={() => setActiveDocId(sec.id)}
-                            >
-                              {sec.shortLabel}
-                            </button>
-                          ))}
-                        </div>
+                        <Suspense fallback={null}>
+                          <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
+                        </Suspense>
                       )}
                     </div>
                   );
@@ -1469,11 +1535,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             ) : (
               <>
                   {activePanel === "doc" ? (
-                    <DocumentationCard
-                      section={
-                        DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
-                      }
-                    />
+                    <Suspense fallback={null}>
+                      <DocumentationSection activeId={activeDocId} />
+                    </Suspense>
                   ) : !activeParcel ? null : PAGES_ASSOCIATION.includes(activePanel) &&
                     recommendation &&
                     !recommendation.top_associations.length ? (

@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
 import { Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Pencil, Satellite, X } from "lucide-react";
 import {

@@ -366,13 +366,20 @@ export const REGIONAL_SUBSIDIES: SubsidyItem[] = [
 ];
 
 const regionCache = new Map<string, DetectedRegion | null>();
+/** Requêtes en cours : l'en-tête, la carte des aides et le PDF demandent la même commune au même moment */
+const regionEnCours = new Map<string, Promise<DetectedRegion | null>>();
 
-export async function detectParcelRegion(
-  lat: number,
-  lon: number,
-): Promise<DetectedRegion | null> {
+export function detectParcelRegion(lat: number, lon: number): Promise<DetectedRegion | null> {
   const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
-  if (regionCache.has(key)) return regionCache.get(key) ?? null;
+  if (regionCache.has(key)) return Promise.resolve(regionCache.get(key) ?? null);
+  const enCours = regionEnCours.get(key);
+  if (enCours) return enCours;
+  const promesse = chercherRegion(lat, lon, key).finally(() => regionEnCours.delete(key));
+  regionEnCours.set(key, promesse);
+  return promesse;
+}
+
+async function chercherRegion(lat: number, lon: number, key: string): Promise<DetectedRegion | null> {
 
   try {
     const url = `https://geo.api.gouv.fr/communes?lat=${lat}&lon=${lon}&fields=nom,codeDepartement,codeRegion,region&format=json`;
