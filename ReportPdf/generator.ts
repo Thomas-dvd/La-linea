@@ -75,6 +75,16 @@ function safe(text: string): string {
     .replaceAll("·", "|");
 }
 
+/**
+ * Contours extérieurs à dessiner : un par polygone. Un îlot ou une parcelle en plusieurs morceaux est un
+ * MultiPolygon ; seul le premier morceau était dessiné, agrandi comme s'il était toute la parcelle.
+ */
+export function contoursExterieurs(geometry: ParcelGeometry | null | undefined): number[][][] {
+  if (!geometry) return [];
+  const polygones = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  return polygones.map((p) => p[0]).filter((ring): ring is number[][] => Array.isArray(ring) && ring.length >= 3);
+}
+
 function drawPolygonSilhouette(
   doc: jsPDF,
   geometry: ParcelGeometry | null | undefined,
@@ -87,14 +97,9 @@ function drawPolygonSilhouette(
   doc.setDrawColor(...C_BORDER);
   doc.roundedRect(boxX, boxY, boxW, boxH, 2, 2, "FD");
 
-  const ring: number[][] | null =
-    geometry?.type === "Polygon"
-      ? geometry.coordinates[0]
-      : geometry?.type === "MultiPolygon"
-        ? geometry.coordinates[0]?.[0]
-        : null;
+  const rings = contoursExterieurs(geometry);
 
-  if (!ring || ring.length < 3) {
+  if (!rings.length) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(...C_MUTED);
@@ -102,12 +107,15 @@ function drawPolygonSilhouette(
     return;
   }
 
+  // Cadrage commun à toutes les parties, pour qu'elles gardent leurs positions relatives
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const [x, y] of ring) {
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
+  for (const ring of rings) {
+    for (const [x, y] of ring) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
   }
 
   const pad = 4;
@@ -117,16 +125,17 @@ function drawPolygonSilhouette(
   const offsetX = boxX + (boxW - spanX * scale) / 2;
   const offsetY = boxY + (boxH - spanY * scale) / 2;
 
-  const pts = ring.map(([x, y]) => [offsetX + (x - minX) * scale, offsetY + (maxY - y) * scale]);
-  const deltas: number[][] = [];
-  for (let i = 1; i < pts.length; i++) {
-    deltas.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]);
-  }
-
   doc.setFillColor(...C_GREEN_LIGHT);
   doc.setDrawColor(...C_GREEN);
   doc.setLineWidth(0.5);
-  doc.lines(deltas, pts[0][0], pts[0][1], [1, 1], "FD", true);
+  for (const ring of rings) {
+    const pts = ring.map(([x, y]) => [offsetX + (x - minX) * scale, offsetY + (maxY - y) * scale]);
+    const deltas: number[][] = [];
+    for (let i = 1; i < pts.length; i++) {
+      deltas.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]);
+    }
+    doc.lines(deltas, pts[0][0], pts[0][1], [1, 1], "FD", true);
+  }
   doc.setLineWidth(0.2);
 }
 
