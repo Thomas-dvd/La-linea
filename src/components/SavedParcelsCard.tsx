@@ -1,5 +1,5 @@
 import { Bookmark, Trash2 } from "lucide-react";
-import { areaHa, centroidOf } from "../lib/geo";
+import { centroidOf, surfaceParcelleHa } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 
 export interface SavedParcel {
@@ -50,10 +50,7 @@ export default function SavedParcelsCard({
 
 export function toSavedParcel(parcel: RpgFeature): SavedParcel {
   const [lon, lat] = centroidOf(parcel.geometry);
-  const ha =
-    parcel.properties.surf_parc > 0
-      ? parcel.properties.surf_parc
-      : areaHa(parcel.geometry);
+  const ha = surfaceParcelleHa(parcel);
   return {
     id: String(parcel.properties.id_parcel),
     label: cropLabel(parcel.properties.code_cultu),

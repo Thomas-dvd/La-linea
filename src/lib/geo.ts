@@ -7,6 +7,13 @@ import { arrondi, nombreFr } from "./format";
 
 export const areaHa = (g: ParcelGeometry) => turfArea({ type: "Feature", geometry: g, properties: {} }) / 10000;
 
+/**
+ * Surface d'une parcelle en hectares : celle déclarée au RPG quand elle existe, sinon celle du tracé.
+ * Les parcelles tracées à la main ou hors PAC n'ont pas de surface déclarée (0) : on la calcule.
+ */
+export const surfaceParcelleHa = (p: { geometry: ParcelGeometry; properties: { surf_parc: number } }) =>
+  p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
+
 export const centroidOf = (g: ParcelGeometry): [number, number] =>
   turfCentroid({ type: "Feature", geometry: g, properties: {} }).geometry.coordinates as [number, number];
 

@@ -35,11 +35,11 @@ import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { buildReportPdf } from "../ReportPdf";
 import { addDecisionPage } from "./lib/decisionPdf";
-import { areaHa, centroidOf } from "./lib/geo";
+import { centroidOf, surfaceParcelleHa } from "./lib/geo";
+import { combinerParcelles } from "./lib/ilot";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
-import type { ParcelGeometry } from "./lib/types";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
@@ -185,40 +185,6 @@ const ONBOARDING_KEY = "terra:onboarding-done:v1";
 
 const SAVED_STORAGE_KEY = CLE_PARCELLES_SAUVEES;
 
-function combineParcels(parcels: RpgFeature[]): RpgFeature | null {
-  if (parcels.length === 0) return null;
-  if (parcels.length === 1) return parcels[0];
-
-  const coords: GeoJSON.Polygon["coordinates"][] = [];
-  let totalHa = 0;
-  for (const p of parcels) {
-    const ha = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
-    totalHa += ha;
-    if (p.geometry.type === "Polygon") {
-      coords.push(p.geometry.coordinates);
-    } else if (p.geometry.type === "MultiPolygon") {
-      coords.push(...p.geometry.coordinates);
-    }
-  }
-
-  const geometry: ParcelGeometry = {
-    type: "MultiPolygon",
-    coordinates: coords,
-  };
-
-  return {
-    type: "Feature",
-    geometry,
-    properties: {
-      id_parcel: parcels.map((p) => p.properties.id_parcel).join("+"),
-      surf_parc: Math.round(totalHa * 100) / 100,
-      code_cultu: parcels[0].properties.code_cultu,
-      code_group: parcels[0].properties.code_group,
-      source: `Îlot de ${parcels.length} parcelles`,
-    },
-  };
-}
-
 const DEFAULT_TARGET: MapTarget = {
   label: "France",
   context: "",
@@ -269,7 +235,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   // Sélection de parcelle + tracé manuel
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
 
-  const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
+  const activeParcel = useMemo(() => combinerParcelles(selectedParcels), [selectedParcels]);
   // V5 : un nouveau champ repart du verdict (sauf ouverture d'un champ suivi, qui va à sa saison)
   useEffect(() => {
     if (v5GarderEtape.current) {
@@ -497,7 +463,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setPendingSources([]);
     profilePromiseRef.current = null;
 
-    const combined = combineParcels(nextList);
+    const combined = combinerParcelles(nextList);
     if (combined) {
       void ensureProfile(combined);
     }
@@ -529,10 +495,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     }
 
     const [lon, lat] = centroidOf(parcel.geometry);
-    const ha =
-      parcel.properties.surf_parc > 0
-        ? parcel.properties.surf_parc
-        : areaHa(parcel.geometry);
+    const ha = surfaceParcelleHa(parcel);
 
     // Même champ, même réponse : un profil complet déjà obtenu est réutilisé tel quel
     const memorise = profilMemorise(id);
@@ -713,11 +676,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setSavedParcels((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const parcelHa = activeParcel
-    ? activeParcel.properties.surf_parc > 0
-      ? activeParcel.properties.surf_parc
-      : areaHa(activeParcel.geometry)
-    : 0;
+  const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
   const needsReco =
