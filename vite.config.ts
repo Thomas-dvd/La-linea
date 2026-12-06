@@ -64,12 +64,12 @@ function devVersions(): Plugin {
 /**
  * Build : la carte (MapLibre) est chargée à part, par import() dans App.tsx. On l'annonce dès le HTML
  * (modulepreload) pour que le navigateur la télécharge en parallèle du code principal au lieu d'attendre
- * qu'il soit exécuté.
+ * qu'il soit exécuté. Même chose pour les polices du texte.
  */
-function preloadCarte(): Plugin {
+function prechargements(): Plugin {
   let base = "/";
   return {
-    name: "terra-preload-carte",
+    name: "terra-prechargements",
     apply: "build",
     configResolved(config) {
       base = config.base;
@@ -94,11 +94,21 @@ function preloadCarte(): Plugin {
           Object.values(bundle).flatMap((c) => (c.type === "chunk" && c.isEntry ? [c.fileName, ...c.imports] : [])),
         );
         const fichiers = [carte.fileName, ...carte.imports].filter((f) => !deja.has(f));
-        return fichiers.map((f) => ({
-          tag: "link",
-          attrs: { rel: "modulepreload", crossorigin: true, href: `${base}${f}` },
-          injectTo: "head" as const,
-        }));
+        // Polices du texte (Open Sauce Sans, latin) : sans préchargement, le navigateur ne les demande
+        // qu'après l'exécution du JavaScript, quand React a rendu le premier texte.
+        const polices = Object.keys(bundle).filter((f) => /open-sauce-sans-latin-\d+-normal-[^/]*\.woff2$/.test(f));
+        return [
+          ...polices.map((f) => ({
+            tag: "link",
+            attrs: { rel: "preload", as: "font", type: "font/woff2", crossorigin: true, href: `${base}${f}` },
+            injectTo: "head" as const,
+          })),
+          ...fichiers.map((f) => ({
+            tag: "link",
+            attrs: { rel: "modulepreload", crossorigin: true, href: `${base}${f}` },
+            injectTo: "head" as const,
+          })),
+        ];
       },
     },
   };
@@ -117,7 +127,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
     base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
-    plugins: [react(), devApi(), devVersions(), preloadCarte()],
+    plugins: [react(), devApi(), devVersions(), prechargements()],
     server: {
       port: 5173,
       proxy: {
