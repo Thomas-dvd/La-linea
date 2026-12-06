@@ -239,9 +239,7 @@
 }
 
 .sb-parcel-wrap[data-ferme]:hover .sb-parcel-menu,
-.sb-parcel-wrap[data-ferme]:focus-within .sb-parcel-menu,
-.main-assoc-wrap[data-ferme]:hover .main-assoc-menu,
-.main-assoc-wrap[data-ferme]:focus-within .main-assoc-menu {
+.sb-parcel-wrap[data-ferme]:focus-within .sb-parcel-menu {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

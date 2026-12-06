@@ -65,6 +65,7 @@ import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
+import MenuAssociation from "./components/MenuAssociation";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
@@ -329,20 +330,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, []);
   const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
   const [navPeek, setNavPeek] = useState(false);
-  const [assocMenuOpen, setAssocMenuOpen] = useState(false);
-  const [assocMenuExpanded, setAssocMenuExpanded] = useState(false);
-  const assocCloseTimer = useRef<number | null>(null);
-  const openAssocMenu = () => {
-    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
-    setAssocMenuOpen(true);
-  };
-  const scheduleCloseAssocMenu = () => {
-    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
-    assocCloseTimer.current = window.setTimeout(() => {
-      setAssocMenuOpen(false);
-      setAssocMenuExpanded(false);
-    }, 280);
-  };
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -1595,58 +1582,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </div>
             <div className="main-head-actions">
               {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && activePanel !== "reco" && (
-                <div
-                  className={`main-assoc-wrap ${assocMenuOpen ? "is-open" : ""}`}
-                  onMouseEnter={openAssocMenu}
-                  onMouseLeave={scheduleCloseAssocMenu}
-                >
-                  <button
-                    type="button"
-                    className="main-assoc"
-                    onClick={() => setAssocMenuOpen((v) => !v)}
-                    aria-expanded={assocMenuOpen}
-                  >
-                    <Sprout size={15} />
-                    <span>{chosenAssoc.name}</span>
-                    {recommendation && recommendation.top_associations.length > 0 && (
-                      <ChevronDown size={14} className="main-assoc-chevron" aria-hidden="true" />
-                    )}
-                  </button>
-                  {recommendation && recommendation.top_associations.length > 0 && (
-                    <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
-                      <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
-                      {recommendation.top_associations
-                        .slice(0, assocMenuExpanded ? 8 : 3)
-                        .map((a) => {
-                          const isActive = a.id === chosenAssoc.id;
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              role="menuitem"
-                              className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
-                              onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                            >
-                              <strong>{a.name}</strong>
-                              <small>{Math.round(a.score)} %</small>
-                            </button>
-                          );
-                        })}
-                      {recommendation.top_associations.length > 3 && (
-                        <button
-                          type="button"
-                          className="main-assoc-menu-more"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAssocMenuExpanded((v) => !v);
-                          }}
-                        >
-                          {assocMenuExpanded ? "Afficher moins" : "Afficher plus"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <MenuAssociation
+                  choisie={chosenAssoc}
+                  associations={recommendation?.top_associations ?? []}
+                  onChoisir={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                />
               )}
             </div>
           </header>
