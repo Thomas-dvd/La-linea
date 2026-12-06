@@ -26,6 +26,10 @@ window.addEventListener("load", () => {
   window.setTimeout(() => sessionStorage.removeItem(MARQUE_RECHARGEMENT), 10_000);
 });
 
+declare const __TERRA_BUILD__: string;
+// Version de build visible dans le DOM (utile au support) et propre à chaque mise en ligne
+document.documentElement.dataset.build = __TERRA_BUILD__;
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

@@ -120,6 +120,9 @@ export default defineConfig(({ mode, command }) => {
   return {
     // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
     base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
+    // Date de build injectée dans le point d'entrée : chaque mise en ligne produit un nom de fichier neuf,
+    // ce qui évite qu'un navigateur reste bloqué sur une réponse d'erreur mise en cache pour l'ancien nom.
+    define: { __TERRA_BUILD__: JSON.stringify(new Date().toISOString()) },
     plugins: [react(), devApi(), devVersions(), preloadCarte()],
     server: {
       port: 5173,
