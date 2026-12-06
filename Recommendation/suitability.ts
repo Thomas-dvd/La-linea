@@ -230,9 +230,26 @@ function soilFactors(plant: PlantSpec, profile: ParcelProfile): Factor[] {
 }
 
 /**
- * Rétention de rendement FAO-33 (Ya/Ym) sous laquelle une culture d'été n'est plus conseillée en sec :
- * 75 %, soit une perte moyenne de plus d'un quart du rendement. Seuil choisi par l'équipe (pas de
- * norme publiée) : en année sèche la perte est plus forte que cette moyenne.
+ * Rétention de rendement FAO-33 (Ya/Ym) sous laquelle une culture d'été est annoncée « possible
+ * seulement avec irrigation » : 50 %, soit plus de la moitié du rendement perdue en année moyenne.
+ *
+ * RÉGLAGE DU MOTEUR, SANS NORME PUBLIÉE : le seuil est calé sur la pratique réelle, telle que la
+ * simulation la restitue sur des parcelles réelles (scripts/verif-cas-reels.ts, 12 régions) :
+ * - Hauts-de-France, Agreste, Recensement agricole 2020 (Études n° 10, juin 2023,
+ *   https://draaf.hauts-de-france.agriculture.gouv.fr/IMG/pdf/etude-ra2020-irrigation-21062023-fin.pdf) :
+ *   betterave sucrière irriguée sur 3,5 % de sa surface, pommes de terre sur un peu plus d'un tiers
+ *   (donc près des deux tiers en sec). La simulation y donne 63 à 67 % de rétention à la betterave,
+ *   55 à 59 % à la pomme de terre et 61 à 65 % au maïs : ces cultures ne doivent pas être réservées
+ *   à l'irrigation.
+ * - France : 29,4 % du maïs grain irrigué en 2023 (Réussir, « Maïs grain : l'évolution de la
+ *   production française expliquée en cinq points »), le maïs concentrant un tiers des surfaces
+ *   irriguées nationales (même étude Agreste). La simulation donne 41 à 42 % au maïs du Gers et de
+ *   la vallée du Rhône, zones où le maïs est conduit irrigué.
+ * L'ancien seuil (75 %, avec plafond du score à 45) réservait à l'irrigation le maïs et la betterave
+ * du Nord, conduits en sec. Au-dessus du seuil, la perte pèse seulement sur le score, en proportion.
+ * Le bilan FAO-56 du moteur ne compte ni remontées capillaires ni enracinement au-delà de 1 m :
+ * il surestime le stress des limons profonds, d'où des rétentions basses même dans le Nord.
+ *
  * Ne s'applique pas aux espèces très tolérantes à la sécheresse du catalogue (`drought_tolerance`
  * « elevee » : tournesol, sorgho, millet...). Le tournesol est conduit en sec dans la grande majorité
  * des cas : seuls 9 % des tournesols ont été irrigués en France en 2025, et il peut atteindre son
@@ -240,7 +257,7 @@ function soilFactors(plant: PlantSpec, profile: ParcelProfile): Factor[] {
  * « Tournesol : une irrigation à floraison peut faire la différence »). Pour le sorgho et le millet,
  * l'exemption repose sur le trait du catalogue (pas de source lue ici).
  */
-const DRY_YIELD_RETENTION_FLOOR = 75;
+export const DRY_YIELD_RETENTION_FLOOR = 50;
 
 /**
  * Facteurs hydriques avec bilan mensuel FAO-56/33 : la pluie annuelle ne sert que de garde-fou hors des
@@ -264,14 +281,14 @@ function waterBalanceFactors(
   }
 
   if (!irrigated) {
-    let sWater = water.yield_retention_pct;
+    // Score proportionnel à la rétention de rendement (pas de marche d'escalier) : 40 % de perte
+    // simulée retirent 40 points au facteur eau, quelle que soit la saison de la culture.
+    const sWater = water.yield_retention_pct;
     let warning: string | undefined;
     const peak = water.peak_month ? ` (pic ${water.peak_month})` : "";
     if (plant.season === "ete" && plant.drought_tolerance !== "elevee" && sWater < DRY_YIELD_RETENTION_FLOOR) {
-      // Plus d'un quart du rendement perdu en année moyenne (FAO-33) : la culture n'est pas une
-      // option en sec. Plafond à 45 (choix de l'équipe) pour qu'elle ne passe pas devant les
-      // espèces adaptées, et message explicite.
-      sWater = Math.min(sWater, 45);
+      // Plus de la moitié du rendement perdue en année moyenne (FAO-33) : la culture n'est pas
+      // une option en sec. Le score suit déjà la perte (moins de 50) : seul le message s'ajoute.
       warning = `Possible seulement avec irrigation : ${water.irrigation_needed_mm} mm de besoin en eau non couvert${peak}, perte de rendement estimée à ${100 - water.yield_retention_pct} % en sec (FAO-33)`;
     } else if (water.irrigation_needed_mm > 60 && sWater < 80) {
       warning = `Déficit hydrique FAO-56 : ${water.irrigation_needed_mm} mm${peak}`;
@@ -567,14 +584,72 @@ export interface FamilyRotationHit {
   year: number | null;
 }
 
+/**
+ * Groupes de Poacées pour la règle « même famille que le précédent ». Le BSV Nouvelle-Aquitaine,
+ * hors-série prophylaxie céréales à paille (9 octobre 2025, d'après Arvalis,
+ * https://draaf.nouvelle-aquitaine.agriculture.gouv.fr/IMG/pdf/bsv_gc_na_aqui_hors-serie_prophylaxie_cereales_a_paille_20251009.pdf)
+ * conseille d'« alterner les cultures de printemps et d'automne » : piétin-verse favorisé par les
+ * céréales fréquentes, piétin-échaudage par la monoculture de blé ; le maïs y figure parmi les bons
+ * précédents des céréales (coupure des graminées adventices d'automne), la fusariose se conservant
+ * sur ses résidus non enfouis.
+ * - « paille » : céréales à paille d'hiver ou de printemps, qui partagent piétins et septoriose ;
+ * - « ete » : maïs, sorgho, millet (cultures d'été, semées au printemps) ;
+ * - « prairie » : graminées fourragères (ray-grass, dactyle), non pénalisées comme une céréale.
+ * Paille après maïs : la fusariose (risque DON) est comptée par `rotationReturnPenalty`
+ * (`strawAfterMaize`, rotation.ts) ; elle n'est pas comptée une seconde fois ici.
+ */
+type PoaceaeGroup = "paille" | "ete" | "prairie";
+
+const STRAW_CEREAL_IDS = new Set(["ble_tendre", "ble_dur", "orge", "avoine", "seigle", "epeautre", "triticale"]);
+const SUMMER_CEREAL_IDS = new Set(["mais", "sorgho", "millet"]);
+const STRAW_CEREAL_CODES = new Set([
+  "BTH", "BTP", "BDH", "BDP", "ORH", "ORP", "AVH", "AVP", "SGH", "SGP", "TTH", "TTP", "EPE", "TRH", "MCR",
+]);
+const SUMMER_CEREAL_CODES = new Set(["MIS", "MIE", "MID", "SOG", "MLT"]);
+
+function plantPoaceaeGroup(plant: PlantSpec): PoaceaeGroup | null {
+  if (plant.botanical_family !== "Poaceae") return null;
+  if (STRAW_CEREAL_IDS.has(plant.id)) return "paille";
+  if (SUMMER_CEREAL_IDS.has(plant.id)) return "ete";
+  if (plant.category === "couvert") return "prairie";
+  return null;
+}
+
+/** Groupe du précédent (code RPG, sinon libellé) ; null si inconnu. */
+function previousPoaceaeGroup(code?: string | null, label?: string | null): PoaceaeGroup | null {
+  const c = (code ?? "").trim().toUpperCase();
+  if (STRAW_CEREAL_CODES.has(c)) return "paille";
+  if (SUMMER_CEREAL_CODES.has(c)) return "ete";
+  const lbl = (label ?? "").toLowerCase();
+  if (/maïs|mais\b|sorgho|millet/.test(lbl)) return "ete";
+  if (/blé|orge|avoine|seigle|triticale|épeautre/.test(lbl)) return "paille";
+  if (/prairie|ray-grass|dactyle/.test(lbl)) return "prairie";
+  return null;
+}
+
+/**
+ * Vrai si la succession entre deux Poacées n'est pas une « céréale après céréale » au sens des
+ * piétins : paille et culture d'été alternent, et une prairie n'est pas une céréale.
+ */
+function isHealthyPoaceaeSuccession(plant: PlantSpec, prevCode?: string | null, prevLabel?: string | null): boolean {
+  const g = plantPoaceaeGroup(plant);
+  const pg = previousPoaceaeGroup(prevCode, prevLabel);
+  if (g === "prairie" || pg === "prairie") return true;
+  return g != null && pg != null && g !== pg;
+}
+
 export function familyRotationHit(plant: PlantSpec, profile: ParcelProfile): FamilyRotationHit | null {
   const prev = profile.history.previous_crop;
   const prevFamily = inferFamilyFromCrop(prev.code_cultu, prev.label, prev.botanical_family);
-  if (prevFamily && prevFamily === plant.botanical_family) {
+  if (
+    prevFamily &&
+    prevFamily === plant.botanical_family &&
+    !(prevFamily === "Poaceae" && isHealthyPoaceaeSuccession(plant, prev.code_cultu, prev.label))
+  ) {
     // Retour sur une famille sensible (colza, légumineuses, tournesol, solanacées) : maladies
     // telluriques à forte persistance (hernie, Aphanomyces, sclérotinia, phoma…) → forte pénalité.
-    // Céréale après céréale (blé après maïs, orge après blé) : succession courante, perte de
-    // l'ordre de 10 % (piétin-échaudage, fusariose ; Arvalis) → pénalité modérée.
+    // Paille après paille (orge après blé) ou maïs après maïs : succession courante, perte de
+    // l'ordre de 10 % (piétins, septoriose ; Arvalis) → pénalité modérée (0,85, réglage du moteur).
     const factor = SENSITIVE_RETURN_FAMILIES.has(plant.botanical_family) ? 0.55 : 0.85;
     return { kind: "previous", campaignsAgo: 1, factor, label: prev.label ?? prevFamily, year: prev.year ?? null };
   }
