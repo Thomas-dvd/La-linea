@@ -513,3 +513,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Le formulaire et ses suggestions passent au-dessus des liens et des étapes animés */
+.onb-form.onb-in {
+  position: relative;
+  z-index: 20;
+}
+
+.onb-list {
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
