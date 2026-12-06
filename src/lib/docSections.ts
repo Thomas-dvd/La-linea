@@ -8,13 +8,52 @@ export interface DocSection {
 }
 
 const SHORT_LABELS: Record<string, string> = {
-  "1": "1. Enjeu global",
-  "2": "2. Cadre & typologie",
-  "3": "3. Les 6 grands enjeux",
-  "4": "4. Tableau de synthèse",
-  "5": "5. Glossaire",
-  "6": "6. Bibliographie",
+  "1": "Introduction",
+  "2": "Cadre & typologie",
 };
+
+const ENJEU_SHORT_LABELS: Record<string, string> = {
+  "1": "Enjeu agronomique",
+  "2": "Enjeu zootechnique",
+  "3": "Enjeu économique",
+  "4": "Enjeu environnemental",
+  "5": "Enjeu organisationnel",
+  "6": "Enjeu territorial",
+};
+
+const EXCLUDED_SECTIONS = new Set(["4", "5", "6"]);
+
+function splitEnjeux(md: string): DocSection[] {
+  const lines = md.split("\n");
+  const out: DocSection[] = [];
+  let currentNum: string | null = null;
+  let currentTitle: string | null = null;
+  let buffer: string[] = [];
+
+  const flushEnjeu = () => {
+    if (!currentNum || !currentTitle) return;
+    out.push({
+      id: `enjeu-${currentNum}`,
+      shortLabel: ENJEU_SHORT_LABELS[currentNum] ?? currentTitle,
+      title: currentTitle,
+      markdown: buffer.join("\n").replace(/^\s*---\s*$/gm, "").trim(),
+    });
+  };
+
+  for (const line of lines) {
+    const m = line.match(/^###\s+Enjeu\s+(\d+)\s*:\s*(.+)$/);
+    if (m) {
+      flushEnjeu();
+      currentNum = m[1];
+      currentTitle = m[2].trim();
+      buffer = [];
+    } else if (currentNum) {
+      buffer.push(line);
+    }
+  }
+  flushEnjeu();
+  return out;
+}
 
 function parseSections(raw: string): DocSection[] {
   const normalized = raw.replace(/\r\n/g, "\n");
@@ -28,12 +67,21 @@ function parseSections(raw: string): DocSection[] {
     if (!currentTitle) return;
     const numMatch = currentTitle.match(/^(\d+)\./);
     const num = numMatch?.[1] ?? String(sections.length + 1);
-    const shortLabel = SHORT_LABELS[num] ?? currentTitle;
+    if (EXCLUDED_SECTIONS.has(num)) return;
+
+    const cleanTitle = currentTitle.replace(/^\d+\.\s*/, "");
     const md = buffer.join("\n").replace(/^\s*---\s*$/gm, "").trim();
+
+    if (num === "3") {
+      sections.push(...splitEnjeux(md));
+      return;
+    }
+
+    const shortLabel = SHORT_LABELS[num] ?? cleanTitle;
     sections.push({
       id: `sec-${num}`,
       shortLabel,
-      title: currentTitle,
+      title: cleanTitle,
       markdown: md,
     });
   };

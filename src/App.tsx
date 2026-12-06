@@ -5,14 +5,11 @@ import {
   Calculator,
   FileDown,
   Info,
-  Landmark,
   Loader2,
   MapPin,
   Repeat,
   Scale,
   Search,
-  Sparkles,
-  Tractor,
   ThermometerSun,
   Wrench,
   X,
@@ -151,6 +148,8 @@ export default function App() {
     });
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>("info");
+  const [ecoMenuOpen, setEcoMenuOpen] = useState(false);
+  const [climateMenuOpen, setClimateMenuOpen] = useState(false);
   const [docMenuOpen, setDocMenuOpen] = useState(false);
   const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
 
@@ -346,6 +345,10 @@ export default function App() {
   async function openLeftPanel(panel: LeftPanel) {
     setActivePanel(panel);
     if (panel !== "doc") setDocMenuOpen(false);
+    if (panel !== "climate" && panel !== "synthese") setClimateMenuOpen(false);
+    if (panel !== "compare" && panel !== "subsidies" && panel !== "exploitation") {
+      setEcoMenuOpen(false);
+    }
     if (!activeParcel) return;
 
     if (
@@ -564,74 +567,113 @@ export default function App() {
 
                   <button
                     type="button"
-                    className={`rail-btn ${activePanel === "climate" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("climate")}
-                    disabled={!dataReady || calculating}
+                    className={`rail-btn ${
+                      activePanel === "compare" || activePanel === "subsidies" || activePanel === "exploitation"
+                        ? "is-active"
+                        : ""
+                    }`}
+                    onClick={() => {
+                      if (
+                        activePanel === "compare" ||
+                        activePanel === "subsidies" ||
+                        activePanel === "exploitation"
+                      ) {
+                        setEcoMenuOpen((v) => !v);
+                      } else {
+                        setEcoMenuOpen(true);
+                        void openLeftPanel(dataReady ? "compare" : "exploitation");
+                      }
+                    }}
+                    disabled={!activeParcel || calculating}
+                    aria-expanded={ecoMenuOpen}
                   >
-                    {calculating && activePanel === "climate" ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <ThermometerSun size={16} />
-                    )}
-                    <span>Climat 2050</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "compare" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("compare")}
-                    disabled={!dataReady || calculating}
-                  >
-                    {calculating && activePanel === "compare" ? (
+                    {calculating &&
+                    (activePanel === "compare" || activePanel === "subsidies" || activePanel === "exploitation") ? (
                       <Loader2 size={16} className="spin" />
                     ) : (
                       <Scale size={16} />
                     )}
-                    <span>Comparatif</span>
+                    <span>Économie</span>
                   </button>
+
+                  {ecoMenuOpen && (
+                    <nav className="rail-submenu" aria-label="Sous-sections Économie">
+                      <button
+                        type="button"
+                        className={`rail-subbtn ${activePanel === "compare" ? "is-active" : ""}`}
+                        onClick={() => void openLeftPanel("compare")}
+                        disabled={!dataReady || calculating}
+                      >
+                        Comparatif
+                      </button>
+                      <button
+                        type="button"
+                        className={`rail-subbtn ${activePanel === "subsidies" ? "is-active" : ""}`}
+                        onClick={() => void openLeftPanel("subsidies")}
+                        disabled={!dataReady}
+                      >
+                        Aides
+                      </button>
+                      <button
+                        type="button"
+                        className={`rail-subbtn ${activePanel === "exploitation" ? "is-active" : ""}`}
+                        onClick={() => void openLeftPanel("exploitation")}
+                        disabled={!activeParcel || calculating}
+                      >
+                        Exploitation
+                      </button>
+                    </nav>
+                  )}
 
                   <button
                     type="button"
-                    className={`rail-btn ${activePanel === "subsidies" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("subsidies")}
-                    disabled={!dataReady}
-                  >
-                    <Landmark size={16} />
-                    <span>Aides</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "exploitation" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("exploitation")}
+                    className={`rail-btn ${activePanel === "synthese" || activePanel === "climate" ? "is-active" : ""}`}
+                    onClick={() => {
+                      if (activePanel === "synthese" || activePanel === "climate") {
+                        setClimateMenuOpen((v) => !v);
+                      } else {
+                        setClimateMenuOpen(true);
+                        void openLeftPanel("synthese");
+                      }
+                    }}
                     disabled={!activeParcel || calculating}
+                    aria-expanded={climateMenuOpen}
                   >
-                    {calculating && activePanel === "exploitation" ? (
+                    {calculating && (activePanel === "synthese" || activePanel === "climate") ? (
                       <Loader2 size={16} className="spin" />
                     ) : (
-                      <Tractor size={16} />
+                      <ThermometerSun size={16} />
                     )}
-                    <span>Exploitation</span>
+                    <span>Climat</span>
                   </button>
 
-                  <button
-                    type="button"
-                    className={`rail-btn rail-btn-synthese ${activePanel === "synthese" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("synthese")}
-                    disabled={!activeParcel || calculating}
-                  >
-                    {calculating && activePanel === "synthese" ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <Sparkles size={16} />
-                    )}
-                    <span>Sécheresse</span>
-                  </button>
+                  {climateMenuOpen && (
+                    <nav className="rail-submenu" aria-label="Sous-sections Climat">
+                      <button
+                        type="button"
+                        className={`rail-subbtn ${activePanel === "synthese" ? "is-active" : ""}`}
+                        onClick={() => void openLeftPanel("synthese")}
+                        disabled={!activeParcel || calculating}
+                      >
+                        Sécheresse
+                      </button>
+                      <button
+                        type="button"
+                        className={`rail-subbtn ${activePanel === "climate" ? "is-active" : ""}`}
+                        onClick={() => void openLeftPanel("climate")}
+                        disabled={!dataReady || calculating}
+                      >
+                        Climat 2050
+                      </button>
+                    </nav>
+                  )}
 
                   <button
                     type="button"
                     className={`rail-btn ${activePanel === "doc" ? "is-active" : ""}`}
                     onClick={() => {
+                      setClimateMenuOpen(false);
+                      setEcoMenuOpen(false);
                       if (activePanel === "doc") {
                         setDocMenuOpen((v) => !v);
                       } else {

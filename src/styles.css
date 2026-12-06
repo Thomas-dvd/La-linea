@@ -383,6 +383,10 @@ body {
   transition: height 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.maplibregl-ctrl-compass {
+  display: none;
+}
+
 .workspace-row.has-parcel .map-canvas {
   height: 360px;
 }
