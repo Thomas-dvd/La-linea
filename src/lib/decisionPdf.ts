@@ -1,3 +1,7 @@
+/**
+ * Page « Synthèse de la décision » du rapport PDF (jsPDF) : verdict, chiffres clés, pour et vigilance,
+ * questions à se poser. Le texte est ramené aux caractères de la police standard du PDF.
+ */
 import type { jsPDF } from "jspdf";
 import type { FeatureCollection } from "geojson";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";

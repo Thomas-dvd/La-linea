@@ -1,3 +1,4 @@
+// Tests unitaires de lib/ilot.
 import { describe, expect, it } from "vitest";
 import type { RpgFeature } from "./data/rpg";
 import { combinerParcelles } from "./ilot";

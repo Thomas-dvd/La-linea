@@ -1,3 +1,4 @@
+// Tests unitaires de lib/stockage.
 import { beforeEach, describe, expect, it } from "vitest";
 import { ecrireStockage, entretenirCache, oublierReponse } from "./stockage";
 

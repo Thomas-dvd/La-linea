@@ -1,3 +1,7 @@
+/**
+ * Plan de la parcelle pour la vue 3D : disposition (mélange, rangs alternés ou bandes) et membres
+ * d'une recommandation, culture seule ou association.
+ */
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import {
   PLANTS,

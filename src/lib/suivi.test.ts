@@ -1,3 +1,4 @@
+// Tests unitaires de lib/suivi.
 import { describe, expect, it } from "vitest";
 import { ASSOCIATIONS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
 import { chargerSuivis, etapesSaison, etatsEtapes, moisLabel, plages, type EtapeSaison } from "./suivi";

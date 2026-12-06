@@ -1,3 +1,4 @@
+// Tests unitaires de lib/implantation.
 import { describe, expect, it } from "vitest";
 import { ASSOCIATIONS, PLANTS } from "../../Recommendation";
 import { implantation } from "./implantation";

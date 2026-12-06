@@ -1,3 +1,7 @@
+/**
+ * Suivi des parcelles dans la saison : champs suivis stockés dans le navigateur, étapes de culture
+ * (semis, entretien, récolte) déduites de la fiche d'implantation, et état de chaque étape.
+ */
 import { buildTechnicalItinerary, PLANTS, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
 import type { SavedParcel } from "../components/SavedParcelsCard";
 import { ficheAssociation, MONTHS } from "./implantation";

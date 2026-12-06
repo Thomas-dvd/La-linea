@@ -1,3 +1,4 @@
+// Tests unitaires de lib/saisieProfil.
 import { describe, expect, it } from "vitest";
 import { lireSaisie } from "./saisieProfil";
 

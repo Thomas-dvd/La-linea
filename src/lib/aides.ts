@@ -1,3 +1,7 @@
+/**
+ * Aides publiques ouvertes par une culture associée : écorégime, aides couplées de la PAC et MAEC,
+ * avec leur éligibilité, leur barème, une estimation pour la parcelle et leurs sources.
+ */
 import { PLANTS, type AssociationRecommendation, type PlantSpec } from "../../Recommendation";
 import { estCouvert, ficheAssociation } from "./implantation";
 import { planSpec } from "./plan3d";

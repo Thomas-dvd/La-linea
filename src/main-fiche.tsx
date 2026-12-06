@@ -1,3 +1,4 @@
+// Point d'entrée de la variante « fiche » de TERRA (même application, autre présentation).
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";

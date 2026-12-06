@@ -1,3 +1,4 @@
+// Point d'entrée de la variante « v8 » de TERRA (même application, autre présentation).
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
