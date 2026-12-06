@@ -216,6 +216,12 @@ function soilFactors(plant: PlantSpec, profile: ParcelProfile): Factor[] {
  * Rétention de rendement FAO-33 (Ya/Ym) sous laquelle une culture d'été n'est plus conseillée en sec :
  * 75 %, soit une perte moyenne de plus d'un quart du rendement. Seuil choisi par l'équipe (pas de
  * norme publiée) : en année sèche la perte est plus forte que cette moyenne.
+ * Ne s'applique pas aux espèces très tolérantes à la sécheresse du catalogue (`drought_tolerance`
+ * « elevee » : tournesol, sorgho, millet...). Le tournesol est conduit en sec dans la grande majorité
+ * des cas : seuls 9 % des tournesols ont été irrigués en France en 2025, et il peut atteindre son
+ * potentiel en ne couvrant que 70 % de ses besoins en eau (Terres Inovia, cité par Réussir,
+ * « Tournesol : une irrigation à floraison peut faire la différence »). Pour le sorgho et le millet,
+ * l'exemption repose sur le trait du catalogue (pas de source lue ici).
  */
 const DRY_YIELD_RETENTION_FLOOR = 75;
 
@@ -244,7 +250,7 @@ function waterBalanceFactors(
     let sWater = water.yield_retention_pct;
     let warning: string | undefined;
     const peak = water.peak_month ? ` (pic ${water.peak_month})` : "";
-    if (plant.season === "ete" && sWater < DRY_YIELD_RETENTION_FLOOR) {
+    if (plant.season === "ete" && plant.drought_tolerance !== "elevee" && sWater < DRY_YIELD_RETENTION_FLOOR) {
       // Plus d'un quart du rendement perdu en année moyenne (FAO-33) : la culture n'est pas une
       // option en sec. Plafond à 45 (choix de l'équipe) pour qu'elle ne passe pas devant les
       // espèces adaptées, et message explicite.
@@ -349,10 +355,15 @@ function frostFactor(plant: PlantSpec, profile: ParcelProfile, seasonTemp: numbe
  * - Tournesol : Terres Inovia compte en base 4,8 °C ; 1 780 °C·j pour une variété précoce, 1 840
  *   pour une mi-précoce (fiche Terres Inovia reprise par Agri-Mutuel). Le groupe très précoce n'est
  *   pas chiffré dans ces documents : `need_min` = 1 700 est une HYPOTHÈSE (un peu sous le groupe
- *   précoce), à confirmer sur myvar.fr. Semis sur sol à 8 °C (Terres Inovia).
- * - Soja : base 6 °C, groupe 000 (le plus précoce, conseillé pour la moitié nord par Terres Inovia)
- *   environ 1 400 à 1 600 °C·j du semis à la maturité. Fourchette d'ordre de grandeur, non retrouvée
- *   dans un tableau Terres Inovia publié : à confirmer. Semis sur sol à 10 °C (Terres Inovia).
+ *   précoce), à confirmer sur myvar.fr. Semis sur sol à 8 °C (Terres Inovia). La base 4,8 °C est
+ *   gardée car les besoins publiés sont exprimés dans cette base : les convertir en base 6 °C sans
+ *   tableau source serait une invention.
+ * - Soja : zéro de végétation 6 °C (Terres Inovia, cité par Réussir, « Soja : pourquoi on peut
+ *   désormais le cultiver presque partout en France »). Les variétés 000 ont un besoin de 1 300 à
+ *   1 400 °C·j et lèvent sur sol à 10-12 °C (même article). Le guide de culture soja 2025 de Terres
+ *   Inovia réserve le Nord et le Nord-Est aux groupes 000 et 00, avec semis du 25 avril au 5 mai en
+ *   Picardie et Normandie : `need_min` = 1 300, `need_ref` = 1 400 (groupe 000, la référence du Nord).
+ *   L'article ne précise pas le stade final : maturité physiologique supposée (HYPOTHÈSE).
  *
  * Autres espèces d'été (maraîchage, millet, sarrasin) : pas de référence fiable, pas de contrôle.
  */
@@ -367,7 +378,7 @@ export const SUMMER_THERMAL_NEEDS: Record<string, ThermalNeed> = {
   mais: { base_c: 6, need_min: 1620, need_ref: 1700, sowing_temp_c: 10 },
   sorgho: { base_c: 6, need_min: 1650, need_ref: 1800, sowing_temp_c: 12 },
   tournesol: { base_c: 4.8, need_min: 1700, need_ref: 1780, sowing_temp_c: 8 },
-  soja: { base_c: 6, need_min: 1400, need_ref: 1600, sowing_temp_c: 10 },
+  soja: { base_c: 6, need_min: 1300, need_ref: 1400, sowing_temp_c: 10 },
 };
 
 const MONTH_START_DOY = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366];
