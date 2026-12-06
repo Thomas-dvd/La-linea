@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyRotationPenalties,
   buildMultiYearRotation,
+  rotationPenaltyFromHistory,
+  rotationReturnPenalty,
   buildTechnicalItinerary,
   compareClimateHorizons,
   computeWaterBalance,
@@ -577,5 +580,126 @@ describe("Recommendation engine (Programme 2)", () => {
       const wheat = plant("ble_tendre");
       expect(computeWaterBalance(future, wheat)!.etc_mm).toBeGreaterThan(computeWaterBalance(profile, wheat)!.etc_mm);
     });
+  });
+});
+
+describe("rotation : délais de retour et classement", () => {
+  const withHistory = (rows: { year: number; code_cultu: string; label: string }[]) =>
+    makeProfile({
+      history: {
+        previous_crop: { ...rows[0], botanical_family: null, catch_crops: [] },
+        rotation_history: rows,
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    } as Partial<ParcelProfile>);
+
+  it("une même culture que le précédent fait baisser le classement", () => {
+    const afterWheat = withHistory([{ year: 2025, code_cultu: "BTH", label: "Blé tendre" }]);
+    const afterSunflower = withHistory([{ year: 2025, code_cultu: "TRN", label: "Tournesol" }]);
+    const rank = (p: ParcelProfile) => {
+      const res = applyRotationPenalties(recommendCrops(p, "rendement"), p);
+      const i = res.top_associations.findIndex((a) => a.id === "ble_feverole");
+      return { i: i < 0 ? Infinity : i, assoc: res.top_associations[i] };
+    };
+    const wheat = rank(afterWheat);
+    const sunflower = rank(afterSunflower);
+    expect(wheat.i).toBeGreaterThan(sunflower.i);
+    expect(rotationReturnPenalty(["ble_tendre", "feverole"], afterWheat).penalty).toBeGreaterThan(0);
+    expect(rotationReturnPenalty(["ble_tendre", "feverole"], afterWheat).warnings.join(" ")).toContain("piétin-échaudage");
+    expect(rotationReturnPenalty(["ble_tendre", "feverole"], afterSunflower).penalty).toBe(0);
+  });
+
+  it("applique les délais de retour pois (5 ans), féverole (6 ans) et colza (3 ans)", () => {
+    expect(rotationPenaltyFromHistory(["orge", "pois"], [["ble_tendre"], [], [], ["pois"]]).penalty).toBeGreaterThan(0);
+    expect(rotationPenaltyFromHistory(["orge", "pois"], [["ble_tendre"], [], [], [], ["colza"], ["pois"]]).penalty).toBe(0);
+    expect(rotationPenaltyFromHistory(["ble_tendre", "feverole"], [["colza"], [], [], [], ["feverole"]]).penalty).toBeGreaterThan(0);
+    expect(rotationPenaltyFromHistory(["colza", "feverole"], [["ble_tendre"], ["colza"]]).penalty).toBeGreaterThan(0);
+    expect(rotationPenaltyFromHistory(["colza"], [["ble_tendre"], ["orge"], ["colza"]]).penalty).toBe(0);
+  });
+
+  it("pénalise une céréale à paille après maïs (fusariose, Arvalis)", () => {
+    const res = rotationPenaltyFromHistory(["seigle", "pois"], [["mais"], ["mais"], ["mais"]]);
+    expect(res.penalty).toBeGreaterThan(0);
+    expect(res.warnings.some((w) => w.includes("fusariose"))).toBe(true);
+  });
+
+  it("BCAE 7 : signale une parcelle restée en une seule culture principale sur 4 ans", () => {
+    const profile = withHistory([
+      { year: 2025, code_cultu: "BTH", label: "Blé tendre" },
+      { year: 2024, code_cultu: "BTH", label: "Blé tendre" },
+      { year: 2023, code_cultu: "BTH", label: "Blé tendre" },
+    ]);
+    const recs = recommendCrops(profile, "rendement");
+    const onlyWheat = { ...recs, top_associations: recs.top_associations.filter((a) => a.species[0].id === "ble_tendre") };
+    const plan = buildMultiYearRotation(profile, onlyWheat, 3);
+    expect(plan.steps[0].bcae7Compliant).toBe(false);
+    expect(plan.bcae7GlobalCompliant).toBe(false);
+  });
+});
+
+describe("itinéraire : doses, dates et valeurs supposées", () => {
+  const assocById = (id: string) => {
+    const afterSunflower = makeProfile({
+      history: {
+        previous_crop: { year: 2025, code_cultu: "TRN", label: "Tournesol", botanical_family: null, catch_crops: [] },
+        rotation_history: [{ year: 2025, code_cultu: "TRN", label: "Tournesol" }],
+        local_sanitary_pressures: { pests: [], diseases: [] },
+      },
+    } as Partial<ParcelProfile>);
+    const recs = recommendCrops(afterSunflower, "rendement");
+    const a = recs.top_associations.find((x) => x.id === id);
+    if (!a) throw new Error(`association ${id} absente du top`);
+    return a;
+  };
+  const kgRange = (s: string | null) =>
+    s?.match(/(\d+)–(\d+) kg\/ha/)?.slice(1, 3).map(Number);
+
+  it("donne des doses en kg/ha plausibles pour blé + féverole", () => {
+    const itin = buildTechnicalItinerary(assocById("ble_feverole"), makeProfile());
+    const ble = itin.seedingDensities.find((d) => d.speciesId === "ble_tendre")!;
+    const fev = itin.seedingDensities.find((d) => d.speciesId === "feverole")!;
+    const [bLo, bHi] = kgRange(ble.kgPerHa)!;
+    const [fLo, fHi] = kgRange(fev.kgPerHa)!;
+    // Jamais au-delà de la dose pure de référence : 250 grains/m² × 45 g = 112 kg/ha (Arvalis)
+    // et 30 grains/m² × 525 g = 158 kg/ha (Terres Inovia).
+    expect(bLo).toBeGreaterThan(30);
+    expect(bHi).toBeLessThanOrEqual(115);
+    expect(fLo).toBeGreaterThan(30);
+    expect(fHi).toBeLessThanOrEqual(160);
+    expect(ble.grainsPerM2).toMatch(/grains\/m²/);
+    expect(fev.seedSource).toContain("Terres Inovia");
+  });
+
+  it("n'invente pas de kg/ha sans PMG sourcé", () => {
+    const itin = buildTechnicalItinerary(assocById("orge_pois"), makeProfile());
+    expect(itin.seedingDensities.every((d) => d.kgPerHa == null || d.referencePmgG != null)).toBe(true);
+    const pois = itin.seedingDensities.find((d) => d.speciesId === "pois")!;
+    expect(pois.kgPerHa).toBeNull();
+    expect(pois.seedSource).toContain("PMG du lot");
+  });
+
+  it("sème la féverole d'hiver fin octobre à mi-novembre au nord de la Loire", () => {
+    const itin = buildTechnicalItinerary(assocById("ble_feverole"), makeProfile());
+    const fev = itin.seedingDensities.find((d) => d.speciesId === "feverole")!;
+    expect(fev.sowingWindow).toContain("fin octobre à mi-novembre");
+  });
+
+  it("signale les valeurs d'argile et de pente supposées", () => {
+    const p = makeProfile();
+    const partial = {
+      ...p,
+      soil: { ...p.soil, texture: { ...p.soil.texture, clay_pct: null } },
+      relief_and_environment: { ...p.relief_and_environment, slope_pct: null },
+    } as unknown as ParcelProfile;
+    const itin = buildTechnicalItinerary(assocById("ble_feverole"), partial);
+    expect(itin.nonChemicalWeeding.mechanicalPasses).toContain("24 % supposés");
+    expect(itin.nonChemicalWeeding.mechanicalPasses).toContain("2 % supposés");
+    const measured = buildTechnicalItinerary(assocById("ble_feverole"), p);
+    expect(measured.nonChemicalWeeding.mechanicalPasses).not.toContain("supposé");
+  });
+
+  it("sépare céréale et lentille au trieur alvéolaire, pas à la grille ronde", () => {
+    const itin = buildTechnicalItinerary(assocById("ble_lentille"), makeProfile());
+    expect(itin.sortingAndSeparation.method).toContain("alvéolaire");
   });
 });
