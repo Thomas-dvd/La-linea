@@ -12,13 +12,30 @@
   <a href="https://github.com/Thomas-dvd/La-linea/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Thomas-dvd/La-linea/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="React 19 · TypeScript · Vite" src="https://img.shields.io/badge/stack-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-1DA57C" />
   <img alt="MapLibre 3D" src="https://img.shields.io/badge/carte-MapLibre%203D-19170F" />
+  <img alt="Vitest" src="https://img.shields.io/badge/tests-Vitest-6E9F18" />
+  <img alt="Données publiques" src="https://img.shields.io/badge/donn%C3%A9es-RPG%20%C2%B7%20SoilGrids%20%C2%B7%20Open--Meteo-2A9D8F" />
   <img alt="Interface en français" src="https://img.shields.io/badge/interface-fran%C3%A7ais-lightgrey" />
 </p>
 
 <p align="center">
   <a href="https://www.helix-agence.fr/terra/"><img alt="Ouvrir TERRA" src="https://img.shields.io/badge/Ouvrir%20TERRA-www.helix--agence.fr%2Fterra-1DA57C?style=for-the-badge" /></a>
+  <a href="https://www.helix-agence.fr/terra/demo1"><img alt="Voir la démo" src="https://img.shields.io/badge/Voir%20la%20d%C3%A9mo-Lille%20%C2%B7%20Somme%20%C2%B7%20Avesnois-E9C46A?style=for-the-badge" /></a>
   <a href="https://www.helix-agence.fr/fr/terra/"><img alt="Présentation" src="https://img.shields.io/badge/Pr%C3%A9sentation-helix--agence.fr-19170F?style=for-the-badge" /></a>
 </p>
+
+<p align="center">
+  <a href="#démos">Démos</a>
+  · <a href="#ce-que-fait-terra">Ce que fait TERRA</a>
+  · <a href="#démarrage-rapide">Démarrage rapide</a>
+  · <a href="#documentation">Documentation</a>
+  · <a href="CONTRIBUTING.md">Contribuer</a>
+</p>
+
+<p align="center">
+  <a href="https://www.helix-agence.fr/terra/demo1"><img src="docs/demo/demo1.gif" alt="Démo jouée seule : recherche de Bersée, clic sur un champ de blé de la Pévèle, profil du sol et du climat, associations classées, comparatif, sécheresse, climat 2050, aides PAC et rapport PDF" width="900" /></a>
+</p>
+
+<p align="center"><sub>Un champ de blé de la Pévèle, près de Lille : du clic sur la parcelle au rapport PDF, avec les vraies données publiques. <a href="https://www.helix-agence.fr/terra/demo1">Voir la démo en direct</a>.</sub></p>
 
 ## En bref
 
@@ -27,7 +44,39 @@ champ. Il part de la parcelle déclarée à la PAC, de son sol, de dix ans de cl
 Il donne un verdict, le mélange conseillé, le gain en euros par hectare face à la culture seule, la fiche
 de semis en PDF et le suivi de la saison.
 
-**Démo** : https://www.helix-agence.fr/terra/ (aussi https://terra-three-woad.vercel.app).
+**En ligne** : https://www.helix-agence.fr/terra/ (aussi https://terra-three-woad.vercel.app). **Démos jouées
+seules** : [/terra/demo1](https://www.helix-agence.fr/terra/demo1), [/terra/demo2](https://www.helix-agence.fr/terra/demo2),
+[/terra/demo3](https://www.helix-agence.fr/terra/demo3).
+
+## Démos
+
+Trois démos se jouent seules dans le navigateur, sur de vraies parcelles des Hauts-de-France déclarées à
+la PAC (RPG 2024) : l'application déroule son parcours réel (recherche, carte, profil, associations,
+comparatif, sécheresse, climat 2050, aides PAC, rapport PDF) avec les données publiques du moment.
+Pause, rejouer, passer une étape : boutons en bas de l'écran.
+
+<table>
+  <tr>
+    <td width="33%"><a href="https://www.helix-agence.fr/terra/demo1"><img src="docs/demo/demo1.gif" alt="Démo 1 : céréalier dans la Pévèle" /></a></td>
+    <td width="33%"><a href="https://www.helix-agence.fr/terra/demo2"><img src="docs/demo/demo2.gif" alt="Démo 2 : grandes cultures dans le Santerre" /></a></td>
+    <td width="33%"><a href="https://www.helix-agence.fr/terra/demo3"><img src="docs/demo/demo3.gif" alt="Démo 3 : éleveur dans l'Avesnois" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://www.helix-agence.fr/terra/demo1"><strong>/terra/demo1</strong></a> · <a href="docs/demo/demo1.mp4">MP4</a></td>
+    <td align="center"><a href="https://www.helix-agence.fr/terra/demo2"><strong>/terra/demo2</strong></a> · <a href="docs/demo/demo2.mp4">MP4</a></td>
+    <td align="center"><a href="https://www.helix-agence.fr/terra/demo3"><strong>/terra/demo3</strong></a> · <a href="docs/demo/demo3.mp4">MP4</a></td>
+  </tr>
+</table>
+
+| Démo | Lieu | Enjeu | Résultat |
+|---|---|---|---|
+| [demo1](https://www.helix-agence.fr/terra/demo1) | Bersée (Nord), Pévèle, à 20 km de Lille : blé tendre, 13 ha | acheter moins d'engrais azoté | blé tendre et féverole : la légumineuse apporte l'azote au blé |
+| [demo2](https://www.helix-agence.fr/terra/demo2) | Estrées-Deniécourt (Somme), Santerre : betterave, 11 ha | garder fertiles des limons profonds | orge et pois protéagineux, en tête du classement |
+| [demo3](https://www.helix-agence.fr/terra/demo3) | Cartignies (Nord), Avesnois : maïs fourrage, 3,5 ha | nourrir le troupeau sans soja acheté | seigle et vesce, méteil fourrager du bocage |
+
+Les démos répondent aussi sans le préfixe sur https://terra-three-woad.vercel.app/demo1. Le code est dans
+[src/demo/](src/demo/) (scénarios déclaratifs, moteur de lecture testé, surcouche des légendes). Les vidéos
+de [docs/demo/](docs/demo/) se régénèrent avec `bun scripts/enregistrer-demos.ts` (Chrome et ffmpeg).
 
 ## Captures
 
@@ -83,6 +132,7 @@ Aucune configuration n'est nécessaire. Seul l'assistant demande des variables c
 | `bun --bun tsc -b` | vérification des types |
 | `bun --bun vitest run` | tests |
 | `bun --bun vite build` | build de production (base `/terra/`) |
+| `bun scripts/enregistrer-demos.ts` | vidéos MP4 et GIF des démos, dans `docs/demo/` |
 
 ## Variables d'environnement
 
@@ -104,13 +154,14 @@ Détail dans [docs/deploiement.md](docs/deploiement.md#variables-denvironnement)
 
 ```
 src/               application React : App.tsx, écrans (components/), logique (lib/), connecteurs (lib/data/)
+src/demo/          démos jouées seules (/demo1 à /demo3) : scénarios, moteur de lecture, légendes
 Soildata/          profil de la parcelle : sol, climat, relief, historique, cache HTTP
 Recommendation/    moteur : notes des plantes, bilan d'eau, associations, économie, rotation, climat 2050
 ReportPdf/         rapport PDF de 4 pages
 api/copilot.ts     relais de l'assistant (fonction serverless Vercel)
 docs/              documentation
 integrations/      intégration au site Helix
-scripts/           déploiement Vercel, serveur local du RPG complété
+scripts/           déploiement Vercel, serveur local du RPG complété, enregistrement des vidéos de démo
 legacy/            scripts de génération des données
 supabase/          schéma SQL des comptes (non utilisé par le code actuel)
 *.html             points d'entrée : index.html (production), variantes v2 à v10, versions.html
