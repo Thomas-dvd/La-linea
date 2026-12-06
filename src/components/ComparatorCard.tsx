@@ -230,13 +230,13 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
                     <strong>{sp.commonName}</strong>
                     <span className="econ-role">{sp.role}</span>
                   </td>
-                  <td className="tnum">{sp.waterRetentionPct} %</td>
-                  <td className="tnum">{fmt(sp.pureYieldQha, 1)} q/ha</td>
-                  <td className="tnum">
+                  <td className="tnum" data-label="Rétention FAO-33">{sp.waterRetentionPct} %</td>
+                  <td className="tnum" data-label="Rendement pur">{fmt(sp.pureYieldQha, 1)} q/ha</td>
+                  <td className="tnum" data-label="Rendement mélange">
                     {sp.harvested ? `${fmt(sp.mixYieldQha, 1)} q/ha` : "Couvert / gélive"}
                   </td>
-                  <td className="tnum">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "n.d."}</td>
-                  <td className="tnum">
+                  <td className="tnum" data-label="Cours">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "n.d."}</td>
+                  <td className="tnum" data-label="Produit">
                     <strong>{sp.harvested ? `${fmt(sp.revenueEurHa, 0)} €/ha` : "0 €"}</strong>
                   </td>
                 </tr>

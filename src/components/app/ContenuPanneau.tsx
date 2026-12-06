@@ -21,6 +21,7 @@ import type { RpgFeature } from "../../lib/data/rpg";
 import { AucuneAssociation } from "./PageSite";
 import { rendreSuivi } from "./SuiviPanneau";
 import type { ContexteApp, LeftPanel } from "./contexteApp";
+import "./PanneauxMobile.css";
 
 export interface ProprietesContenuPanneau {
   ctx: ContexteApp;

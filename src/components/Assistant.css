@@ -135,6 +135,31 @@
   .asst-sheet { height: min(600px, calc(100dvh - 110px)); }
 }
 @media (max-width: 760px), (pointer: coarse) {
-  .asst-icon { width: 40px; height: 40px; }
-  .asst-suggest button { min-height: 40px; }
+  .asst-icon { width: 44px; height: 44px; }
+  .asst-suggest button { min-height: 44px; font-size: 14px; }
+  /* Champ à 16 px : iOS ne zoome pas à la saisie */
+  .asst-form input { font-size: 16px; min-height: 44px; }
+  .asst-form button { width: 44px; min-height: 44px; }
+}
+/* Téléphone : plein écran, champ de saisie collé en bas au-dessus du clavier et de la barre d'accueil */
+@media (max-width: 760px) {
+  .asst-sheet {
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  @supports (height: 100dvh) {
+    .asst-sheet { height: 100dvh; }
+  }
+  .asst-msgs { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .asst-msg { max-width: 92%; font-size: 15px; }
+  .asst-intro { font-size: 14px; }
+  .asst-head-txt b { font-size: 15px; }
+  .asst-head-txt span { font-size: 13px; }
+  .asst-form { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); }
+  .asst-fab { bottom: calc(16px + env(safe-area-inset-bottom)); right: 16px; min-height: 44px; }
 }
