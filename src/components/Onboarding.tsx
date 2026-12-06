@@ -35,6 +35,9 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
   useEffect(() => {
     const q = query.trim();
     const id = ++request.current;
+    // Les suggestions de l'ancienne saisie ne valent plus : Entrée ne doit pas les reprendre
+    setResults([]);
+    setActive(-1);
     if (q.length < 3) {
       setResults([]);
       setLoading(false);

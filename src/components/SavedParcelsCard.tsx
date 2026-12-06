@@ -63,14 +63,15 @@ export default function SavedParcelsCard({
                   type="button"
                   className="saved-item-btn"
                   onClick={() => onSelectSaved(item)}
+                  aria-label={`Ouvrir ${item.label}, ${fmt(item.surfaceHa, 2)} ha`}
                 >
                   <MapPin size={14} className="saved-pin" />
-                  <div className="saved-item-meta">
+                  <span className="saved-item-meta">
                     <strong>{item.label}</strong>
                     <span>
                       {fmt(item.surfaceHa, 2)} ha · ID {item.id} · {item.source}
                     </span>
-                  </div>
+                  </span>
                 </button>
                 <button
                   type="button"

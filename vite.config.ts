@@ -9,6 +9,8 @@ function devApi(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api/") || req.url.startsWith("/api/rpg-complement")) return next();
         const name = req.url.slice(5).split("?")[0];
+        // Nom de fonction seulement : pas de chemin vers un autre fichier du projet
+        if (!/^[a-z0-9-]+$/i.test(name)) return next();
         try {
           const mod = await server.ssrLoadModule(`/api/${name}.ts`);
           const chunks: Buffer[] = [];

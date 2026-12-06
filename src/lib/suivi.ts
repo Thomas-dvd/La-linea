@@ -16,13 +16,36 @@ export interface Suivi {
   faites: Record<string, string>;
   /** Rendement total obtenu (q/ha) */
   rendementQha: number | null;
+  /** Association telle qu'elle était au départ du suivi (le classement peut changer ensuite) */
+  assoc?: AssociationRecommendation;
+  /** Début de la campagne en cours (ISO) ; par défaut, le début du suivi */
+  campagne?: string;
+  /** Rendements des saisons précédentes */
+  historique?: { annee: number; rendementQha: number | null }[];
 }
 
 const KEY = "terra:suivi:v1";
 
 export function chargerSuivis(): Record<string, Suivi> {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Suivi>;
+    const data: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+    // On ne garde que les suivis complets : une entrée abîmée ne doit pas casser l'écran
+    return Object.fromEntries(
+      Object.entries(data as Record<string, Partial<Suivi>>).filter(
+        ([, s]) =>
+          !!s &&
+          typeof s.assocId === "string" &&
+          typeof s.assocName === "string" &&
+          typeof s.depuis === "string" &&
+          !!s.faites &&
+          typeof s.faites === "object" &&
+          typeof s.parcel?.id === "string" &&
+          !!s.parcel.feature?.geometry &&
+          (s.assoc == null || (typeof s.assoc.id === "string" && Array.isArray(s.assoc.species))) &&
+          (s.historique == null || Array.isArray(s.historique)),
+      ),
+    ) as Record<string, Suivi>;
   } catch {
     return {};
   }
@@ -48,13 +71,49 @@ export interface EtapeSaison {
 
 const PLANT_BY_ID = new Map(PLANTS.map((p) => [p.id, p]));
 const mod = (m: number) => ((m - 1 + 12) % 12) + 1;
+/** Nombre de mois pour aller de a à b en avançant dans l'année (0 à 11). */
+const ecart = (a: number, b: number) => (b - a + 12) % 12;
+
+/** Découpe des mois en plages consécutives, décembre → janvier compris : [3,4,10,11] → [[3,4],[10,11]]. */
+export function plages(mois: number[]): number[][] {
+  const set = new Set(mois);
+  if (!set.size) return [];
+  if (set.size === 12) return [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]];
+  const debuts = [...set].filter((m) => !set.has(mod(m - 1)));
+  return debuts
+    .sort((a, b) => a - b)
+    .map((d) => {
+      const run = [d];
+      while (set.has(mod(run[run.length - 1] + 1))) run.push(mod(run[run.length - 1] + 1));
+      return run;
+    });
+}
+
+/**
+ * La plage qui contient le mois de référence, sinon la prochaine à venir.
+ * (Le blé ne lit pas le calendrier, l'agriculteur si : on lui donne une seule date, pas quatre.)
+ */
+function prochainePlage(runs: number[][], moisRef: number): number[] {
+  return (
+    runs.find((r) => r.includes(moisRef)) ??
+    [...runs].sort((a, b) => ecart(moisRef, a[0]) - ecart(moisRef, b[0]))[0]
+  );
+}
 
 /** Les étapes de la saison, dans l'ordre, calées sur le calendrier de l'association. */
-export function etapesSaison(assoc: AssociationRecommendation, parcelHa: number, profile: ParcelProfile | null): EtapeSaison[] {
+export function etapesSaison(
+  assoc: AssociationRecommendation,
+  parcelHa: number,
+  profile: ParcelProfile | null,
+  /** Mois de début de la campagne : choisit entre semis de printemps et d'automne quand les deux existent */
+  moisRef: number,
+): EtapeSaison[] {
   const fiche = ficheAssociation(assoc, parcelHa);
   const itin = buildTechnicalItinerary(assoc, profile);
-  const semis = fiche.fenetreSemis.length ? fiche.fenetreSemis : [9, 10];
-  const recolte = fiche.fenetreRecolte.length ? fiche.fenetreRecolte : [7];
+  const semis = prochainePlage(plages(fiche.fenetreSemis.length ? fiche.fenetreSemis : [9, 10]), moisRef);
+  const finSemis = semis[semis.length - 1];
+  // La récolte qui suit ce semis (et pas celle d'une autre période de l'année)
+  const recolte = prochainePlage(plages(fiche.fenetreRecolte.length ? fiche.fenetreRecolte : [7]), mod(finSemis + 1));
   const s0 = semis[0];
   const automne = s0 >= 8 && s0 <= 11;
   const fixatrices = assoc.species.filter((s) => PLANT_BY_ID.get(s.id)?.nitrogen_fixer).map((s) => s.common_name);
@@ -123,7 +182,7 @@ export type EtatEtape = "faite" | "maintenant" | "bientot" | "plus-tard" | "en-r
  */
 export function etatsEtapes(etapes: EtapeSaison[], faites: Record<string, string>, moisCourant: number): EtatEtape[] {
   const debut = etapes[0].mois[0];
-  const off = (m: number) => (m - debut + 12) % 12;
+  const off = (m: number) => ecart(debut, m);
   const cur = off(moisCourant);
   const semis = etapes.find((e) => e.id === "semis");
   const rienFait = !etapes.some((e) => faites[e.id]);

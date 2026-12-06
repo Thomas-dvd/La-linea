@@ -1,6 +1,8 @@
 /* Fiche parcelle : une page qui se lit de haut en bas, la réponse d'abord */
 
 .fp {
+  /* La fiche s'adapte à sa colonne (demi-écran dans le second site), pas seulement à l'écran */
+  container: fiche / inline-size;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -489,7 +491,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 900px) {
+@container fiche (max-width: 600px) {
   .fp-themes {
     grid-template-columns: 1fr;
   }

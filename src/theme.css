@@ -98,3 +98,29 @@ input:is([type="checkbox"], [type="radio"], [type="range"]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Texte lu par les lecteurs d'écran, invisible à l'écran */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Écrans tactiles : zones de toucher d'au moins 44 px */
+@media (pointer: coarse) {
+  .v4-tabs button,
+  .v4-detail-tabs button,
+  .s2-ghost,
+  .s2-primary,
+  .ss-done-btn,
+  .ss-stop,
+  .fp-alts button {
+    min-height: 44px;
+  }
+}

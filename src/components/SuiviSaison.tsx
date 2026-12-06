@@ -65,7 +65,7 @@ function messageGel(assoc: AssociationRecommendation): string {
   return `${liste(fragiles)} ${fragiles.length > 1 ? "sont plus sensibles" : "est plus sensible"} au gel que ${liste(autres)} : surveillez la levée après ce gel.`;
 }
 
-const nf = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d });
+const nf = (n: number, d = 0) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
 const jourCourt = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
 const jourLong = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long" });
@@ -81,7 +81,10 @@ function icone(code: number): LucideIcon {
   return CloudRain;
 }
 
-/** Ce que la météo de la semaine change pour le travail au champ. */
+/**
+ * Ce que la météo de la semaine change pour le travail au champ.
+ * La prévision se trompe parfois ; un tracteur dans la boue, jamais : d'où la marge sur les jours secs.
+ */
 function conseilsMeteo(jours: Jour[], assoc: AssociationRecommendation): { ton: "alerte" | "ok"; texte: string }[] {
   const out: { ton: "alerte" | "ok"; texte: string }[] = [];
   const gel = jours.find((j) => j.tmin <= -2);
@@ -106,7 +109,9 @@ function conseilsMeteo(jours: Jour[], assoc: AssociationRecommendation): { ton: 
 }
 
 export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon, onChange, onStop }: SuiviSaisonProps) {
-  const etapes = useMemo(() => etapesSaison(assoc, parcelHa, profile), [assoc, parcelHa, profile]);
+  const debutCampagne = suivi.campagne ?? suivi.depuis;
+  const moisRef = new Date(debutCampagne).getMonth() + 1;
+  const etapes = useMemo(() => etapesSaison(assoc, parcelHa, profile, moisRef), [assoc, parcelHa, profile, moisRef]);
   const moisCourant = new Date().getMonth() + 1;
   const etats = etatsEtapes(etapes, suivi.faites, moisCourant);
   const iFocus = Math.max(
@@ -123,6 +128,9 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
   );
   const totalRelatif = especes.reduce((acc, b) => acc + (b.pureYieldQha > 0 ? b.mixYieldQha / b.pureYieldQha : 0), 0);
   const [saisie, setSaisie] = useState(suivi.rendementQha != null ? String(suivi.rendementQha) : "");
+  useEffect(() => {
+    if (suivi.rendementQha == null) setSaisie("");
+  }, [suivi.rendementQha]);
 
   const [jours, setJours] = useState<Jour[] | null>(null);
   const [meteoErr, setMeteoErr] = useState(false);
@@ -139,8 +147,8 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
           (t.time as string[]).map((date, i) => ({
             date,
             code: t.weather_code[i],
-            tmin: t.temperature_2m_min[i],
-            tmax: t.temperature_2m_max[i],
+            tmin: t.temperature_2m_min[i] ?? NaN,
+            tmax: t.temperature_2m_max[i] ?? NaN,
             pluie: t.precipitation_sum[i] ?? 0,
           })),
         );
@@ -209,7 +217,8 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                     <span className="ss-day">{jourCourt(j.date)}</span>
                     <I size={20} />
                     <span className="ss-temp">
-                      {nf(j.tmax)}° <small>{nf(j.tmin)}°</small>
+                      {Number.isFinite(j.tmax) ? `${nf(j.tmax)}°` : "—"}{" "}
+                      <small>{Number.isFinite(j.tmin) ? `${nf(j.tmin)}°` : ""}</small>
                     </span>
                     <span className="ss-rain">{j.pluie >= 0.5 ? `${nf(j.pluie, 1)} mm` : "—"}</span>
                   </li>
@@ -262,6 +271,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                       <span className="ss-yield-input">
                         <input
                           inputMode="decimal"
+                          aria-label="Mon rendement en quintaux par hectare"
                           value={saisie}
                           onChange={(ev) => setSaisie(ev.target.value)}
                           placeholder="0"
@@ -321,6 +331,48 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
           ))}
         </ol>
       </div>
+
+      {nbFaites === etapes.length && (
+        <div className="ss-block ss-end">
+          <h3 className="ss-h">Saison terminée</h3>
+          <p>
+            Toutes les étapes sont faites. Commencez la saison suivante sur ce champ : les étapes repartent à zéro et votre
+            rendement est gardé dans l'historique.
+          </p>
+          <button
+            type="button"
+            className="ss-done-btn"
+            onClick={() =>
+              onChange({
+                ...suivi,
+                historique: [
+                  ...(suivi.historique ?? []),
+                  { annee: new Date(debutCampagne).getFullYear(), rendementQha: suivi.rendementQha },
+                ],
+                faites: {},
+                rendementQha: null,
+                campagne: new Date().toISOString(),
+              })
+            }
+          >
+            Commencer une nouvelle saison
+          </button>
+        </div>
+      )}
+
+      {!!suivi.historique?.length && (
+        <div className="ss-block">
+          <h3 className="ss-h">Saisons précédentes</h3>
+          <ul className="ss-history">
+            {suivi.historique.map((h, i) => (
+              <li key={`${h.annee}-${i}`}>
+                <span>Campagne {h.annee}</span>
+                <strong>{h.rendementQha != null ? `${nf(h.rendementQha, 1)} q/ha` : "rendement non saisi"}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <button type="button" className="ss-stop" onClick={onStop}>
         Arrêter le suivi de ce champ

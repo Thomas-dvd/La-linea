@@ -66,6 +66,8 @@ html, body, #root { height: 100%; }
 }
 
 .s2-map.app-map {
+  /* La règle de la v1 « .app-map { grid-column: 2 } » (≤ 1180 px) ne doit pas s'appliquer ici */
+  grid-column: auto;
   padding: 14px 0 14px 14px;
   min-height: 0;
 }

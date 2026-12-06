@@ -707,7 +707,7 @@ export default function SearchMap({
       type: "Feature",
       geometry,
       properties: {
-        id_parcel: `CUSTOM_${Date.now().toString().slice(-5)}`,
+        id_parcel: `CUSTOM_${crypto.randomUUID().slice(0, 8)}`,
         surf_parc: ha,
         code_cultu: "Parcelle tracée",
         code_group: "",

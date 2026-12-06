@@ -20,6 +20,7 @@ import {
   Wrench,
   X,
   MessageSquareText,
+  CalendarCheck,
   ArrowRight,
   ChevronRight,
   PanelLeftClose,
@@ -68,6 +69,7 @@ import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 type LeftPanel =
   | "fiche"
   | "decision"
+  | "suivi"
   | "info"
   | "reco"
   | "rotation"
@@ -88,6 +90,7 @@ const NAV: NavGroup[] = [
     items: [
       { id: "fiche", label: "Fiche parcelle", icon: FileText },
       { id: "info", label: "Vue d'ensemble", icon: LayoutGrid },
+      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
       { id: "reco", label: "Cultures mixtes", icon: Sprout },
       { id: "rotation", label: "Rotation", icon: Repeat },
       { id: "itinerary", label: "Itinéraire", icon: Wrench },
@@ -119,6 +122,7 @@ const NAV_AGRI: NavGroup[] = [
       { id: "decision", label: "Ma recommandation", icon: Sparkles },
       { id: "subsidies", label: "Mes aides PAC", icon: Landmark },
       { id: "itinerary", label: "Comment semer", icon: Wrench },
+      { id: "suivi", label: "Suivi de ma saison", icon: CalendarCheck },
     ],
   },
   {
@@ -141,6 +145,7 @@ const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string;
   decision: { group: "Mon champ", title: "Ma recommandation", sub: "" },
   subsidies: { group: "Mon champ", title: "Mes aides PAC", sub: "" },
   itinerary: { group: "Mon champ", title: "Comment semer", sub: "" },
+  suivi: { group: "Mon champ", title: "Suivi de ma saison", sub: "" },
   reco: { group: "Pour aller plus loin", title: "Toutes les associations", sub: "" },
   info: { group: "Pour aller plus loin", title: "Mon sol et mon climat", sub: "" },
   compare: { group: "Pour aller plus loin", title: "Comparer avec ma culture", sub: "" },
@@ -155,6 +160,7 @@ const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string 
   decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
   fiche: { group: "Ma parcelle", title: "Fiche parcelle", sub: "L'essentiel de votre parcelle, en un coup d'œil." },
   info: { group: "Ma parcelle", title: "Vue d'ensemble", sub: "Sol, climat et relief de votre parcelle." },
+  suivi: { group: "Ma parcelle", title: "Suivi de saison", sub: "Quoi faire et quand sur ce champ, toute la saison." },
   reco: { group: "Ma parcelle", title: "Cultures mixtes", sub: "Les associations de cultures adaptées à votre parcelle." },
   rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
   itinerary: { group: "Ma parcelle", title: "Itinéraire technique", sub: "Semis, doses et désherbage." },
@@ -173,7 +179,14 @@ const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 function loadSavedParcels(): SavedParcel[] {
   try {
     const raw = localStorage.getItem(SAVED_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as SavedParcel[]) : [];
+    const data: unknown = raw ? JSON.parse(raw) : [];
+    // Données d'une ancienne version ou modifiées à la main : on ne garde que les entrées lisibles
+    return Array.isArray(data)
+      ? data.filter(
+          (p): p is SavedParcel =>
+            !!p && typeof p.id === "string" && typeof p.lon === "number" && typeof p.lat === "number" && !!p.feature?.geometry,
+        )
+      : [];
   } catch {
     return [];
   }
@@ -516,6 +529,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       (panel === "reco" ||
         panel === "decision" ||
         panel === "fiche" ||
+        panel === "suivi" ||
         panel === "rotation" ||
         panel === "itinerary" ||
         panel === "climate" ||
@@ -527,8 +541,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     ) {
       setCalculating(true);
       try {
+        const parcelId = String(activeParcel.properties.id_parcel);
         const activeProfile =
           isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
+        // Une autre parcelle a été choisie pendant le calcul : ce résultat ne la concerne pas
+        if (profilePromiseRef.current && profilePromiseRef.current.id !== parcelId) return;
         const res = recommendCrops(activeProfile);
         setRecommendation(res);
       } finally {
@@ -611,6 +628,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     activePanel === "reco" ||
     activePanel === "decision" ||
     activePanel === "fiche" ||
+    activePanel === "suivi" ||
     activePanel === "rotation" ||
     activePanel === "itinerary" ||
     activePanel === "climate" ||
@@ -715,9 +733,87 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     },
   ];
 
+  // Suivi de saison (toutes les versions) : le champ suivi, l'association retenue au départ du suivi
+  const parcelId = activeParcel ? String(activeParcel.properties.id_parcel) : null;
+  const suiviCourant = parcelId ? (suivis[parcelId] ?? null) : null;
+  // L'association du suivi : celle enregistrée au départ, même si le classement a changé depuis
+  const suiviAssoc = suiviCourant
+    ? (suiviCourant.assoc ?? recommendation?.top_associations.find((a) => a.id === suiviCourant.assocId) ?? null)
+    : null;
+  const champsSuivis = Object.values(suivis);
+  const ouvrirSuivi = (sv: Suivi) => {
+    setV4Tab("suivi");
+    handleSelectSaved(sv.parcel);
+  };
+  const seLancer = () => {
+    if (!activeParcel || !chosenAssoc) return;
+    handleSaveCurrent();
+    setSuivis((prev) => ({
+      ...prev,
+      [String(activeParcel.properties.id_parcel)]: {
+        parcel: toSavedParcel(activeParcel),
+        assocId: chosenAssoc.id,
+        assocName: chosenAssoc.name,
+        assoc: chosenAssoc,
+        depuis: new Date().toISOString(),
+        campagne: new Date().toISOString(),
+        faites: {},
+        rendementQha: null,
+      },
+    }));
+    setV4Tab("suivi");
+    requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
+  };
+
+  const arreterSuivi = () => {
+    setSuivis((prev) => {
+      const next = { ...prev };
+      if (parcelId) delete next[parcelId];
+      return next;
+    });
+    setV4Tab("diagnostic");
+  };
+  const suiviPanel = () =>
+    !activeParcel || !recommendation || !chosenAssoc ? null : suiviCourant && parcelCoords ? (
+      <>
+      {!suiviAssoc && (
+        <p className="ss-warning" role="status">
+          L'association suivie ({suiviCourant.assocName}) n'est plus proposée avec les données actuelles du champ : le
+          calendrier ci-dessous suit {chosenAssoc.name}.
+        </p>
+      )}
+      <SuiviSaison
+        key={parcelId}
+        suivi={suiviCourant}
+        assoc={suiviAssoc ?? chosenAssoc}
+        profile={profile}
+        parcelHa={parcelHa}
+        lat={parcelCoords[1]}
+        lon={parcelCoords[0]}
+        onChange={(sv) => setSuivis((prev) => ({ ...prev, [sv.parcel.id]: sv }))}
+        onStop={arreterSuivi}
+      />
+      </>
+    ) : (
+      <div className="v4-start">
+        <h2>Suivez votre culture mixte toute la saison</h2>
+        <p>
+          TERRA vous dit quoi faire et quand sur ce champ : commande des semences, semis, désherbage, récolte et tri,
+          avec la météo de la semaine. Vous cochez ce qui est fait, et à la récolte vous comparez votre rendement à la
+          prévision.
+        </p>
+        <button type="button" className="v4-cta" onClick={seLancer}>
+          Je me lance avec {chosenAssoc.name}
+          <ArrowRight size={18} />
+        </button>
+        <small>Sans compte : le suivi reste enregistré dans ce navigateur.</small>
+      </div>
+    );
+
   // Second site : la parcelle à gauche, la fiche à droite, le détail en volets
   if (ficheMode) {
     const DETAILS_SITE: { id: LeftPanel; label: string; desc: string }[] = [
+      { id: "suivi", label: "Suivre ma culture mixte", desc: "Quoi faire et quand sur ce champ, toute la saison" },
       { id: "info", label: "Sol, climat et relief", desc: "Les données de votre parcelle" },
       { id: "reco", label: "Toutes les associations", desc: "Les propositions et leur plan sur le champ" },
       { id: "itinerary", label: "Comment semer et conduire", desc: "Doses, récolte, désherbage" },
@@ -744,6 +840,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         );
       if (id === "doc") return DOC_SECTIONS.map((sec) => <DocumentationCard key={sec.id} section={sec} />);
       if (!recommendation || !profile) return <p className="s2-muted">Calcul en cours…</p>;
+      if (id === "suivi") return suiviPanel();
       if (id === "reco")
         return (
           <>
@@ -786,35 +883,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       );
     };
 
-    // V4 : le diagnostic de la culture mixte, puis le suivi de la saison sur ce champ
-    const parcelId = activeParcel ? String(activeParcel.properties.id_parcel) : null;
-    const suiviCourant = parcelId ? (suivis[parcelId] ?? null) : null;
-    const suiviAssoc =
-      suiviCourant && recommendation
-        ? (recommendation.top_associations.find((a) => a.id === suiviCourant.assocId) ?? null)
-        : null;
-    const champsSuivis = Object.values(suivis);
-    const ouvrirSuivi = (sv: Suivi) => {
-      setV4Tab("suivi");
-      handleSelectSaved(sv.parcel);
-    };
-    const seLancer = () => {
-      if (!activeParcel || !chosenAssoc) return;
-      handleSaveCurrent();
-      setSuivis((prev) => ({
-        ...prev,
-        [String(activeParcel.properties.id_parcel)]: {
-          parcel: toSavedParcel(activeParcel),
-          assocId: chosenAssoc.id,
-          assocName: chosenAssoc.name,
-          depuis: new Date().toISOString(),
-          faites: {},
-          rendementQha: null,
-        },
-      }));
-      setV4Tab("suivi");
-      requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
-    };
     const DETAIL_TABS: { id: NonNullable<typeof detailTab>; label: string; panels: LeftPanel[] }[] = [
       { id: "sol", label: "Sol et climat", panels: ["info", "climate"] },
       { id: "cultures", label: "Autres associations", panels: ["reco"] },
@@ -886,7 +954,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <button
             type="button"
             role="tab"
+            id="v4-tab-diagnostic"
             aria-selected={v4Tab === "diagnostic"}
+            aria-controls="v4-panel"
             className={v4Tab === "diagnostic" ? "is-on" : ""}
             onClick={() => setV4Tab("diagnostic")}
           >
@@ -895,50 +965,25 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <button
             type="button"
             role="tab"
+            id="v4-tab-suivi"
             aria-selected={v4Tab === "suivi"}
+            aria-controls="v4-panel"
             className={v4Tab === "suivi" ? "is-on" : ""}
             onClick={() => setV4Tab("suivi")}
           >
             Suivi de saison
-            {suiviCourant && <span className="v4-dot" aria-label="en cours" />}
+            {suiviCourant && (
+              <>
+                <span className="v4-dot" aria-hidden="true" />
+                <span className="sr-only"> (en cours)</span>
+              </>
+            )}
           </button>
         </div>
 
+        <div role="tabpanel" id="v4-panel" aria-labelledby={`v4-tab-${v4Tab}`}>
         {v4Tab === "suivi" ? (
-          suiviCourant && parcelCoords ? (
-            <SuiviSaison
-              key={parcelId}
-              suivi={suiviCourant}
-              assoc={suiviAssoc ?? chosenAssoc}
-              profile={profile}
-              parcelHa={parcelHa}
-              lat={parcelCoords[1]}
-              lon={parcelCoords[0]}
-              onChange={(sv) => setSuivis((prev) => ({ ...prev, [sv.parcel.id]: sv }))}
-              onStop={() => {
-                setSuivis((prev) => {
-                  const next = { ...prev };
-                  if (parcelId) delete next[parcelId];
-                  return next;
-                });
-                setV4Tab("diagnostic");
-              }}
-            />
-          ) : (
-            <div className="v4-start">
-              <h2>Suivez votre culture mixte toute la saison</h2>
-              <p>
-                TERRA vous dit quoi faire et quand sur ce champ : commande des semences, semis, désherbage, récolte et
-                tri, avec la météo de la semaine. Vous cochez ce qui est fait, et à la récolte vous comparez votre
-                rendement à la prévision.
-              </p>
-              <button type="button" className="v4-cta" onClick={seLancer}>
-                Je me lance avec {chosenAssoc.name}
-                <ArrowRight size={18} />
-              </button>
-              <small>Sans compte : le suivi reste enregistré dans ce navigateur.</small>
-            </div>
-          )
+          suiviPanel()
         ) : (
           <>
             <FicheCard
@@ -985,13 +1030,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
             <section className="v4-detail" id="v4-detail" aria-label="Détail">
               <h3>Pour aller plus loin</h3>
-              <div className="v4-detail-tabs" role="tablist">
+              <div className="v4-detail-tabs">
                 {DETAIL_TABS.map((t) => (
                   <button
                     key={t.id}
                     type="button"
-                    role="tab"
-                    aria-selected={detailTab === t.id}
+                    aria-expanded={detailTab === t.id}
                     className={detailTab === t.id ? "is-on" : ""}
                     onClick={() => setDetailTab(detailTab === t.id ? null : t.id)}
                   >
@@ -1009,6 +1053,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </section>
           </>
         )}
+        </div>
       </>
     );
 
@@ -1083,7 +1128,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   </form>
 
                   {dropdownOpen && suggestions.length > 0 && (
-                    <ul className="search-dropdown" role="listbox">
+                    <ul className="search-dropdown">
                       {suggestions.map((item, i) => (
                         <li key={`${item.lon}-${item.lat}-${i}`}>
                           <button
@@ -1106,13 +1151,14 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                 </div>
             </div>
             <div className="s2-actions">
-              <button type="button" className="s2-ghost" onClick={() => askAssistant("")}>
+              <button type="button" className="s2-ghost" onClick={() => askAssistant("")} aria-label="Poser une question">
                 <MessageSquareText size={16} />
                 <span>Poser une question</span>
               </button>
               <button
                 type="button"
                 className="s2-primary"
+                aria-label="Télécharger le rapport PDF"
                 onClick={() => void handleExportPdf()}
                 disabled={!dataReady || exportingPdf}
               >
@@ -1444,6 +1490,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       <Loader2 size={18} className="spin" />
                       <span>Calcul agronomique en cours…</span>
                     </section>
+                  ) : activePanel === "suivi" ? (
+                    suiviPanel()
                   ) : activePanel === "reco" && recommendation ? (
                     <>
                       <RecommendationCard
@@ -1558,7 +1606,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   </form>
 
                   {dropdownOpen && suggestions.length > 0 && (
-                    <ul className="search-dropdown" role="listbox">
+                    <ul className="search-dropdown">
                       {suggestions.map((item, i) => (
                         <li key={`${item.lon}-${item.lat}-${i}`}>
                           <button
