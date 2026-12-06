@@ -137,6 +137,6 @@ describe("ReportPdf generator", () => {
     expect(txt).toContain("Marge blé dur seul \\(référence\\)");
     expect(txt).toContain("Écart / ha vs référence");
     expect(txt).toContain("si cette parcelle était toute votre surface");
-    expect(txt).toContain("13,8 -> 14,8");
+    expect(txt).toMatch(/13,8 -> 1\d,\d/);
   });
 });

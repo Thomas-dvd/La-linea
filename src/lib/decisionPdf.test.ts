@@ -134,7 +134,7 @@ describe("page Votre décision du rapport PDF", () => {
   });
 
   it("présente les points sans réserve quand l'agriculteur a saisi sa surface", () => {
-    const doc = buildReportPdf({ profile: beauce, recommendations: recs, surfaceHa: 21.92 });
+    const doc = buildReportPdf({ profile: beauce, recommendations: recs, surfaceHa: 21.92, terresArablesHa: 80 });
     addDecisionPage(doc, { assoc, profile: beauce, parcelHa: 21.92, terresArablesHa: 80, surfaceExploitationConnue: true, lieu: "Beauce" });
     const txt = doc.output().replace(/\\([()])/g, "$1");
     expect(txt).not.toContain("toute votre surface");

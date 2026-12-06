@@ -33,6 +33,8 @@ export interface ReportPdfInput {
    * le comparatif et les aides du PDF portent sur la n° 1 même si l'agriculteur en a choisi une autre.
    */
   association?: RecommendationResult["top_associations"][number] | null;
+  /** Terres arables de l'exploitation saisies par l'agriculteur ; absentes, l'écorégime porte la réserve. */
+  terresArablesHa?: number | null;
 }
 
 const OBJECTIVE_LABELS: Record<string, string> = {
@@ -275,6 +277,8 @@ interface ReportContext {
   dateStr: string;
   /** Association du comparatif économique et des aides : celle retenue à l'écran, sinon la n° 1 */
   association: Association | undefined;
+  /** Terres arables saisies, ou null si la surface de l'exploitation n'est pas connue */
+  terresArablesHa: number | null;
 }
 
 type Association = RecommendationResult["top_associations"][number];
@@ -1093,9 +1097,10 @@ const ELIGIBILITE_LABEL: Record<Eligibilite, string> = {
  */
 function drawSubsidies(ctx: ReportContext, assoc: Association, detectedRegion: DetectedRegion | null | undefined, startY: number): void {
   const { doc, effectiveHa } = ctx;
+  const saisie = ctx.terresArablesHa;
   const res = computeAides(assoc, effectiveHa, {
-    terresArablesHa: effectiveHa,
-    surfaceExploitationConnue: false,
+    terresArablesHa: saisie ?? effectiveHa,
+    surfaceExploitationConnue: saisie != null,
     bio: false,
     montagne: false,
   });
@@ -1196,6 +1201,7 @@ export function buildReportPdf({
   surfaceHa,
   detectedRegion,
   association,
+  terresArablesHa,
 }: ReportPdfInput): jsPDF {
   const hasValidSurface = surfaceHa != null && Number.isFinite(surfaceHa) && surfaceHa > 0;
   const ctx: ReportContext = {
@@ -1207,6 +1213,7 @@ export function buildReportPdf({
     effectiveHa: hasValidSurface ? surfaceHa : (profile.parcel.surface_ha ?? 1),
     dateStr: new Date().toLocaleDateString("fr-FR"),
     association: association ?? recommendations.top_associations[0],
+    terresArablesHa: terresArablesHa != null && Number.isFinite(terresArablesHa) && terresArablesHa > 0 ? terresArablesHa : null,
   };
 
   drawInformationPage(ctx, geometry, detectedRegion);
