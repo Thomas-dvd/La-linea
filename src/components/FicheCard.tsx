@@ -21,6 +21,7 @@ import type { AssociationRecommendation, ParcelProfile } from "../../Recommendat
 import { aidesCulturesMixtes, ANNEES, decision, economie, resilience, type Verdict } from "../lib/decision";
 import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import "./FicheCard.css";
+import { profilApproche } from "../lib/profilStable";
 
 /** Voiture thermique, fabrication comprise : 0,142 kg CO₂e/km (ADEME, Impact CO₂) */
 const CO2E_VOITURE_KG_KM = 0.142;
@@ -119,6 +120,9 @@ export default function FicheCard({
           </span>
         </h2>
         <p className="fp-standfirst">{dec.phrase}</p>
+        {profilApproche(profile) && (
+          <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>
+        )}
       </header>
 
       {/* 2. L'étiquette, lisible sans légende */}

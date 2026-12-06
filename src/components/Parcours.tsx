@@ -14,6 +14,7 @@ import {
 } from "../lib/decision";
 import { estCouvert, ficheAssociation } from "../lib/implantation";
 import { etapesSaison, moisLabel } from "../lib/suivi";
+import { profilApproche } from "../lib/profilStable";
 import "./Parcours.css";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
@@ -207,6 +208,9 @@ export default function Parcours({
         par hectare et par an, par rapport à {refBas} seul.
         <br />
         Soit <b>{euros(eco.gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
+        {profilApproche(profile) && (
+          <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>
+        )}
       </span>
     </div>
   );

@@ -18,6 +18,7 @@ import { aidesCulturesMixtes, decision, economie, resilience, type Verdict } fro
 import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import { askAssistant } from "./Assistant";
 import "./DecisionCard.css";
+import { profilApproche } from "../lib/profilStable";
 
 interface DecisionCardProps {
   assoc: AssociationRecommendation;
@@ -121,6 +122,9 @@ export default function DecisionCard({
             soit {gainPositif ? "+" : "−"}
             {eur(Math.abs(eco.gainHa * parcelHa))} par an sur ce champ
           </span>
+          {profilApproche(profile) && (
+          <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>
+        )}
         </div>
         <div className="dc-kpi">
           <span className="dc-kpi-icon">

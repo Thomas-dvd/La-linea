@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
+import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { buildReportPdf } from "../ReportPdf";
 import { addDecisionPage } from "./lib/decisionPdf";
@@ -502,6 +503,19 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         ? parcel.properties.surf_parc
         : areaHa(parcel.geometry);
 
+    // Même champ, même réponse : un profil complet déjà obtenu est réutilisé tel quel
+    const memorise = profilMemorise(id);
+    if (memorise && qualiteProfil(memorise) >= QUALITE_MAX) {
+      const promise = Promise.resolve(memorise);
+      profilePromiseRef.current = { id, promise };
+      setBaseProfile(memorise);
+      setProfile(memorise);
+      setIsProfileEdited(false);
+      setPendingSources([]);
+      setProfileLoading(false);
+      return promise;
+    }
+
     setProfileLoading(true);
     setPendingSources(["soil", "climate", "relief", "history"]);
 
@@ -521,7 +535,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         setProfile(partial);
         setPendingSources(pending);
       },
-    ).then((full) => {
+    ).then((frais) => {
+      const full = stabiliserProfil(id, frais);
       if (profilePromiseRef.current?.id === id) {
         setBaseProfile(full);
         setProfile(full);

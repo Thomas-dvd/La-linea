@@ -4301,3 +4301,6 @@ body {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* Mention discrète quand le profil repose sur une source de repli */
+.note-approche{display:block;margin-top:6px;font-size:12px;line-height:1.4;color:#8a6d1f}
