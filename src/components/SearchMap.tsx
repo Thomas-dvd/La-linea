@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { Box, Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Orbit, Pause, Pencil, Satellite, X } from "lucide-react";
+import { Box, Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Pencil, Satellite, X } from "lucide-react";
 import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
@@ -197,8 +197,6 @@ export default function SearchMap({
   const [mode, setMode] = useState<ViewMode>("3d");
   const modeRef = useRef<ViewMode>("3d");
   modeRef.current = mode;
-  const [touring, setTouring] = useState(false);
-  const tourRef = useRef<number | null>(null);
   const hadStripsRef = useRef(false);
   const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
 
@@ -526,22 +524,12 @@ export default function SearchMap({
     const onMove = () => setZoom(m.getZoom());
     m.on("move", onMove);
 
-    const stopTour = () => {
-      if (tourRef.current != null) cancelAnimationFrame(tourRef.current);
-      tourRef.current = null;
-      setTouring(false);
-    };
-    m.on("mousedown", stopTour);
-    m.on("touchstart", stopTour);
-    m.on("wheel", stopTour);
-
     const ro = new ResizeObserver(() => {
       m.resize();
     });
     ro.observe(containerRef.current);
 
     return () => {
-      stopTour();
       ro.disconnect();
       m.off("move", onMove);
       marker.remove();
@@ -663,27 +651,6 @@ export default function SearchMap({
       duration: 900,
     });
     setMode(next);
-  };
-
-  const toggleTour = () => {
-    const m = mapRef.current;
-    if (!m) return;
-    if (touring) {
-      if (tourRef.current != null) cancelAnimationFrame(tourRef.current);
-      tourRef.current = null;
-      setTouring(false);
-      return;
-    }
-    if (mode !== "3d") changeMode("3d");
-    let last = performance.now();
-    const step = (t: number) => {
-      m.setBearing(m.getBearing() + ((t - last) / 1000) * 9);
-      last = t;
-      tourRef.current = requestAnimationFrame(step);
-    };
-    m.easeTo({ pitch: 65, duration: 600 });
-    tourRef.current = requestAnimationFrame(step);
-    setTouring(true);
   };
 
   // Synchroniser le contour des parcelles sélectionnées (simple ou multi-parcelles)
@@ -915,18 +882,6 @@ export default function SearchMap({
                 );
               })}
             </div>
-            {zoom >= 12 && (
-              <button
-                type="button"
-                className={`map-float-btn map-float-icon-btn${touring ? " is-on" : ""}`}
-                onClick={toggleTour}
-                title={touring ? "Arrêter la rotation" : "Visite 3D : tourner autour du centre de la carte"}
-                aria-label={touring ? "Arrêter la rotation" : "Visite 3D"}
-                aria-pressed={touring}
-              >
-                {touring ? <Pause size={15} /> : <Orbit size={15} />}
-              </button>
-            )}
             <button
               type="button"
               className={`map-float-btn map-float-icon-btn ${drawMode ? "is-active" : ""}`}
@@ -989,7 +944,7 @@ export default function SearchMap({
               <span className="map-float-badge">Zoomez pour les parcelles</span>
             )}
           </div>
-          {mode === "3d" && zoom >= 13 && !touring && (
+          {mode === "3d" && zoom >= 13 && (
             <div className="map-float-help">Clic droit et glisser pour pivoter · molette pour zoomer</div>
           )}
         </div>
