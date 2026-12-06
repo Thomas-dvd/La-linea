@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+/**
+ * Onglet « Recommandations » : les associations proposées par le moteur pour la parcelle, et le détail de
+ * celle retenue (espèces, calendrier, gains attendus). Les scores de gains sont des indicateurs d'affichage
+ * dérivés du détail de synergie du moteur ; ils n'entrent dans aucun autre calcul.
+ */
+import { useState } from "react";
 import {
   AlertTriangle,
   Calendar,
@@ -22,9 +27,9 @@ import {
 
 interface RecommendationCardProps {
   result: RecommendationResult;
-  /** Association affichée (onglet actif), pour la dessiner sur la parcelle */
-  selectedAssocId?: string | null;
-  onSelect?: (assoc: AssociationRecommendation) => void;
+  /** Association retenue (onglet actif), aussi dessinée sur la parcelle ; aucune tant que rien n'est choisi */
+  selectedAssocId: string | null | undefined;
+  onSelect: (assoc: AssociationRecommendation) => void;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -206,41 +211,63 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
+/** Associations montrées avant « Afficher plus » */
+const NB_REPLIE = 4;
+
+/**
+ * Onglets affichés et association sélectionnée. La sélection vient du parent (l'association retenue est
+ * aussi dessinée sur la carte et reprise par les autres onglets) : on ne la recopie pas dans un état local,
+ * qui se désynchronisait le temps d'un rendu après un recalcul. Une association choisie au-delà des
+ * quatre premières (depuis l'en-tête, ou un champ suivi) déplie la liste pour rester visible.
+ */
+export function ongletsAssociations(
+  associations: AssociationRecommendation[],
+  deplieDemande: boolean,
+  selectedAssocId: string | null | undefined,
+) {
+  const index = selectedAssocId ? associations.findIndex((a) => a.id === selectedAssocId) : -1;
+  const deplie = deplieDemande || index >= NB_REPLIE;
+  return {
+    visibles: deplie ? associations : associations.slice(0, NB_REPLIE),
+    deplie,
+    index,
+    selection: index >= 0 ? associations[index] : null,
+  };
+}
+
 export default function RecommendationCard({ result, selectedAssocId, onSelect }: RecommendationCardProps) {
-  const initialIdx = selectedAssocId
-    ? result.top_associations.findIndex((a) => a.id === selectedAssocId)
-    : -1;
-  const [showAll, setShowAll] = useState(initialIdx >= 4);
-  const [selectedIdx, setSelectedIdx] = useState(initialIdx);
+  const associations = result.top_associations;
+  const [deplieDemande, setDeplieDemande] = useState(false);
+  // Détails « En savoir plus » ouverts, par association et par gain (clé « association:gain »)
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
 
-  const visibleAssocs = result.top_associations.slice(0, showAll ? 8 : 4);
-  const canExpand = result.top_associations.length > 4;
-
-  useEffect(() => {
-    const idx = selectedAssocId
-      ? result.top_associations.findIndex((a) => a.id === selectedAssocId)
-      : -1;
-    if (idx >= 0) {
-      if (idx >= 4) setShowAll(true);
-      setSelectedIdx(idx);
-    } else {
-      setShowAll(false);
-      setSelectedIdx(-1);
-    }
-    setExpandedGains({});
-  }, [result, selectedAssocId]);
-
-  useEffect(() => {
-    setExpandedGains({});
-  }, [selectedIdx]);
+  const { visibles: visibleAssocs, deplie: showAll, index: selectedIdx, selection: selected } = ongletsAssociations(
+    associations,
+    deplieDemande,
+    selectedAssocId,
+  );
+  const canExpand = associations.length > NB_REPLIE;
 
   function toggleGain(id: string) {
     setExpandedGains((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  const selected = selectedIdx >= 0 ? (visibleAssocs[selectedIdx] ?? null) : null;
   const gains = selected ? buildGainCards(selected) : [];
+
+  if (associations.length === 0) {
+    return (
+      <section className="block-card reco-card" aria-label="Prédictions et recommandations">
+        <div className="reco-head">
+          <div>
+            <h2 className="reco-title">Aucune culture mixte adaptée à ce champ</h2>
+            <p className="reco-sub">
+              Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="block-card reco-card" aria-label="Prédictions et recommandations">
@@ -253,7 +280,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
         </div>
       </div>
 
-      {/* Top 3 ou Top 9 cliquable : uniquement nom + score */}
+      {/* Les 4 premières, ou toutes une fois dépliées : nom et score */}
       <div className="top3-tabs" role="tablist" aria-label="Meilleures associations mixtes">
         {visibleAssocs.map((assoc, idx) => {
           const active = idx === selectedIdx;
@@ -264,10 +291,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
               role="tab"
               aria-selected={active}
               className={`top3-tab ${active ? "is-active" : ""}`}
-              onClick={() => {
-                setSelectedIdx(idx);
-                onSelect?.(assoc);
-              }}
+              onClick={() => onSelect(assoc)}
             >
               <div className="top3-tab-left">
                 <span className="rank-num">#{idx + 1}</span>
@@ -285,23 +309,20 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
             type="button"
             className="top3-more-btn"
             onClick={() => {
-              const next = !showAll;
-              setShowAll(next);
-              if (!next && selectedIdx >= 4) {
-                setSelectedIdx(0);
-                if (result.top_associations[0]) onSelect?.(result.top_associations[0]);
-              }
+              setDeplieDemande(!showAll);
+              // Replier masquerait l'association choisie : on revient à la n°1
+              if (showAll && selectedIdx >= NB_REPLIE) onSelect(associations[0]);
             }}
           >
             {showAll ? (
               <>
                 <ChevronUp size={14} />
-                <span>Afficher moins (Top 4)</span>
+                <span>Afficher moins (Top {NB_REPLIE})</span>
               </>
             ) : (
               <>
                 <ChevronDown size={14} />
-                <span>Afficher plus ({Math.min(8, result.top_associations.length)} propositions)</span>
+                <span>Afficher plus ({associations.length} propositions)</span>
               </>
             )}
           </button>
@@ -397,7 +418,8 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
             <div className="gains-grid">
               {gains.map((gain) => {
                 const Icon = gain.icon;
-                const isOpen = Boolean(expandedGains[gain.id]);
+                const cle = `${selected.id}:${gain.id}`;
+                const isOpen = Boolean(expandedGains[cle]);
                 return (
                   <article key={gain.id} className="gain-card">
                     <div className="gain-card-head">
@@ -418,7 +440,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
                     <button
                       type="button"
                       className="gain-more-btn"
-                      onClick={() => toggleGain(gain.id)}
+                      onClick={() => toggleGain(cle)}
                       aria-expanded={isOpen}
                     >
                       {isOpen ? "Réduire" : "En savoir plus"}
