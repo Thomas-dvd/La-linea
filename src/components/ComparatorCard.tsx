@@ -1,6 +1,7 @@
 /**
- * Page « Comparatif » : la culture actuelle (valeurs calculées ou saisies) face à l'association
- * retenue, en marge, engrais, phytos et effets agronomiques.
+ * Page « Comparatif » : l'association retenue face à la culture principale seule (valeurs calculées ou
+ * saisies), en marge, engrais, phytos et effets agronomiques, avec en repère la culture déclarée au RPG
+ * quand elle est connue et chiffrée.
  */
 import { useEffect, useState } from "react";
 import {
@@ -21,7 +22,7 @@ import {
   type RecommendationResult,
 } from "../../Recommendation";
 import { fmt } from "../lib/geo";
-import { cultureSeule, HYPOTHESES_DEFAUT } from "../lib/decision";
+import { comparaisonsMarge, cultureSeule, HYPOTHESES_DEFAUT, type ComparaisonMarge } from "../lib/decision";
 import { seul } from "../lib/secheresse";
 
 interface ComparatorCardProps {
@@ -116,6 +117,48 @@ function buildComparisonRows(
   return rows;
 }
 
+/** Écart signé en euros, par hectare et sur la surface : « +120 €/ha (+1 320 €/an) » */
+function texteEcart(c: ComparaisonMarge): string {
+  const signe = (x: number) => (x >= 0 ? "+" : "");
+  return `${signe(c.ecartHa)}${fmt(c.ecartHa, 0)} €/ha (${signe(c.ecartTotalEur)}${fmt(c.ecartTotalEur, 0)} €/an)`;
+}
+
+/**
+ * Les repères de la marge du mélange : la culture déclarée au RPG quand elle est connue et chiffrée, puis la
+ * culture principale seule. Chiffres du moteur, indépendants des valeurs saisies plus haut.
+ */
+function ComparaisonsReference({ comparaisons }: Readonly<{ comparaisons: ComparaisonMarge[] }>) {
+  if (comparaisons.length === 0) return null;
+  const enPlace = comparaisons.find((c) => c.kind === "culture_en_place");
+  const autre = enPlace && comparaisons.some((c) => c.kind === "principale_seule");
+  return (
+    <div className="comp-refs" aria-label="Repères de comparaison">
+      <span className="comp-refs-title">Marge du mélange comparée, chiffres calculés par TERRA</span>
+      <ul>
+        {comparaisons.map((c) => (
+          <li key={c.kind}>
+            <span>
+              {c.titre} : <strong>{c.libelle}</strong>
+              <small>
+                {fmt(c.margeRefHa, 0)} €/ha de marge brute
+                {c.rendementNonAjuste ? ", rendement moyen national non ajusté à cette parcelle" : ""}
+              </small>
+            </span>
+            <span className={`comp-refs-delta ${c.ecartHa >= 0 ? "is-pos" : "is-neg"}`}>{texteEcart(c)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="comp-refs-note">
+        {enPlace
+          ? autre
+            ? "La culture en place tourne dans la rotation : le mélange ne la remplace pas forcément. La culture principale seule compare à place égale dans la rotation ; le bandeau et le détail ci-dessous partent de ce second repère (ou de vos chiffres saisis)."
+            : "Le bandeau et le détail ci-dessous partent de ce repère (ou de vos chiffres saisis)."
+          : "Culture en place inconnue ou sans référence économique au RPG : seul le repère de la culture principale seule est chiffré."}
+      </p>
+    </div>
+  );
+}
+
 export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Readonly<ComparatorCardProps>) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
@@ -151,6 +194,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
   const saisi = profitHa !== null || fertilizerHa !== null || pesticideHa !== null;
   const libelleRef = saisi ? "Vos chiffres" : `${nomRef} (référence)`;
   const rows = buildComparisonRows(selected, econ, numProfit, numFert, numPest);
+  const comparaisons = comparaisonsMarge(econ, surfaceHa);
 
   const totalCurrent = Math.round(numProfit * surfaceHa);
   const totalProjected = econ.grossMarginTotalEur;
@@ -279,6 +323,8 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
           {fmt(totalDelta, 0)} € / an
         </span>
       </div>
+
+      <ComparaisonsReference comparaisons={comparaisons} />
 
       <div className="comp-grid">
         {rows.map((row) => {

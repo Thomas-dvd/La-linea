@@ -12,6 +12,7 @@ import {
   estChiffrable,
   principalIndex,
   PLANTS,
+  type AssociationEconomics,
   type AssociationRecommendation,
   type ParcelProfile,
   type PlantSpec,
@@ -120,6 +121,59 @@ export function cultureSeule(
   const { produitEurHa: produitHa, chargesEurHa: chargesHa, margeBruteEurHa: margeHa } = seule;
   if (![produitHa, chargesHa, margeHa].every(Number.isFinite)) return null;
   return { espece: b.commonName, rendementQha: seule.pureYieldQha, produitHa, chargesHa, margeHa };
+}
+
+/** Une base de comparaison de la marge du mélange, telle qu'affichée dans le Comparatif. */
+export interface ComparaisonMarge {
+  kind: "culture_en_place" | "principale_seule";
+  /** Début de phrase : « Face à votre culture en place » ou « Face à la culture principale seule » */
+  titre: string;
+  /** Libellé du moteur, par exemple « Betterave sucrière (supposée) en place (RPG 2024) » */
+  libelle: string;
+  margeRefHa: number;
+  /** Marge du mélange moins marge de la référence (€/ha) */
+  ecartHa: number;
+  /** Même écart sur toute la surface (€/an) */
+  ecartTotalEur: number;
+  /** Vrai si le rendement de la référence est une moyenne nationale, non ajustée à la parcelle */
+  rendementNonAjuste: boolean;
+}
+
+/**
+ * Les comparaisons de la marge du mélange : face à la culture déclarée au RPG (quand elle est connue et
+ * chiffrée) et face à la culture principale du mélange cultivée seule. Une seule ligne quand la culture en
+ * place est déjà la principale. Vide pour un couvert ou une principale non récoltée : le Comparatif garde
+ * alors sa base habituelle.
+ */
+export function comparaisonsMarge(econ: AssociationEconomics, surfaceHa: number): ComparaisonMarge[] {
+  const seule = econ.principalAloneReference;
+  if (!seule) return [];
+  const enPlace = econ.currentCropReference;
+  const margeMixteHa = Math.round(econ.grossMarginEurHa);
+  const surface = Number.isFinite(surfaceHa) ? Math.max(0, surfaceHa) : 0;
+  const ligne = (ref: NonNullable<AssociationEconomics["reference"]>, titre: string): ComparaisonMarge => {
+    const margeRefHa = Math.round(ref.margeBruteEurHa);
+    const ecartHa = margeMixteHa - margeRefHa;
+    return {
+      kind: ref.kind,
+      titre,
+      libelle: ref.referenceLabel,
+      margeRefHa,
+      ecartHa,
+      ecartTotalEur: Math.round(ecartHa * surface),
+      rendementNonAjuste: ref.rendementNonAjuste,
+    };
+  };
+  const out: ComparaisonMarge[] = [];
+  if (enPlace && Number.isFinite(enPlace.margeBruteEurHa)) {
+    const meme = enPlace.speciesId === seule.speciesId;
+    out.push(
+      ligne(enPlace, meme ? "Face à votre culture en place, qui est aussi la principale du mélange" : "Face à votre culture en place"),
+    );
+    if (meme) return out;
+  }
+  out.push(ligne(seule, "Face à la culture principale seule"));
+  return out;
 }
 
 /**

@@ -34,7 +34,7 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
       { legende: "9 associations retenues pour ce champ, sur 28 étudiées, avec leurs raisons et leurs limites.", action: { type: "page", page: "reco", defiler: true }, duree: 5000 },
       { legende: "Paul retient le colza associé à la féverole et au trèfle : une tête de rotation après son blé, sans céréale sur céréale.", action: { type: "choix", rang: 0, prefere: "colza associé" }, duree: 2500 },
       ...suite(
-        "Comparatif : la marge du mélange face au colza seul, en euros par hectare, avec moins d'engrais.",
+        "Comparatif : la marge du mélange face à son blé en place, puis face au colza seul, avec moins d'engrais.",
         "Sécheresse : ce que garde le mélange face au colza seul quand l'année manque d'eau.",
         "Climat 2050 : ce que deviennent la chaleur et la pluie dans la Pévèle.",
         "Aides PAC : ce que le mélange peut rapporter en plus.",
@@ -55,7 +55,7 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
       { legende: "Les associations adaptées à une rotation betterave et blé, classées.", action: { type: "page", page: "reco", defiler: true }, duree: 5000 },
       { legende: "Sophie retient l'orge et le pois protéagineux, en tête du classement.", action: { type: "choix", rang: 0, prefere: "pois" }, duree: 2500 },
       ...suite(
-        "Comparatif : le mélange face à l'orge seule, la céréale de référence (et non la betterave en place).",
+        "Comparatif : le mélange face à sa betterave en place (rendement moyen national), puis face à l'orge seule.",
         "Sécheresse : ce que garde le mélange face à l'orge seule quand le printemps est sec.",
         "Climat 2050 : des étés plus chauds sur le plateau picard.",
         "Aides PAC : diversification et légumineuses, le détail par hectare.",
