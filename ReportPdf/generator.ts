@@ -20,6 +20,7 @@ import {
 } from "../src/lib/data/subsidies";
 import type { ParcelGeometry } from "../src/lib/types";
 import { libelleDrainage } from "../Soildata/soil";
+import { libellesSemis } from "../src/lib/itineraireAffichage";
 
 export interface ReportPdfInput {
   profile: ParcelProfile;
@@ -690,11 +691,30 @@ function drawRotationStep(doc: jsPDF, step: RotationPlan["steps"][number], y: nu
   return y + stepH + 2.5;
 }
 
-/** Encadré des densités de semis du mélange n° 1. */
-function drawSeedingDensities(doc: jsPDF, itin: Itinerary, y: number): number {
+/** Lignes de semis d'une espèce : densité et dose, puis fenêtre de semis (au plus `maxFenetre` lignes). */
+function seedingLines(doc: jsPDF, d: Itinerary["seedingDensities"][number], maxFenetre: number): string[] {
+  const l = libellesSemis(d);
+  const dose = safe(`${l.densite ? `Densité ${l.densite} | ` : ""}Dose ${l.dose} | Source : ${l.sourceCourte}`);
+  const fenetre = doc.splitTextToSize(safe(`Semis : ${l.fenetre}`), 174) as string[];
+  return [doc.splitTextToSize(dose, 174)[0] ?? "", ...fenetre.slice(0, maxFenetre)];
+}
+
+const DOSE_LINE_H = 3.5;
+
+/**
+ * Encadré des densités de semis du mélange n° 1. La fenêtre de semis tient sur deux lignes, une seule
+ * si l'encadré dépasserait `maxBottom` (la page doit encore contenir récolte, triage et désherbage).
+ */
+function drawSeedingDensities(doc: jsPDF, itin: Itinerary, y: number, maxBottom: number): number {
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  const heightFor = (lines: string[][]) => 12 + lines.reduce((h, ls) => h + 6 + ls.length * DOSE_LINE_H, 0);
+  let lines = itin.seedingDensities.map((d) => seedingLines(doc, d, 2));
+  if (y + heightFor(lines) > maxBottom) lines = itin.seedingDensities.map((d) => seedingLines(doc, d, 1));
+  const doseBoxH = heightFor(lines);
+
   doc.setFillColor(...C_BG_CARD);
   doc.setDrawColor(...C_BORDER);
-  const doseBoxH = 12 + itin.seedingDensities.length * 6.2;
   doc.roundedRect(14, y, 182, doseBoxH, 2, 2, "FD");
 
   doc.setFont("helvetica", "bold");
@@ -703,7 +723,7 @@ function drawSeedingDensities(doc: jsPDF, itin: Itinerary, y: number): number {
   doc.text("Densites de semis (% de la dose pure) & implantation", 18, y + 5.2);
 
   let dy = y + 10.2;
-  for (const d of itin.seedingDensities) {
+  itin.seedingDensities.forEach((d, i) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.6);
     doc.setTextColor(...C_GREEN);
@@ -714,8 +734,12 @@ function drawSeedingDensities(doc: jsPDF, itin: Itinerary, y: number): number {
     doc.setTextColor(...C_TEXT);
     const meta = safe(`${d.role} | Prof. ${d.sowingDepthCm} - ${d.note}`);
     doc.text(doc.splitTextToSize(meta, 126)[0] ?? "", 68, dy);
-    dy += 6;
-  }
+
+    doc.setFontSize(7);
+    doc.setTextColor(...C_MUTED);
+    lines[i].forEach((line, j) => doc.text(line, 18, dy + DOSE_LINE_H * (j + 1)));
+    dy += 6 + lines[i].length * DOSE_LINE_H;
+  });
   return y + doseBoxH + 3;
 }
 
@@ -808,7 +832,8 @@ function drawRotationPage(ctx: ReportContext): void {
   if (top1) {
     const itin = buildTechnicalItinerary(top1, profile);
     y = drawSectionTitle(doc, `2. Itineraire technique detaille - #1 ${top1.name}`, 14, y + 4);
-    y = drawSeedingDensities(doc, itin, y);
+    // Récolte et triage (30 + 3), désherbage (29) et marge au-dessus du pied de page (283)
+    y = drawSeedingDensities(doc, itin, y, 283 - 3 - 33 - 29);
     y = drawHarvestAndSorting(doc, itin, y);
     drawWeeding(doc, itin, y);
   }
