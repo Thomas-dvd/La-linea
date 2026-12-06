@@ -32,11 +32,12 @@ audits complets, avec chaque source.
   la publication). La céréale reçoit le reste du LER du catalogue (1,14 à 1,28, soit environ 0,55). C'est
   cohérent avec la valeur d'environ 0,56 qu'on déduit des résumés, mais le rendement du blé tuteur n'a pas
   été lu dans le texte intégral.
-- **Colza associé** : colza à pleine dose, compagnes gélives en plus ; 30 kg N/ha évités et environ 10 %
-  de phytos en moins (Terres Inovia, fermes DEPHY).
+- **Colza associé** : colza à pleine dose, compagnes gélives en plus ; 30 kg N/ha évités (37,5 €/ha au prix
+  2025 de l'azote) et 10 % de phytos en moins (Terres Inovia ; fermes DEPHY : différence non significative).
 - **Engrais** : aucune économie sans légumineuse ; au plus 38 % d'azote en moins sur céréale associée
-  (fermes DEPHY, Yan et al. 2024), appliqué à la part azote du poste (82 %).
-- **Phytos** : au plus 50 % en moins (fermes DEPHY), rien pour un mélange d'une seule famille.
+  (fermes DEPHY, Yan et al. 2024), appliqué à la part azote du poste (83 %), soit au plus 31,5 % en euros.
+- **Phytos** : au plus 45 % en moins sur céréale associée (milieu de la fourchette −40 à −50 % des fermes
+  DEPHY, Yan et al. 2024), 10 % pour le colza associé, rien pour un mélange d'une seule famille.
 - **Triage** : 20 €/t au nettoyeur-séparateur, 40 €/t au trieur alvéolaire, seulement si deux grains au
   moins sont récoltés.
 - **Gain affiché** : marge de l'association moins marge de l'espèce principale cultivée seule sur la même
@@ -48,8 +49,9 @@ audits complets, avec chaque source.
   au prorata de la surface occupée par chaque légume. Les autres légumes (haricot, tomate…) ne sont pas
   chiffrés : l'application affiche « marge non chiffrée » et ne recommande jamais l'association. Même
   chose pour une association maraîchère sans profil de parcelle.
-- **Engrais du blé (250 €/ha)** : environ 166 kg N/ha (dose moyenne Agreste, pratiques culturales). Au prix
-  de l'azote de fin 2026 (1,50 à 1,75 €/kg N, annexe C), cela fait 250 à 290 €/ha pour l'azote seul :
+- **Engrais du blé (250 €/ha)** : 166 kg N/ha (dose minérale moyenne France 2021, Agreste) × 1,25 €/kg N
+  (prix 2025) = 207,5 €/ha d'azote, soit 83 % du poste ; le reste (42,5 €/ha) couvre phosphore, potasse
+  et soufre. Au prix de l'azote de fin 2026 (1,55 à 1,70 €/kg N), l'azote seul coûterait 257 à 282 €/ha :
   250 €/ha est donc une valeur basse, qui sous-estime un peu l'économie d'engrais des associations.
 
 ## Limites connues
@@ -62,9 +64,107 @@ audits complets, avec chaque source.
   légèrement pénalisées.
 - Aucun effet de la chaleur ou de l'altitude sur le rendement, en dehors de la zone montagne (au-dessus de
   500 m).
-- Le rendement de la vesce (42 q/ha) n'est pas vérifié.
+- Le rendement de la vesce en grain (15 q/ha, valeur prudente) n'est pas vérifié.
 - Les fourchettes de LER du catalogue n'ont pas été revues une à une.
 - Les prix sont des moyennes indicatives : ils ne suivent pas les cours du jour.
+
+## Valeurs actuelles du code et sources (vérifié le 2026-12-06)
+
+Cette section décrit les valeurs **telles qu'elles sont dans le code de la branche** (`algo/fiable`), avec
+leur source. « NV » = non vérifié : aucune source trouvée, valeur prudente à revalider. « Lue » = page
+réellement ouverte lors de la vérification ; « reprise » = URL relevée dans une annexe d'audit, non rouverte.
+R = rendement (q/ha), P = prix (€/t), C = charges semences / engrais / phytos (€/ha).
+
+### Azote et phytos (`Recommendation/economics.ts`)
+
+| Paramètre | Valeur du code | Source (année, URL) | Statut |
+|---|---|---|---|
+| Dose d'azote du blé tendre (`DOSE_AZOTE_BLE_KG_HA`) | 166 kg N/ha | Agreste, enquête pratiques culturales blé tendre 2020-2021, tableau 2 « dose moyenne azote minéral, toutes situations », France 2021 (171 sans fumure organique ; 141 en Pays de la Loire). Agreste Essentiel Pays de la Loire n° 05, déc. 2024 : https://draaf.pays-de-la-loire.agriculture.gouv.fr/IMG/pdf/essentiel_2024_12_pkgc_ble_tendre.pdf | Lue, conforme |
+| Prix de l'azote (`PRIX_AZOTE_EUR_KG`) | 1,25 €/kg N (prix 2025) | Ammonitrate 33,5 départ usine vrac : 435 €/t fin février et 405 €/t fin mars 2025, soit 1,30 et 1,21 €/kg N ; solution azotée (30 % N) 336 et 341 €/t, soit 1,12-1,14 €/kg N. Réussir, 8/4/2025 : https://www.reussir.fr/prix-des-engrais-azotes-2025-une-grande-incertitude-qui-oblige-les-agriculteurs-ajuster-leur | Lue, conforme pour le printemps 2025 (aucune moyenne de campagne publiée trouvée) |
+| Repère 2026 (hors calcul) | 1,55-1,70 €/kg N | Ammonitrate 33,5 : 520-555 €/t en août-septembre 2026 ; solution azotée 390-450 €/t ; Agryco estime la solution « autour de 1,80 € » l'unité en octobre 2026. Réussir, 6/11/2026 : https://www.reussir.fr/articles/marche-des-engrais-les-prix-de-lazote-continuent-de-progresser-ceux-du-phosphore-se ; ammonitrate 567,5 €/t franco au 3/12/2026 (Argus), Pleinchamp : https://www.pleinchamp.com/les-cours/intrants/19-ammonitrate-33-5/court-terme | Lue |
+| Poste engrais du blé (`ENGRAIS_BLE_EUR_HA`) | 250 €/ha | Azote 207,5 €/ha (166 × 1,25) + phosphore, potasse et soufre 42,5 €/ha. La même enquête Agreste donne en moyenne 18 u P2O5, 10 u K2O et 30 u SO3 par hectare, sans prix | Azote sourcé ; P, K, S : NV |
+| Part azote du poste (`PART_AZOTE_POSTE_ENGRAIS`) | 0,83 (207,5 / 250) | Calcul, appliqué à toutes les céréales (hypothèse) | Calcul |
+| Baisse d'azote max, céréale + légumineuse (`AZOTE_BAISSE_MAX`) | 38 % | Blé associé : « jusqu'à 38 % » d'azote en moins, fermes DEPHY. Yan, Munier-Jolain, Martin, Carozzi, *Intercropping on French farms: Reducing pesticide and N fertiliser use while maintaining gross margins*, Eur. J. Agron. 152, 127036 (2024), doi:10.1016/j.eja.2023.127036. Résumé : https://agris.fao.org/search/en/records/66e85508cd53c72de2caad4e | Résumé lu, conforme pour le blé ; étendu aux autres céréales (hypothèse) |
+| Baisse max du poste engrais en euros | 31,5 % (0,38 × 0,83) | Calcul | Calcul |
+| Taux appliqués selon la synergie (`matcher.ts`) | fixatrice + espèce exigeante (score 100) : 38 % d'azote, 31,5 % en euros ; fixatrice seule (75) : 28,5 % et 23,7 % ; sans légumineuse : 0 | Paramètres de calibrage du moteur | Choix de l'équipe |
+| Colza associé (`COLZA_ASSOCIE_N_EVITE_KG`) | 30 kg N/ha évités, soit 37,5 €/ha à 1,25 €/kg N | Terres Inovia, essais 2011-2014 (Terre-net, « Le vrai du faux du colza associé ») : https://www.terre-net.fr/colza/amp/article/209718/le-vrai-du-faux-du-colza-associe | Reprise (annexe C) |
+| Baisse de phytos max, céréale associée (`PHYTOS_BAISSE_MAX`) | 45 % | Milieu de la fourchette −40 à −50 % du blé et de l'orge associés, fermes DEPHY (Yan et al. 2024, ci-dessus). Même source : −72 % pour le pois associé, différence non significative pour le colza | Résumé lu, conforme |
+| Taux de phytos appliqués | 45 % × score de protection / 100 : deux familles (65) 29 % ; trois familles (90) 40,5 % ; avec plante push-pull, jusqu'à 45 % ; colza associé 10 % ; une seule famille 0 | Calibrage ; colza : économie d'herbicide de 15 à 50 €/ha (Terres Inovia, Terre-net ci-dessus) | Choix de l'équipe |
+| Réduction d'azote en bas intrants | non modélisée | Bedoussac et Justes, Plant and Soil 330:19-35 (2010) : l'avantage blé dur + pois est le plus net quand l'azote disponible en début de cycle est faible. Pelzer et al., *Pea-wheat intercrops in low-input conditions combine high economic performances and low environmental impacts*, Eur. J. Agron. 40:39-53 (2012) : ≈ 4,5 t/ha quelle que soit la dose d'azote. Aucun des deux ne donne de taux de réduction applicable au conventionnel | Résumés indexés seulement (pages HAL bloquées par un filtre anti-robot) |
+
+### Lignes par culture
+
+| Culture | Valeur du code (R ; P ; C) | Source indiquée dans le code | Statut |
+|---|---|---|---|
+| Vesce (grain) | 15 ; 155 ; 85 / 20 / 45 | R : aucune statistique Agreste ni référence Arvalis ou Terres Inovia en grain pur ; 15 = bas de la fourchette 15-25 relevée en recette (l'ancien 42 dépassait la féverole, 25,2). P et C : NV | NV |
+| Seigle | 40 ; 160 ; 80 / 135 / 75 | R : Agreste SAA 2021-2025 (40,3). P : seigle meunier « incoté » (Réussir, déc. 2025) ; 160 = prix du triticale, référentiel CRIT DRAAF Grand Est 2026 (reprise, annexe A, S3) : https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/referentiel_des_prix_2026.pdf. C : NV | R sourcé ; P prudent ; C NV |
+| Épeautre | 46 ; 185 ; 110 / 110 / 60 | R : NV (compté avec le blé tendre dans la SAA). P : l'ancien 320 était un prix bio (CRIT 2026 : épeautre bio 275-370) ; 185 = prix du blé tendre 2025 (Pleinchamp, reprise, annexe A, S7) : https://www.pleinchamp.com/actualite/ble-2025-il-manque-30-t-pour-couvrir-les-couts-de-production. C : NV | NV, prudent |
+| Cameline | 14 ; 600 ; 75 / 65 / 45 | R : Terres Inovia, guide cameline 2021, potentiel indicatif en sec (guide non relu). P : prix contrat Saipol 600 €/t en 2024 et 2025, Réussir, 11/4/2025 (lue) : https://www.reussir.fr/grandes-cultures/cameline-une-interculture-pour-faire-voler-les-avions-de-demain. C : NV | P sourcé ; R à confirmer |
+| Betterave sucrière (culture en place seulement, `BETTERAVE_SUCRIERE`) | 800 ; 35 ; 370 / 357 / 468 | R : Agreste 80 t/ha en 2024, 89 t/ha en 2025 provisoire (cité par Terre-net 2025). P : CGB, 30 à 35 €/t attendus en 2025-2026 (La France Agricole 2025). C : valeurs wallonnes provisoires 2024 (SPW, état de l'agriculture wallonne, fiche C III b 5), à confirmer. URL non relevées dans le code | À confirmer |
+| Betterave potagère (`LEGUMES`) | 200 ; 1 000 ; 530 / 300 / 530 | Chambre d'agriculture de Dordogne, fiches technico-économiques 2018, prix demi-gros (annexe F) | Sourcé (2018, non actualisé) |
+
+### Aides PAC (`src/lib/aides.ts`)
+
+| Paramètre | Valeur du code | Source | Statut |
+|---|---|---|---|
+| Écorégime 2026 (montant utilisé) | base 45,46 ; supérieur 62,05 ; bio 110 €/ha (provisoires) | Arrêté du 16 septembre 2026 fixant les montants unitaires du programme volontaire pour le climat (JO du 1er octobre 2026 ; il fixe aussi un bonus haies de 20 €/ha) : https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054930379 | Lue, conforme |
+| Écorégime 2025 (comparaison) | 46,34 ; 63,39 ; 93,39 €/ha | Arrêté du 25 novembre 2025 (JO du 28 novembre 2025), cité dans le code | URL non relevée |
+| Écorégime 2024 (comparaison) | 48,35 ; 66,17 ; 96,17 €/ha | Réussir, « Aides PAC 2025 : quels sont les montants réévalués », novembre 2025, cité dans le code | URL non relevée |
+| Points de l'écorégime | 4 points pour le niveau de base, 5 pour le supérieur ; légumineuses ≥ 5 % des TA ou > 5 ha : 2 points, ≥ 10 % : 3 points | Instruction technique DGPE/SDPAC/2026-438 du 27/07/2026, p. 7-8, citée dans le code | URL non relevée |
+| Aide couplée aux légumineuses à graines | 138,04 €/ha (campagne 2025) | Arrêté du 5 juin 2026 (JO du 12 juin 2026), article 1 : https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054237685 | Lue, conforme |
+| Aide couplée aux légumineuses fourragères | plaine 141,01 ; montagne 154 €/ha (campagne 2025) | Même arrêté, article 1 | Lue, conforme |
+
+### Rotation (`Recommendation/rotation.ts`, `suitability.ts`)
+
+| Paramètre | Valeur du code | Source indiquée dans le code | Statut |
+|---|---|---|---|
+| Délai de retour de la féverole | 6 ans | Terres Inovia, guide de culture féverole (2019, 2025) | URL non relevée |
+| Délai de retour du pois | 5 ans | Terres Inovia (relayé par Terre-net) : retour tous les 5 à 6 ans, Aphanomyces euteiches | URL non relevée |
+| Délai de retour du colza | 3 ans | Terres Inovia : au plus une année sur trois | URL non relevée |
+| Écart entre légumineuses à graines | 5 ans | Terres Inovia : 5 à 6 ans | URL non relevée |
+| BCAE 7 | deux cultures principales différentes sur quatre ans, contrôlé à la parcelle | Fiche technique conditionnalité 2025 BCAE 7, telepac : https://isis.telepac.agriculture.gouv.fr/telepac/pdf/conditionnalite/2025/technique/Conditionnalite-2025_fiche-technique_BCAE7_rotation.pdf | URL du code, non rouverte |
+| Pénalités de classement (points sur 100) | même espèce que le précédent 15 ; retour trop tôt 20 ; légumineuse à graines trop tôt 10 ; paille après maïs 10 ; pression des pailles 5 ; plafond 35 | Paramètres de calibrage, pas des données agronomiques | Choix de l'équipe |
+| Facteur de rotation (`suitability.ts`) | même famille que le précédent : × 0,55 (famille sensible) ou × 0,85 (autre, dont céréale après céréale) ; famille sensible deux ou trois ans avant : × 0,75 ; précédent favorable : × 1,05 | Terres Inovia, Arvalis, ITB, CTIFL (familles sensibles) ; perte « de l'ordre de 10 % » en céréale après céréale (Arvalis) | Ordres de grandeur, URL non relevées |
+
+### Sécheresse (`Recommendation/waterBalance.ts`, `economics.ts`, `src/lib/decision.ts`)
+
+| Paramètre | Valeur du code | Source | Statut |
+|---|---|---|---|
+| Bilan hydrique | pas journalier, FAO-56 (Allen et al. 1998, chap. 8, éq. 84-86) ; Kc du tableau 12 ; enracinement 0,45 / 0,85 / 1,15 m (tableau 22) ; p = 0,5 | FAO-56 | Référence standard |
+| Réponse du rendement | 1 − Ya/Ym = Ky × (1 − ETa/ETm) ; Ky du tableau 24 de FAO-33 (blé d'hiver 1,0 ; maïs 1,25 ; sorgho 0,9 ; tournesol 0,95 ; soja 0,85 ; pois 1,15 ; betterave 1,0…), analogies pour les espèces absentes | FAO-33 (Doorenbos et Kassam 1979) | Référence standard |
+| Pluie efficace | méthode USDA Soil Conservation Service (FAO CROPWAT) | FAO CROPWAT | Référence standard |
+| Rétention d'une année type (`RETENTION_TYPE_PCT`) | 80 % ; facteur eau = min(1, rétention / 80), rétention bornée entre 40 et 100 % | Choix de modélisation (la sécheresse moyenne est déjà dans les moyennes Agreste) | Choix de l'équipe |
+| Culture d'été non conseillée en sec | rétention < 75 %, score plafonné à 45 | Seuil de l'équipe, pas de norme publiée | Choix de l'équipe |
+| Simulateur d'année | sèche : −30 % de pluie, +10 % d'ETP ; très sèche : −50 % de pluie, +20 % d'ETP (« type 2022 ») | Scénarios de l'équipe ; « type 2022 » n'est pas rapproché des données Météo-France | NV |
+
+### Sol (`Recommendation/suitability.ts`, `economics.ts`)
+
+| Paramètre | Valeur du code | Source | Statut |
+|---|---|---|---|
+| pH | courbe trapézoïdale EcoCrop (100 entre les optimums, 0 hors des bornes absolues) | FAO EcoCrop | Référence standard |
+| Texture | 100 si texture préférée, sinon 70 | Calibrage | Choix de l'équipe |
+| Drainage | 70 hors hydromorphie si non accepté ; plus sévère en sol hydromorphe pour les xérophytes et les racines pivotantes | Calibrage | Choix de l'équipe |
+| Pierrosité | plus de 25 % d'éléments grossiers et enracinement profond : 75 | Calibrage | Choix de l'équipe |
+| Facteur sol et relief sur le rendement | 0,55 + 0,5 × (0,6 × score sol + 0,4 × score relief) / 100, borné entre 0,60 et 1,05 | Calibrage | Choix de l'équipe |
+
+### Écarts restants
+
+- **Prix de l'azote** : 1,25 €/kg N correspond aux cotations du printemps 2025 ; aucune moyenne de campagne 2025
+  n'a été trouvée. Les cotations de fin 2026 sont 25 à 35 % plus hautes (1,55-1,70 €/kg N, jusqu'à 1,80 pour
+  la solution azotée selon Agryco). Le choix 2025 reste cohérent avec les prix de vente 2025 (blé 185 €/t).
+- **Poste engrais du blé** : 250 €/ha n'a pas de source globale ; seul l'azote (dose et prix) est sourcé. Le
+  reste (42,5 €/ha de P, K, S) n'est chiffré par aucune source.
+- **38 % étendu à toutes les céréales** : le résumé de Yan et al. 2024 ne chiffre que le blé. La part azote de
+  83 % est aussi appliquée à toutes les céréales, faute de dose Agreste par culture (le blé dur atteint
+  223 kg N/ha en Centre-Val de Loire, annexe C).
+- **Pois associé** : la baisse de phytos publiée (−72 %) dépasse le plafond de 45 % appliqué ; le moteur est prudent.
+- **Cameline** : le code retient 14 q/ha (guide Terres Inovia 2021, non relu) ; l'article Réussir de 2025 cite
+  6 q/ha en interculture d'été et 5 à 20 q/ha en interculture d'hiver.
+- **Betterave sucrière** : charges wallonnes 2024 non confirmées sur la fiche ; aucune référence ITB française.
+- **Vesce, épeautre, seigle (prix et charges)** : NV, valeurs prudentes.
+- **Simulateur « type 2022 »** : −50 % de pluie et +20 % d'ETP ne sont pas rapprochés des données de 2022.
+- Les annexes A à F gardent les valeurs du code au moment de chaque audit (par exemple 82 % d'azote ou 50 % de
+  phytos) : cette section fait foi.
 
 
 ## Annexe A : prix de vente
