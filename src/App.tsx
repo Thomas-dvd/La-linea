@@ -530,10 +530,7 @@ export default function App() {
                       <span>Calcul agronomique en cours…</span>
                     </section>
                   ) : activePanel === "reco" && recommendation ? (
-                    <RecommendationCard
-                      result={recommendation}
-                      onDownloadPdf={profile ? () => void handleExportPdf() : undefined}
-                    />
+                    <RecommendationCard result={recommendation} />
                   ) : activePanel === "rotation" && recommendation && profile ? (
                     <RotationPlannerCard profile={profile} result={recommendation} />
                   ) : activePanel === "itinerary" && recommendation ? (

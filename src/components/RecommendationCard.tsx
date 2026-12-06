@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronUp,
   CloudSun,
-  Download,
   Droplets,
   Flower2,
   Layers,
@@ -23,7 +22,6 @@ import {
 
 interface RecommendationCardProps {
   result: RecommendationResult;
-  onDownloadPdf?: () => void;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -205,7 +203,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
-export default function RecommendationCard({ result, onDownloadPdf }: RecommendationCardProps) {
+export default function RecommendationCard({ result }: RecommendationCardProps) {
   const [showAll, setShowAll] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
@@ -425,15 +423,6 @@ export default function RecommendationCard({ result, onDownloadPdf }: Recommenda
               Sources : {selected.sources.join(" · ")}
             </p>
           )}
-        </div>
-      )}
-
-      {onDownloadPdf && (
-        <div className="reco-footer">
-          <button type="button" className="btn-primary" onClick={onDownloadPdf}>
-            <Download size={15} />
-            <span>Télécharger le rapport détaillé</span>
-          </button>
         </div>
       )}
     </section>
