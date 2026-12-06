@@ -8,16 +8,16 @@ import sys
 src, out, tool_url = sys.argv[1], sys.argv[2], sys.argv[3].rstrip("/")
 s = open(src, encoding="utf-8").read()
 
-TITLE = "TERRA : optimiser l'assolement et les cultures associées | Helix"
-DESC = ("TERRA, plateforme agricole par Helix : parcelles RPG en 3D, diagnostic sol-climat-relief, "
-        "optimisation de l'assolement, cultures associées, suivi des campagnes et copilote IA.")
+TITLE = "TERRA : quelles cultures mélanger sur votre champ, et combien ça rapporte | Helix"
+DESC = ("TERRA dit à chaque agriculteur, champ par champ, s'il a intérêt à mélanger ses cultures, lesquelles, "
+        "et combien il gagne par hectare : verdict, mélange en 3D sur le champ, fiche de semis, aides PAC et suivi de saison. Gratuit.")
 URL = "https://www.helix-agence.fr/fr/terra/"
 
 # ---- <head> : titre, description, canonical, OG ; on retire les alternates de langue et le JSON-LD de la page modèle
 s = re.sub(r"<title>.*?</title>", f"<title>{TITLE}</title>", s, count=1, flags=re.S)
 s = re.sub(r'<meta name="description" content="[^"]*"/>', f'<meta name="description" content="{DESC}"/>', s, count=1)
 s = re.sub(r'<meta name="keywords" content="[^"]*"/>',
-           '<meta name="keywords" content="assolement,optimisation assolement,cultures associées,RPG,diagnostic sol,agriculture,SoilGrids,IA agricole"/>', s, count=1)
+           '<meta name="keywords" content="cultures associées,culture mixte,méteil,légumineuses,agroécologie,RPG,diagnostic sol,aides PAC"/>', s, count=1)
 s = re.sub(r'<link rel="canonical" href="[^"]*"/>', f'<link rel="canonical" href="{URL}"/>', s, count=1)
 s = re.sub(r'<link rel="alternate" hreflang="[^"]*" href="[^"]*"/>', "", s)
 s = re.sub(r'<meta property="og:title" content="[^"]*"/>', f'<meta property="og:title" content="{TITLE}"/>', s)
@@ -43,18 +43,24 @@ ARROW = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="cur
 WRAP = 'class="mx-auto w-full max-w-container px-[var(--container-px-mobile)] md:px-[var(--container-px)]"'
 
 features = [
-    ("Carte 3D et parcelles", "Orthophotos IGN, relief en 3D et parcelles du Registre parcellaire graphique : cliquez sur un champ, retrouvez ses cultures 2022 à 2024. Ou dessinez et importez vos propres contours."),
-    ("Diagnostic sol, climat, relief", "pH, texture et réserve utile (SoilGrids), 10 ans de climat (ERA5 / NASA POWER), pente et exposition (IGN RGE ALTI). Vos analyses de laboratoire remplacent les valeurs estimées."),
-    ("Optimisation de l'assolement", "Trois objectifs (marge, diversité, résilience), vos contraintes (part maximale par culture, eau, cultures autorisées) et un avant / après chiffré : rendement, coûts, eau, électricité de pompage."),
-    ("Cultures associées", "Associations documentées (LER, niveau de preuve, mécanismes), maraîchage compris, avec un plan en bandes orienté selon les courbes de niveau et visible en 3D."),
-    ("Risques et stress-tests", "Sécheresse, gel, chaleur, érosion, engorgement, prévisions de gel à 7 jours. Scénarios de crise : sécheresse, baisse des prix, électricité x2, ou votre propre scénario."),
-    ("Suivi et copilote IA", "Saisie des campagnes réelles, comparaison prévu / réalisé, exports CSV. Un copilote IA lit vos chiffres et explique les arbitrages, sans inventer de données."),
+    ("Un verdict clair", "« Semez », « Essayez sur une bande » ou « Plutôt pas ici » : TERRA peut aussi déconseiller le mélange. Avec le gain ou la perte en euros par hectare face à votre culture seule."),
+    ("Le bon mélange pour votre champ", "28 associations éprouvées (céréale et légumineuse, couverts associés…) confrontées à votre sol, à 10 ans de climat réel et à l'historique de la parcelle."),
+    ("Le mélange sur votre champ, en 3D", "Les bandes du mélange dessinées sur le contour réel de la parcelle, sur la photo aérienne et le relief IGN."),
+    ("Culture seule ou mélange ?", "Faites varier le prix de vente, le type d'année (sèche, normale, humide) et les aides PAC : vous voyez quand le mélange l'emporte."),
+    ("Une fiche de semis prête à imprimer", "Semences et doses, calendrier, points à voir avec la coopérative et points de vigilance, sur une page A4."),
+    ("Toute la saison suivie", "Rotation conforme à la règle PAC, aides repérées, bilan d'eau en année sèche, climat 2050, puis le suivi du semis à la récolte."),
 ]
-sources = ["IGN Géoplateforme", "RPG (ASP / IGN)", "SoilGrids (ISRIC)", "Open-Meteo / ERA5", "NASA POWER", "IGN RGE ALTI", "Copernicus DEM", "EuroCrops"]
+impact = [
+    ("Moins d'engrais acheté", "Les légumineuses fixent l'azote de l'air : TERRA chiffre les kilos d'azote évités par hectare."),
+    ("Moins de traitements", "Un mélange freine maladies et ravageurs : moins de produits achetés et épandus pour rien."),
+    ("Des récoltes moins perdues", "Si une plante souffre de la sécheresse, l'autre compense : la récolte tient mieux les mauvaises années."),
+    ("Moins de CO₂, des sols protégés", "Moins d'engrais fabriqué, un sol couvert plus longtemps et moins d'érosion."),
+]
+sources = ["RPG (ASP / IGN)", "IGN RGE ALTI et orthophotos", "SoilGrids (ISRIC)", "ERA5 / Copernicus", "NASA POWER", "FAO EcoCrop", "Références des associations"]
 steps = [
-    ("1", "Trouvez votre parcelle", "Adresse, coordonnées GPS ou clic sur la carte."),
-    ("2", "Obtenez le diagnostic", "Sol, climat, relief et risques en quelques secondes."),
-    ("3", "Simulez et décidez", "Comparez les assolements, exportez, suivez les résultats."),
+    ("1", "Trouvez votre champ", "Commune, adresse ou coordonnées GPS, puis un clic sur la parcelle."),
+    ("2", "Lisez le verdict", "Le mélange conseillé, le gain par hectare et le mélange dessiné sur votre champ."),
+    ("3", "Passez à l'action", "Imprimez la fiche de semis et suivez votre saison, étape par étape."),
 ]
 
 
@@ -69,21 +75,21 @@ VISUAL = """<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role=
 <g font-family="system-ui,-apple-system,Segoe UI,sans-serif">
 <rect x="1060" y="90" width="440" height="560" rx="22" fill="#fffdf7"/>
 <text x="1095" y="150" font-size="30" font-weight="700" fill="#1f3d2b">Parcelle 4,08 ha</text>
-<text x="1095" y="188" font-size="20" fill="#5d6b61">Limon argileux · pH 7,5 · pente 3,7 %</text>
-<text x="1095" y="250" font-size="18" font-weight="600" fill="#5d6b61">RISQUES</text>
-<text x="1095" y="288" font-size="19" fill="#18231c">Sécheresse</text><rect x="1270" y="274" width="190" height="12" rx="6" fill="#efeadb"/><rect x="1270" y="274" width="108" height="12" rx="6" fill="#c98a12"/>
-<text x="1095" y="326" font-size="19" fill="#18231c">Gel</text><rect x="1270" y="312" width="190" height="12" rx="6" fill="#efeadb"/><rect x="1270" y="312" width="29" height="12" rx="6" fill="#3f7553"/>
-<text x="1095" y="364" font-size="19" fill="#18231c">Érosion</text><rect x="1270" y="350" width="190" height="12" rx="6" fill="#efeadb"/><rect x="1270" y="350" width="42" height="12" rx="6" fill="#3f7553"/>
-<text x="1095" y="426" font-size="18" font-weight="600" fill="#5d6b61">MEILLEURES OPTIONS</text>
-<text x="1095" y="464" font-size="19" fill="#18231c">Blé dur</text><text x="1460" y="464" font-size="19" font-weight="700" fill="#3f7553" text-anchor="end">88</text>
-<text x="1095" y="500" font-size="19" fill="#18231c">Pois + orge (LER 1,2)</text><text x="1460" y="500" font-size="19" font-weight="700" fill="#3f7553" text-anchor="end">84</text>
-<text x="1095" y="536" font-size="19" fill="#18231c">Tournesol</text><text x="1460" y="536" font-size="19" font-weight="700" fill="#3f7553" text-anchor="end">81</text>
+<text x="1095" y="188" font-size="20" fill="#5d6b61">Limon argileux · blé dur en place</text>
+<text x="1095" y="250" font-size="18" font-weight="600" fill="#5d6b61">VERDICT</text>
+<text x="1095" y="292" font-size="28" font-weight="700" fill="#1f3d2b">Semez Pois + Orge</text>
+<text x="1095" y="330" font-size="19" fill="#5d6b61">en bandes, sur tout le champ</text>
+<text x="1095" y="402" font-size="18" font-weight="600" fill="#5d6b61">FACE À LA CULTURE SEULE</text>
+<text x="1095" y="440" font-size="19" fill="#18231c">Marge</text><text x="1460" y="440" font-size="19" font-weight="700" fill="#3f7553" text-anchor="end">+ 85 €/ha</text>
+<text x="1095" y="476" font-size="19" fill="#18231c">Azote évité</text><text x="1460" y="476" font-size="19" font-weight="700" fill="#3f7553" text-anchor="end">60 kg/ha</text>
+<text x="1095" y="512" font-size="19" fill="#18231c">Année sèche</text><text x="1460" y="512" font-size="19" font-weight="700" fill="#3f7553" text-anchor="end">plus stable</text>
 <rect class="trr-open" x="1095" y="572" width="365" height="52" rx="26" fill="#c6e55b"/><text x="1277" y="606" font-size="20" font-weight="700" fill="#1f3d2b" text-anchor="middle">Ouvrir l'outil →</text>
-<text x="80" y="830" font-size="20" fill="#f7f4ea" fill-opacity=".7">Illustration · données réelles : IGN, RPG, SoilGrids, ERA5 / NASA POWER</text>
+<text x="80" y="830" font-size="20" fill="#f7f4ea" fill-opacity=".7">Illustration (chiffres d'exemple) · données réelles : IGN, RPG, SoilGrids, ERA5 / NASA POWER</text>
 </g></svg>"""
 
 cards = "".join(f'<div class="trr-card"><h3>{t}</h3><p>{d}</p></div>' for t, d in features)
 chips = "".join(f'<span class="trr-chip">{x}</span>' for x in sources)
+imp = "".join(f'<div class="trr-card"><h3>{t}</h3><p>{d}</p></div>' for t, d in impact)
 stp = "".join(f'<div class="trr-step"><span>{n}</span><h3>{t}</h3><p>{d}</p></div>' for n, t, d in steps)
 
 content = f'''<style>
@@ -98,7 +104,7 @@ content = f'''<style>
 .trr-shot{{display:block;position:relative}}.trr-shot iframe{{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}}.trr-shot svg{{width:100%;height:100%;display:block}}.trr-shot:hover .trr-open{{background:#b3d443}}
 .trr-h2{{font-size:clamp(24px,3vw,34px);font-weight:500;text-align:center;margin:0 0 14px}}
 .trr-sub{{text-align:center;color:#6b655c;max-width:40rem;margin:0 auto 40px;line-height:1.6}}
-.trr-grid{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
+.trr-grid{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}.trr-grid4{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}}
 .trr-card{{background:#fff;border:1px solid #e7e1d5;border-radius:18px;padding:26px}}
 .trr-card h3{{font-size:17px;font-weight:600;margin:0 0 10px;color:#1c1a17}}
 .trr-card p,.trr-step p{{font-size:14.5px;line-height:1.6;color:#5f5a52;margin:0}}
@@ -112,37 +118,42 @@ content = f'''<style>
 .trr-band h2{{color:#f7f4ea}}
 .trr-band p{{color:rgba(247,244,234,.8);max-width:40rem;margin:0 auto 28px;line-height:1.6}}
 .trr-note{{font-size:13.5px;color:#8a847c;max-width:46rem;margin:22px auto 0;line-height:1.6;text-align:center}}
-@media(max-width:900px){{.trr-grid,.trr-steps{{grid-template-columns:1fr}}.trr-hero{{padding-top:120px}}}}
+@media(max-width:900px){{.trr-grid,.trr-grid4,.trr-steps{{grid-template-columns:1fr}}.trr-hero{{padding-top:120px}}}}
 </style>
 <section class="trr-hero"><div {WRAP}>
-<span class="trr-eyebrow">Nouveau · Agriculture</span>
-<h1 class="font-display text-foreground text-balance">TERRA, l'assolement piloté par la donnée</h1>
-<p class="trr-lead">Une plateforme pour les agriculteurs et leurs conseillers : vos parcelles en 3D, un diagnostic sol, climat et relief issu des bases publiques de référence, et une optimisation de l'assolement et des cultures associées, chiffrée en marge, en eau et en énergie.</p>
+<span class="trr-eyebrow">Tech for Good · Cultures mixtes</span>
+<h1 class="font-display text-foreground text-balance">Mélanger ses cultures, champ par champ</h1>
+<p class="trr-lead">Un clic sur votre champ, et TERRA vous dit s'il vaut la peine d'y mélanger vos cultures, lesquelles, et combien vous gagnez par hectare. Puis il vous donne la fiche de semis et suit votre saison. Gratuit, sans installation, chaque chiffre est sourcé.</p>
 <a class="trr-cta" href="{T}/" target="_blank" rel="noopener">Ouvrir TERRA {ARROW}</a>
 <a class="trr-cta2" href="#fonctionnalites">Découvrir les fonctionnalités</a>
 <div class="trr-shot">{VISUAL}<iframe src="{T}/" title="TERRA, l'outil en direct" loading="lazy" allow="geolocation; fullscreen; clipboard-write"></iframe></div>
 <p class="trr-note" style="margin-top:14px">Outil en direct ci-dessus. Pour travailler confortablement, <a href="{T}/" target="_blank" rel="noopener">ouvrez TERRA en plein écran</a>.</p>
 </div></section>
 <section id="fonctionnalites" class="pt-10 pb-16"><div {WRAP}>
-<h2 class="trr-h2 font-display text-foreground">Tout ce qu'il faut pour décider, sur une seule plateforme</h2>
-<p class="trr-sub">De la parcelle à l'exploitation : TERRA croise les données publiques avec vos propres mesures pour proposer des choix argumentés.</p>
+<h2 class="trr-h2 font-display text-foreground">De la question au semis, sur un seul outil</h2>
+<p class="trr-sub">TERRA ne fait qu'une chose, et la fait jusqu'au bout : vous dire quoi mélanger sur ce champ, et vous aider à le faire.</p>
 <div class="trr-grid">{cards}</div>
 </div></section>
 <section class="pt-6 pb-16"><div {WRAP}>
+<h2 class="trr-h2 font-display text-foreground">Moins de gaspillage, chiffré champ par champ</h2>
+<p class="trr-sub">Chaque mélange conseillé vient avec ce qu'il économise : engrais, traitements, récoltes perdues. Accessible gratuitement aux petites exploitations comme aux grandes.</p>
+<div class="trr-grid4">{imp}</div>
+</div></section>
+<section class="pt-6 pb-16"><div {WRAP}>
 <h2 class="trr-h2 font-display text-foreground">Comment ça marche</h2>
-<p class="trr-sub">Pas d'installation : un navigateur suffit. Créez un compte pour enregistrer votre exploitation et la retrouver sur tous vos appareils.</p>
+<p class="trr-sub">Pas d'installation ni de compte : un navigateur suffit, et vos données restent sur votre appareil.</p>
 <div class="trr-steps">{stp}</div>
 </div></section>
 <section class="pt-6 pb-16"><div {WRAP}>
 <h2 class="trr-h2 font-display text-foreground">Des données ouvertes et vérifiables</h2>
 <p class="trr-sub">Chaque indicateur affiche sa source. Les valeurs estimées sont signalées comme telles et peuvent être remplacées par vos analyses.</p>
 <div class="trr-chips">{chips}</div>
-<p class="trr-note">TERRA est un outil d'aide à la décision : les rendements et les marges sont des estimations fondées sur des références publiques et vos hypothèses. Il ne remplace ni une analyse de sol ni l'avis d'un conseiller agronomique.</p>
+<p class="trr-note">TERRA est un outil d'aide à la décision : rendements et marges sont des estimations fondées sur des références publiques. En cas de doute, TERRA conseille d'essayer sur une bande. Il ne remplace ni une analyse de sol ni l'avis d'un conseiller agronomique.</p>
 </div></section>
 <section class="pb-24 md:pb-32"><div {WRAP}>
 <div class="trr-band">
 <h2 class="trr-h2 font-display">Prêt à essayer TERRA ?</h2>
-<p>Recherchez votre commune ou vos coordonnées GPS, cliquez sur une parcelle : le diagnostic s'affiche en quelques secondes.</p>
+<p>Recherchez votre commune, cliquez sur un champ : le verdict s'affiche en quelques secondes.</p>
 <a class="trr-cta" href="{T}/" target="_blank" rel="noopener">Ouvrir l'outil {ARROW}</a>
 </div>
 </div></section>
