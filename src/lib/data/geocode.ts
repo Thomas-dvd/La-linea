@@ -19,8 +19,8 @@ interface GeoplateformeResponse {
 export function parseCoordinates(q: string): { lat: number; lon: number } | null {
   const m = q.trim().match(/^(-?\d+(?:[.,]\d+)?)(?:\s*[,;]\s*|\s+)(-?\d+(?:[.,]\d+)?)$/);
   if (!m) return null;
-  const a = parseFloat(m[1].replace(",", "."));
-  const b = parseFloat(m[2].replace(",", "."));
+  const a = Number.parseFloat(m[1].replace(",", "."));
+  const b = Number.parseFloat(m[2].replace(",", "."));
   if (Math.abs(a) > 90 || Math.abs(b) > 180) return null;
   return { lat: a, lon: b };
 }

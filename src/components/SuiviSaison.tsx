@@ -147,8 +147,8 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
           (t.time as string[]).map((date, i) => ({
             date,
             code: t.weather_code[i],
-            tmin: t.temperature_2m_min[i] ?? NaN,
-            tmax: t.temperature_2m_max[i] ?? NaN,
+            tmin: t.temperature_2m_min[i] ?? Number.NaN,
+            tmax: t.temperature_2m_max[i] ?? Number.NaN,
             pluie: t.precipitation_sum[i] ?? 0,
           })),
         );
