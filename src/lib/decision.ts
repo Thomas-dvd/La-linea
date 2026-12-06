@@ -3,7 +3,7 @@
  * années sèches et verdict (recommandé, à tester, déconseillé). Partagé par les fiches, le rapport et
  * l'assistant pour que tous affichent les mêmes chiffres.
  */
-import { seul } from "./secheresse";
+import { seul as accordSeul } from "./secheresse";
 import {
   computeWaterBalance,
   estimateAssociationEconomics,
@@ -392,9 +392,21 @@ export interface Resilience {
 /**
  * Rendement de la monoculture (espèce principale seule) et de l'association selon l'année.
  * Bilan hydrique FAO-56 / FAO-33 du module Recommendation, sur un climat modifié.
- * Chaque espèce est rapportée à son propre rendement en année normale. Dans l'association, les espèces
- * qui tiennent le mieux occupent la place laissée par les autres : la moyenne est pondérée par le
- * maintien de chaque espèce (compensation). Base 100 = monoculture en année normale.
+ * Chaque espèce est rapportée à son propre rendement en année normale (FAO-33 appliqué espèce par espèce,
+ * avec son propre cycle et sa propre profondeur d'enracinement : la complémentarité des cycles et des
+ * racines passe par là, sans bonus ajouté). Base 100 = monoculture en année normale.
+ *
+ * Compensation entre espèces, volontairement prudente : la part de chaque espèce dans le mélange suit
+ * son maintien (moyenne de r pondérée par r). Le mélange tient donc au moins autant que la moyenne simple
+ * de ses espèces et jamais plus que sa meilleure espèce. Si l'espèce principale est la plus tolérante, le
+ * mélange peut perdre autant ou plus qu'elle en relatif : le texte le dit (voir `conclusionSecheresse`).
+ * Sources sur l'effet tampon, réel mais modéré :
+ * - Raseduzzaman et Jensen (2017), Eur. J. Agron. 91, 25-33 : méta-analyse, rendements des associations
+ *   plus stables que ceux des cultures seules, sans systématicité.
+ * - Bedoussac et al. (2015), Agron. Sustain. Dev. 35, 911-935 : associations céréale-légumineuse,
+ *   complémentarité de prélèvement des ressources, dont l'eau, variable selon l'année.
+ * - Yu et al. (2015), Field Crops Res. 184, 133-144 : l'avantage des associations vient surtout du
+ *   décalage des cycles.
  */
 export function resilience(profile: ParcelProfile, assoc: AssociationRecommendation): Resilience | null {
   // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
@@ -426,6 +438,44 @@ export function resilience(profile: ParcelProfile, assoc: AssociationRecommendat
     };
   });
   return { reference: { id: ref.id, nom: ref.common_name }, annees };
+}
+
+/** Baisse (%) de chaque option par rapport à sa propre année normale, arrondie comme à l'écran. */
+export function baissesRelatives(res: Resilience, annee: Annee): { mono: number; mixte: number } | null {
+  const an = res.annees.find((a) => a.annee === annee);
+  const normale = res.annees.find((a) => a.annee === "normale");
+  if (!an || !normale || normale.mono <= 0 || normale.mixte <= 0) return null;
+  return {
+    mono: Math.max(0, 100 - Math.round((an.mono / normale.mono) * 100)),
+    mixte: Math.max(0, 100 - Math.round((an.mixte / normale.mixte) * 100)),
+  };
+}
+
+/**
+ * Phrase de conclusion de l'écran Sécheresse, choisie d'après les chiffres :
+ * - le mélange perd moins en relatif : il tient mieux ;
+ * - il perd autant ou plus mais reste au-dessus : seulement grâce à son rendement combiné ;
+ * - il finit au niveau ou en dessous : il fait moins bien.
+ */
+export function conclusionSecheresse(res: Resilience, annee: Annee): string {
+  const an = res.annees.find((a) => a.annee === annee);
+  const seul = `${res.reference.nom.toLowerCase()} ${accordSeul(res.reference.nom)}`;
+  if (!an) return "";
+  if (annee === "normale") {
+    const ecart = an.mixte - an.mono;
+    if (ecart > 0) return `En année normale, l'association produit ${ecart} points de plus que ${seul} sur la même surface.`;
+    if (ecart < 0) return `En année normale, l'association produit ${-ecart} points de moins que ${seul} sur la même surface.`;
+    return `En année normale, l'association produit autant que ${seul} sur la même surface.`;
+  }
+  const b = baissesRelatives(res, annee);
+  const label = ANNEES.find((a) => a.id === annee)?.label.toLowerCase() ?? "année sèche";
+  if (!b) return "";
+  const pertes = `baisse de ${b.mixte} % contre ${b.mono} % pour ${seul}, chacune rapportée à son année normale`;
+  if (b.mixte < b.mono)
+    return `En ${label}, la culture mixte tient mieux : ${pertes}.`;
+  if (an.mixte > an.mono)
+    return `En ${label}, la culture mixte perd autant ou plus en proportion (${pertes}). Elle reste au-dessus (${an.mixte} contre ${an.mono}) seulement grâce à son rendement combiné plus élevé au départ.`;
+  return `En ${label}, la culture mixte fait moins bien : ${pertes}, et elle finit à ${an.mixte} contre ${an.mono}.`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -508,8 +558,10 @@ function pointsForts(
   if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit environ ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle (prix et année de référence).`);
   if (eco.azoteEviteKgHa >= 10)
     pour.push(`Environ ${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare et par an (estimation), soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
-  if (seche && ecartSec > 0)
-    pour.push(`En année très sèche simulée, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} ${seul(res!.reference.nom)} (bilan hydrique FAO-33 simulé).`);
+  // Point fort seulement si le mélange perd moins, en proportion, que la culture seule
+  const baisses = res ? baissesRelatives(res, "tres_seche") : null;
+  if (seche && ecartSec > 0 && baisses && baisses.mixte < baisses.mono)
+    pour.push(conclusionSecheresse(res!, "tres_seche"));
   if (assoc.synergy_breakdown.pest_protection >= 50 && eco.tauxPhytos > 0)
     pour.push(`Effet barrière contre ravageurs et maladies : environ ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins (estimation, selon la pression de l'année).`);
   if (couvert) {

@@ -2,7 +2,7 @@
 import { estCouvert } from "./implantation";
 import { describe, expect, it } from "vitest";
 import { agresteRegionalFactor, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
-import { cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
+import { baissesRelatives, conclusionSecheresse, cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience, type Resilience } from "./decision";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -113,7 +113,7 @@ describe("Aide à la décision", () => {
     expect(eco.co2eEviteKgHa).toBe(Math.round(eco.azoteEviteKgHa * 5.9));
   });
 
-  it("en année sèche, la monoculture baisse et l'association compense par ses espèces les plus tolérantes", () => {
+  it("en année sèche, la monoculture baisse et l'association reste au moins à la hauteur de son espèce la plus touchée", () => {
     const res = resilience(beauce, assoc)!;
     expect(res).not.toBeNull();
     const [normale, , tresSeche] = res.annees;
@@ -123,6 +123,31 @@ describe("Aide à la décision", () => {
     // Elle ne perd pas forcément moins que la monoculture : un pois associé souffre plus du sec qu'une orge.
     const pire = Math.min(...tresSeche.especes.map((e) => e.maintien)) / 100;
     expect(tresSeche.mixte / 100).toBeGreaterThanOrEqual(((assoc.estimated_ler.min + assoc.estimated_ler.max) / 2) * pire - 0.01);
+  });
+
+  it("choisit la phrase de conclusion Sécheresse d'après les chiffres", () => {
+    const res = (mono: number, mixte: number): Resilience => ({
+      reference: { id: "ble_tendre", nom: "Blé tendre" },
+      annees: [
+        { annee: "normale", mono: 100, mixte: 120, especes: [] },
+        { annee: "seche", mono, mixte, especes: [] },
+        { annee: "tres_seche", mono, mixte, especes: [] },
+      ],
+    });
+    // Le mélange perd 25 % contre 40 % : il tient mieux
+    const mieux = res(60, 90);
+    expect(baissesRelatives(mieux, "tres_seche")).toEqual({ mono: 40, mixte: 25 });
+    expect(conclusionSecheresse(mieux, "tres_seche")).toContain("tient mieux");
+    // Cas de la recette : 54 contre 65, même baisse relative (46 %) : au-dessus grâce au rendement combiné
+    const combine = res(54, 65);
+    const phrase = conclusionSecheresse(combine, "tres_seche");
+    expect(phrase).toContain("seulement grâce à son rendement combiné");
+    expect(phrase).not.toContain("compensent");
+    expect(phrase).not.toContain("tient mieux");
+    // Le mélange finit en dessous : il fait moins bien
+    expect(conclusionSecheresse(res(70, 66), "tres_seche")).toContain("fait moins bien");
+    // Année normale : écart de points, signe compris
+    expect(conclusionSecheresse(mieux, "normale")).toContain("20 points de plus");
   });
 
   it("rend un verdict argumenté", () => {

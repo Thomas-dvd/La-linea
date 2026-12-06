@@ -365,6 +365,13 @@ describe("Recommendation engine (Programme 2)", () => {
     // Le blé d'hiver esquive la sécheresse estivale -> besoin bien moindre
     expect(wbWheat!.irrigation_needed_mm).toBeLessThan(wbMaize!.irrigation_needed_mm);
 
+    // FAO-33 : blé d'hiver Ky = 1,0, le déficit (ETm − ETa) n'entre qu'une fois dans la perte
+    const attendu = Math.round((1 - wbWheat!.irrigation_needed_mm / wbWheat!.etc_mm) * 100);
+    expect(Math.abs(wbWheat!.yield_retention_pct - attendu)).toBeLessThanOrEqual(1);
+    // FAO-56 : une RU plus grande ne peut qu'abaisser le déficit
+    const solProfond = { ...dryProvence, soil: { ...dryProvence.soil, drainage: { ...dryProvence.soil.drainage, available_water_capacity_mm: 220 } } };
+    expect(computeWaterBalance(solProfond, maize)!.irrigation_needed_mm).toBeLessThan(wbMaize!.irrigation_needed_mm);
+
     // L'intégration dans scorePlant pénalise le maïs sans irrigation et le relève avec irrigation
     const sDry = scorePlant(maize, dryProvence, { irrigated: false });
     const sIrr = scorePlant(maize, dryProvence, { irrigated: true });

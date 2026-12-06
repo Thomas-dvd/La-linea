@@ -11,9 +11,9 @@ import {
   Sun,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { ANNEES, decision, economie, resilience, type Annee } from "../lib/decision";
+import { ANNEES, conclusionSecheresse, decision, economie, resilience, type Annee } from "../lib/decision";
 import { fmt } from "../lib/geo";
-import { phraseSecheresse, seul } from "../lib/secheresse";
+import { seul } from "../lib/secheresse";
 import "./SyntheseCard.css";
 
 interface SyntheseCardProps {
@@ -66,7 +66,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
                 );
               })}
             </div>
-            <p className="syn-muted">{ANNEES.find((a) => a.id === annee)?.detail}. Rendement relatif, 100 = {res.reference.nom.toLowerCase()} {seul(res.reference.nom)} en année normale.</p>
+            <p className="syn-muted">{ANNEES.find((a) => a.id === annee)?.detail}. Rendement relatif, 100 = {res.reference.nom.toLowerCase()} {seul(res.reference.nom)} en année normale. La baisse de chaque option est comptée par rapport à sa propre année normale.</p>
 
             <div className="syn-bars">
               <div className="syn-bar-row">
@@ -99,14 +99,7 @@ export default function SyntheseCard({ assoc, profile, parcelHa }: Readonly<Synt
             <p className="syn-conclusion">
               {an.annee === "normale"
                 ? `En année normale, l'association produit ${an.mixte - an.mono} points de plus que ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} sur la même surface.`
-                : phraseSecheresse({
-                    annee: ANNEES.find((a) => a.id === annee)?.label ?? "",
-                    mixte: an.mixte,
-                    mono: an.mono,
-                    normaleMixte: normale.mixte,
-                    normaleMono: normale.mono,
-                    reference: res.reference.nom,
-                  })}
+                : conclusionSecheresse(res, annee)}
             </p>
           </>
         )}
