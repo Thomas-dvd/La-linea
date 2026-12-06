@@ -267,7 +267,7 @@ export function decision(
     pour.push(`${eco.azoteEviteKgHa} kg d'azote minéral en moins par hectare, soit environ ${eco.co2eEviteKgHa} kg CO₂e évités par hectare.`);
   if (seche && ecartSec > 0)
     pour.push(`En année très sèche, l'association garde ${seche.mixte} % du rendement de référence contre ${seche.mono} % pour ${res!.reference.nom.toLowerCase()} seul.`);
-  if (assoc.synergy_breakdown.pest_protection >= 50)
+  if (assoc.synergy_breakdown.pest_protection >= 50 && eco.tauxPhytos > 0)
     pour.push(`Effet barrière contre ravageurs et maladies : ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins estimés.`);
   if (couvert) {
     pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");

@@ -154,6 +154,8 @@ interface SearchMapProps {
   strips?: GeoJSON.FeatureCollection | null;
   /** Incrémenté depuis l'extérieur (accueil) pour ouvrir le mode tracé */
   drawRequest?: number;
+  /** Vue inclinée sur la parcelle (V5, avant / après) : la caméra bascule en 3D puis revient à plat */
+  vue3d?: boolean;
 }
 
 export default function SearchMap({
@@ -163,6 +165,7 @@ export default function SearchMap({
   onCreateCustomParcel,
   strips,
   drawRequest = 0,
+  vue3d = false,
 }: SearchMapProps) {
   const slotRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -623,6 +626,31 @@ export default function SearchMap({
     }
     hadStripsRef.current = has;
   }, [strips, ready]);
+
+  // Vue 3D demandée de l'extérieur : on cadre la parcelle, incliné et légèrement tourné
+  const vue3dRef = useRef(false);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || vue3d === vue3dRef.current) return;
+    vue3dRef.current = vue3d;
+    const g = selectedGeomRef.current;
+    if (!g) return;
+    const [w, so, e, n] = bboxOf(g);
+    const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    m.fitBounds(
+      [
+        [w, so],
+        [e, n],
+      ],
+      {
+        padding: 70,
+        maxZoom: 17.2,
+        pitch: vue3d ? 62 : 0,
+        bearing: vue3d ? m.getBearing() - 28 : 0,
+        duration: calme ? 0 : 1800,
+      },
+    );
+  }, [vue3d, ready]);
 
   const changeMode = (next: ViewMode) => {
     const m = mapRef.current;

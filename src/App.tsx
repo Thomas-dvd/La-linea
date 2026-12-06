@@ -62,6 +62,8 @@ import DocumentationCard from "./components/DocumentationCard";
 import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
+import Parcours, { type EtapeParcours } from "./components/Parcours";
+import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
@@ -235,10 +237,28 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" }) {
+export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" | "v5" }) {
   const agri = variant === "agriculteur";
   const v4 = variant === "v4";
-  const ficheMode = variant === "fiche" || v4;
+  // V5 : un seul parcours (verdict, champ, duel, fiche, saison), sans menu
+  const v5 = variant === "v5";
+  const ficheMode = variant === "fiche" || v4 || v5;
+  const [v5Etape, setV5Etape] = useState<EtapeParcours>("verdict");
+  const [v5Apres, setV5Apres] = useState(true);
+  const v5Timer = useRef<number | null>(null);
+  const v5GarderEtape = useRef(false);
+  useEffect(() => () => {
+    if (v5Timer.current) window.clearTimeout(v5Timer.current);
+  }, []);
+  // Sur mon champ : on montre d'abord le champ tel qu'il est, puis le mélange pousse
+  const allerEtapeV5 = (e: EtapeParcours) => {
+    if (v5Timer.current) window.clearTimeout(v5Timer.current);
+    if (e === "champ") {
+      setV5Apres(false);
+      v5Timer.current = window.setTimeout(() => setV5Apres(true), 1400);
+    } else setV5Apres(true);
+    setV5Etape(e);
+  };
   // V4 : onglet Diagnostic ou Suivi, onglet de détail, et champs suivis (stockés dans le navigateur)
   const [v4Tab, setV4Tab] = useState<"diagnostic" | "suivi">("diagnostic");
   const [detailTab, setDetailTab] = useState<"sol" | "cultures" | "semis" | "argent" | "sources" | null>(null);
@@ -256,6 +276,14 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
 
   const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
+  // V5 : un nouveau champ repart du verdict (sauf ouverture d'un champ suivi, qui va à sa saison)
+  useEffect(() => {
+    if (v5GarderEtape.current) {
+      v5GarderEtape.current = false;
+      return;
+    }
+    setV5Etape("verdict");
+  }, [activeParcel]);
 
   // Commune de la parcelle, pour l'en-tête
   const [parcelCommuneState, setParcelCommuneState] = useState<string | null>(null);
@@ -296,7 +324,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       const kept = prev?.kind === "mixte" ? top.find((a) => a.id === prev.item.id) : undefined;
       // Champ suivi : on garde l'association choisie au départ du suivi
       const suivie = activeParcel ? suivis[String(activeParcel.properties.id_parcel)] : undefined;
-      const item = (suivie ? top.find((a) => a.id === suivie.assocId) : undefined) ?? kept ?? top[0];
+      // V5 (culture mixte) : à défaut de choix, la première association récoltée plutôt qu'un couvert
+      const premiere = (v5 ? top.find((a) => !estCouvert(a)) : undefined) ?? top[0];
+      const item = (suivie ? top.find((a) => a.id === suivie.assocId) : undefined) ?? kept ?? premiere;
       return { kind: "mixte", score: item.score, item };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -743,6 +773,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const champsSuivis = Object.values(suivis);
   const ouvrirSuivi = (sv: Suivi) => {
     setV4Tab("suivi");
+    v5GarderEtape.current = true;
+    setV5Etape("saison");
     handleSelectSaved(sv.parcel);
   };
   const seLancer = () => {
@@ -762,6 +794,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       },
     }));
     setV4Tab("suivi");
+    setV5Etape("saison");
     requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
   };
 
@@ -1057,13 +1090,38 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       </>
     );
 
+    const v5Page =
+      !activeParcel || !recommendation || !chosenAssoc ? (
+        v4Page
+      ) : (
+        <Parcours
+          etape={v5Etape}
+          onEtape={allerEtapeV5}
+          apres={v5Apres}
+          onApres={(v) => {
+            if (v5Timer.current) window.clearTimeout(v5Timer.current);
+            setV5Apres(v);
+          }}
+          assoc={chosenAssoc}
+          alternatives={recommendation.top_associations.slice(0, 3)}
+          profile={profile}
+          parcelHa={parcelHa}
+          terresArablesHa={Math.max(savedHa, parcelHa)}
+          commune={parcelCommuneState}
+          parcelleId={String(activeParcel.properties.id_parcel)}
+          onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+          saison={suiviPanel()}
+          suiviEnCours={!!suiviCourant}
+        />
+      );
+
     return (
       <>
         {showOnboarding && !activeParcel && (
           <Onboarding
-            titre={v4 ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
+            titre={v4 || v5 ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
             sousTitre={
-              v4
+              v4 || v5
                 ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous y gagnez, puis vous accompagne toute la saison."
                 : undefined
             }
@@ -1078,7 +1136,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             }}
           />
         )}
-        <div className={`s2${v4 ? " v4" : ""}`}>
+        <div className={`s2${v4 || v5 ? " v4" : ""}${v5 ? " v5" : ""}`}>
           <header className="s2-top">
             <div className="s2-brand">
               <img src={terraLogo} alt="Terra" className="s2-logo-terra" />
@@ -1176,14 +1234,23 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     selectedParcels={selectedParcels}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
-                    strips={v4 && detailTab === "cultures" && strips ? strips : mapStrips}
+                    strips={
+                      v5
+                        ? v5Etape === "champ" && !v5Apres
+                          ? null
+                          : mapStrips
+                        : v4 && detailTab === "cultures" && strips
+                          ? strips
+                          : mapStrips
+                    }
+                    vue3d={v5 && v5Etape === "champ"}
                     drawRequest={drawRequest}
                   />
                 </section>
             </section>
 
             <main className="s2-page">
-              {v4 ? v4Page : !activeParcel ? (
+              {v5 ? v5Page : v4 ? v4Page : !activeParcel ? (
                 <div className="s2-empty">
                   <span className="s2-kicker">Culture mixte</span>
                   <h1>Cliquez sur votre champ.</h1>
