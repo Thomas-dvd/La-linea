@@ -26,6 +26,10 @@ export interface ProjectedAssociationDelta {
 export interface ClimateProjectionComparison {
   horizon: ClimateHorizon;
   scenarioLabel: string;
+  /** Période du climat actuel, source des deltas et réchauffement appliqué à la parcelle. */
+  referenceLabel: string;
+  /** Réchauffement annuel appliqué au climat récent de la parcelle (°C). */
+  warmingVsTodayC: number;
   climateDeltas: {
     todayMeanTempC: number;
     futureMeanTempC: number;
@@ -71,36 +75,105 @@ interface ProjectionConfig {
   dryDaysAdd: number;
   droughtMult: number;
 }
-
 /*
- * Référence des deltas : le profil Soildata décrit le climat récent (2016-2025). La TRACC donne
- * des niveaux de réchauffement par rapport au préindustriel : appliquer ces niveaux tels quels au
- * climat récent compterait deux fois le réchauffement déjà observé.
+ * Référence des deltas : le profil Soildata décrit le climat récent (moyenne des dix dernières
+ * années complètes, soit 2016-2025). La TRACC donne des niveaux de réchauffement par rapport au
+ * début du XXe siècle : appliquer ces niveaux tels quels au climat récent compterait deux fois le
+ * réchauffement déjà observé. On n'applique donc que la part restant à venir depuis 2016-2025.
  *
- * Sources :
- * - Météo-France, TRACC 2023-2024 (tableau repris par le SDES, « Chiffres clés du climat »,
- *   édition 2025, page « Scénarios et projections climatiques ») : France métropolitaine +2,7 °C
- *   en 2050 et +4 °C en 2100 par rapport à 1900-1930, soit +2,1 °C et +3,4 °C par rapport à
- *   1976-2005. La TRACC place la France à +2 °C en 2030.
- * - Même tableau (réf. 1976-2005, médiane nationale, 2050) : cumul annuel de pluie +4 %,
- *   cumul estival -8 %.
- * - Météo-France (2023) : réchauffement déjà observé en France d'environ +1,7 °C par rapport
- *   au préindustriel.
+ * Sources lues :
+ * - SDES, « Chiffres clés du climat », édition 2025, page « Scénarios et projections climatiques »
+ *   (https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-du-climat/fr/4-scenarios-et-projections-climatiques),
+ *   tableau TRACC, source Météo-France 2024 : France métropolitaine +2,7 °C en 2050 (réf. 1900-1930),
+ *   soit +2,1 °C (réf. 1976-2005) ; cumul annuel de pluie +4 %, cumul estival -8 % (réf. 1976-2005).
+ * - Ministère de la Transition écologique, page TRACC
+ *   (https://www.ecologie.gouv.fr/politiques-publiques/trajectoire-rechauffement-reference-ladaptation-changement-climatique-tracc) :
+ *   +2 °C en 2030, +2,7 °C en 2050, +4 °C en 2100 par rapport à l'ère préindustrielle.
+ * - Météo-France, « Les chiffres clés du changement climatique » (16/12/2025)
+ *   (https://meteofrance.com/changement-climatique/les-chiffres-cles-du-changement-climatique) :
+ *   France hexagonale et Corse déjà réchauffées de +1,9 °C depuis 1900.
+ * - Météo-France, « Quel climat futur dans les Hauts-de-France ? » (13/05/2026)
+ *   (https://meteofrance.com/changement-climatique/quel-climat-futur-dans-les-hauts-de-france),
+ *   horizon 2050 de la TRACC, réf. 1976-2005 : région +1,9 °C (été +2,0 à +2,2 °C, hiver +1,6 à
+ *   +1,8 °C), pluies d'été environ -6 %, pluies d'hiver environ +20 % ; région déjà réchauffée de
+ *   +1,4 °C sur 2016-2025 par rapport à 1976-2005. Encadré national : été +2,4 °C, hiver +1,9 °C.
  */
 
-/** Niveau TRACC France 2030 par rapport au préindustriel (°C). Source : Météo-France, TRACC. */
+/** Niveau TRACC France 2030 par rapport au préindustriel (°C). Source : ministère, page TRACC. */
 export const TRACC_FRANCE_2030_C = 2.0;
-/** Niveau TRACC France 2050 par rapport au préindustriel (°C). Source : Météo-France, TRACC. */
+/** Niveau TRACC France 2050 par rapport au préindustriel (°C). Source : SDES 2025 et ministère. */
 export const TRACC_FRANCE_2050_C = 2.7;
-/** Niveau TRACC France 2100 par rapport au préindustriel (°C), pour mémoire. Source : Météo-France, TRACC. */
+/** Niveau TRACC France 2100 par rapport au préindustriel (°C), pour mémoire. Source : SDES 2025. */
 export const TRACC_FRANCE_2100_C = 4.0;
-/** Réchauffement France déjà observé par rapport au préindustriel (°C). Source : Météo-France, 2023. */
-export const OBSERVED_FRANCE_WARMING_C = 1.7;
-/** Niveau TRACC 2050 exprimé par rapport à 1976-2005 (°C). Source : Météo-France 2024, via SDES. */
-const TRACC_FRANCE_2050_VS_1976_2005_C = 2.1;
-/** Variations de pluie à +2,7 °C, réf. 1976-2005 (médiane nationale). Source : Météo-France 2024, via SDES. */
-const SUMMER_RAIN_CHANGE_2050_VS_1976_2005 = -0.08;
+/**
+ * Réchauffement France déjà observé depuis 1900 (°C). Source : Météo-France, chiffres clés,
+ * 16/12/2025 (+1,9 °C). L'ancienne valeur (+1,7 °C, année 2023) sous-estimait le climat récent
+ * et surestimait le réchauffement restant (+1,0 °C au lieu de +0,8 °C).
+ */
+export const OBSERVED_FRANCE_WARMING_C = 1.9;
+
+/**
+ * Jeu de deltas régional, à l'horizon 2050 de la TRACC, exprimé par rapport à 1976-2005.
+ * `observedC` est le réchauffement déjà acquis sur 2016-2025 par rapport à 1976-2005.
+ */
+interface RegionalTracc2050 {
+  id: "france" | "hauts_de_france";
+  label: string;
+  annualC: number;
+  summerC: number;
+  winterC: number;
+  observedC: number;
+  summerRainChange: number;
+  /** Variation des pluies d'hiver ; null si aucune valeur régionale n'est sourcée. */
+  winterRainChange: number | null;
+}
+
+/**
+ * France (médiane nationale). Annuel et pluies : SDES 2025. Saisons : encadré national de la
+ * page Hauts-de-France de Météo-France. Réchauffement déjà acquis : 2,1 - (2,7 - 1,9) = 1,3 °C
+ * (déduit des sources ci-dessus, pas lu tel quel).
+ */
+const FRANCE_2050: RegionalTracc2050 = {
+  id: "france",
+  label: "France métropolitaine (médiane nationale)",
+  annualC: 2.1,
+  summerC: 2.4,
+  winterC: 1.9,
+  observedC: 2.1 - (TRACC_FRANCE_2050_C - OBSERVED_FRANCE_WARMING_C),
+  summerRainChange: -0.08,
+  // HYPOTHÈSE : sans valeur hivernale nationale, la hausse annuelle médiane (+4 %) sert
+  // d'ordre de grandeur pour l'hiver au nord de 45,2°N.
+  winterRainChange: null,
+};
+
+/** Hauts-de-France : valeurs régionales Météo-France (milieu des fourchettes été et hiver). */
+const HAUTS_DE_FRANCE_2050: RegionalTracc2050 = {
+  id: "hauts_de_france",
+  label: "Hauts-de-France (valeurs régionales Météo-France)",
+  annualC: 1.9,
+  summerC: 2.1,
+  winterC: 1.7,
+  observedC: 1.4,
+  summerRainChange: -0.06,
+  winterRainChange: 0.2,
+};
+
+/** Hausse annuelle médiane des pluies en 2050, réf. 1976-2005. Source : SDES 2025. */
 const ANNUAL_RAIN_CHANGE_2050_VS_1976_2005 = 0.04;
+
+/**
+ * HYPOTHÈSE (emprise) : rectangle approchant les Hauts-de-France (49,2 à 51,1°N, 1,5 à 4,3°E).
+ * Il laisse de côté l'extrême sud de l'Oise et de l'Aisne et peut inclure quelques communes
+ * voisines de Normandie ; le profil ne porte pas de code région.
+ */
+function isHautsDeFrance(lat: number, lon: number): boolean {
+  return lat >= 49.2 && lat <= 51.1 && lon >= 1.5 && lon <= 4.3;
+}
+
+function regionFor(profile: ParcelProfile): RegionalTracc2050 {
+  const { lat, lon } = profile.parcel;
+  return isHautsDeFrance(lat, lon) ? HAUTS_DE_FRANCE_2050 : FRANCE_2050;
+}
 
 /**
  * Niveau TRACC France à l'horizon, par rapport au préindustriel. 2040 n'est pas un jalon TRACC :
@@ -111,35 +184,38 @@ export function traccLevelC(horizon: ClimateHorizon): number {
 }
 
 /**
- * Réchauffement moyen annuel à appliquer au climat récent (2016-2025) : niveau TRACC moins le
- * réchauffement déjà observé. 2050 : 2,7 - 1,7 = +1,0 °C ; 2040 : 2,35 - 1,7 = +0,65 °C.
+ * Part du chemin restant d'aujourd'hui à 2050 déjà parcourue à l'horizon : 1 en 2050 ;
+ * 2040 : (2,35 - 1,9) / (2,7 - 1,9) ≈ 0,56. HYPOTHÈSE : même fraction pour toutes les régions.
+ */
+function horizonFraction(horizon: ClimateHorizon): number {
+  return (traccLevelC(horizon) - OBSERVED_FRANCE_WARMING_C) / (TRACC_FRANCE_2050_C - OBSERVED_FRANCE_WARMING_C);
+}
+
+/**
+ * Réchauffement moyen annuel à appliquer au climat récent (2016-2025), France entière :
+ * niveau TRACC moins le réchauffement déjà observé. 2050 : 2,7 - 1,9 = +0,8 °C ;
+ * 2040 : 2,35 - 1,9 = +0,45 °C.
  */
 export function warmingVsTodayC(horizon: ClimateHorizon): number {
   return Math.round((traccLevelC(horizon) - OBSERVED_FRANCE_WARMING_C) * 100) / 100;
 }
 
-/*
- * HYPOTHÈSE (modulation saisonnière) : DRIAS projette un réchauffement plus fort en été qu'en
- * hiver. Faute de valeur chiffrée à ce niveau de réchauffement, le delta annuel est modulé par
- * 0,85 (hiver), 0,95 (printemps, automne) et 1,25 (été). Ces poids ont une moyenne annuelle de 1
- * ((3 × 0,85 + 6 × 0,95 + 3 × 1,25) / 12 = 1) : la moyenne annuelle reste celle de la TRACC.
+/**
+ * Réchauffement à appliquer au climat récent pour une parcelle : réchauffement 2050 de sa région
+ * (réf. 1976-2005) moins le réchauffement déjà acquis sur 2016-2025, ramené à l'horizon.
+ * Hauts-de-France 2050 : 1,9 - 1,4 = +0,5 °C ; ailleurs : +0,8 °C.
  */
-const SEASON_WEIGHT = { winter: 0.85, springAutumn: 0.95, summer: 1.25 };
-
-/*
- * HYPOTHÈSE (mise à l'échelle) : les variations de pluie sont supposées proportionnelles au
- * réchauffement (principe des niveaux de réchauffement de la TRACC). La part restant à venir
- * depuis aujourd'hui vaut (réchauffement à venir) / (2050 vs 1976-2005), soit 1,0 / 2,1 ≈ 0,48
- * en 2050 : pluie d'été -8 % × 0,48 ≈ -3,8 %.
- */
-function remainingShare(horizon: ClimateHorizon): number {
-  return warmingVsTodayC(horizon) / TRACC_FRANCE_2050_VS_1976_2005_C;
+export function regionalWarmingVsTodayC(profile: ParcelProfile, horizon: ClimateHorizon): number {
+  const r = regionFor(profile);
+  return Math.round((r.annualC - r.observedC) * horizonFraction(horizon) * 100) / 100;
 }
 
 /*
  * HYPOTHÈSE À CONFIRMER (DRIAS-Eau, Explore2) : sensibilité de l'ETP à la température de
  * 3 % par °C, ordre de grandeur de la formule de Penman-Monteith. Aucune valeur chiffrée
- * d'ETP au niveau +2,7 °C n'a été trouvée dans les sources ci-dessus.
+ * d'ETP au niveau +2,7 °C n'a été trouvée dans les sources ci-dessus. La température ne
+ * modifie l'ETP qu'ici : le moteur lit ensuite l'ETP (ou l'ET0 mensuelle) sans la recalculer
+ * depuis la température, il n'y a donc pas de double comptage.
  */
 const ETP_SENSITIVITY_PER_C = 0.03;
 
@@ -147,7 +223,8 @@ const ETP_SENSITIVITY_PER_C = 0.03;
  * HYPOTHÈSE NON SOURCÉE (jours chauds, gel, jours secs, sécheresses) : l'ancien calibrage
  * d'équipe, prévu pour un delta d'environ 2,3 °C au nord, est ramené linéairement au delta réel.
  * Valeurs par °C : jours chauds +4,3 (nord) / +6,9 (sud de 45,2°N), jours de gel -17 %,
- * jours secs consécutifs +4,3 / +6,0, fréquence des sécheresses +30 %.
+ * jours secs consécutifs +4,3 / +6,0, fréquence des sécheresses +30 %. Pour comparaison, Météo-France
+ * donne en Hauts-de-France 1 à 2 jours au-dessus de 35 °C en 2050 (presque aucun en 1976-2005).
  */
 const EXTREMES_PER_C = {
   heatDaysNorth: 4.3,
@@ -158,24 +235,38 @@ const EXTREMES_PER_C = {
   droughtIncrease: 0.3,
 };
 
+/**
+ * HYPOTHÈSE : part de l'ETP annuelle tombant de juin à août, utilisée seulement quand le profil
+ * n'a pas d'ET0 mensuelle (ordre de grandeur pour le nord de la France).
+ */
+const SUMMER_ETP_SHARE_FALLBACK = 0.43;
+
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /**
- * Paramètres de l'horizon, appliqués au climat récent. Le sud de 45,2°N garde des extrêmes
- * plus marqués ; l'humidification hivernale n'est appliquée qu'au nord (DRIAS, Explore2 :
- * hausse des pluies d'hiver plus nette au nord, faible ou incertaine au sud).
+ * Paramètres de l'horizon, appliqués au climat récent.
+ * - Températures : écart saisonnier de la région (été, hiver ; intersaison déduite pour garder la
+ *   moyenne annuelle) multiplié par la part restant à venir (annuel restant / annuel 2050).
+ * - Pluies : HYPOTHÈSE, variations proportionnelles au réchauffement (principe des niveaux de
+ *   réchauffement de la TRACC), avec la même part restant à venir.
+ * - Le sud de 45,2°N garde des extrêmes plus marqués et pas d'humidification hivernale (DRIAS,
+ *   Explore2 : hausse des pluies d'hiver plus nette au nord, faible ou incertaine au sud).
  */
-function projectionConfig(horizon: ClimateHorizon, isSouth: boolean): ProjectionConfig {
-  const dT = warmingVsTodayC(horizon);
-  const share = remainingShare(horizon);
+function projectionConfig(profile: ParcelProfile, horizon: ClimateHorizon): ProjectionConfig {
+  const isSouth = profile.parcel.lat < 45.2;
+  const r = regionFor(profile);
+  const dT = regionalWarmingVsTodayC(profile, horizon);
+  const share = dT / r.annualC;
+  // Intersaison : 3 × hiver + 6 × intersaison + 3 × été = 12 × annuel.
+  const springAutumnC = (12 * r.annualC - 3 * r.winterC - 3 * r.summerC) / 6;
+  const winterRainChange = r.winterRainChange ?? ANNUAL_RAIN_CHANGE_2050_VS_1976_2005;
   return {
-    tempWinterDelta: round3(dT * SEASON_WEIGHT.winter),
-    tempSpringAutumnDelta: round3(dT * SEASON_WEIGHT.springAutumn),
-    tempSummerDelta: round3(dT * SEASON_WEIGHT.summer),
-    summerRainFactor: round3(1 + SUMMER_RAIN_CHANGE_2050_VS_1976_2005 * share),
+    tempWinterDelta: round3(r.winterC * share),
+    tempSpringAutumnDelta: round3(springAutumnC * share),
+    tempSummerDelta: round3(r.summerC * share),
+    summerRainFactor: round3(1 + r.summerRainChange * share),
     springAutumnRainFactor: 1,
-    // HYPOTHÈSE : la hausse annuelle médiane (+4 %) sert d'ordre de grandeur pour l'hiver au nord.
-    winterRainFactor: isSouth ? 1 : round3(1 + ANNUAL_RAIN_CHANGE_2050_VS_1976_2005 * share),
+    winterRainFactor: isSouth ? 1 : round3(1 + winterRainChange * share),
     etpFactor: round3(1 + ETP_SENSITIVITY_PER_C * dT),
     heatDaysAdd: (isSouth ? EXTREMES_PER_C.heatDaysSouth : EXTREMES_PER_C.heatDaysNorth) * dT,
     frostFactor: round3(1 - EXTREMES_PER_C.frostLoss * dT),
@@ -184,11 +275,20 @@ function projectionConfig(horizon: ClimateHorizon, isSouth: boolean): Projection
   };
 }
 
-/** Libellé du scénario, avec sa référence explicite. */
+const fmtC = (v: number) => v.toFixed(1).replace(".", ",");
+
+/** Libellé du scénario, avec sa référence explicite (France entière). */
 export function scenarioLabel(horizon: ClimateHorizon): string {
   return horizon === "2050"
-    ? "2050, scénario TRACC (+2,7 °C par rapport au préindustriel, soit environ +1 °C par rapport à aujourd'hui)"
-    : "2040, interpolé entre les jalons TRACC 2030 et 2050 (environ +2,35 °C par rapport au préindustriel, soit environ +0,65 °C par rapport à aujourd'hui)";
+    ? `2050, scénario TRACC (+2,7 °C par rapport au préindustriel, soit environ +${fmtC(warmingVsTodayC("2050"))} °C par rapport à 2016-2025)`
+    : `2040, interpolé entre les jalons TRACC 2030 et 2050 (environ +2,35 °C par rapport au préindustriel, soit environ +${fmtC(warmingVsTodayC("2040"))} °C par rapport à 2016-2025)`;
+}
+
+/** Référence affichée : climat actuel, source des deltas et réchauffement appliqué à la parcelle. */
+export function referenceLabel(profile: ParcelProfile, horizon: ClimateHorizon): string {
+  const r = regionFor(profile);
+  const period = (profile.climate as { reference_period?: string | null }).reference_period?.replace("–", "-") ?? "2016-2025";
+  return `Aujourd'hui : moyenne ${period} de la parcelle. Horizon ${horizon} : deltas ${r.label}, soit +${fmtC(regionalWarmingVsTodayC(profile, horizon))} °C par rapport à 2016-2025.`;
 }
 
 type Temperatures = ParcelProfile["climate"]["temperatures"];
@@ -300,7 +400,13 @@ function projectEvapotranspiration(
     ? baseMonthlyEt0.map((v) => (v != null && Number.isFinite(v) ? Math.round(v * cfg.etpFactor * 10) / 10 : v))
     : undefined;
   const baseSummerDeficit = evapo.summer_deficit_mm ?? 200;
-  const summerEtpIncrease = Math.round(baseEtp * 0.43 * (cfg.etpFactor - 1));
+  // Hausse d'ETP d'été (juin à août, comme le déficit Soildata) : lue sur l'ET0 mensuelle si
+  // elle existe, sinon part estivale forfaitaire de l'ETP annuelle (hypothèse).
+  const baseSummerEt0 =
+    Array.isArray(baseMonthlyEt0) && baseMonthlyEt0.length === 12 && [5, 6, 7].every((i) => Number.isFinite(baseMonthlyEt0[i]))
+      ? baseMonthlyEt0[5] + baseMonthlyEt0[6] + baseMonthlyEt0[7]
+      : baseEtp * SUMMER_ETP_SHARE_FALLBACK;
+  const summerEtpIncrease = Math.round(baseSummerEt0 * (cfg.etpFactor - 1));
   const oldSummerRain = profile.climate.precipitation.seasonal_mm.summer ?? summerRain;
   const summerRainLoss = Math.max(0, Math.round(oldSummerRain - summerRain));
   const nextSummerDeficit = Math.round(baseSummerDeficit + summerEtpIncrease + summerRainLoss);
@@ -323,16 +429,16 @@ function projectEvapotranspiration(
 
 /**
  * Applique les deltas TRACC (Météo-France) au climat récent d'un profil Soildata (2016-2025) :
- * - 2050 : +2,7 °C par rapport au préindustriel, soit +1,0 °C par rapport à aujourd'hui
- * - 2040 : +2,35 °C (interpolé), soit +0,65 °C par rapport à aujourd'hui
+ * - 2050 : +2,7 °C par rapport au préindustriel, soit +0,8 °C par rapport à 2016-2025
+ *   (+0,5 °C en Hauts-de-France, valeurs régionales Météo-France)
+ * - 2040 : +2,35 °C (interpolé), soit +0,45 °C par rapport à 2016-2025 (+0,28 °C en Hauts-de-France)
  * Voir projectionConfig pour les sources et les hypothèses.
  */
 export function projectParcelClimate(
   profile: ParcelProfile,
   horizon: ClimateHorizon,
 ): ParcelProfile {
-  const isSouth = profile.parcel.lat < 45.2;
-  const cfg = projectionConfig(horizon, isSouth);
+  const cfg = projectionConfig(profile, horizon);
 
   const temperatures = projectTemperatures(profile, cfg);
   const { precipitation, summerRain, annualRain } = projectPrecipitation(profile, cfg);
@@ -448,7 +554,7 @@ function buildAdaptationSummary(
 }
 
 /**
- * Compare les associations optimales aujourd'hui vs à l'horizon DRIAS 2040 ou 2050
+ * Compare les associations optimales aujourd'hui vs à l'horizon 2040 ou 2050 (TRACC)
  * sur la même parcelle pour guider l'adaptation au changement climatique.
  */
 export function compareClimateHorizons(
@@ -480,6 +586,8 @@ export function compareClimateHorizons(
   return {
     horizon,
     scenarioLabel: scenarioLabel(horizon),
+    referenceLabel: referenceLabel(profile, horizon),
+    warmingVsTodayC: regionalWarmingVsTodayC(profile, horizon),
     climateDeltas,
     todayTop3,
     futureTop3,

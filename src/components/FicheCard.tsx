@@ -65,7 +65,7 @@ const DETAILS: { page: Page; label: string; desc: string; icon: LucideIcon }[] =
   { page: "compare", label: "Comparatif", desc: "Rendements, prix et charges", icon: Scale },
   { page: "subsidies", label: "Aides PAC", desc: "Écorégime, aides couplées, région", icon: Landmark },
   { page: "rotation", label: "Rotation", desc: "Enchaînement sur 3 à 5 ans", icon: Repeat },
-  { page: "climate", label: "Climat 2050", desc: "Projection DRIAS de la parcelle", icon: ThermometerSun },
+  { page: "climate", label: "Climat 2050", desc: "Projection TRACC de la parcelle", icon: ThermometerSun },
   { page: "doc", label: "Méthodes et sources", desc: "Comment TERRA calcule", icon: BookOpen },
 ];
 

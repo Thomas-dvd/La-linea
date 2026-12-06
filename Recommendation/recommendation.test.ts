@@ -432,7 +432,10 @@ describe("Recommendation engine (Programme 2)", () => {
     const comp = compareClimateHorizons(profile, "2050");
 
     expect(comp.horizon).toBe("2050");
-    expect(comp.climateDeltas.futureMeanTempC - comp.climateDeltas.todayMeanTempC).toBeCloseTo(1.0, 0);
+    expect(comp.climateDeltas.futureMeanTempC - comp.climateDeltas.todayMeanTempC).toBeCloseTo(0.8, 1);
+    expect(comp.warmingVsTodayC).toBeCloseTo(0.8, 5);
+    expect(comp.scenarioLabel).toContain("TRACC");
+    expect(comp.referenceLabel).toContain("Horizon 2050");
     expect(comp.climateDeltas.futureSummerRainMm).toBeLessThan(comp.climateDeltas.todaySummerRainMm);
     expect(comp.climateDeltas.futureSummerDeficitMm).toBeGreaterThan(comp.climateDeltas.todaySummerDeficitMm);
     expect(comp.todayTop3).toHaveLength(3);
