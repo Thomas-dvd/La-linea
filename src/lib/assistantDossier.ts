@@ -53,7 +53,12 @@ export function assistantDossier(opts: {
     return { parcelle, associations: [], note: "Prédictions pas encore calculées : demander à l'agriculteur d'ouvrir l'onglet Prédictions." };
   }
 
-  const associations = recommendation.top_associations.slice(0, 3).map((a, rang) => {
+  // Les 3 premières, plus l'association retenue si l'agriculteur l'a prise plus bas dans la liste
+  const toutes = recommendation.top_associations;
+  const rangChoisie = toutes.findIndex((a) => a.id === chosenId);
+  const retenues = toutes.slice(0, 3).map((a, i) => ({ a, i }));
+  if (rangChoisie >= 3) retenues.push({ a: toutes[rangChoisie], i: rangChoisie });
+  const associations = retenues.map(({ a, i: rang }) => {
     const choice: UnifiedRecommendation = { kind: "mixte", score: a.score, item: a };
     const eco = economie(a, HYPOTHESES_DEFAUT, p);
     const econ = estimateAssociationEconomics(a, p, parcelHa);
@@ -153,6 +158,6 @@ export function assistantDossier(opts: {
     parcelle,
     contraintes_du_site: recommendation.site_constraints,
     associations,
-    hypotheses: `Marge actuelle de référence ${HYPOTHESES_DEFAUT.profitHa} €/ha (modifiable dans le Comparatif). Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
+    hypotheses: `Gain mesuré contre la culture principale seule sur ce champ, chiffrée par le même moteur (mêmes rendements, bilan hydrique et prix) ; à défaut, contre une marge de référence de ${HYPOTHESES_DEFAUT.profitHa} €/ha. Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
   };
 }

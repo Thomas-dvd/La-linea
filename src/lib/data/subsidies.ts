@@ -64,7 +64,7 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     mixedCropLink:
       "Soutient les méteils et mélanges légumineuses (trèfle, luzerne, vesce, pois fourrager) + céréales ou graminées.",
     conditions:
-      "Mélange où les légumineuses sont prépondérantes (plus de 50 % des semences) ; réservé aux éleveurs (≥ 5 UGB) ou via contrat direct avec un éleveur.",
+      "Mélange où les légumineuses sont prépondérantes (plus de 50 % en nombre de graines) ; réservé aux éleveurs (≥ 5 UGB herbivores ou monogastriques) ou via contrat direct avec un éleveur.",
     url: "https://agriculture.gouv.fr/la-pac-2023-2027-en-un-coup-doeil",
     urlLabel: "PAC 2023–2027",
   },
@@ -73,7 +73,7 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     scope: "europe",
     title: "Écorégime : Voie des pratiques (diversification des cultures)",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "~46–48 €/ha (base) · ~63–66 €/ha (supérieur) · ~93–110 €/ha (AB), sur toute l'exploitation",
+    amountLabel: "45–47 €/ha (base) · 62–64 €/ha (supérieur) · 93–110 €/ha (AB), sur toute l'exploitation",
     mixedCropLink:
       "Les cultures associées et fixatrices d'azote rapportent des points clés dans le barème de diversification des terres arables (et +20 €/ha en bonus haies).",
     conditions:
@@ -141,7 +141,7 @@ export const NATIONAL_SUBSIDIES: SubsidyItem[] = [
     scope: "france",
     title: "Crédits d'impôt Agriculture Biologique & HVE",
     operator: "État (DGFiP / Ministère de l'Agriculture)",
-    amountLabel: "Jusqu'à 4 500 €/an (Bio) · 2 500 € (HVE, cumul plafonné)",
+    amountLabel: "Jusqu'à 4 500 €/an (Bio) · 2 500 € (HVE, certification 2025 au plus tard, cumul plafonné)",
     mixedCropLink:
       "Les cultures associées réduisent les intrants azotés et phytosanitaires, facilitant l'atteinte de la certification HVE niveau 3 ou la conversion AB.",
     conditions:

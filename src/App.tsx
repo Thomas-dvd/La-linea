@@ -930,7 +930,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           </>
         );
       if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} />;
-      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} />;
+      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} chosen={chosenAssoc} />;
       if (id === "rotation") return <RotationPlannerCard profile={profile} result={recommendation} />;
       if (id === "climate") return <ClimateProjectionCard profile={profile} />;
       if (id === "exploitation" && chosenAssoc)
@@ -1682,6 +1682,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       profile={profile}
                       result={recommendation}
                       surfaceHa={parcelHa}
+                      chosen={chosenAssoc}
                     />
                   ) : (
                     <>

@@ -87,7 +87,7 @@ function footer(doc: jsPDF) {
   doc.setTextColor(...C_MUTED);
   doc.text(
     pdfSafe(
-      `Marge actuelle de reference : ${HYPOTHESES_DEFAUT.profitHa} EUR/ha. Rendements Agreste, bilan hydrique FAO-56/33, aides PAC 2023-2027 : le montant officiel est celui de telepac.`,
+      `Gain compare a la culture principale seule sur ce champ, chiffree avec les memes donnees (a defaut, et pour un couvert, a un repere de ${HYPOTHESES_DEFAUT.profitHa} EUR/ha). Rendements Agreste, bilan hydrique FAO-56/33, aides PAC 2023-2027 : le montant officiel est celui de telepac.`,
     ),
     X0,
     287.5,

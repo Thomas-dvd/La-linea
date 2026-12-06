@@ -3,8 +3,6 @@ import { ArrowLeft, ArrowRight, CalendarCheck, Check, FileText, Gauge, Map as Ma
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
 import { estimateAssociationEconomics } from "../../Recommendation/economics";
 import {
-  AZOTE_REF_KG_HA,
-  HYPOTHESES_DEFAUT,
   aidesCulturesMixtes,
   decision,
   economie,
@@ -369,7 +367,7 @@ export default function Parcours({
         <div className="pc-counter">
           <span>Azote à acheter</span>
           <strong>
-            <Compteur valeur={apres ? AZOTE_REF_KG_HA - eco.azoteEviteKgHa : AZOTE_REF_KG_HA} suffixe=" kg/ha" />
+            <Compteur valeur={apres ? eco.azoteDoseKgHa - eco.azoteEviteKgHa : eco.azoteDoseKgHa} suffixe=" kg/ha" />
           </strong>
         </div>
         {seche && (
@@ -405,6 +403,7 @@ export default function Parcours({
       parcelHa={parcelHa}
       aidesEur={aides.eur}
       couvert={couvert}
+      margeSeuleHa={eco.margeActuelleHa}
     />
   );
 
@@ -808,6 +807,7 @@ function Duel({
   parcelHa,
   aidesEur,
   couvert,
+  margeSeuleHa,
 }: {
   titre?: boolean;
   assoc: AssociationRecommendation;
@@ -818,12 +818,15 @@ function Duel({
   parcelHa: number;
   aidesEur: number;
   couvert: boolean;
+  /** Marge de la culture seule, la même que celle du verdict */
+  margeSeuleHa: number;
 }) {
   const refBreak = econ?.speciesBreakdown.find((b) => b.speciesId === refId) ?? econ?.speciesBreakdown[0];
   const prix0 = refBreak?.priceEurPerT ?? 200;
   const [prix, setPrix] = useState(Math.round(prix0));
   const [annee, setAnnee] = useState<Annee>("normale");
-  const [avecAide, setAvecAide] = useState(true);
+  // L'aide n'est pas dans le gain du verdict : elle s'ajoute à la demande, pour que les deux chiffres concordent
+  const [avecAide, setAvecAide] = useState(false);
 
   if (couvert || !econ || !refBreak)
     return (
@@ -846,10 +849,10 @@ function Duel({
   const fMixte = normale && courante && normale.mixte > 0 ? courante.mixte / normale.mixte : 1;
 
   const ventePure0 = (refBreak.pureYieldQha / 10) * prix0;
-  const chargesPure = Math.max(0, ventePure0 - HYPOTHESES_DEFAUT.profitHa);
+  const chargesPure = Math.max(0, ventePure0 - margeSeuleHa);
   const ventePure = ventePure0 * k * fMono;
   // marge de référence du verdict, déplacée de l'écart de vente : à prix et année de base, même gain qu'au verdict
-  const margePure = HYPOTHESES_DEFAUT.profitHa + (ventePure - ventePure0);
+  const margePure = margeSeuleHa + (ventePure - ventePure0);
 
   const venteRefMix = econ.speciesBreakdown.find((b) => b.speciesId === refBreak.speciesId)?.revenueEurHa ?? 0;
   const venteMix = (venteRefMix * k + (econ.grossRevenueEurHa - venteRefMix)) * fMixte;

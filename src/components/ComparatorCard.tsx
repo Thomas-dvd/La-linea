@@ -16,11 +16,14 @@ import {
   type RecommendationResult,
 } from "../../Recommendation";
 import { fmt } from "../lib/geo";
+import { cultureSeule, HYPOTHESES_DEFAUT } from "../lib/decision";
 
 interface ComparatorCardProps {
   profile: ParcelProfile;
   result: RecommendationResult;
   surfaceHa: number;
+  /** Association retenue par l'agriculteur : comparée par défaut */
+  chosen?: AssociationRecommendation | null;
 }
 
 interface ComparisonRow {
@@ -107,22 +110,29 @@ function buildComparisonRows(
   return rows;
 }
 
-export default function ComparatorCard({ profile, result, surfaceHa }: ComparatorCardProps) {
-  const [showAll, setShowAll] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(0);
+export default function ComparatorCard({ profile, result, surfaceHa, chosen }: ComparatorCardProps) {
+  const rangChoisi = chosen ? result.top_associations.findIndex((a) => a.id === chosen.id) : -1;
+  const idxDepart = rangChoisi >= 0 ? rangChoisi : 0;
+  const [showAll, setShowAll] = useState(idxDepart >= 3);
+  const [selectedIdx, setSelectedIdx] = useState(idxDepart);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
   const canExpand = result.top_associations.length > 3;
 
-  const [profitHa, setProfitHa] = useState("450");
-  const [fertilizerHa, setFertilizerHa] = useState("180");
-  const [pesticideHa, setPesticideHa] = useState("140");
+  // null = valeur calculée sur ce champ (culture principale seule) ; une saisie la remplace
+  const [profitHa, setProfitHa] = useState<string | null>(null);
+  const [fertilizerHa, setFertilizerHa] = useState<string | null>(null);
+  const [pesticideHa, setPesticideHa] = useState<string | null>(null);
 
   useEffect(() => {
-    setShowAll(false);
-    setSelectedIdx(0);
-  }, [result]);
+    setShowAll(idxDepart >= 3);
+    setSelectedIdx(idxDepart);
+    setProfitHa(null);
+    setFertilizerHa(null);
+    setPesticideHa(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, chosen?.id]);
 
   useEffect(() => {
     if (!showAll && selectedIdx >= 3) {
@@ -133,11 +143,17 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
   const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
   if (!selected) return null;
 
-  const numProfit = Math.max(0, Number(profitHa) || 0);
-  const numFert = Math.max(0, Number(fertilizerHa) || 0);
-  const numPest = Math.max(0, Number(pesticideHa) || 0);
-
   const econ = estimateAssociationEconomics(selected, profile, surfaceHa);
+  // Même base que le verdict : la culture principale seule, chiffrée par le moteur sur ce champ
+  const seule = cultureSeule(selected, profile);
+  const defProfit = seule ? seule.margeHa : HYPOTHESES_DEFAUT.profitHa;
+  const defFert = seule ? econ.pureBaselineCosts.fertilizerEurHa : HYPOTHESES_DEFAUT.engraisHa;
+  const defPest = seule ? econ.pureBaselineCosts.phytoEurHa : HYPOTHESES_DEFAUT.phytosHa;
+  const valeur = (saisie: string | null, def: number) =>
+    saisie === null ? def : Math.max(0, Number(saisie) || 0);
+  const numProfit = valeur(profitHa, defProfit);
+  const numFert = valeur(fertilizerHa, defFert);
+  const numPest = valeur(pesticideHa, defPest);
   const rows = buildComparisonRows(selected, econ, numProfit, numFert, numPest);
 
   const totalCurrent = Math.round(numProfit * surfaceHa);
@@ -160,12 +176,12 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
 
       <div className="comp-inputs">
         <label className="comp-field">
-          <span>Marge actuelle (€/ha)</span>
+          <span>{seule && profitHa === null ? `Marge ${seule.espece} seul(e) (€/ha)` : "Marge actuelle (€/ha)"}</span>
           <input
             type="number"
             min={0}
             step={10}
-            value={profitHa}
+            value={profitHa ?? String(Math.round(defProfit))}
             onChange={(e) => setProfitHa(e.target.value)}
           />
         </label>
@@ -176,7 +192,7 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
             type="number"
             min={0}
             step={10}
-            value={fertilizerHa}
+            value={fertilizerHa ?? String(Math.round(defFert))}
             onChange={(e) => setFertilizerHa(e.target.value)}
           />
         </label>
@@ -187,7 +203,7 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
             type="number"
             min={0}
             step={10}
-            value={pesticideHa}
+            value={pesticideHa ?? String(Math.round(defPest))}
             onChange={(e) => setPesticideHa(e.target.value)}
           />
         </label>
@@ -207,7 +223,12 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
           </div>
           <select
             value={selectedIdx}
-            onChange={(e) => setSelectedIdx(Number(e.target.value))}
+            onChange={(e) => {
+              setSelectedIdx(Number(e.target.value));
+              setProfitHa(null);
+              setFertilizerHa(null);
+              setPesticideHa(null);
+            }}
           >
             {visibleAssocs.map((a, idx) => (
               <option key={a.id} value={idx}>
