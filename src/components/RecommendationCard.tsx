@@ -25,6 +25,10 @@ import {
   type RecommendationResult,
 } from "../../Recommendation";
 import { alertesSansDoublonEau } from "../lib/decision";
+import { nombreFr } from "../lib/format";
+
+/** LER à la française (« 1,15 ») */
+const ler = (n: number) => nombreFr(n, 2);
 
 interface RecommendationCardProps {
   result: RecommendationResult;
@@ -119,17 +123,17 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
     {
       id: "productivity",
       title: "Surface équivalente (LER)",
-      badge: minPct > 0 ? `+${minPct} à +${maxPct} % de surface` : `LER ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}`,
+      badge: minPct > 0 ? `+${minPct} à +${maxPct} % de surface (estimé)` : `LER ${ler(assoc.estimated_ler.min)}–${ler(assoc.estimated_ler.max)}`,
       score: prodScore,
       tone: prodLvl.tone,
       icon: TrendingUp,
       summary:
         minPct > 0
-          ? `Rendement combiné attendu supérieur aux cultures seules sur la même surface (LER estimé ${assoc.estimated_ler.min}–${assoc.estimated_ler.max}), grâce à une meilleure capture de la lumière et des ressources.`
-          : `LER estimé de ${assoc.estimated_ler.min} à ${assoc.estimated_ler.max} : pas de gain de surface attendu par rapport aux cultures seules.`,
+          ? `Rendement combiné possiblement supérieur aux cultures seules sur la même surface (LER estimé ${ler(assoc.estimated_ler.min)}–${ler(assoc.estimated_ler.max)}), par une meilleure capture de la lumière et des ressources.`
+          : `LER estimé de ${ler(assoc.estimated_ler.min)} à ${ler(assoc.estimated_ler.max)} : pas de gain de surface attendu par rapport aux cultures seules.`,
       details:
         `Le LER (Land Equivalent Ratio) mesure la surface de monoculture nécessaire pour obtenir la même production qu'un hectare en association. ` +
-        `Avec un LER entre ${assoc.estimated_ler.min} et ${assoc.estimated_ler.max}, ce mélange valorise mieux le rayonnement solaire, l'eau et les nutriments disponibles sur différents étages végétatifs. ` +
+        `Avec un LER estimé entre ${ler(assoc.estimated_ler.min)} et ${ler(assoc.estimated_ler.max)}, ce mélange peut mieux valoriser le rayonnement solaire, l'eau et les nutriments disponibles sur différents étages végétatifs. ` +
         `Un LER supérieur à 1 signifie qu'on peut produire davantage sur la même parcelle ; ce n'est pas un rendement garanti, il varie avec la conduite et l'année. Fourchette du catalogue TERRA, mesurée dans des essais publiés ou estimée selon l'association.`,
     },
     {
@@ -146,7 +150,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       details:
         fixers.length > 0
           ? `${fixers.join(" et ")} ${fixers.length > 1 ? "vivent" : "vit"} en symbiose avec des bactéries du sol (Rhizobium) capables de capter l'azote de l'air (N₂) pour le transformer en azote assimilable. ` +
-            `Une partie de cet azote est directement utilisée par la plante compagne durant le cycle ou restituée via les résidus de culture, ce qui réduit les apports d'engrais azotés de synthèse et les pertes par lessivage.`
+            `Une partie de cet azote est directement utilisée par la plante compagne durant le cycle ou restituée via les résidus de culture, ce qui peut réduire les apports d'engrais azotés de synthèse et les pertes par lessivage.`
           : `Même sans légumineuse fixatrice dans ce mélange, l'association de systèmes racinaires décalés dans le temps et en profondeur permet de mieux intercepter l'azote minéral présent dans le sol avant qu'il ne soit lessivé en profondeur.`,
     },
     {
@@ -162,7 +166,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
           : `Diversifie le couvert végétal sur la parcelle et stimule l'activité biologique du sol.`,
       details:
         `Multiplier les familles botaniques (${families.join(", ")}) crée des micro-habitats variés pour les insectes auxiliaires (carabes, syrphes, coccinelles) et offre des ressources florales étalées aux pollinisateurs. ` +
-        `Sous terre, des exsudats racinaires différents nourrissent une communauté microbienne et mycorhizienne plus riche, renforçant le fonctionnement biologique global de la parcelle.`,
+        `Sous terre, des exsudats racinaires différents peuvent nourrir une communauté microbienne et mycorhizienne plus riche.`,
     },
     {
       id: "pest",
@@ -205,7 +209,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       summary:
         rootTypes.length > 1
           ? `Systèmes racinaires complémentaires (${rootTypes.join(" + ")}) qui peuvent améliorer la structure du profil et limiter l'érosion.`
-          : `Maintient une couverture racinaire continue qui limite le lessivage et préserve la structure de surface.`,
+          : `Peut maintenir une couverture racinaire qui limite le lessivage et préserve la structure de surface.`,
       details:
         `L'association combine des architectures racinaires complémentaires (${rootTypes.join(", ")}) qui travaillent le sol biologiquement : les racines pivotantes fissurent les horizons profonds tandis que les racines fasciculées agrègent la couche de surface. ` +
         `Le couvert dense amortit aussi l'impact des pluies battantes et limite le ruissellement.`,
@@ -224,7 +228,7 @@ const NB_REPLIE = 4;
  */
 /** Infobulle d'une case du calendrier : semis, récolte, les deux ou rien. */
 function titreCase(semis: boolean, recolte: boolean): string {
-  if (semis && recolte) return "Semis & Récolte";
+  if (semis && recolte) return "Semis et récolte";
   if (semis) return "Semis";
   if (recolte) return "Récolte";
   return "";
@@ -266,7 +270,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
 
   if (associations.length === 0) {
     return (
-      <section className="block-card reco-card" aria-label="Prédictions et recommandations">
+      <section className="block-card reco-card" aria-label="Associations proposées">
         <div className="reco-head">
           <div>
             <h2 className="reco-title">Aucune culture mixte adaptée à ce champ</h2>
@@ -280,18 +284,18 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
   }
 
   return (
-    <section className="block-card reco-card" aria-label="Prédictions et recommandations">
+    <section className="block-card reco-card" aria-label="Associations proposées">
       <div className="reco-head">
         <div>
-          <h2 className="reco-title">Prédictions & Recommandations</h2>
+          <h2 className="reco-title">Associations proposées</h2>
           <p className="reco-sub">
-            Sélectionnez une des {visibleAssocs.length} meilleures associations mixtes pour afficher son détail complet
+            Sélectionnez une des {visibleAssocs.length} meilleures associations pour afficher son détail complet
           </p>
         </div>
       </div>
 
       {/* Les 4 premières, ou toutes une fois dépliées : nom et score */}
-      <div className="top3-tabs" role="tablist" aria-label="Meilleures associations mixtes">
+      <div className="top3-tabs" role="tablist" aria-label="Meilleures associations">
         {visibleAssocs.map((assoc, idx) => {
           const active = idx === selectedIdx;
           return (
@@ -351,7 +355,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
               <h3 className="assoc-detail-title">{selected.name}</h3>
               <div className="assoc-detail-metrics">
                 <span className="tag">
-                  LER estimé : {selected.estimated_ler.min}–{selected.estimated_ler.max}
+                  LER estimé : {ler(selected.estimated_ler.min)}–{ler(selected.estimated_ler.max)}
                 </span>
                 {selected.irrigation_needed_mm != null && (
                   <span className="tag">
@@ -386,7 +390,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
             <div className="detail-box">
               <h4>
                 <Calendar size={14} />
-                Implantation & Calendrier
+                Implantation et calendrier
               </h4>
               <p className="detail-layout">{selected.layout_suggestion}</p>
               <div className="cal-12" aria-label="Calendrier cultural 12 mois">
@@ -416,7 +420,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
 
           {/* Évaluation détaillée de tous les gains */}
           <div className="gains-block">
-            <h4 className="gains-title">Bénéfices attendus</h4>
+            <h4 className="gains-title">Bénéfices possibles</h4>
             <div className="gains-grid">
               {gains.map((gain) => {
                 const Icon = gain.icon;

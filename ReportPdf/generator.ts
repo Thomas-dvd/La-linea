@@ -16,7 +16,7 @@ import type { DetectedRegion } from "../src/lib/data/subsidies";
 import { AIDES_ANNEE_MONTANTS, AIDES_CAMPAGNE, computeAides, type Eligibilite } from "../src/lib/aides";
 import { comparaisonsMarge, cultureSeule, HYPOTHESES_DEFAUT } from "../src/lib/decision";
 import { pdfSafe, uneLigne } from "../src/lib/decisionPdf";
-import { nombreFr } from "../src/lib/format";
+import { arrondi, nombreFr } from "../src/lib/format";
 import { seul } from "../src/lib/secheresse";
 import type { ParcelGeometry } from "../src/lib/types";
 import { libelleDrainage } from "../Soildata/soil";
@@ -38,14 +38,14 @@ export interface ReportPdfInput {
 }
 
 const OBJECTIVE_LABELS: Record<string, string> = {
-  rendement: "Rendement & synergies",
+  rendement: "Rendement et synergies",
   resilience_secheresse: "Résilience sécheresse",
-  zero_intrant: "Zéro intrant (azote & push-pull)",
+  zero_intrant: "Moins d'intrants (azote et effet barrière)",
   maraichage: "Maraîchage diversifié",
 };
 
 const EUR_HA = " EUR/ha";
-const SORTING_LABEL = "Triage & separation";
+const SORTING_LABEL = "Triage et séparation";
 
 const MONTHS_SHORT = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
@@ -62,19 +62,24 @@ const C_MUTED: [number, number, number] = [105, 114, 110];
 const C_BORDER: [number, number, number] = [220, 226, 222];
 const C_BG_CARD: [number, number, number] = [248, 250, 249];
 
-/** Formate une valeur à la française ; « - » si elle est absente ou non finie. */
+/** Formate une valeur à la française ; « n.d. » si elle est absente ou non finie. */
 function fmt(val: number | string | null | undefined, suffix = ""): string {
-  if (val == null || val === "") return "-";
+  if (val == null || val === "") return "n.d.";
   if (typeof val === "number") {
-    if (!Number.isFinite(val)) return "-";
+    if (!Number.isFinite(val)) return "n.d.";
     return `${val.toLocaleString("fr-FR")}${suffix}`;
   }
   return `${val}${suffix}`;
 }
 
+/** Écart signé : « + » seulement s'il est positif (jamais « +-3 »). */
+function ecartSigne(n: number, d = 0): string {
+  return `${(arrondi(n, d) ?? 0) > 0 ? "+" : ""}${num(n, d)}`;
+}
+
 /** Nombre arrondi à `d` décimales, à la française et comme à l'écran (« 13,8 », pas « 13.8 »). */
 function num(n: number | null | undefined, d = 0): string {
-  return nombreFr(n, d, "-", d);
+  return nombreFr(n, d, "n.d.", d);
 }
 
 /**
@@ -306,13 +311,13 @@ function bioLabel(bio: boolean | null | undefined): string {
 function associationWaterLabel(irrigationMm: number | null | undefined): string {
   if (irrigationMm == null) return "";
   if (irrigationMm === 0) return " | Eau FAO-56 : autonome";
-  return ` | Irrigation FAO-56 : ${irrigationMm} mm`;
+  return ` | Déficit hydrique FAO-56 : ${irrigationMm} mm`;
 }
 
 /** Colonne « Eau FAO-56 » du tableau des cultures. */
 function cropWaterLabel(crop: Crop): string {
   const wb = crop.water_balance;
-  if (!wb) return "-";
+  if (!wb) return "n.d.";
   return wb.irrigation_needed_mm === 0 ? "Autonome" : `${wb.irrigation_needed_mm} mm`;
 }
 
@@ -345,7 +350,7 @@ function drawParcelCard(
     doc,
     [
       ["Localisation / GPS", regionLabel(profile, detectedRegion)],
-      ["Surface", `${fmt(effectiveHa, " ha")} (${fmt(Math.round(effectiveHa * 10000), " m2")})`],
+      ["Surface", `${fmt(effectiveHa, " ha")} (${fmt(Math.round(effectiveHa * 10000), " m²")})`],
       ["Agriculture Biologique", bioLabel(profile.parcel.bio)],
       ["Objectif sélectionné", objLabel],
     ],
@@ -388,7 +393,7 @@ function soilRows(profile: ParcelProfile): [string, string][] {
     ["Classe texturale", fmt(soil.texture.texture_class)],
     [
       "Argile / Limon / Sable",
-      `${fmt(soil.texture.clay_pct, "%")} / ${fmt(soil.texture.silt_pct, "%")} / ${fmt(soil.texture.sand_pct, "%")}`,
+      `${fmt(soil.texture.clay_pct, " %")} / ${fmt(soil.texture.silt_pct, " %")} / ${fmt(soil.texture.sand_pct, " %")}`,
     ],
     ["Drainage", fmt(libelleDrainage(soil.drainage.class))],
     ["Réserve utile (RU)", fmt(soil.drainage.available_water_capacity_mm, " mm")],
@@ -397,7 +402,7 @@ function soilRows(profile: ParcelProfile): [string, string][] {
     ["Carbone organique", fmt(soil.fertility.organic_carbon_g_kg, " g/kg")],
     ["Azote total (N)", fmt(soil.fertility.nitrogen_g_kg, " g/kg")],
     ["CEC", fmt(soil.fertility.cec_cmol_kg, " cmol/kg")],
-    ["Densité apparente", fmt(soil.compaction.bulk_density_g_cm3, " g/cm3")],
+    ["Densité apparente", fmt(soil.compaction.bulk_density_g_cm3, " g/cm³")],
   ];
 }
 
@@ -407,15 +412,15 @@ function climateRows(profile: ParcelProfile): [string, string][] {
   return [
     ["Température moyenne", fmt(t.annual_mean_c, " °C")],
     ["Extrêmes min / max", `${fmt(t.min_extreme_c, " °C")} / ${fmt(t.max_extreme_c, " °C")}`],
-    ["Degrés-jours été / hiver", `${fmt(t.growing_degree_days_base10)} / ${fmt(t.gdd_winter_crops)}`],
+    ["Degrés-jours (°C) été / hiver", `${fmt(t.growing_degree_days_base10)} / ${fmt(t.gdd_winter_crops)}`],
     ["Jours chauds (> 32 °C)", fmt(t.heat_days_per_year, " j/an")],
     ["Jours de gel / saison sans gel", `${fmt(frost.frost_days_per_year, " j")} / ${fmt(frost.frost_free_days, " j")}`],
     ["Pluviométrie annuelle", fmt(precipitation.annual_mm, " mm")],
     ["Pluie Pr/Et/Au/Hi", `${fmt(seas.spring)}/${fmt(seas.summer)}/${fmt(seas.autumn)}/${fmt(seas.winter)} mm`],
     ["ETP annuelle / Bilan", `${fmt(etp.annual_etp_mm, " mm")} / ${fmt(etp.water_balance_mm, " mm")}`],
     ["Déficit estival / Séq. sèche", `${fmt(etp.summer_deficit_mm, " mm")} / ${fmt(etp.max_consecutive_dry_days, " j")}`],
-    ["Ensoleillement / Rayonnement", `${fmt(sunshine.annual_hours, " h")} / ${fmt(sunshine.solar_radiation_mj_m2_day, " MJ")}`],
-    ["Vent moyen / rafales", `${fmt(wind.mean_speed_kmh)} / ${fmt(wind.max_gust_kmh, " km/h")}`],
+    ["Ensoleillement / Rayonnement", `${fmt(sunshine.annual_hours, " h")} / ${fmt(sunshine.solar_radiation_mj_m2_day, " MJ/m²/j")}`],
+    ["Vent moyen / rafales", `${fmt(wind.mean_speed_kmh, " km/h")} / ${fmt(wind.max_gust_kmh, " km/h")}`],
   ];
 }
 
@@ -441,18 +446,18 @@ function drawReliefAndHistory(ctx: ReportContext, y: number): void {
     [
       ["Altitude moyenne", fmt(relief.altitude_m, " m")],
       ["Pente calculée", fmt(relief.slope_pct, " %")],
-      ["Exposition (azimut)", fmt(relief.aspect_deg, " deg")],
+      ["Exposition (azimut)", fmt(relief.aspect_deg, "°")],
     ],
     14,
     yRel,
     COL_W,
   );
 
-  const yHist = drawSectionTitle(doc, "4. Historique Cultural (RPG)", COL2_X, y);
+  const yHist = drawSectionTitle(doc, "4. Historique cultural (RPG)", COL2_X, y);
   const history = profile.history.rotation_history;
   const histRows: [string, string][] =
     history.length > 0
-      ? history.slice(0, 4).map((h) => [String(h.year), `${h.label ?? h.code_cultu ?? "-"}${h.code_cultu ? ` (${h.code_cultu})` : ""}`])
+      ? history.slice(0, 4).map((h) => [String(h.year), `${h.label ?? h.code_cultu ?? "n.d."}${h.code_cultu ? ` (${h.code_cultu})` : ""}`])
       : [["Rotation PAC", "Aucun historique déclaré"]];
   drawKvList(doc, histRows, COL2_X, yHist, COL_W);
 }
@@ -464,7 +469,7 @@ function drawInformationPage(
 ): void {
   drawHeader(
     ctx.doc,
-    `1/4 Informations & Diagnostic pédoclimatique | ${ctx.dateStr} | Objectif : ${ctx.objLabel}`,
+    `1/4 Informations et diagnostic pédoclimatique | ${ctx.dateStr} | Objectif : ${ctx.objLabel}`,
     1,
     TOTAL_PAGES,
   );
@@ -521,7 +526,7 @@ function drawAssociationCard(doc: jsPDF, assoc: Association, idx: number, y: num
   const synergy = assoc.synergy_breakdown;
   drawBar(doc, `Niches (${synergy.niche_complementarity})`, synergy.niche_complementarity, 18, barY, 39);
   drawBar(doc, `Azote (${synergy.nitrogen_facilitation})`, synergy.nitrogen_facilitation, 62, barY, 39);
-  drawBar(doc, `Push-Pull (${synergy.pest_protection})`, synergy.pest_protection, 106, barY, 39);
+  drawBar(doc, `Répulsif-attractif (${synergy.pest_protection})`, synergy.pest_protection, 106, barY, 39);
   drawBar(doc, `Résilience (${synergy.resilience})`, synergy.resilience, 150, barY, 42);
 
   return y + cardH + 4;
@@ -562,7 +567,7 @@ function drawCalendar(doc: jsPDF, associations: Association[], startY: number): 
 
 /** Tableau des 6 meilleures cultures individuelles. */
 function drawTopCrops(doc: jsPDF, crops: Crop[], startY: number): void {
-  let y = drawSectionTitle(doc, "Top 6 cultures individuelles adaptées", 14, startY);
+  let y = drawSectionTitle(doc, "Les 6 cultures seules les mieux adaptées", 14, startY);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
@@ -610,12 +615,12 @@ function drawPredictionsPage(ctx: ReportContext): void {
   doc.addPage();
   drawHeader(
     doc,
-    `2/4 Prédictions de cultures mixtes | Parcelle ${ctx.parcelId.slice(0, 28)} | ${ctx.objLabel}`,
+    `2/4 Associations proposées | Parcelle ${ctx.parcelId.slice(0, 28)} | ${ctx.objLabel}`,
     2,
     TOTAL_PAGES,
   );
 
-  let y = drawSectionTitle(doc, "Top 3 des associations recommandées", 14, PAGE_TOP_Y);
+  let y = drawSectionTitle(doc, "Les 3 associations les mieux classées", 14, PAGE_TOP_Y);
   const top3 = recommendations.top_associations.slice(0, 3);
   top3.forEach((assoc, idx) => {
     y = drawAssociationCard(doc, assoc, idx, y);
@@ -652,7 +657,7 @@ function drawBcaeBanner(doc: jsPDF, plan: RotationPlan, y: number): number {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...bcaeText);
-  doc.text(safe(compliant ? "Rotation conforme BCAE 7" : "Attention conformité BCAE 7"), 18, y + 5.2);
+  doc.text(safe(compliant ? "Rotation conforme BCAE 7" : "Attention : conformité BCAE 7"), 18, y + 5.2);
   doc.setFontSize(7.6);
   doc.text(
     safe(`Coupure maladies : ${plan.sanitaryBreakScore}/100  |  Coupure adventices : ${plan.weedBreakScore}/100`),
@@ -737,7 +742,7 @@ function drawSeedingDensities(doc: jsPDF, itin: Itinerary, y: number, maxBottom:
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(...C_DARK);
-  doc.text("Densites de semis (% de la dose pure) & implantation", 18, y + 5.2);
+  doc.text("Densités de semis (% de la dose pure) et implantation", 18, y + 5.2);
 
   let dy = y + 10.2;
   itin.seedingDensities.forEach((d, i) => {
@@ -774,7 +779,7 @@ function drawHarvestAndSorting(doc: jsPDF, itin: Itinerary, y: number): number {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(...C_DARK);
-  doc.text("Compatibilite de recolte", 18, y + 5.5);
+  doc.text("Compatibilité de récolte", 18, y + 5.5);
   doc.setFontSize(7.5);
   doc.setTextColor(...C_GREEN);
   doc.text(safe(`${itin.harvestCompatibility.status} (${itin.harvestCompatibility.commonMonths})`), 18, y + 10.2);
@@ -793,7 +798,7 @@ function drawHarvestAndSorting(doc: jsPDF, itin: Itinerary, y: number): number {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.2);
   doc.setTextColor(...C_MUTED);
-  const sortTxt = safe(`Reglage : ${itin.sortingAndSeparation.sieveAdvice}. ${itin.sortingAndSeparation.detail}`);
+  const sortTxt = safe(`Réglage : ${itin.sortingAndSeparation.sieveAdvice}. ${itin.sortingAndSeparation.detail}`);
   doc.text(doc.splitTextToSize(sortTxt, halfW - 8).slice(0, 4), colR + 4, y + 15);
 
   return y + card2H + 3;
@@ -813,8 +818,8 @@ function drawWeeding(doc: jsPDF, itin: Itinerary, y: number): void {
 
   const weedItems: [string, string][] = [
     ["Faux-semis", itin.nonChemicalWeeding.preSowing],
-    ["Mecanique", itin.nonChemicalWeeding.mechanicalPasses],
-    ["Etouffement", itin.nonChemicalWeeding.biologicalSuppression],
+    ["Mécanique", itin.nonChemicalWeeding.mechanicalPasses],
+    ["Étouffement", itin.nonChemicalWeeding.biologicalSuppression],
   ];
   let wy = y + 10.2;
   for (const [lbl, txt] of weedItems) {
@@ -834,7 +839,7 @@ function drawRotationPage(ctx: ReportContext): void {
   doc.addPage();
   drawHeader(
     doc,
-    `3/4 Rotation pluriannuelle & Itinéraire technique | Parcelle ${ctx.parcelId.slice(0, 28)}`,
+    `3/4 Rotation pluriannuelle et itinéraire technique | Parcelle ${ctx.parcelId.slice(0, 28)}`,
     3,
     TOTAL_PAGES,
   );
@@ -848,7 +853,7 @@ function drawRotationPage(ctx: ReportContext): void {
   const top1 = recommendations.top_associations[0];
   if (top1) {
     const itin = buildTechnicalItinerary(top1, profile);
-    y = drawSectionTitle(doc, `2. Itineraire technique detaille - #1 ${top1.name}`, 14, y + 4);
+    y = drawSectionTitle(doc, `2. Itinéraire technique détaillé - #1 ${top1.name}`, 14, y + 4);
     // Récolte et triage (30 + 3), désherbage (29) et marge au-dessus du pied de page (283)
     y = drawSeedingDensities(doc, itin, y, 283 - 3 - 33 - 29);
     y = drawHarvestAndSorting(doc, itin, y);
@@ -873,22 +878,22 @@ function climateTiles(cd: ClimateComparison["climateDeltas"]): [string, string, 
     [
       "Température moyenne",
       `${num(cd.todayMeanTempC, 1)} -> ${num(cd.futureMeanTempC, 1)} °C`,
-      `+${num(cd.futureMeanTempC - cd.todayMeanTempC, 1)} °C`,
+      `${ecartSigne(cd.futureMeanTempC - cd.todayMeanTempC, 1)} °C`,
     ],
     [
       "Pluies d'été (juin-août)",
       `${num(cd.todaySummerRainMm)} -> ${num(cd.futureSummerRainMm)} mm`,
-      `${num(cd.futureSummerRainMm - cd.todaySummerRainMm)} mm`,
+      `${ecartSigne(cd.futureSummerRainMm - cd.todaySummerRainMm)} mm`,
     ],
     [
       "Déficit hydrique estival",
       `${num(cd.todaySummerDeficitMm)} -> ${num(cd.futureSummerDeficitMm)} mm`,
-      `+${num(cd.futureSummerDeficitMm - cd.todaySummerDeficitMm)} mm`,
+      `${ecartSigne(cd.futureSummerDeficitMm - cd.todaySummerDeficitMm)} mm`,
     ],
     [
       "Chaleur (> 32 °C) / Gel",
       `${cd.todayHeatDays}->${cd.futureHeatDays} j | ${cd.todayFrostDays}->${cd.futureFrostDays} j`,
-      `Sécheresse max ${cd.todayDryDaysMax}->${cd.futureDryDaysMax} j`,
+      `Période sèche max ${cd.todayDryDaysMax}->${cd.futureDryDaysMax} j`,
     ],
   ];
 }
@@ -928,8 +933,8 @@ function drawClimateRankings(doc: jsPDF, proj: ClimateComparison, y: number): nu
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...C_DARK);
-  doc.text("Top 3 aujourd'hui -> note en 2050", 18, y + 5);
-  doc.text("Top 3 en 2050", 109, y + 5);
+  doc.text("Les 3 meilleures aujourd'hui -> note en 2050", 18, y + 5);
+  doc.text("Les 3 meilleures en 2050", 109, y + 5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.2);
@@ -1010,7 +1015,7 @@ function drawEconomics(ctx: ReportContext, assoc: Association, startY: number): 
       ["Charges opérationnelles estimées", `${num(econ.costs.totalOperationalEurHa)}${EUR_HA}`],
       ["Marge brute estimée / ha", `${num(econ.grossMarginEurHa)}${EUR_HA}`],
       [`Marge ${nomRef.toLowerCase()} (référence)`, `${num(refHa)}${EUR_HA}`],
-      ["Écart / ha vs référence", `${deltaHa >= 0 ? "+" : ""}${num(deltaHa)}${EUR_HA}`],
+      ["Écart / ha par rapport à la référence", `${deltaHa >= 0 ? "+" : ""}${num(deltaHa)}${EUR_HA}`],
     ],
     18,
     y + 6,
@@ -1023,9 +1028,9 @@ function drawEconomics(ctx: ReportContext, assoc: Association, startY: number): 
     doc,
     [
       ["Semences (mélange)", `${num(econ.costs.seedsEurHa)}${EUR_HA}`],
-      ["Engrais & azote", `${num(econ.costs.fertilizerEurHa)}${EUR_HA}${econ.nSavingRatePct > 0 ? ` (-${econ.nSavingRatePct} % estimé)` : ""}`],
+      ["Engrais et azote", `${num(econ.costs.fertilizerEurHa)}${EUR_HA}${econ.nSavingRatePct > 0 ? ` (-${econ.nSavingRatePct} % estimé)` : ""}`],
       ["Produits phytosanitaires", `${num(econ.costs.phytoEurHa)}${EUR_HA}${econ.pSavingRatePct > 0 ? ` (-${econ.pSavingRatePct} % estimé)` : ""}`],
-      ["Triage & séparation", `${num(econ.costs.sortingEurHa)}${EUR_HA}`],
+      ["Triage et séparation", `${num(econ.costs.sortingEurHa)}${EUR_HA}`],
       ["Semis en deux passages", `${num(econ.costs.mechanizationEurHa)}${EUR_HA}`],
       ["Total charges", `${num(econ.costs.totalOperationalEurHa)}${EUR_HA}`],
     ],
@@ -1057,7 +1062,7 @@ function drawEconomics(ctx: ReportContext, assoc: Association, startY: number): 
   doc.setTextColor(...C_MUTED);
   const note = clampLines(
     doc,
-    `Estimations indicatives en année normale : bilan hydrique FAO-33, facteur régional Agreste x${num(econ.agresteFactor, 2)}, prix moyens indicatifs 2024-2026 (sources : Agreste, FAO). ` +
+    `Estimations indicatives en année normale : bilan hydrique FAO-56, réponse du rendement FAO-33, facteur régional Agreste x${num(econ.agresteFactor, 2)}, prix moyens indicatifs 2024-2026 (sources : Agreste, FAO). ` +
       (seule
         ? `Référence : ${nomRef.toLowerCase()}, chiffré sur ce champ avec les mêmes données (pas forcément la culture en place).`
         : `Référence : repère de ${HYPOTHESES_DEFAUT.profitHa} EUR/ha (pas de culture seule chiffrable pour ce mélange).`),
@@ -1173,7 +1178,7 @@ function drawOutlookPage(ctx: ReportContext, detectedRegion: DetectedRegion | nu
   doc.addPage();
   drawHeader(
     doc,
-    `4/4 Climat 2050, Comparatif économique & Aides publiques | Parcelle ${ctx.parcelId.slice(0, 22)}`,
+    `4/4 Climat 2050, comparatif économique et aides publiques | Parcelle ${ctx.parcelId.slice(0, 22)}`,
     4,
     TOTAL_PAGES,
   );
@@ -1208,7 +1213,7 @@ export function buildReportPdf({
     doc: new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }),
     profile,
     recommendations,
-    parcelId: profile.parcel.id_parc ?? "Non identifiee",
+    parcelId: profile.parcel.id_parc ?? "Non identifiée",
     objLabel: OBJECTIVE_LABELS[recommendations.objective] ?? recommendations.objective,
     effectiveHa: hasValidSurface ? surfaceHa : (profile.parcel.surface_ha ?? 1),
     dateStr: new Date().toLocaleDateString("fr-FR"),

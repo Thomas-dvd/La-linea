@@ -91,7 +91,7 @@ export function ParcelSummaryCard({
           <p className="parcel-meta">
             <span>{fmt(totalHa, 2)} ha</span>
             <span>·</span>
-            <span>{isMulti ? "Évaluation combinée" : `ID ${parcel.properties.id_parcel}`}</span>
+            <span>{isMulti ? "Évaluation combinée" : `N° ${parcel.properties.id_parcel}`}</span>
             {!isMulti && (
               <>
                 <span>·</span>
@@ -440,7 +440,7 @@ export default function ParcelCard({
   const valeurTypeRelief = estValeurType(profile?.metadata, "relief");
 
   return (
-    <section className="parcel-info-panel" aria-label="Informations Soildata">
+    <section className="parcel-info-panel" aria-label="Sol, climat et relief">
       <div className="info-panel-head">
         <p className="reco-sub">Données pédoclimatiques et historique de la parcelle</p>
         {(isEdited || (profile && onUpdateProfile)) && (
@@ -453,7 +453,7 @@ export default function ParcelCard({
                     type="button"
                     className="btn-secondary btn-sm"
                     onClick={onResetProfile}
-                    title="Revenir aux données initiales de l'API"
+                    title="Revenir aux données d'origine"
                   >
                     <RotateCcw size={13} />
                     <span>Réinitialiser</span>

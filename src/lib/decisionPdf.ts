@@ -8,6 +8,7 @@ import type { AssociationRecommendation, ParcelProfile } from "../../Recommendat
 import { ANNEES, aidesCulturesMixtes, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience, type Verdict } from "./decision";
 import { ficheAssociation, monthsLabel } from "./implantation";
 import { nombreFr, signeFr } from "./format";
+import { seul } from "./secheresse";
 
 /**
  * Page « Votre décision » placée en tête du rapport PDF : la synthèse de l'onglet Synthèse
@@ -241,7 +242,7 @@ function sectionAnneeSeche(doc: jsPDF, res: Resilience, place: Placer, yDepart: 
   let y = place(yDepart, 32);
   y = titre(doc, "Et si l'annee est seche ?", y);
   doc.setFont("helvetica", "normal");
-  y = para(doc, `Rendement relatif simule (bilan hydrique FAO), 100 = ${res.reference.nom.toLowerCase()} seul en annee normale.`, X0, y, W, 7.4, C_MUTED) + 1;
+  y = para(doc, `Rendement relatif simule (bilan hydrique FAO), 100 = ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} en annee normale.`, X0, y, W, 7.4, C_MUTED) + 1;
   const max = Math.max(100, ...res.annees.flatMap((a) => [a.mono, a.mixte]));
   const labelW = 32;
   const barW = (W - labelW - 6) / 2 - 22;
@@ -250,7 +251,7 @@ function sectionAnneeSeche(doc: jsPDF, res: Resilience, place: Placer, yDepart: 
   doc.setFillColor(...C_GREY_BAR);
   doc.rect(X0 + labelW, y - 2.4, 3, 3, "F");
   doc.setTextColor(...C_MUTED);
-  doc.text(pdfSafe(`${res.reference.nom} seul`), X0 + labelW + 4.5, y);
+  doc.text(pdfSafe(`${res.reference.nom} ${seul(res.reference.nom)}`), X0 + labelW + 4.5, y);
   doc.setFillColor(...C_GREEN);
   doc.rect(X0 + labelW + 3 + barW + 22, y - 2.4, 3, 3, "F");
   doc.text("Culture mixte", X0 + labelW + 3 + barW + 26.5, y);

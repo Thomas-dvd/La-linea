@@ -229,7 +229,7 @@ describe("assistantDossier : fiabilité des informations transmises", () => {
     expect(alertes.some((w) => w.includes("après maïs"))).toBe(true);
     for (const a of d.associations) {
       if (a.economie.marge_non_chiffree) expect(a.economie.reference_de_comparaison).toBeNull();
-      else expect(a.economie.reference_de_comparaison?.base).toMatch(/seul\(e\) sur ce champ|Repère de marge par défaut/);
+      else expect(a.economie.reference_de_comparaison?.base).toMatch(/seule? sur ce champ|Repère de marge par défaut/);
     }
   });
 

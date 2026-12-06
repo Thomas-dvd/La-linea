@@ -12,7 +12,7 @@
     "layout_suggestion": "Mélange sur le rang ou rangs alternés (2 rangs blé / 1 rang féverole)",
     "reasons": [
       "La féverole fixe l'azote atmosphérique et le restitue au blé tendre.",
-      "Complémentarité racinaire : pivot profond de la féverole vs fasciculé du blé.",
+      "Complémentarité racinaire : pivot profond de la féverole et racines fasciculées du blé.",
       "Effet barrière possible contre les maladies foliaires ; gain sur la verse non documenté pour ce couple."
     ],
     "sources": ["ReMIX H2020", "ITAB", "Arvalis"]
@@ -136,7 +136,7 @@
     "layout_suggestion": "Poquets ou rangs mixtes : maïs semé 15 j avant haricot et courge",
     "reasons": [
       "Trois strates complémentaires : lumière, azote et humidité du sol.",
-      "Les larges feuilles de courge conservent la fraîcheur du sol et bloquent les adventices."
+      "Les larges feuilles de courge conservent la fraîcheur du sol et limitent les adventices."
     ],
     "sources": ["Agroécologie / FAO", "ITAB"]
   },
@@ -155,7 +155,7 @@
     "reasons": [
       "L'œillet d'Inde peut réduire certains nématodes du sol et attire des auxiliaires.",
       "Le basilic est réputé gêner aleurodes et pucerons par son odeur ; effet non chiffré.",
-      "Optimisation de l'espace sous la canopée de la tomate."
+      "Meilleure occupation de l'espace sous la canopée de la tomate."
     ],
     "sources": ["ITAB Maraîchage", "PFAF"]
   },
@@ -439,7 +439,7 @@
   },
   {
     "id": "panais_poireau_mache",
-    "name": "Panais + Poireau + Mâche (Hiver)",
+    "name": "Panais + Poireau + Mâche (hiver)",
     "species_ids": ["panais", "poireau", "mache"],
     "roles": {
       "panais": "pivot profond hivernal",
@@ -468,7 +468,7 @@
     "ler_source": {"statut": "analogie", "reference": "Analogie : Finn et al. 2013, J. Appl. Ecol. 50:365-375 (essais prairiaux européens) : rendement des espèces semées en mélange égal à 1,18 fois celui de la meilleure monoculture en moyenne, surproduction significative sur environ 70 % des sites. Ce n'est pas un LER mesuré pour ce mélange précis.", "url": "https://research.aber.ac.uk/en/publications/ecosystem-function-enhanced-by-combining-four-functional-types-of/"},
     "layout_suggestion": "Mélange prairial multi-espèces pour parcelles hydromorphes ou acides",
     "reasons": [
-      "Tolère les sols acides et les excès d'eau hivernaux sans asphyxie.",
+      "Tolère les sols acides et les excès d'eau hivernaux, avec peu d'asphyxie.",
       "Apport d'azote par les légumineuses et bonne portance du sol."
     ],
     "sources": ["Arvalis", "ITAB"]

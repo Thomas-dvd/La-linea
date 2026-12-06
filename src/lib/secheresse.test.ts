@@ -6,7 +6,7 @@ describe("phraseSecheresse", () => {
 
   it("dit que les espèces compensent seulement si le mélange perd moins que la culture seule", () => {
     expect(pertePct(80, 122)).toBeLessThan(pertePct(54, 100));
-    expect(phraseSecheresse({ ...base, mixte: 80, mono: 54 })).toContain("compensent les autres");
+    expect(phraseSecheresse({ ...base, mixte: 80, mono: 54 })).toContain("compensent en partie les autres");
   });
 
   it("ne dit pas que le mélange tient mieux quand il perd plus (cas Bersée : −47 % contre −46 %)", () => {

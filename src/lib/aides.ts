@@ -20,7 +20,7 @@ export const AIDES_CAMPAGNE = 2026;
 /** Années de référence des montants indicatifs */
 export const AIDES_ANNEE_MONTANTS = "écorégime 2026 (arrêté du 20 novembre 2026), aides couplées 2025";
 
-export type Financeur = "UE · 1er pilier PAC (FEAGA)" | "UE · 2nd pilier PAC (FEADER) + État / Région" | "Conditionnalité PAC";
+export type Financeur = "UE · 1er pilier PAC (FEAGA)" | "UE · second pilier PAC (FEADER) + État / Région" | "Conditionnalité PAC";
 export type Eligibilite = "oui" | "possible" | "non";
 
 export interface Aide {
@@ -525,7 +525,7 @@ function aidesSansEstimation(opts: AidesOptions): Aide[] {
     {
       id: "maec",
       titre: "Mesures agro-environnementales et climatiques (MAEC)",
-      financeur: "UE · 2nd pilier PAC (FEADER) + État / Région",
+      financeur: "UE · second pilier PAC (FEADER) + État / Région",
       eligibilite: "possible",
       pourquoi:
         "Les associations à légumineuses servent les objectifs de réduction d'engrais azotés, de couverture des sols et de biodiversité visés par plusieurs MAEC.",
@@ -540,7 +540,7 @@ function aidesSansEstimation(opts: AidesOptions): Aide[] {
     {
       id: "bio",
       titre: opts.bio ? "MAEC et aide à la conversion bio" : "Aide à la conversion à l'agriculture biologique",
-      financeur: "UE · 2nd pilier PAC (FEADER) + État / Région",
+      financeur: "UE · second pilier PAC (FEADER) + État / Région",
       eligibilite: opts.bio ? "oui" : "possible",
       pourquoi:
         "Les associations céréales-légumineuses sont un levier clé en bio pour l'azote et la maîtrise des adventices.",
@@ -552,7 +552,7 @@ function aidesSansEstimation(opts: AidesOptions): Aide[] {
     {
       id: "investissements",
       titre: "Aides à l'investissement (PCAE, appels à projets régionaux)",
-      financeur: "UE · 2nd pilier PAC (FEADER) + État / Région",
+      financeur: "UE · second pilier PAC (FEADER) + État / Région",
       eligibilite: "possible",
       pourquoi:
         "Une culture mixte demande souvent un trieur-séparateur, un semoir adapté ou un stockage séparé des grains, finançables par les appels à projets des Régions.",

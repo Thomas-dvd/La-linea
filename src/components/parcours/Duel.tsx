@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { AssociationRecommendation } from "../../../Recommendation";
 import type { estimateAssociationEconomics } from "../../../Recommendation/economics";
 import type { Annee, resilience } from "../../lib/decision";
+import { seul } from "../../lib/secheresse";
 import { Compteur, nf } from "./outils";
 
 const ANNEES_DUEL: { id: Annee; label: string }[] = [
@@ -99,7 +100,7 @@ export default function Duel({
         <>
           <span className="pc-kicker">Le duel</span>
           <h2 className="pc-h1">
-            {reference} seul <span className="pc-vs">contre</span> <em>{assoc.name}</em>
+            {reference} {seul(reference)} <span className="pc-vs">contre</span> <em>{assoc.name}</em>
           </h2>
         </>
       )}
@@ -113,7 +114,7 @@ export default function Duel({
         ) : (
           <>
             {EN_ANNEE[annee]},{" "}
-            {reference.toLowerCase()} seul reste devant de <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ.
+            {reference.toLowerCase()} {seul(reference)} reste devant d'environ <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ (estimation).
           </>
         )}
       </div>
@@ -121,7 +122,7 @@ export default function Duel({
       <div className="pc-controls">
         <label className="pc-slider">
           <span>
-            Prix du {reference.toLowerCase()} <b>{nf(prix)} €/t</b>
+            Prix : {reference.toLowerCase()} <b>{nf(prix)} €/t</b>
           </span>
           <input
             type="range"
@@ -163,7 +164,7 @@ export default function Duel({
             <th scope="col">
               <span className="sr-only">Poste</span>
             </th>
-            <th scope="col">{reference} seul</th>
+            <th scope="col">{reference} {seul(reference)}</th>
             <th scope="col" className="is-mix">
               Mélange
             </th>
@@ -171,7 +172,7 @@ export default function Duel({
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Récolte vendue</th>
+            <th scope="row">Récolte vendue (estimée)</th>
             <td>{nf(ventePure)} €/ha</td>
             <td className="is-mix">{nf(venteMix)} €/ha</td>
           </tr>
@@ -186,14 +187,14 @@ export default function Duel({
           {econ.costs.sortingEurHa > 0 && (
             <tr className="pc-sub">
               <th scope="row">dont tri des graines</th>
-              <td>—</td>
+              <td>0 €/ha</td>
               <td className="is-mix">−{nf(econ.costs.sortingEurHa)} €/ha</td>
             </tr>
           )}
           {aideHa > 0 && (
             <tr>
               <th scope="row">Aide PAC</th>
-              <td>—</td>
+              <td>0 €/ha</td>
               <td className="is-mix">+{nf(aideHa)} €/ha</td>
             </tr>
           )}

@@ -24,6 +24,7 @@ import { askAssistant } from "./Assistant";
 import "./DecisionCard.css";
 import { profilApproche } from "../lib/profilStable";
 import { nombreFr, signeFr } from "../lib/format";
+import { seul } from "../lib/secheresse";
 
 interface DecisionCardProps {
   assoc: AssociationRecommendation;
@@ -162,10 +163,10 @@ export default function DecisionCard({
             <Droplets size={16} />
           </span>
           <small>Si l'année est très sèche</small>
-          <strong>{seche ? `${seche.mixte} %` : "—"}<em>{seche ? " de récolte simulée" : ""}</em></strong>
+          <strong>{seche ? `${seche.mixte}` : "n.d."}<em>{seche ? " récolte simulée (indice)" : ""}</em></strong>
           <span>
             {seche && res
-              ? `contre ${seche.mono} % pour ${res.reference.nom.toLowerCase()} seul`
+              ? `contre ${seche.mono} pour ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} (base 100 = ${res.reference.nom.toLowerCase()} ${seul(res.reference.nom)} en année normale)`
               : "en attente du climat de la parcelle"}
           </span>
         </div>

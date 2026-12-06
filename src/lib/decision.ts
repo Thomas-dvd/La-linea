@@ -553,8 +553,8 @@ export function conclusionSecheresse(res: Resilience, annee: Annee): string {
   if (!an) return "";
   if (annee === "normale") {
     const ecart = an.mixte - an.mono;
-    if (ecart > 0) return `En année normale, l'association produit ${ecart} points de plus que ${seul} sur la même surface.`;
-    if (ecart < 0) return `En année normale, l'association produit ${-ecart} points de moins que ${seul} sur la même surface.`;
+    if (ecart > 0) return `En année normale, l'association produit ${ecart} points de plus que ${seul} sur la même surface (base 100 = ${seul} en année normale).`;
+    if (ecart < 0) return `En année normale, l'association produit ${-ecart} points de moins que ${seul} sur la même surface (base 100 = ${seul} en année normale).`;
     return `En année normale, l'association produit autant que ${seul} sur la même surface.`;
   }
   const b = baissesRelatives(res, annee);
@@ -564,8 +564,8 @@ export function conclusionSecheresse(res: Resilience, annee: Annee): string {
   if (b.mixte < b.mono)
     return `En ${label}, la culture mixte tient mieux : ${pertes}.`;
   if (an.mixte > an.mono)
-    return `En ${label}, la culture mixte perd autant ou plus en proportion (${pertes}). Elle reste au-dessus (${an.mixte} contre ${an.mono}) seulement grâce à son rendement combiné plus élevé au départ.`;
-  return `En ${label}, la culture mixte fait moins bien : ${pertes}, et elle finit à ${an.mixte} contre ${an.mono}.`;
+    return `En ${label}, la culture mixte perd autant ou plus en proportion (${pertes}). Elle reste au-dessus (${an.mixte} contre ${an.mono}, indice base 100 = ${seul} en année normale) seulement grâce à son rendement combiné plus élevé au départ.`;
+  return `En ${label}, la culture mixte fait moins bien : ${pertes}, et elle finit à ${an.mixte} contre ${an.mono} (indice, base 100 = ${seul} en année normale).`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -575,12 +575,12 @@ export function conclusionSecheresse(res: Resilience, annee: Annee): string {
 export type Verdict = "recommande" | "tester" | "deconseille";
 
 const TITRES_COUVERT: Record<Verdict, string> = {
-  recommande: "Couvert recommandé entre deux cultures",
+  recommande: "Couvert conseillé entre deux cultures",
   tester: "Couvert à tester sur une partie de la parcelle",
   deconseille: "Couvert peu adapté à cette parcelle",
 };
 const TITRES_CULTURE: Record<Verdict, string> = {
-  recommande: "Recommandé sur cette parcelle",
+  recommande: "Conseillé sur cette parcelle",
   tester: "À tester sur une partie de la parcelle",
   deconseille: "Peu adapté à cette parcelle",
 };
@@ -612,16 +612,16 @@ function phraseVerdict(
   fixeAzote: boolean,
 ): string {
   if (couvert) {
-    const azote = fixeAzote ? "l'azote de la culture suivante " : "";
-    return `${nom} est un couvert non récolté : il coûte ${Math.abs(Math.round(eco.gainHa))} €/ha de semences, sans récolte ni aide couplée, et sert le sol, ${azote}et les pollinisateurs.`;
+    const azote = fixeAzote ? ", laisse de l'azote à la culture suivante" : "";
+    return `${nom} est un couvert non récolté : il coûte environ ${Math.abs(Math.round(eco.gainHa))} €/ha de semences (estimation), sans récolte ni aide couplée. Il protège le sol${azote} et aide les pollinisateurs.`;
   }
   if (eco.nonChiffre && verdict === "tester")
     return `${nom} convient à ce sol et à ce climat, mais sa marge n'est pas chiffrée : aucune référence économique fiable pour ces légumes en plein champ.`;
   if (verdict === "recommande")
-    return `${nom} s'adapte bien à ce sol et à ce climat ; d'après nos estimations, sa marge égale ou dépasse celle de la culture seule et il tient au moins aussi bien en année très sèche simulée.`;
+    return `${nom} s'adapte bien à ce sol et à ce climat ; d'après nos estimations, sa marge égale ou dépasse celle de la culture seule et sa récolte tient au moins aussi bien en année très sèche simulée.`;
   if (verdict === "tester")
     return `${nom} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`;
-  return `${nom} est peu adapté aux conditions de cette parcelle : regardez les autres associations proposées.`;
+  return `${nom} : association peu adaptée aux conditions de cette parcelle. Regardez les autres associations proposées.`;
 }
 
 export interface Decision {
@@ -655,7 +655,7 @@ function pointsForts(
   if (assoc.synergy_breakdown.pest_protection >= 50 && eco.tauxPhytos > 0)
     pour.push(`Effet barrière contre ravageurs et maladies : environ ${Math.round(eco.tauxPhytos * 100)} % de traitements en moins (estimation, selon la pression de l'année).`);
   if (couvert) {
-    pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
+    pour.push("Couvert fleuri utile aux pollinisateurs, qui couvre le sol entre deux cultures.");
     if (plants.some((p) => p.nitrogen_fixer)) pour.push("La légumineuse du couvert laisse de l'azote à la culture suivante.");
   }
   for (const r of assoc.reasons.slice(0, 2)) if (pour.length < 5) pour.push(r);
@@ -698,7 +698,7 @@ function pointsVigilance(
   const maturites = new Set(plants.map((p) => Math.max(...(p.harvest_months.length ? p.harvest_months : [0]))));
   if (!couvert && !bandes && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
   if (bandes) vigilance.push("Bandes déclarées en inter-rangs (CID ou CIT) : pas d'aide couplée sur cette parcelle.");
-  if (assoc.score < 60) vigilance.push(`Score d'adaptation à la parcelle moyen (${assoc.score}/100).`);
+  if (assoc.score < 60) vigilance.push(`Adaptation à la parcelle moyenne (${assoc.score}/100).`);
   return { vigilance, bandes, recolteSeparee };
 }
 
@@ -713,7 +713,7 @@ function questionsPratiques(
   if (recolteSeparee)
     questions.push({
       question: "Avez-vous accès à un trieur ?",
-      aide: "Sinon, la coopérative ou un négociant trie à façon, en général pour quelques euros par tonne : à demander avant de semer.",
+      aide: "Sinon, la coopérative ou un négociant trie à façon (tarif à demander avant de semer).",
     });
   if (!couvert)
     questions.push({

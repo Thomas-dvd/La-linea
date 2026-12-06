@@ -217,7 +217,7 @@ export default function SubsidiesCard({
       <p className="subsidies-footnote">
         Montants indicatifs basés sur la programmation PAC 2023–2027 et les guichets
         nationaux/régionaux en vigueur. Les barèmes définitifs et calendriers de dépôt
-        sont publiés chaque campagne sur Telepac, FranceAgriMer et votre Conseil régional.
+        sont publiés chaque campagne sur telepac, FranceAgriMer et votre Conseil régional.
       </p>
     </section>
   );

@@ -67,12 +67,12 @@ function buildComparisonRows(
       icon: TrendingUp,
       note: `Produit brut ${fmt(econ.grossRevenueEurHa, 0)} €/ha (${fmt(econ.totalYieldQha, 1)} q/ha) moins ${fmt(econ.costs.totalOperationalEurHa, 0)} €/ha de charges opérationnelles estimées.`,
       details:
-        `Calcul basé sur la rétention hydrique FAO-33 de la parcelle, le facteur régional ${econ.agresteZone} (×${econ.agresteFactor.toFixed(2)}), des prix moyens indicatifs 2024-2026 et le LER (${econ.lerMid.toFixed(2)}). ` +
+        `Calcul basé sur le maintien du rendement en sec (bilan hydrique FAO-56, réponse du rendement FAO-33) de la parcelle, le facteur régional ${econ.agresteZone} (×${fmt(econ.agresteFactor, 2)}), des prix moyens indicatifs 2024-2026 et le LER estimé (${fmt(econ.lerMid, 2)}). ` +
         `Les charges incluent semences (${fmt(econ.costs.seedsEurHa, 0)} €), engrais (${fmt(econ.costs.fertilizerEurHa, 0)} €), phytos (${fmt(econ.costs.phytoEurHa, 0)} €), triage (${fmt(econ.costs.sortingEurHa, 0)} €) et passage de semis supplémentaire (${fmt(econ.costs.mechanizationEurHa, 0)} €). La mécanisation de base n'entre pas dans une marge brute.`,
     },
     {
       id: "fertilizer",
-      label: "Engrais & azote",
+      label: "Engrais et azote",
       currentText: `${fmt(currentFertilizerHa, 0)} €/ha`,
       projectedText: `${fmt(econ.costs.fertilizerEurHa, 0)} €/ha`,
       deltaText:
@@ -83,11 +83,11 @@ function buildComparisonRows(
       icon: Sprout,
       note: `Base culture pure principale (${fmt(econ.pureBaselineCosts.fertilizerEurHa, 0)} €/ha) réduite de ${econ.nSavingRatePct} % (estimation : fixation symbiotique, d'après les fermes DEPHY).`,
       details:
-        `En plus de l'économie financière estimée, réduire les apports d'azote minéral diminue les émissions de protoxyde d'azote (N₂O), limite le lessivage des nitrates vers les nappes et préserve la vie biologique du sol.`,
+        `En plus de l'économie financière estimée, réduire les apports d'azote minéral peut diminuer les émissions de protoxyde d'azote (N₂O), limiter le lessivage des nitrates vers les nappes et favoriser la vie biologique du sol.`,
     },
     {
       id: "pesticide",
-      label: "Pesticides & phytos",
+      label: "Pesticides et phytos",
       currentText: `${fmt(currentPesticideHa, 0)} €/ha`,
       projectedText: `${fmt(econ.costs.phytoEurHa, 0)} €/ha`,
       deltaText:
@@ -98,19 +98,19 @@ function buildComparisonRows(
       icon: ShieldCheck,
       note: `Base culture pure (${fmt(econ.pureBaselineCosts.phytoEurHa, 0)} €/ha) réduite de ${econ.pSavingRatePct} % (estimation d'après les fermes DEPHY : effet barrière et couverture anti-adventices, à confirmer selon la pression de l'année).`,
       details:
-        `La baisse des traitements phytosanitaires réduit l'Indice de Fréquence de Traitement (IFT), protège les insectes pollinisateurs et les auxiliaires naturels (carabes, syrphes) et améliore la qualité de l'eau.`,
+        `Moins de traitements phytosanitaires, c'est un indice de fréquence de traitement (IFT) plus bas et un effet favorable possible sur les pollinisateurs, les auxiliaires naturels (carabes, syrphes) et la qualité de l'eau.`,
     },
     {
       id: "resilience",
-      label: "Stabilité & biodiversité",
-      currentText: "Monoculture standard",
+      label: "Stabilité et biodiversité",
+      currentText: "Culture seule",
       projectedText: `${assoc.species.length} espèces associées`,
       deltaText: `Résilience ${assoc.synergy_breakdown.resilience}/100`,
       positive: true,
       icon: Flower2,
       note: `Risque réparti entre espèces en cas d'aléa climatique ; bénéfices possibles pour les auxiliaires, les pollinisateurs et la structure du sol (indicateur qualitatif).`,
       details:
-        `Sur le plan écologique et climatique, associer ${assoc.species.length} espèces offre un couvert continu qui limite l'érosion, peut favoriser le stockage de carbone organique et limite les pertes si une des espèces souffre d'un aléa météo.`,
+        `Sur le plan écologique et climatique, associer ${assoc.species.length} espèces peut offrir un couvert plus continu qui limite l'érosion, peut favoriser le stockage de carbone organique et limite les pertes si une des espèces souffre d'un aléa météo.`,
     },
   ];
 
@@ -206,10 +206,10 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
         <div>
           <h2 className="reco-title">
             <Scale size={18} className="comp-title-icon" />
-            Rendement estimé (q/ha) & Marge brute
+            Rendement et marge brute estimés
           </h2>
           <p className="reco-sub">
-            Croisement bilan hydrique FAO-33 · {econ.agresteZone} · prix moyens indicatifs 2024-2026 ({fmt(surfaceHa, 2)} ha)
+            Bilan hydrique FAO-56 et réponse du rendement FAO-33 · {econ.agresteZone} · prix moyens indicatifs 2024-2026 ({fmt(surfaceHa, 2)} ha)
           </p>
         </div>
       </div>
@@ -238,7 +238,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
         </label>
 
         <label className="comp-field">
-          <span>{pesticideHa === null ? `Coût pesticides ${nomRef.toLowerCase()} (€/ha)` : "Vos coûts pesticides (€/ha)"}</span>
+          <span>{pesticideHa === null ? `Coût pesticides ${nomRef.toLowerCase()} (€/ha)` : "Votre coût pesticides (€/ha)"}</span>
           <input
             type="number"
             min={0}
@@ -267,7 +267,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
             <thead>
               <tr>
                 <th>Espèce</th>
-                <th>Rétention FAO-33</th>
+                <th>Maintien du rendement (FAO-33)</th>
                 <th>Rendement pur</th>
                 <th>Rendement mélange</th>
                 <th>Prix</th>
@@ -281,7 +281,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
                     <strong>{sp.commonName}</strong>
                     <span className="econ-role">{sp.role}</span>
                   </td>
-                  <td className="tnum" data-label="Rétention FAO-33">{sp.waterRetentionPct} %</td>
+                  <td className="tnum" data-label="Maintien du rendement (FAO-33)">{sp.waterRetentionPct} %</td>
                   <td className="tnum" data-label="Rendement pur">{fmt(sp.pureYieldQha, 1)} q/ha</td>
                   <td className="tnum" data-label="Rendement mélange">
                     {sp.harvested ? `${fmt(sp.mixYieldQha, 1)} q/ha` : "Couvert / gélive"}
@@ -362,7 +362,7 @@ export default function ComparatorCard({ profile, result, surfaceHa, assoc }: Re
                 </div>
                 <div className="comp-vs-arrow">→</div>
                 <div>
-                  <small>Avec mixte</small>
+                  <small>Avec la culture mixte</small>
                   <strong>{row.projectedText}</strong>
                 </div>
               </div>

@@ -248,7 +248,7 @@ function seedingAdvice(
     return {
       pureDosePct: traits.hasLegume ? "60–70 %" : "65–75 %",
       sowingDepthCm: "2–3 cm",
-      note: "Assure l'effet tuteur mécanique et l'étouffement précoce des adventices.",
+      note: "Favorise l'effet tuteur et la couverture précoce contre les adventices.",
     };
   }
   // Légumineuse : les grosses graines (féverole, pois) se sèment en profondeur
@@ -257,7 +257,7 @@ function seedingAdvice(
     return {
       pureDosePct: traits.hasCereal ? "45–55 %" : "50–60 %",
       sowingDepthCm: grosseGraine ? "4–6 cm" : "1,5–2,5 cm",
-      note: "Optimise la fixation symbiotique d'azote tout en limitant la verse.",
+      note: "Favorise la fixation d'azote tout en limitant le risque de verse.",
     };
   }
   // Oléagineux principal (colza associé) : quasi pleine dose pour passer l'hiver
@@ -303,7 +303,7 @@ function harvestCompatibilityFor(
       status: "Compagne gélive / couvert",
       commonMonths: formatMonthList(assoc.calendar.harvest_months),
       detail:
-        "La plante compagne est détruite par le gel hivernal ou reste basse en sous-étage : la récolte de la culture principale se fait normalement, sans sur-humidité ni gêne à la coupe.",
+        "La plante compagne est détruite par le gel hivernal ou reste basse en sous-étage : la récolte de la culture principale se fait en général normalement, avec peu de gêne à la coupe.",
     };
   }
   if (commonHarvest.length > 0) {

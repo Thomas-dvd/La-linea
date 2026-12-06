@@ -505,7 +505,7 @@ function summarizeRotation(steps: RotationStep[], horizonYears: RotationPlan["ho
 
   const bcae7Summary = bcae7GlobalCompliant
     ? `Conforme au critère parcellaire de la BCAE 7 (au moins deux cultures principales différentes sur toute fenêtre de 4 ans) : ${mainCrops} cultures principales et ${allFamilies.size} familles botaniques sur ${horizonYears} campagnes. Le critère de 35 % de rotation se vérifie à l'échelle de l'exploitation.`
-    : `Vigilance BCAE 7 : une fenêtre de 4 ans ne compte qu'une seule culture principale sur cette parcelle. Changer de culture principale (sources : fiches techniques Telepac BCAE 7).`;
+    : `Vigilance BCAE 7 : une fenêtre de 4 ans ne compte qu'une seule culture principale sur cette parcelle. Changer de culture principale (sources : fiches techniques telepac BCAE 7).`;
 
   return {
     horizonYears,

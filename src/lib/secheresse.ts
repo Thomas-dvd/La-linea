@@ -31,8 +31,8 @@ export function phraseSecheresse(o: {
   const ref = `${o.reference.toLowerCase()} ${seul(o.reference)}`;
   const perteMixte = pertePct(o.mixte, o.normaleMixte);
   const perteMono = pertePct(o.mono, o.normaleMono);
-  const debut = `En ${o.annee.toLowerCase()}, la culture mixte garde ${o.mixte} contre ${o.mono} pour ${ref}`;
-  if (perteMixte < perteMono) return `${debut} : les espèces qui tiennent mieux compensent les autres.`;
+  const debut = `En ${o.annee.toLowerCase()}, la culture mixte garde ${o.mixte} contre ${o.mono} pour ${ref} (indice, base 100 = ${ref} en année normale)`;
+  if (perteMixte < perteMono) return `${debut} : dans la simulation, les espèces qui tiennent mieux compensent en partie les autres.`;
   const autant = perteMixte === perteMono ? "autant" : "davantage";
   if (o.mixte > o.mono) {
     return `${debut}. Le mélange reste au-dessus grâce au rendement combiné, mais perd ${autant} en année sèche (−${perteMixte} % contre −${perteMono} %).`;

@@ -10,6 +10,7 @@ import {
 import { avertissementSecours, estValeurType, libelleDrainage, MENTION_VALEUR_TYPE } from "../../Soildata";
 import type { RpgFeature } from "./data/rpg";
 import { cropLabel } from "./data/rpg";
+import { seul } from "./secheresse";
 import { AIDES_ANNEE_MONTANTS, AIDES_CAMPAGNE, computeAides } from "./aides";
 import { ANNEES, decision, type Economie, economie, exploitation, HYPOTHESES_DEFAUT, RESERVE_SURFACE_INCONNUE, resilience } from "./decision";
 import { estCouvert, implantation, monthsLabel } from "./implantation";
@@ -41,7 +42,7 @@ function referenceComparaison(eco: Economie) {
   if (eco.nonChiffre) return null;
   if (eco.cultureSeule)
     return {
-      base: `${eco.cultureSeule.espece} seul(e) sur ce champ, chiffré par le même moteur (mêmes rendements, bilan hydrique et prix)`,
+      base: `${eco.cultureSeule.espece} ${seul(eco.cultureSeule.espece)} sur ce champ, chiffré par le même moteur (mêmes rendements, bilan hydrique et prix)`,
       rendement_q_ha: r1(eco.cultureSeule.rendementQha),
       marge_eur_ha: Math.round(eco.cultureSeule.margeHa),
     };
@@ -123,7 +124,7 @@ export function assistantDossier(opts: {
   };
 
   if (!recommendation || !p) {
-    return { parcelle, associations: [], note: "Prédictions pas encore calculées : demander à l'agriculteur d'ouvrir l'onglet Prédictions." };
+    return { parcelle, associations: [], note: "Prédictions pas encore calculées : demander à l'agriculteur d'ouvrir « Toutes les associations »." };
   }
 
   // Les 3 premières, plus l'association retenue si l'agriculteur l'a prise plus bas dans la liste
@@ -203,7 +204,7 @@ export function assistantDossier(opts: {
         })),
       },
       annees: res && {
-        base: `100 = ${res.reference.nom} seul en année normale`,
+        base: `100 = ${res.reference.nom} ${seul(res.reference.nom)} en année normale`,
         scenarios: res.annees.map((y) => ({
           annee: ANNEES.find((a2) => a2.id === y.annee)?.label,
           hypothese: ANNEES.find((a2) => a2.id === y.annee)?.detail,

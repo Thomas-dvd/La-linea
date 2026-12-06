@@ -10,6 +10,10 @@ import {
   type ParcelProfile,
 } from "../../Recommendation";
 import { fmt } from "../lib/geo";
+import { arrondi } from "../lib/format";
+
+/** Écart signé : « + » seulement s'il est positif, pour ne jamais afficher « +-3 » */
+const ecart = (n: number, d = 0) => `${(arrondi(n, d) ?? 0) > 0 ? "+" : ""}${fmt(n, d)}`;
 
 interface ClimateProjectionCardProps {
   profile: ParcelProfile;
@@ -33,7 +37,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
             Projections climatiques ({proj.scenarioLabel})
           </h2>
           <p className="reco-sub">
-            Comparaison des associations optimales aujourd'hui et à l'horizon {horizon} sur cette parcelle
+            Les associations les mieux classées aujourd'hui et à l'horizon {horizon} sur cette parcelle
           </p>
           <p className="reco-sub">{proj.referenceLabel}</p>
         </div>
@@ -59,7 +63,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
           <strong>
             {fmt(d.todayMeanTempC, 1)} °C → {fmt(d.futureMeanTempC, 1)} °C
           </strong>
-          <span className="clim-badge is-warm">+{fmt(tempDiff, 1)} °C</span>
+          <span className="clim-badge is-warm">{ecart(tempDiff, 1)} °C</span>
         </div>
 
         <div className="clim-delta-tile">
@@ -68,7 +72,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
             {fmt(d.todaySummerRainMm, 0)} → {fmt(d.futureSummerRainMm, 0)} mm
           </strong>
           <span className="clim-badge is-warn">
-            {fmt(d.futureSummerRainMm - d.todaySummerRainMm, 0)} mm
+            {ecart(d.futureSummerRainMm - d.todaySummerRainMm, 0)} mm
           </span>
         </div>
 
@@ -77,7 +81,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
           <strong>
             {fmt(d.todaySummerDeficitMm, 0)} → {fmt(d.futureSummerDeficitMm, 0)} mm
           </strong>
-          <span className="clim-badge is-warn">+{fmt(deficitDiff, 0)} mm</span>
+          <span className="clim-badge is-warn">{ecart(deficitDiff, 0)} mm</span>
         </div>
 
         <div className="clim-delta-tile">
@@ -86,7 +90,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
             {d.todayHeatDays}→{d.futureHeatDays} j · {d.todayFrostDays}→{d.futureFrostDays} j
           </strong>
           <span className="clim-badge is-neutral">
-            Sécheresse max {d.todayDryDaysMax}→{d.futureDryDaysMax}{"\u00a0"}j
+            Plus longue période sans pluie : {d.todayDryDaysMax} → {d.futureDryDaysMax}{"\u00a0"}j
           </span>
         </div>
       </div>
@@ -94,7 +98,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
       {/* Comparaison côte à côte : Aujourd'hui vs 2040/2050 */}
       <div className="clim-compare-cols">
         <div className="clim-col">
-          <h3>Top 3 aujourd'hui</h3>
+          <h3>Les 3 meilleures aujourd'hui</h3>
           <div className="clim-rank-list">
             {proj.todayTop3.map((item, idx) => (
               <div key={item.id} className="clim-rank-card">
@@ -116,7 +120,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
         </div>
 
         <div className="clim-col">
-          <h3>Top 3 en {horizon}</h3>
+          <h3>Les 3 meilleures en {horizon}</h3>
           <div className="clim-rank-list">
             {proj.futureTop3.map((item, idx) => (
               <div key={item.id} className="clim-rank-card is-future">
@@ -127,7 +131,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
                 </div>
                 <div className="clim-rank-meta">
                   <span>
-                    {item.todayRank ? `Était #${item.todayRank}` : "Nouveau dans le Top 3"}
+                    {item.todayRank ? `Était #${item.todayRank}` : "Nouveau parmi les 3 premières"}
                   </span>
                   {/* « +0 pts » n'apporte rien à côté de « Nouveau dans le Top 3 » */}
                   {(item.todayRank || item.scoreDelta !== 0) && (
@@ -138,7 +142,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
                   )}
                   {item.irrigationDeltaMm > 5 && (
                     <span className="clim-irr">
-                      <Droplets size={12} />+{item.irrigationDeltaMm} mm besoin eau
+                      <Droplets size={12} />+{item.irrigationDeltaMm} mm d'irrigation
                     </span>
                   )}
                 </div>
