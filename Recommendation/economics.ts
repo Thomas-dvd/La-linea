@@ -5,6 +5,7 @@
  */
 import { buildTechnicalItinerary } from "./itinerary";
 import { PLANTS } from "./matcher";
+import { historiqueDeSecours } from "./rotation";
 import { scorePlant } from "./suitability";
 import type { AssociationRecommendation, ParcelProfile, PlantSpec } from "./types";
 import { computeWaterBalance } from "./waterBalance";
@@ -552,6 +553,8 @@ export function estimateCurrentCropEconomics(
   profile: ParcelProfile,
   options: { irrigated?: boolean } = {},
 ): ReferenceEconomique | null {
+  // Historique de secours (autre parcelle) : aucune culture en place connue ici
+  if (historiqueDeSecours(profile)) return null;
   const prev = profile.history?.previous_crop;
   const code = prev?.code_cultu?.trim().toUpperCase() ?? "";
   const cible = RPG_VERS_REFERENCE[code];

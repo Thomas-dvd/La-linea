@@ -68,9 +68,10 @@ const PENALTY = {
 
 const CODE_TO_SPECIES: Record<string, string> = {
   BTH: "ble_tendre", BTP: "ble_tendre", BDH: "ble_dur", BDP: "ble_dur", ORH: "orge", ORP: "orge",
-  AVH: "avoine", AVP: "avoine", SGH: "seigle", SGP: "seigle", SGL: "seigle", TRH: "triticale",
-  EPE: "epeautre", MIS: "mais", MIE: "mais", SOG: "sorgho", CZH: "colza", CZP: "colza",
-  TRN: "tournesol", PPH: "pois", PPP: "pois", POI: "pois", FVL: "feverole", FEV: "feverole",
+  AVH: "avoine", AVP: "avoine", SGH: "seigle", SGP: "seigle", SGL: "seigle", TTH: "triticale",
+  TTP: "triticale", EPE: "epeautre", MIS: "mais", MIE: "mais", SOG: "sorgho", CZH: "colza", CZP: "colza",
+  // PPH (prairie permanente) et PPP (plante à parfum) ne sont pas du pois : PHI et PPR le sont
+  TRN: "tournesol", PHI: "pois", PPR: "pois", POI: "pois", FVL: "feverole", FEV: "feverole",
   FVP: "feverole", SOJ: "soja", LUZ: "luzerne", LEC: "lentille", LEN: "lentille", PCH: "pois_chiche",
   HAR: "haricot",
 };
@@ -93,12 +94,28 @@ export function speciesIdFromCrop(code?: string | null, label?: string | null): 
   return LABEL_TO_SPECIES.find(([k]) => l.includes(k))?.[1] ?? null;
 }
 
+/** Vrai si l'historique RPG du profil est la valeur type de secours (service RPG sans réponse). */
+export function historiqueDeSecours(profile: ParcelProfile): boolean {
+  const m = profile.metadata as { origins?: { history?: string }; fallback_sources?: readonly string[] } | undefined;
+  if (m?.origins?.history) return m.origins.history === "valeur_type";
+  return m?.fallback_sources?.includes("history") ?? false;
+}
+
 /** Historique de la parcelle (le plus récent d'abord) en listes d'espèces par campagne. */
 export function speciesHistoryFromProfile(profile: ParcelProfile): string[][] {
-  const out = (profile.history.rotation_history ?? []).map((h) => {
+  // Historique de secours : il vient d'une autre parcelle, il ne doit rien pénaliser ici
+  if (historiqueDeSecours(profile)) return [];
+  const out: string[][] = [];
+  let anneePrecedente: number | null = null;
+  for (const h of profile.history.rotation_history ?? []) {
+    // Millésime absent (requête RPG en échec) : campagne inconnue, pour garder l'écart réel en années
+    if (anneePrecedente != null && h.year != null) {
+      for (let a = anneePrecedente - 1; a > h.year; a--) out.push([]);
+    }
+    if (h.year != null) anneePrecedente = h.year;
     const id = speciesIdFromCrop(h.code_cultu, h.label);
-    return id ? [id] : [];
-  });
+    out.push(id ? [id] : []);
+  }
   if (out.length === 0) {
     const prev = profile.history.previous_crop;
     const id = speciesIdFromCrop(prev.code_cultu, prev.label);
