@@ -160,6 +160,14 @@ interface EditDraft {
   slopePct: string;
 }
 
+/** Libellé affiché quand une donnée manque. */
+const ND = "n.d.";
+
+/** Met en forme une valeur, ou renvoie « n.d. » si elle est absente. */
+function siDefini(valeur: number | null | undefined, rendu: (v: number) => string): string {
+  return valeur == null ? ND : rendu(valeur);
+}
+
 function makeDraft(profile: ParcelProfile): EditDraft {
   const s = profile.soil;
   const c = profile.climate;
@@ -412,7 +420,7 @@ export default function ParcelCard({
             <dl className="kv-list">
               <div>
                 <dt>Texture</dt>
-                <dd>{soil?.texture.texture_class ?? "n.d."}</dd>
+                <dd>{soil?.texture.texture_class ?? ND}</dd>
               </div>
               <div>
                 <dt>Argile / Limon / Sable (%)</dt>
@@ -456,7 +464,7 @@ export default function ParcelCard({
                   ) : soil?.texture.clay_pct != null ? (
                     `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
                   ) : (
-                    "n.d."
+                    ND
                   )}
                 </dd>
               </div>
@@ -495,10 +503,8 @@ export default function ParcelCard({
                       }
                       aria-label="Matière organique (%)"
                     />
-                  ) : soil?.fertility.organic_matter_pct != null ? (
-                    `${fmt(soil.fertility.organic_matter_pct, 1)} %`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.fertility.organic_matter_pct, (v) => `${fmt(v, 1)} %`)
                   )}
                 </dd>
               </div>
@@ -515,10 +521,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, cec: e.target.value })}
                       aria-label="CEC"
                     />
-                  ) : soil?.fertility.cec_cmol_kg != null ? (
-                    `${fmt(soil.fertility.cec_cmol_kg, 1)} cmol/kg`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.fertility.cec_cmol_kg, (v) => `${fmt(v, 1)} cmol/kg`)
                   )}
                 </dd>
               </div>
@@ -542,7 +546,7 @@ export default function ParcelCard({
                       <option value="hydromorphe">hydromorphe</option>
                     </select>
                   ) : (
-                    soil?.drainage.class ?? "n.d."
+                    soil?.drainage.class ?? ND
                   )}
                 </dd>
               </div>
@@ -560,10 +564,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, awcMm: e.target.value })}
                       aria-label="Réserve utile (mm)"
                     />
-                  ) : soil?.drainage.available_water_capacity_mm != null ? (
-                    `${fmt(soil.drainage.available_water_capacity_mm, 0)} mm`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.drainage.available_water_capacity_mm, (v) => `${fmt(v, 0)} mm`)
                   )}
                 </dd>
               </div>
@@ -581,10 +583,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, coarsePct: e.target.value })}
                       aria-label="Cailloux (%)"
                     />
-                  ) : soil?.depth_and_stoniness.coarse_fragments_pct != null ? (
-                    `${fmt(soil.depth_and_stoniness.coarse_fragments_pct, 0)} %`
                   ) : (
-                    "n.d."
+                    siDefini(soil?.depth_and_stoniness.coarse_fragments_pct, (v) => `${fmt(v, 0)} %`)
                   )}
                 </dd>
               </div>
@@ -620,10 +620,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, meanTempC: e.target.value })}
                       aria-label="Température moyenne"
                     />
-                  ) : climate?.temperatures.annual_mean_c != null ? (
-                    `${fmt(climate.temperatures.annual_mean_c, 1)} °C`
                   ) : (
-                    "n.d."
+                    siDefini(climate?.temperatures.annual_mean_c, (v) => `${fmt(v, 1)} °C`)
                   )}
                 </dd>
               </div>
@@ -632,7 +630,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.temperatures.min_extreme_c != null
                     ? `${fmt(climate.temperatures.min_extreme_c, 1)} °C / ${fmt(climate.temperatures.max_extreme_c, 1)} °C`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
               <div>
@@ -648,10 +646,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, annualRainMm: e.target.value })}
                       aria-label="Précipitations annuelles"
                     />
-                  ) : climate?.precipitation.annual_mm != null ? (
-                    `${fmt(climate.precipitation.annual_mm, 0)} mm`
                   ) : (
-                    "n.d."
+                    siDefini(climate?.precipitation.annual_mm, (v) => `${fmt(v, 0)} mm`)
                   )}
                 </dd>
               </div>
@@ -671,7 +667,7 @@ export default function ParcelCard({
                   ) : climate?.evapotranspiration.annual_etp_mm != null ? (
                     `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
                   ) : (
-                    "n.d."
+                    ND
                   )}
                 </dd>
               </div>
@@ -690,10 +686,8 @@ export default function ParcelCard({
                       }
                       aria-label="Déficit estival"
                     />
-                  ) : climate?.evapotranspiration.summer_deficit_mm != null ? (
-                    `${fmt(climate.evapotranspiration.summer_deficit_mm, 0)} mm`
                   ) : (
-                    "n.d."
+                    siDefini(climate?.evapotranspiration.summer_deficit_mm, (v) => `${fmt(v, 0)} mm`)
                   )}
                 </dd>
               </div>
@@ -721,7 +715,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.evapotranspiration.max_consecutive_dry_days != null
                     ? `${fmt(climate.evapotranspiration.max_consecutive_dry_days, 0)} j`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
               <div>
@@ -729,7 +723,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.wind.mean_speed_kmh != null
                     ? `${fmt(climate.wind.mean_speed_kmh, 0)} km/h`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
             </dl>
@@ -764,10 +758,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, altitudeM: e.target.value })}
                       aria-label="Altitude"
                     />
-                  ) : relief?.altitude_m != null ? (
-                    `${fmt(relief.altitude_m, 0)} m`
                   ) : (
-                    "n.d."
+                    siDefini(relief?.altitude_m, (v) => `${fmt(v, 0)} m`)
                   )}
                 </dd>
               </div>
@@ -784,10 +776,8 @@ export default function ParcelCard({
                       onChange={(e) => setDraft({ ...draft, slopePct: e.target.value })}
                       aria-label="Pente"
                     />
-                  ) : relief?.slope_pct != null ? (
-                    `${fmt(relief.slope_pct, 1)} %`
                   ) : (
-                    "n.d."
+                    siDefini(relief?.slope_pct, (v) => `${fmt(v, 1)} %`)
                   )}
                 </dd>
               </div>
@@ -796,7 +786,7 @@ export default function ParcelCard({
                 <dd>
                   {relief?.aspect_deg != null
                     ? `${aspectLabel(relief.aspect_deg)} (${relief.aspect_deg}°)`
-                    : "n.d."}
+                    : ND}
                 </dd>
               </div>
               <div>
