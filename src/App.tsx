@@ -12,6 +12,7 @@ import {
   Scale,
   Search,
   ChevronDown,
+  FileText,
   Sparkles,
   Sprout,
   ThermometerSun,
@@ -49,6 +50,7 @@ import ExploitationCard from "./components/ExploitationCard";
 import Onboarding from "./components/Onboarding";
 import GettingStarted from "./components/GettingStarted";
 import DecisionCard from "./components/DecisionCard";
+import FicheCard from "./components/FicheCard";
 import { cropLabel } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import DocumentationCard from "./components/DocumentationCard";
@@ -60,6 +62,7 @@ import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
 type LeftPanel =
+  | "fiche"
   | "decision"
   | "info"
   | "reco"
@@ -79,6 +82,7 @@ const NAV: NavGroup[] = [
   {
     label: "Ma parcelle",
     items: [
+      { id: "fiche", label: "Fiche parcelle", icon: FileText },
       { id: "info", label: "Vue d'ensemble", icon: LayoutGrid },
       { id: "reco", label: "Cultures mixtes", icon: Sprout },
       { id: "rotation", label: "Rotation", icon: Repeat },
@@ -145,6 +149,7 @@ const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string;
 
 const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
   decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
+  fiche: { group: "Ma parcelle", title: "Fiche parcelle", sub: "L'essentiel de votre parcelle, en un coup d'œil." },
   info: { group: "Ma parcelle", title: "Vue d'ensemble", sub: "Sol, climat et relief de votre parcelle." },
   reco: { group: "Ma parcelle", title: "Cultures mixtes", sub: "Les associations de cultures adaptées à votre parcelle." },
   rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
@@ -268,14 +273,15 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       return { kind: "mixte", score: item.score, item };
     });
   }, [recommendation]);
-  const [activePanel, setActivePanel] = useState<LeftPanel>(agri ? "decision" : "info");
+  const [activePanel, setActivePanel] = useState<LeftPanel>(agri ? "decision" : "fiche");
   const [moreOpen, setMoreOpen] = useState(false);
 
-  // Version agriculteur : les associations se calculent dès que le profil de la parcelle est prêt
+  // Les associations se calculent dès que le profil de la parcelle est prêt (fiche et recommandation)
   useEffect(() => {
-    if (!agri || !profile || recommendation) return;
+    if (!profile || recommendation) return;
+    if (!agri && activePanel !== "fiche") return;
     setRecommendation(recommendCrops(profile));
-  }, [agri, profile, recommendation]);
+  }, [agri, profile, recommendation, activePanel]);
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return !sessionStorage.getItem(ONBOARDING_KEY);
@@ -395,7 +401,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setRecommendation(null);
     setPlanChoice(null);
     setStrips(null);
-    setActivePanel(agri ? "decision" : "info");
+    setActivePanel(agri ? "decision" : "fiche");
     profilePromiseRef.current = null;
 
     const combined = combineParcels(nextList);
@@ -493,6 +499,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     if (
       (panel === "reco" ||
         panel === "decision" ||
+        panel === "fiche" ||
         panel === "rotation" ||
         panel === "itinerary" ||
         panel === "climate" ||
@@ -587,6 +594,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const needsReco =
     activePanel === "reco" ||
     activePanel === "decision" ||
+    activePanel === "fiche" ||
     activePanel === "rotation" ||
     activePanel === "itinerary" ||
     activePanel === "climate" ||
@@ -647,7 +655,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
   function isDisabled(id: LeftPanel): boolean {
     if (id === "doc") return false;
-    if (id === "info" || id === "decision") return !activeParcel;
+    if (id === "info" || id === "decision" || id === "fiche") return !activeParcel;
     if (id === "subsidies") return !dataReady;
     if (id === "exploitation" || id === "synthese") return !activeParcel || calculating;
     return !dataReady || calculating;
@@ -866,7 +874,23 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
                       }
                     />
-                  ) : !activeParcel ? null : activePanel === "decision" && recommendation && chosenAssoc ? (
+                  ) : !activeParcel ? null : activePanel === "fiche" && recommendation && chosenAssoc ? (
+                    <FicheCard
+                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+                      assoc={chosenAssoc}
+                      alternatives={recommendation.top_associations.slice(0, 3)}
+                      profile={profile}
+                      parcelHa={parcelHa}
+                      terresArablesHa={Math.max(savedHa, parcelHa)}
+                      commune={parcelCommuneState}
+                      cultureActuelle={parcelTitle}
+                      onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                      onOpen={(page) => void openLeftPanel(page)}
+                      onExport={() => void handleExportPdf()}
+                      exporting={exportingPdf}
+                      exportReady={dataReady}
+                    />
+                  ) : activePanel === "decision" && recommendation && chosenAssoc ? (
                     <DecisionCard
                       key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
                       assoc={chosenAssoc}
