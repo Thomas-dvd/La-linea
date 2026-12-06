@@ -5,6 +5,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, MessageSquareText, RotateCcw, X } from "lucide-react";
 import "./Assistant.css";
+import { decoderSortie } from "../lib/sortieAssistant";
 
 interface Msg {
   role: "user" | "assistant";
@@ -115,7 +116,7 @@ export default function Assistant({ getDossier, sujet }: Readonly<AssistantProps
           clearTimeout(delaiSilence);
           delaiSilence = setTimeout(() => ctrl.abort(), 25_000);
           acc += dec.decode(value, { stream: true });
-          setMsgs([...next, { role: "assistant", content: acc }]);
+          setMsgs([...next, { role: "assistant", content: decoderSortie(acc) }]);
         }
       } catch {
         setMsgs([

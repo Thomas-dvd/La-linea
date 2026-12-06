@@ -1,5 +1,7 @@
 <p align="center">
-  <img src=".github/logo.svg" alt="Logo TERRA" height="96" />
+  <img src=".github/terra-logo.svg" alt="TERRA" height="110" />
+  <br />
+  <img src=".github/by-la-linea.svg" alt="by La Linea" height="34" />
 </p>
 
 <h1 align="center">TERRA</h1>
@@ -10,17 +12,17 @@
 
 <p align="center">
   <a href="https://github.com/Thomas-dvd/La-linea/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Thomas-dvd/La-linea/actions/workflows/ci.yml/badge.svg" /></a>
-  <img alt="React 19 · TypeScript · Vite" src="https://img.shields.io/badge/stack-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-1DA57C" />
-  <img alt="MapLibre 3D" src="https://img.shields.io/badge/carte-MapLibre%203D-19170F" />
+  <img alt="React 19 · TypeScript · Vite" src="https://img.shields.io/badge/stack-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-1f7a55" />
+  <img alt="MapLibre 3D" src="https://img.shields.io/badge/carte-MapLibre%203D-0f2c20" />
   <img alt="Vitest" src="https://img.shields.io/badge/tests-Vitest-6E9F18" />
-  <img alt="Données publiques" src="https://img.shields.io/badge/donn%C3%A9es-RPG%20%C2%B7%20SoilGrids%20%C2%B7%20Open--Meteo-2A9D8F" />
+  <img alt="Données publiques" src="https://img.shields.io/badge/donn%C3%A9es-RPG%20%C2%B7%20SoilGrids%20%C2%B7%20Open--Meteo-106846" />
   <img alt="Interface en français" src="https://img.shields.io/badge/interface-fran%C3%A7ais-lightgrey" />
 </p>
 
 <p align="center">
-  <a href="https://www.helix-agence.fr/terra/"><img alt="Ouvrir TERRA" src="https://img.shields.io/badge/Ouvrir%20TERRA-www.helix--agence.fr%2Fterra-1DA57C?style=for-the-badge" /></a>
-  <a href="https://www.helix-agence.fr/terra/demo1"><img alt="Voir la démo" src="https://img.shields.io/badge/Voir%20la%20d%C3%A9mo-Lille%20%C2%B7%20Somme%20%C2%B7%20Avesnois-E9C46A?style=for-the-badge" /></a>
-  <a href="https://www.helix-agence.fr/fr/terra/"><img alt="Présentation" src="https://img.shields.io/badge/Pr%C3%A9sentation-helix--agence.fr-19170F?style=for-the-badge" /></a>
+  <a href="https://www.helix-agence.fr/terra/"><img alt="Ouvrir TERRA" src="https://img.shields.io/badge/Ouvrir%20TERRA-www.helix--agence.fr%2Fterra-1f7a55?style=for-the-badge" /></a>
+  <a href="https://www.helix-agence.fr/terra/demo1"><img alt="Voir la démo" src="https://img.shields.io/badge/Voir%20la%20d%C3%A9mo-Lille%20%C2%B7%20Somme%20%C2%B7%20Avesnois-cfb15d?style=for-the-badge" /></a>
+  <a href="https://www.helix-agence.fr/fr/terra/"><img alt="Présentation" src="https://img.shields.io/badge/Pr%C3%A9sentation-helix--agence.fr-0f2c20?style=for-the-badge" /></a>
 </p>
 
 <p align="center">

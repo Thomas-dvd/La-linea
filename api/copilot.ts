@@ -317,6 +317,15 @@ function terminerSurErreur(res: Reponse, err: unknown, horsDelai: boolean, annul
   res.end();
 }
 
+/**
+ * Encode `&`, `<` et `>` en entités HTML avant d'écrire la réponse du modèle : même si la réponse est
+ * servie en text/plain avec nosniff, aucun balisage ne sort tel quel du serveur. Le client décode ces
+ * trois entités puis affiche le texte comme du texte (jamais comme du HTML).
+ */
+export function encoderSortie(texte: string): string {
+  return texte.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 export default async function handler(req: Requete, res: Reponse) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -346,7 +355,7 @@ export default async function handler(req: Requete, res: Reponse) {
     );
     for await (const chunk of stream) {
       const text = chunk.choices[0]?.delta?.content;
-      if (text) res.write(text);
+      if (text) res.write(encoderSortie(text));
     }
     res.end();
   } catch (err) {
