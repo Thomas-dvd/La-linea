@@ -25,6 +25,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
+  PanelRightOpen,
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
@@ -90,9 +91,9 @@ const NAV: NavGroup[] = [
     label: "Ma parcelle",
     items: [
       { id: "fiche", label: "Fiche parcelle", icon: FileText },
-      { id: "info", label: "Vue d'ensemble", icon: LayoutGrid },
+      { id: "info", label: "Informations", icon: LayoutGrid },
+      { id: "reco", label: "Recommandations", icon: Sprout },
       { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
-      { id: "reco", label: "Cultures mixtes", icon: Sprout },
       { id: "rotation", label: "Rotation", icon: Repeat },
       { id: "itinerary", label: "Itinéraire", icon: Wrench },
     ],
@@ -160,9 +161,9 @@ const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string;
 const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
   decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
   fiche: { group: "Ma parcelle", title: "Fiche parcelle", sub: "L'essentiel de votre parcelle, en un coup d'œil." },
-  info: { group: "Ma parcelle", title: "Vue d'ensemble", sub: "Sol, climat et relief de votre parcelle." },
+  info: { group: "Ma parcelle", title: "Informations", sub: "Données pédoclimatiques et historique de la parcelle" },
   suivi: { group: "Ma parcelle", title: "Suivi de saison", sub: "Quoi faire et quand sur ce champ, toute la saison." },
-  reco: { group: "Ma parcelle", title: "Cultures mixtes", sub: "Les associations de cultures adaptées à votre parcelle." },
+  reco: { group: "Ma parcelle", title: "Recommandations", sub: "Les associations de cultures adaptées à votre parcelle." },
   rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
   itinerary: { group: "Ma parcelle", title: "Itinéraire technique", sub: "Semis, doses et désherbage." },
   compare: { group: "Économie", title: "Comparatif", sub: "Votre culture actuelle face à la culture mixte." },
@@ -349,7 +350,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   });
   const [drawRequest, setDrawRequest] = useState(0);
   const [mapOpen, setMapOpen] = useState(true);
+  const [mapPeek, setMapPeek] = useState(false);
   const [navOpen, setNavOpen] = useState(!ficheMode);
+  const [navPeek, setNavPeek] = useState(false);
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -1359,7 +1362,34 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       )}
 
       <div className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${navOpen ? "" : "is-nav-closed"}`}>
-        <aside className="app-sidebar" aria-label="Navigation">
+        {!navOpen && (
+          <>
+            <div
+              className="sb-edge-trigger"
+              onMouseEnter={() => setNavPeek(true)}
+              aria-hidden="true"
+            />
+            {!navPeek && (
+              <button
+                type="button"
+                className="sb-reopen-btn"
+                onClick={() => {
+                  setNavOpen(true);
+                  setNavPeek(false);
+                }}
+                title="Ré-ancrer le menu"
+                aria-label="Ré-ancrer le menu"
+              >
+                <PanelLeftOpen size={16} />
+              </button>
+            )}
+          </>
+        )}
+        <aside
+          className={`app-sidebar ${!navOpen && navPeek ? "is-peek" : ""}`}
+          aria-label="Navigation"
+          onMouseLeave={() => setNavPeek(false)}
+        >
           <div className="sb-brand">
             <div className="sb-brand-row">
               <div className="sb-logos">
@@ -1377,9 +1407,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <button
                 type="button"
                 className="sb-toggle"
-                onClick={() => setNavOpen((v) => !v)}
-                title={navOpen ? "Replier le menu" : "Déplier le menu"}
-                aria-label={navOpen ? "Replier le menu" : "Déplier le menu"}
+                onClick={() => {
+                  setNavOpen((v) => !v);
+                  setNavPeek(false);
+                }}
+                title={navOpen ? "Replier le menu" : "Épingler le menu"}
+                aria-label={navOpen ? "Replier le menu" : "Épingler le menu"}
                 aria-expanded={navOpen}
               >
                 {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
@@ -1524,7 +1557,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <h1 className="main-title">{meta.title}</h1>
             </div>
             <div className="main-head-actions">
-              {activeParcel && chosenAssoc && activePanel !== "doc" && (
+              {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && (
                 <div className="main-assoc-wrap">
                   <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
                     <Sprout size={15} />
@@ -1678,15 +1711,47 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           </div>
         </main>
 
-        <section className="app-map" aria-label="Carte" aria-hidden={!mapOpen}>
+        {!mapOpen && (
+          <>
+            <div
+              className="map-edge-trigger"
+              onMouseEnter={() => setMapPeek(true)}
+              aria-hidden="true"
+            />
+            {!mapPeek && (
+              <button
+                type="button"
+                className="map-reopen-btn"
+                onClick={() => {
+                  setMapOpen(true);
+                  setMapPeek(false);
+                }}
+                title="Ré-ancrer la carte"
+                aria-label="Ré-ancrer la carte"
+              >
+                <PanelRightOpen size={16} />
+              </button>
+            )}
+          </>
+        )}
+
+        <section
+          className={`app-map ${!mapOpen && mapPeek ? "is-peek" : ""}`}
+          aria-label="Carte"
+          aria-hidden={!mapOpen && !mapPeek}
+          onMouseLeave={() => setMapPeek(false)}
+        >
           <button
             type="button"
             className="map-collapse-btn"
-            onClick={() => setMapOpen(false)}
-            title="Replier la carte"
-            aria-label="Replier la carte"
+            onClick={() => {
+              setMapOpen((v) => !v);
+              setMapPeek(false);
+            }}
+            title={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
+            aria-label={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
           >
-            <PanelRightClose size={16} />
+            {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </button>
           <div className="search-wrap" ref={searchBoxRef}>
                   <form className="search-bar" role="search" onSubmit={handleSubmit}>
@@ -1771,6 +1836,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   saved={savedParcels}
                   currentParcel={activeParcel}
                   onSaveCurrent={handleSaveCurrent}
+                  onRemoveSaved={handleRemoveSaved}
                 />
           </div>
         </section>

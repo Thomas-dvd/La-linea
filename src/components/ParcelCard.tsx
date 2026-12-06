@@ -338,26 +338,19 @@ export default function ParcelCard({
     setDraft(null);
   };
 
-  const title = cropLabel(parcel.properties.code_cultu);
   const soil = profile?.soil;
   const climate = profile?.climate;
   const relief = profile?.relief_and_environment;
   const history = profile?.history?.rotation_history ?? [];
 
   return (
-    <section className="block-card parcel-info-panel" aria-label="Informations Soildata">
+    <section className="parcel-info-panel" aria-label="Informations Soildata">
       <div className="info-panel-head">
-        <div>
-          <div className="info-title-row">
-            <h2 className="reco-title">Informations · {title}</h2>
-            {isEdited && !editing && <span className="edited-badge">Modifié</span>}
-          </div>
-          <p className="reco-sub">Données pédoclimatiques et historique de la parcelle</p>
-        </div>
-
-        {profile && onUpdateProfile && (
+        <p className="reco-sub">Données pédoclimatiques et historique de la parcelle</p>
+        {(isEdited || (profile && onUpdateProfile)) && (
           <div className="info-edit-actions">
-            {!editing ? (
+            {isEdited && !editing && <span className="edited-badge">Modifié</span>}
+            {profile && onUpdateProfile && (!editing ? (
               <>
                 {isEdited && onResetProfile && (
                   <button
@@ -398,7 +391,7 @@ export default function ParcelCard({
                   <span>Enregistrer</span>
                 </button>
               </>
-            )}
+            ))}
           </div>
         )}
       </div>
