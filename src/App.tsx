@@ -60,10 +60,8 @@ import SuiviSaison from "./components/SuiviSaison";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
 import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
-import DocumentationCard from "./components/DocumentationCard";
 import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
-import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
 import { estCouvert } from "./lib/implantation";
@@ -79,6 +77,21 @@ import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 const moduleCarte = import("./components/SearchMap");
 const SearchMap = lazy(() => moduleCarte);
 const attenteCarte = <div className="map-slot" />;
+
+/** Dossier scientifique (texte Markdown de 46 ko) chargé à l'ouverture de la Documentation */
+let moduleDoc: Promise<typeof import("./components/Documentation")> | null = null;
+function chargerDoc() {
+  if (!moduleDoc) {
+    moduleDoc = import("./components/Documentation");
+    moduleDoc.catch(() => {
+      moduleDoc = null;
+    });
+  }
+  return moduleDoc;
+}
+const DocumentationNav = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationNav })));
+const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationSection })));
+const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
 
 /**
  * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
@@ -413,7 +426,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       }
     }
   }, [showOnboarding]);
-  const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
+  // Nul tant qu'aucune section n'est choisie : la première est affichée
+  const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
   // Parcelles sauvegardées (localStorage)
   const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(chargerParcellesSauvees);
@@ -428,6 +442,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   // Une fois au démarrage : le cache réseau est gardé sous un budget pour ne pas bloquer les sauvegardes
   useEffect(() => {
     entretenirCache();
+  }, []);
+
+  // Documentation téléchargée après le démarrage, hors du chemin critique : ouverture instantanée ensuite
+  useEffect(() => {
+    const timer = window.setTimeout(() => void chargerDoc().catch(() => {}), 4000);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -975,7 +995,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             isEdited={isProfileEdited}
           />
         );
-      if (id === "doc") return DOC_SECTIONS.map((sec) => <DocumentationCard key={sec.id} section={sec} />);
+      if (id === "doc")
+        return (
+          <Suspense fallback={null}>
+            <DocumentationComplete />
+          </Suspense>
+        );
       if (!recommendation || !profile) return <p className="s2-muted">Calcul en cours…</p>;
       if (id === "suivi") return suiviPanel();
       if (id === "reco")
@@ -1619,18 +1644,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         <span>{item.label}</span>
                       </button>
                       {item.id === "doc" && active && (
-                        <div className="sb-sub">
-                          {DOC_SECTIONS.map((sec) => (
-                            <button
-                              key={sec.id}
-                              type="button"
-                              className={`sb-subitem ${activeDocId === sec.id ? "is-active" : ""}`}
-                              onClick={() => setActiveDocId(sec.id)}
-                            >
-                              {sec.shortLabel}
-                            </button>
-                          ))}
-                        </div>
+                        <Suspense fallback={null}>
+                          <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
+                        </Suspense>
                       )}
                     </div>
                   );
@@ -1736,11 +1752,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             ) : (
               <>
                   {activePanel === "doc" ? (
-                    <DocumentationCard
-                      section={
-                        DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
-                      }
-                    />
+                    <Suspense fallback={null}>
+                      <DocumentationSection activeId={activeDocId} />
+                    </Suspense>
                   ) : !activeParcel ? null : activePanel === "fiche" && recommendation && !recommendation.top_associations.length ? (
                     <div className="s2-loading">
                       <h2>Aucune culture mixte adaptée à ce champ</h2>
