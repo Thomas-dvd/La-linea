@@ -9,14 +9,14 @@
   padding: 11px 18px;
   border: 0;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--ink);
   color: #fff;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 14px;
-  box-shadow: 0 8px 24px rgba(16, 24, 20, 0.18);
+  box-shadow: var(--shadow-pop);
   cursor: pointer;
-  transition: background 0.15s, transform 0.15s;
+  transition: background 180ms var(--ease), transform 180ms var(--ease);
 }
 .asst-fab:hover { background: var(--accent-hover); transform: translateY(-1px); }
 
@@ -31,8 +31,8 @@
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 18px 48px rgba(16, 24, 20, 0.18);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
   overflow: hidden;
   animation: asst-in 0.18s ease-out;
 }
@@ -60,7 +60,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.asst-icon:hover { background: var(--surface-2); color: var(--ink); }
+.asst-icon:hover { background: var(--fill); color: var(--ink); }
 
 .asst-msgs {
   flex: 1;
@@ -75,15 +75,16 @@
 .asst-suggest button {
   text-align: left;
   padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--fill);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  transition: background 180ms var(--ease);
 }
-.asst-suggest button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.asst-suggest button:hover { background: var(--fill-2); }
 
 .asst-msg {
   max-width: 88%;
@@ -94,8 +95,8 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.asst-msg.is-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-.asst-msg.is-assistant { align-self: flex-start; background: var(--surface-2); color: var(--ink); border-bottom-left-radius: 4px; }
+.asst-msg.is-user { align-self: flex-end; background: var(--forest); color: #fff; border-bottom-right-radius: 4px; }
+.asst-msg.is-assistant { align-self: flex-start; background: var(--fill); color: var(--ink); border-bottom-left-radius: 4px; }
 .asst-li { display: inline-block; padding-left: 4px; }
 
 .asst-dots { display: inline-block; width: 28px; height: 8px; background: radial-gradient(circle, var(--muted) 3px, transparent 3.5px) 0 0 / 10px 8px repeat-x; animation: asst-blink 1s infinite; }
@@ -106,22 +107,24 @@
   flex: 1;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   font: inherit;
   font-size: 14px;
-  background: var(--surface);
+  background: var(--fill);
   color: var(--ink);
 }
-.asst-form input:focus { outline: none; border-color: var(--line-focus); box-shadow: var(--shadow-focus); }
+.asst-form input:focus { outline: none; border-color: var(--line-focus); background: var(--surface); box-shadow: var(--shadow-focus); }
 .asst-form button {
   display: grid;
   place-items: center;
   width: 40px;
   border: 0;
-  border-radius: 10px;
-  background: var(--accent);
+  border-radius: var(--radius);
+  background: var(--ink);
   color: #fff;
   cursor: pointer;
+  transition: background 180ms var(--ease);
 }
+.asst-form button:hover:not(:disabled) { background: var(--accent-hover); }
 .asst-form button:disabled { opacity: 0.4; cursor: default; }

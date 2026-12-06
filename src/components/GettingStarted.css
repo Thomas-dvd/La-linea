@@ -1,0 +1,167 @@
+/* Liste de démarrage du parcours */
+.gs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ink);
+}
+
+.gs-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gs-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: var(--forest);
+}
+
+.gs-count {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.gs-bar {
+  height: 4px;
+  background: var(--fill-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.gs-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.4s var(--ease);
+}
+
+.gs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gs-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.gs-step.is-current {
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.gs-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.gs-step.is-current .gs-dot {
+  color: var(--surface);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.gs-step.is-done .gs-dot {
+  color: var(--surface);
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.gs-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gs-step-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.gs-step.is-done .gs-step-title {
+  color: var(--muted);
+}
+
+.gs-desc {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.gs-btn {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.gs-btn:hover {
+  background: var(--fill);
+}
+
+.gs-btn.is-primary {
+  color: var(--surface);
+  background: var(--forest);
+  border-color: var(--forest);
+}
+
+.gs-btn.is-primary:hover {
+  background: var(--accent-hover);
+}
+
+.gs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .gs-step {
+    flex-wrap: wrap;
+  }
+
+  .gs-btn {
+    margin-left: 42px;
+    width: calc(100% - 42px);
+  }
+}

@@ -565,11 +565,11 @@ body {
   flex-shrink: 0;
   border-radius: 10px;
   background: var(--accent-soft);
-  border: 1px solid rgba(31, 122, 85, 0.22);
+  border: 1px solid rgb(54 91 67 / 0.22);
 }
 
 .parcel-silhouette polygon {
-  fill: rgba(31, 122, 85, 0.28);
+  fill: rgb(54 91 67 / 0.28);
   stroke: var(--accent);
   stroke-width: 1.8;
   stroke-linejoin: round;
@@ -634,7 +634,7 @@ body {
 .btn-secondary:hover,
 .btn-secondary.is-active {
   background: var(--accent-soft);
-  border-color: rgba(31, 122, 85, 0.35);
+  border-color: rgb(54 91 67 / 0.35);
   color: var(--accent);
 }
 
@@ -671,7 +671,7 @@ body {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #d5d8d3 transparent;
+  scrollbar-color: var(--line-strong) transparent;
   animation: blockReveal 220ms ease both;
 }
 
@@ -703,7 +703,7 @@ body {
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border: 1px solid rgba(143, 87, 12, 0.25);
+  border: 1px solid rgb(143 87 12 / 0.25);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.7);
   color: inherit;
@@ -714,7 +714,7 @@ body {
 }
 
 .retry-link:hover {
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .soil-grid {
@@ -1079,13 +1079,13 @@ body {
 }
 
 .top3-tab:hover {
-  border-color: rgba(31, 122, 85, 0.35);
+  border-color: rgb(54 91 67 / 0.35);
 }
 
 .top3-tab.is-active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(31, 122, 85, 0.12);
+  box-shadow: 0 0 0 2px rgb(54 91 67 / 0.12);
 }
 
 .top3-tab-left {
@@ -1266,12 +1266,12 @@ body {
 }
 
 .cal-12-cell.is-harv {
-  background: #c49224;
-  border-color: #c49224;
+  background: var(--wheat);
+  border-color: var(--wheat);
 }
 
 .cal-12-cell.is-sow.is-harv {
-  background: linear-gradient(135deg, var(--accent) 50%, #c49224 50%);
+  background: linear-gradient(135deg, var(--accent) 50%, var(--wheat) 50%);
   border-color: var(--accent);
 }
 
@@ -1459,7 +1459,7 @@ body {
 .btn-save-parcel {
   height: 28px;
   padding: 0 10px;
-  border: 1px solid rgba(31, 122, 85, 0.35);
+  border: 1px solid rgb(54 91 67 / 0.35);
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
@@ -1561,7 +1561,7 @@ body {
 }
 
 .saved-remove-btn:hover {
-  background: rgba(196, 61, 61, 0.1);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -1759,7 +1759,7 @@ body {
 }
 
 .gain-bar-fill.tone-mid {
-  background: #c7821b;
+  background: var(--wheat);
 }
 
 .gain-bar-fill.tone-low {
@@ -1864,7 +1864,7 @@ body {
   margin-bottom: 14px;
   border-radius: 14px;
   background: var(--accent-soft);
-  border: 1px solid rgba(31, 122, 85, 0.22);
+  border: 1px solid rgb(54 91 67 / 0.22);
 }
 
 .comp-banner-label {
@@ -2045,12 +2045,12 @@ body {
 
 .subsidies-tab:hover {
   color: var(--ink);
-  border-color: rgba(20, 23, 21, 0.25);
+  border-color: var(--line-strong);
 }
 
 .subsidies-tab.is-active {
   background: var(--accent-soft);
-  border-color: rgba(31, 122, 85, 0.35);
+  border-color: rgb(54 91 67 / 0.35);
   color: var(--accent);
 }
 
@@ -2121,8 +2121,8 @@ body {
 }
 
 .subsidy-badge.scope-europe {
-  background: #e6eefc;
-  color: #1d4ed8;
+  background: var(--fill-2);
+  color: var(--ink-2);
 }
 
 .subsidy-badge.scope-france {
@@ -2244,7 +2244,7 @@ body {
 
 .parcel-clear-btn:hover {
   color: var(--danger);
-  border-color: rgba(196, 61, 61, 0.3);
+  border-color: var(--danger-soft);
 }
 
 .ilot-chips {
@@ -2282,7 +2282,7 @@ body {
 }
 
 .ilot-chip-rm:hover {
-  background: rgba(196, 61, 61, 0.12);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -2332,12 +2332,12 @@ body {
 
 .bcae7-banner.is-ok {
   background: var(--accent-soft);
-  border-color: rgba(31, 122, 85, 0.25);
+  border-color: rgb(54 91 67 / 0.25);
 }
 
 .bcae7-banner.is-warn {
   background: var(--warn-bg);
-  border-color: rgba(199, 130, 27, 0.28);
+  border-color: rgb(143 87 12 / 0.28);
 }
 
 .bcae7-top {
@@ -2643,7 +2643,7 @@ body {
 
 .econ-table td {
   padding: 7px 8px;
-  border-bottom: 1px solid rgba(226, 228, 224, 0.55);
+  border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
 
@@ -2711,8 +2711,8 @@ body {
 }
 
 .clim-badge.is-warm {
-  background: #fdeceb;
-  color: #b43c32;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .clim-badge.is-warn {
@@ -2759,8 +2759,8 @@ body {
 }
 
 .clim-rank-card.is-future {
-  border-color: rgba(31, 122, 85, 0.3);
-  background: rgba(233, 243, 237, 0.35);
+  border-color: rgb(54 91 67 / 0.3);
+  background: var(--accent-soft);
 }
 
 .clim-rank-head {
@@ -2806,7 +2806,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #2f6db3;
+  color: var(--sage);
   font-weight: 500;
 }
 
@@ -2825,13 +2825,13 @@ body {
 }
 
 .clim-shift-box.is-rising {
-  border-color: rgba(31, 122, 85, 0.25);
-  background: rgba(233, 243, 237, 0.3);
+  border-color: rgb(54 91 67 / 0.25);
+  background: var(--accent-soft);
 }
 
 .clim-shift-box.is-declining {
-  border-color: rgba(199, 130, 27, 0.28);
-  background: rgba(251, 244, 230, 0.45);
+  border-color: rgb(143 87 12 / 0.28);
+  background: var(--warn-bg);
 }
 
 .clim-shift-box h4 {
@@ -2933,7 +2933,7 @@ body {
 
 .kv-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(31, 122, 85, 0.14);
+  box-shadow: 0 0 0 2px rgb(54 91 67 / 0.14);
 }
 
 .kv-triple {
@@ -3109,7 +3109,7 @@ body {
 
 .plan3d-range input {
   width: 100%;
-  accent-color: #1da57c;
+  accent-color: var(--accent);
 }
 
 .plan3d-table {
@@ -3174,7 +3174,7 @@ body {
 }
 
 .aides-check input {
-  accent-color: #1da57c;
+  accent-color: var(--accent);
 }
 
 .aides-summary {
@@ -3190,8 +3190,8 @@ body {
   gap: 2px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #f1f8f4;
-  border: 1px solid #d4ebdf;
+  background: var(--fill);
+  border: 0;
 }
 
 .aides-summary small {
@@ -3221,7 +3221,7 @@ body {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .aide-head {
@@ -3255,18 +3255,18 @@ body {
 }
 
 .aide-oui {
-  background: #e3f5ec;
-  color: #1f7a55;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .aide-possible {
-  background: #fdf2dc;
-  color: #a06a0c;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 .aide-non {
-  background: #f8e3e0;
-  color: #b23b2e;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .aide-text,
@@ -3291,7 +3291,7 @@ body {
 
 .aide-demarche a,
 .aides-note a {
-  color: #1f7a55;
+  color: var(--accent-ink);
 }
 
 .aides-steps {
@@ -3338,13 +3338,13 @@ body {
   align-items: center;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #f1f8f4;
-  border: 1px solid #d4ebdf;
+  background: var(--fill);
+  border: 0;
 }
 
 .impl-kpis svg {
   grid-row: span 2;
-  color: #1f7a55;
+  color: var(--accent-ink);
 }
 
 .impl-kpis small {
@@ -3503,7 +3503,7 @@ body {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.6;
-  color: var(--ink-2, #2b312d);
+  color: var(--ink-2);
 }
 
 .doc-link {
@@ -3520,7 +3520,7 @@ body {
   gap: 5px;
   font-size: 13.5px;
   line-height: 1.55;
-  color: var(--ink-2, #2b312d);
+  color: var(--ink-2);
 }
 
 .doc-sublist {
@@ -3553,7 +3553,7 @@ body {
 
 .doc-callout.is-important {
   background: var(--accent-soft);
-  border-color: rgba(31, 122, 85, 0.28);
+  border-color: rgb(54 91 67 / 0.28);
 }
 
 .doc-callout.is-important svg {
@@ -3562,7 +3562,7 @@ body {
 
 .doc-callout.is-note {
   background: var(--warn-bg);
-  border-color: rgba(199, 130, 27, 0.28);
+  border-color: rgb(143 87 12 / 0.28);
 }
 
 .doc-callout.is-note svg {
@@ -3593,7 +3593,7 @@ body {
 
 .doc-table td {
   padding: 8px 10px;
-  border-bottom: 1px solid rgba(226, 228, 224, 0.65);
+  border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
 
@@ -3659,7 +3659,7 @@ body {
 
 .doc-diagram-node.is-accent {
   background: var(--accent-soft);
-  border-color: rgba(31, 122, 85, 0.28);
+  border-color: rgb(54 91 67 / 0.28);
 }
 
 .doc-diagram-node strong {
@@ -3671,4 +3671,633 @@ body {
 .doc-diagram-node small {
   font-size: 11.5px;
   color: var(--muted);
+}
+
+/* =============================================================================
+ * Finition premium des blocs de contenu
+ * Surfaces blanches arrondies, sous-blocs lus par aplats clairs (--fill) sans
+ * bordure, encre forêt pour l'actif, pastilles et barres fines. Ces règles
+ * viennent après les définitions de base et les harmonisent sur la palette.
+ * ========================================================================== */
+
+/* --- Carte --- */
+.block-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: none;
+  padding: 24px;
+}
+
+.parcel-summary-card,
+.saved-card {
+  padding: 18px 20px;
+}
+
+/* --- Titres, sous-titres, eyebrows --- */
+.reco-title,
+.parcel-title,
+.subsidies-title,
+.doc-title {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.parcel-title {
+  font-size: 20px;
+}
+
+.reco-sub,
+.parcel-meta {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.reco-head {
+  margin-bottom: 20px;
+}
+
+.subsidies-eyebrow,
+.doc-kicker,
+.gains-title,
+.soil-group h3,
+.detail-box h4,
+.clim-col h3,
+.doc-diagram-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--subtle);
+}
+
+.subsidies-eyebrow svg,
+.detail-box h4 svg {
+  color: var(--accent);
+}
+
+.reco-section-title,
+.itin-box h3,
+.syn-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.reco-section + .reco-section {
+  margin-top: 24px;
+  padding-top: 20px;
+}
+
+.assoc-detail-title {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+
+/* --- Sous-blocs : aplat clair, sans bordure --- */
+.soil-group,
+.crop-row,
+.assoc-item,
+.detail-box,
+.gain-card,
+.comp-row-card,
+.subsidy-item,
+.rot-step,
+.itin-box,
+.econ-yield-box,
+.clim-delta-tile,
+.clim-rank-card,
+.clim-shift-box,
+.aide-item,
+.aides-summary > div,
+.impl-kpis > div,
+.doc-diagram {
+  background: var(--fill);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.gain-card,
+.comp-row-card,
+.subsidy-item,
+.rot-step,
+.itin-box,
+.econ-yield-box,
+.aide-item,
+.detail-box,
+.assoc-item,
+.soil-group {
+  padding: 16px;
+}
+
+.crop-row,
+.clim-delta-tile,
+.clim-rank-card,
+.clim-shift-box,
+.aides-summary > div,
+.impl-kpis > div {
+  padding: 14px;
+}
+
+/* Variantes d'état : teinte d'aplat au lieu d'une bordure colorée */
+.clim-rank-card.is-future,
+.clim-shift-box.is-rising {
+  background: var(--accent-soft);
+}
+
+.clim-shift-box.is-declining {
+  background: var(--warn-bg);
+}
+
+/* Éléments posés sur un aplat : surface blanche, sans bordure */
+.dose-card,
+.weed-steps > div,
+.comp-vs,
+.doc-diagram-node {
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.doc-diagram-node.is-accent {
+  background: var(--accent-soft);
+}
+
+/* Bandeaux informatifs */
+.constraints-box,
+.detail-warnings,
+.source-error {
+  border-radius: var(--radius-lg);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.comp-banner,
+.bcae7-banner,
+.clim-summary,
+.doc-callout {
+  border: 0;
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+
+.comp-banner,
+.bcae7-banner.is-ok,
+.clim-summary,
+.doc-callout.is-important {
+  background: var(--accent-soft);
+}
+
+.bcae7-banner.is-warn,
+.doc-callout.is-note {
+  background: var(--warn-bg);
+}
+
+.comp-banner-label {
+  color: var(--accent-ink);
+}
+
+/* --- KPIs --- */
+.comp-banner-value,
+.aides-summary strong,
+.impl-kpis strong {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.impl-kpis strong {
+  font-size: 20px;
+}
+
+.aides-summary small,
+.impl-kpis small,
+.clim-delta-tile small,
+.comp-vs small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.impl-kpis svg {
+  color: var(--accent);
+}
+
+.clim-delta-tile strong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* --- Boutons --- */
+.btn-secondary,
+.btn-primary {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  transition:
+    background 180ms var(--ease),
+    color 180ms var(--ease),
+    opacity 180ms var(--ease);
+}
+
+.btn-primary {
+  border: 0;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  border: 0;
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--line-strong);
+  color: var(--ink);
+}
+
+.btn-secondary.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.btn-save-parcel {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 500;
+  transition: background 180ms var(--ease);
+}
+
+.btn-save-parcel:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+
+.retry-link {
+  border: 0;
+  background: var(--surface);
+}
+
+.subsidies-close {
+  border: 0;
+  background: var(--fill);
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.subsidies-close:hover {
+  background: var(--fill-2);
+}
+
+.parcel-clear-btn {
+  border: 0;
+  background: var(--fill);
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.parcel-clear-btn:hover {
+  background: var(--danger-soft);
+}
+
+.gain-more-btn,
+.comp-more-link,
+.subsidy-link,
+.doc-link {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* --- Onglets et sélecteurs segmentés --- */
+.top3-tab {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.top3-tab:hover {
+  background: var(--fill-2);
+}
+
+.top3-tab.is-active {
+  background: var(--forest);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.top3-tab.is-active .rank-num,
+.top3-tab.is-active .kind-badge {
+  color: rgb(255 255 255 / 0.75);
+}
+
+.top3-tab.is-active .score-pill,
+.top3-tab.is-active .kind-badge {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+
+.subsidies-tab {
+  border: 0;
+  background: var(--fill);
+  color: var(--muted);
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.subsidies-tab:hover {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.subsidies-tab.is-active {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.subsidies-loc-chip {
+  background: var(--fill);
+}
+
+.horizon-switch {
+  border: 0;
+  background: var(--fill);
+}
+
+.horizon-btn {
+  font-weight: 500;
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.horizon-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(16 24 20 / 8%);
+}
+
+/* --- Champs --- */
+.comp-field input,
+.comp-field select,
+.subsidies-region-select,
+.aides-field input,
+.kv-input {
+  border: 1px solid transparent;
+  background: var(--fill);
+  color: var(--ink);
+  transition: border-color 180ms var(--ease), background 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+.comp-field input:focus,
+.comp-field select:focus,
+.subsidies-region-select:focus,
+.aides-field input:focus,
+.kv-input:focus {
+  outline: none;
+  border-color: var(--line-focus);
+  background: var(--surface);
+  box-shadow: var(--shadow-focus);
+}
+
+.kv-input {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+/* --- Pastilles et badges --- */
+.tag,
+.species-chip,
+.ilot-chip {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.score-pill,
+.kind-badge,
+.aide-pill,
+.subsidy-badge,
+.gain-pill,
+.clim-badge,
+.edited-badge,
+.rot-year-badge,
+.delta-chip {
+  border: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-pill,
+.kind-badge,
+.aide-pill,
+.subsidy-badge,
+.gain-pill,
+.edited-badge {
+  padding: 3px 10px;
+}
+
+.score-pill-lg {
+  padding: 5px 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Positif */
+.score-pill,
+.kind-mixte,
+.gain-pill.tone-high,
+.aide-oui,
+.subsidy-badge.scope-france,
+.edited-badge,
+.delta-chip.is-up {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* Attention */
+.gain-pill.tone-mid,
+.aide-possible,
+.subsidy-badge.scope-region,
+.clim-badge.is-warn,
+.delta-chip.is-down,
+.comp-delta-pill.is-neg {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+/* Négatif */
+.aide-non,
+.clim-badge.is-warm {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Neutre */
+.kind-simple,
+.gain-pill.tone-low,
+.subsidy-badge.scope-europe,
+.clim-badge.is-neutral {
+  border: 0;
+  background: var(--fill-2);
+  color: var(--muted);
+}
+
+.rot-year-badge {
+  padding: 3px 10px;
+  background: var(--forest);
+  color: #ffffff;
+}
+
+.comp-delta-pill {
+  font-weight: 600;
+}
+
+.comp-delta-pill.is-pos {
+  background: var(--forest);
+  color: #ffffff;
+}
+
+.rank-num {
+  font-weight: 600;
+  color: var(--subtle);
+}
+
+/* --- Scores et barres fines --- */
+.score-value,
+.species-score,
+.subsidy-amount {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-bar,
+.gain-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fill-2);
+}
+
+.score-fill,
+.gain-bar-fill,
+.gain-bar-fill.tone-high {
+  background: var(--accent);
+  transition: width 400ms var(--ease);
+}
+
+.gain-bar-fill.tone-mid {
+  background: var(--wheat);
+}
+
+.gain-bar-fill.tone-low {
+  background: var(--subtle);
+}
+
+.cal-12-cell {
+  border: 0;
+  background: var(--fill-2);
+}
+
+.dot-harv {
+  background: var(--wheat);
+}
+
+/* --- Tableaux --- */
+.econ-table th,
+.doc-table th,
+.impl-table th,
+.plan3d-table th {
+  padding: 8px 10px;
+  background: none;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: left;
+}
+
+.econ-table td,
+.doc-table td,
+.impl-table td,
+.plan3d-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.econ-table tr:last-child td,
+.doc-table tr:last-child td,
+.impl-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+
+.econ-costs-strip,
+.gain-details {
+  border-top-style: solid;
+}
+
+/* --- Listes de parcelles sauvegardées --- */
+.saved-item {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--fill);
+  transition: background 180ms var(--ease);
+}
+
+.saved-item:hover {
+  background: var(--fill-2);
+}
+
+.saved-item.is-active {
+  background: var(--accent-soft);
+}
+
+.saved-remove-btn {
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+/* --- Silhouette de la parcelle --- */
+.parcel-silhouette {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+/* --- Vide --- */
+.empty-left-card {
+  color: var(--muted);
+  font-size: 14px;
 }

@@ -69,7 +69,7 @@ export default function AidesCard({ assoc, parcelHa }: AidesCardProps) {
         <div>
           <small>Code de déclaration proposé</small>
           <strong>{res.codeTelepac ? res.codeTelepac.code : "Culture principale"}</strong>
-          <span>{res.codeTelepac?.libelle ?? "Déclarer la culture maraîchère principale de la planche."}</span>
+          <span>{res.codeTelepac?.libelle ?? res.sansCode}</span>
         </div>
         <div>
           <small>Écorégime · {res.ecoRegime.categorie}</small>

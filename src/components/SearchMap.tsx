@@ -152,6 +152,8 @@ interface SearchMapProps {
   onCreateCustomParcel: (parcel: RpgFeature) => void;
   /** Plan de culture mixte à afficher en 3D sur la parcelle (hauteur réelle des plantes, exagérée) */
   strips?: GeoJSON.FeatureCollection | null;
+  /** Incrémenté depuis l'extérieur (accueil) pour ouvrir le mode tracé */
+  drawRequest?: number;
 }
 
 export default function SearchMap({
@@ -160,6 +162,7 @@ export default function SearchMap({
   onSelectParcel,
   onCreateCustomParcel,
   strips,
+  drawRequest = 0,
 }: SearchMapProps) {
   const slotRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -206,6 +209,13 @@ export default function SearchMap({
   const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
   const drawModeRef = useRef(false);
   drawModeRef.current = drawMode;
+
+  useEffect(() => {
+    if (drawRequest > 0) {
+      setDraftPoints([]);
+      setDrawMode(true);
+    }
+  }, [drawRequest]);
 
   useEffect(() => {
     if (!containerRef.current) return;

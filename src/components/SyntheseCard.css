@@ -8,20 +8,18 @@
   display: flex;
   gap: 14px;
   align-items: flex-start;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid #d4ebdf;
-  background: linear-gradient(135deg, #eef8f2, #f8fcf9);
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  border: 0;
+  background: var(--accent-soft);
 }
 
 .syn-verdict.is-tester {
-  border-color: #f1e2b8;
-  background: linear-gradient(135deg, #fdf7e6, #fffcf3);
+  background: var(--warn-bg);
 }
 
 .syn-verdict.is-deconseille {
-  border-color: #f2d2cd;
-  background: linear-gradient(135deg, #fcefed, #fff8f7);
+  background: var(--danger-soft);
 }
 
 .syn-verdict-icon {
@@ -30,30 +28,33 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
-  background: var(--accent);
+  border-radius: var(--radius);
+  background: var(--forest);
   color: #ffffff;
 }
 
 .syn-verdict.is-tester .syn-verdict-icon {
-  background: #c8901a;
+  background: var(--warn-ink);
 }
 
 .syn-verdict.is-deconseille .syn-verdict-icon {
-  background: #c0533f;
+  background: var(--danger);
 }
 
 .syn-verdict small {
   font-size: 11.5px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--subtle);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .syn-verdict h2 {
   margin: 2px 0 4px;
-  font-size: 19px;
-  line-height: 1.25;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
   color: var(--ink);
 }
 
@@ -74,10 +75,10 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #ffffff;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
 }
 
 .syn-kpi > svg {
@@ -85,13 +86,16 @@
 }
 
 .syn-kpi small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .syn-kpi strong {
-  font-size: 20px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
@@ -100,7 +104,7 @@
 }
 
 .syn-kpi strong.is-neg {
-  color: #c0533f;
+  color: var(--danger);
 }
 
 .syn-kpi span {
@@ -112,10 +116,10 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #fbfcfb;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
 }
 
 .syn-title {
@@ -123,7 +127,9 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 
@@ -148,19 +154,24 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 11px;
-  border: 1px solid var(--line);
+  padding: 7px 12px;
+  border: 0;
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 180ms var(--ease), color 180ms var(--ease);
+}
+
+.syn-seg button:hover {
+  background: var(--fill-2);
 }
 
 .syn-seg button.active {
-  border-color: var(--accent);
-  background: var(--accent);
+  background: var(--ink);
   color: #ffffff;
 }
 
@@ -184,8 +195,8 @@
 
 .syn-bar-track {
   height: 26px;
-  border-radius: 8px;
-  background: #eef1ef;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
   overflow: hidden;
 }
 
@@ -196,14 +207,15 @@
   height: 100%;
   min-width: 34px;
   padding-right: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: #ffffff;
   font-weight: 600;
-  transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  font-variant-numeric: tabular-nums;
+  transition: width 600ms var(--ease);
 }
 
 .syn-bar.is-mono {
-  background: #b9a27a;
+  background: var(--sage);
 }
 
 .syn-bar.is-mixte {
@@ -212,7 +224,8 @@
 
 .syn-bar-loss {
   text-align: right;
-  color: #c0533f;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
@@ -223,11 +236,12 @@
 }
 
 .syn-species span {
-  padding: 4px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: #eef6f1;
-  font-size: 11.5px;
-  color: var(--ink);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .syn-conclusion {
@@ -259,7 +273,7 @@
 }
 
 .syn-list.is-vigilance li::marker {
-  color: #c8901a;
+  color: var(--warn-ink);
 }
 
 .syn-questions {
@@ -269,19 +283,18 @@
 }
 
 .syn-q {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #ffffff;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .syn-q.is-oui {
-  border-color: #bfe3cf;
+  background: var(--accent-soft);
 }
 
 .syn-q.is-non {
-  border-color: #f1e2b8;
-  background: #fffcf3;
+  background: var(--warn-bg);
 }
 
 .syn-q-head {
@@ -300,19 +313,20 @@
 }
 
 .syn-q-btns button {
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #ffffff;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
   color: var(--ink);
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 180ms var(--ease), color 180ms var(--ease);
 }
 
 .syn-q-btns button.active {
-  border-color: var(--accent);
-  background: var(--accent);
+  background: var(--ink);
   color: #ffffff;
 }
 
@@ -333,20 +347,30 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #ffffff;
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 180ms var(--ease);
+}
+
+.syn-btn:hover {
+  background: var(--line-strong);
 }
 
 .syn-btn.is-primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  background: var(--ink);
   color: #ffffff;
+}
+
+.syn-btn.is-primary:hover {
+  background: var(--accent-hover);
 }
 
 .syn-note {

@@ -39,6 +39,8 @@ export interface AidesResult {
   typeMelange: string;
   /** Code culture telepac proposé */
   codeTelepac: { code: string; libelle: string } | null;
+  /** Ce qu'il faut déclarer quand aucun code de mélange ne s'applique */
+  sansCode: string;
   ecoRegime: {
     categorie: string;
     points: number;
@@ -419,9 +421,18 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
     "Pour les MAEC, le bio et les investissements : contacter la DDT(M), la chambre d'agriculture ou la Région.",
   ];
 
+  const sansCode = couvert
+    ? "En interculture, la parcelle garde le code de sa culture principale. Le couvert se déclare en culture secondaire s'il est en place du 15 novembre au 15 février."
+    : vegetables.length
+      ? "Déclarer la culture maraîchère principale de la planche."
+      : bandes
+        ? "La notice ne prévoit de code inter-rangs que pour 2 ou 3 cultures : voir avec la DDT(M)."
+        : "Déclarer la culture principale de la parcelle.";
+
   return {
     typeMelange,
     codeTelepac,
+    sansCode,
     ecoRegime: { categorie, points, bareme, partTerresArables: part },
     aides,
     demarches,

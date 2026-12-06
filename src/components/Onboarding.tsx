@@ -1,0 +1,223 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, Loader2, MapPin, Pencil, Search, Map as MapIcon } from "lucide-react";
+import { geocode, type GeocodeResult } from "../lib/data/geocode";
+import terraLogo from "../assets/logos/terra-logo-horizontal.svg";
+import byLaLineaLogo from "../assets/logos/by-la-linea-logo.svg";
+import "./Onboarding.css";
+
+interface Props {
+  onPick: (r: GeocodeResult) => void;
+  onExplore: () => void;
+  onDraw: () => void;
+}
+
+const STEPS = [
+  "Trouvez votre parcelle",
+  "Comparez les associations de cultures",
+  "Récupérez votre plan et votre rapport PDF",
+];
+
+/** Écran d'accueil plein écran : recherche du champ puis entrée dans l'application. */
+export default function Onboarding({ onPick, onExplore, onDraw }: Props) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<GeocodeResult[]>([]);
+  const [active, setActive] = useState(-1);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef(0);
+  const listId = useId();
+
+  // Recherche différée de 250 ms ; seules les réponses de la dernière requête sont gardées.
+  useEffect(() => {
+    const q = query.trim();
+    const id = ++request.current;
+    if (q.length < 3) {
+      setResults([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+    setLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await geocode(q);
+        if (id !== request.current) return;
+        setResults(found);
+        setActive(found.length ? 0 : -1);
+        setOpen(true);
+        setError(found.length ? null : "Aucun lieu trouvé. Essayez une commune ou des coordonnées GPS.");
+      } catch {
+        if (id !== request.current) return;
+        setResults([]);
+        setError("La recherche est indisponible pour le moment.");
+      } finally {
+        if (id === request.current) setLoading(false);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const pick = (r: GeocodeResult) => {
+    setOpen(false);
+    onPick(r);
+  };
+
+  const submit = async () => {
+    const q = query.trim();
+    if (q.length < 3) return;
+    if (results.length) return pick(results[active >= 0 ? active : 0]);
+    // Résultats pas encore arrivés : recherche immédiate.
+    const id = ++request.current;
+    setLoading(true);
+    try {
+      const found = await geocode(q);
+      if (id !== request.current) return;
+      if (found.length) pick(found[0]);
+      else setError("Aucun lieu trouvé. Essayez une commune ou des coordonnées GPS.");
+    } catch {
+      if (id === request.current) setError("La recherche est indisponible pour le moment.");
+    } finally {
+      if (id === request.current) setLoading(false);
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" && results.length) {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => (i + 1) % results.length);
+    } else if (e.key === "ArrowUp" && results.length) {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
+  const showList = open && results.length > 0;
+
+  return (
+    <div className="onb" role="dialog" aria-modal="true" aria-labelledby="onb-title">
+      <div className="onb-left">
+        <header className="onb-brand onb-in" style={{ "--d": 0 } as React.CSSProperties}>
+          <img className="onb-logo" src={terraLogo} alt="TERRA" />
+          <a className="onb-partner" href="https://vca.euratechnologies.com/" target="_blank" rel="noopener noreferrer">
+            <img src={byLaLineaLogo} alt="by La Linea" />
+          </a>
+        </header>
+
+        <main className="onb-main">
+          <h1 id="onb-title" className="onb-title onb-in" style={{ "--d": 1 } as React.CSSProperties}>
+            Où se trouve votre champ&nbsp;?
+          </h1>
+          <p className="onb-sub onb-in" style={{ "--d": 2 } as React.CSSProperties}>
+            Trouvez votre parcelle : TERRA vous dit quelles cultures associer, ce que vous y gagnez et comment les semer.
+          </p>
+
+          <form
+            className="onb-form onb-in"
+            style={{ "--d": 3 } as React.CSSProperties}
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
+            <div className="onb-field">
+              <Search size={18} className="onb-field-ico" aria-hidden="true" />
+              <input
+                autoFocus
+                type="text"
+                enterKeyHint="search"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Adresse, commune ou coordonnées GPS de votre champ"
+                role="combobox"
+                aria-expanded={showList}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
+                placeholder="Commune, adresse ou coordonnées GPS"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setOpen(true);
+                }}
+                onFocus={() => setOpen(true)}
+                onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+                onKeyDown={onKeyDown}
+              />
+              {loading && <Loader2 size={18} className="spin onb-field-load" role="status" aria-label="Recherche en cours" />}
+              {showList && (
+                <ul className="onb-list" id={listId} role="listbox">
+                  {results.map((r, i) => (
+                    <li
+                      key={`${r.lon},${r.lat},${i}`}
+                      id={`${listId}-${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      className={i === active ? "onb-opt is-active" : "onb-opt"}
+                      onMouseEnter={() => setActive(i)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        pick(r);
+                      }}
+                    >
+                      <MapPin size={16} aria-hidden="true" />
+                      <span>
+                        <strong>{r.label}</strong>
+                        {r.context && <small>{r.context}</small>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button className="onb-cta" type="submit" disabled={query.trim().length < 3}>
+              Trouver mon champ <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </form>
+          {error && <p className="onb-error" role="status">{error}</p>}
+
+          <div className="onb-links onb-in" style={{ "--d": 4 } as React.CSSProperties}>
+            <button type="button" onClick={onDraw}><Pencil size={15} aria-hidden="true" /> Tracer mon champ sur la carte</button>
+            <button type="button" onClick={onExplore}><MapIcon size={15} aria-hidden="true" /> Explorer la carte</button>
+          </div>
+
+          <ol className="onb-steps onb-in" style={{ "--d": 5 } as React.CSSProperties} aria-label="Comment ça marche">
+            {STEPS.map((s, i) => (
+              <li key={s}>
+                <span className="onb-step-num">{i + 1}</span>
+                <span>{s}</span>
+              </li>
+            ))}
+          </ol>
+
+          <details className="onb-sources onb-in" style={{ "--d": 6 } as React.CSSProperties}>
+            <summary>D’où viennent les données&nbsp;?</summary>
+            <dl>
+              <div><dt>Parcelles</dt><dd>RPG (IGN)</dd></div>
+              <div><dt>Sols</dt><dd>SoilGrids et BRGM</dd></div>
+              <div><dt>Climat</dt><dd>Open-Meteo et DRIAS</dd></div>
+              <div><dt>Aides</dt><dd>Notices telepac 2025</dd></div>
+            </dl>
+          </details>
+        </main>
+      </div>
+
+      <aside className="onb-visual" aria-hidden="true">
+        <img src={`${import.meta.env.BASE_URL}images/terra-champs.jpg`} alt="" fetchPriority="high" />
+        <div className="onb-glass">
+          <span className="onb-glass-kicker">Exemple de résultat</span>
+          <strong className="onb-glass-title">Blé tendre + Pois protéagineux</strong>
+          <div className="onb-glass-row">
+            <span className="onb-chip">LER 1,15 à 1,28</span>
+            <span className="onb-chip is-wheat">Aide couplée possible sous conditions</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

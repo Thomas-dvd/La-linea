@@ -2,17 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import {
   BookOpen,
-  Calculator,
+  Droplets,
   FileDown,
-  Info,
+  Landmark,
+  LayoutGrid,
   Loader2,
   MapPin,
   Repeat,
   Scale,
   Search,
+  Sprout,
   ThermometerSun,
+  Tractor,
   Wrench,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
@@ -35,6 +39,9 @@ import RotationPlannerCard from "./components/RotationPlannerCard";
 import ItineraryCard from "./components/ItineraryCard";
 import SyntheseCard from "./components/SyntheseCard";
 import ExploitationCard from "./components/ExploitationCard";
+import Onboarding from "./components/Onboarding";
+import GettingStarted from "./components/GettingStarted";
+import { cropLabel } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import DocumentationCard from "./components/DocumentationCard";
 import Assistant from "./components/Assistant";
@@ -55,6 +62,50 @@ type LeftPanel =
   | "synthese"
   | "exploitation"
   | "doc";
+
+/** Navigation de l'application : sections et pages */
+const NAV: { label: string; items: { id: LeftPanel; label: string; icon: LucideIcon }[] }[] = [
+  {
+    label: "Ma parcelle",
+    items: [
+      { id: "info", label: "Vue d'ensemble", icon: LayoutGrid },
+      { id: "reco", label: "Cultures mixtes", icon: Sprout },
+      { id: "rotation", label: "Rotation", icon: Repeat },
+      { id: "itinerary", label: "Itinéraire", icon: Wrench },
+    ],
+  },
+  {
+    label: "Économie",
+    items: [
+      { id: "compare", label: "Comparatif", icon: Scale },
+      { id: "subsidies", label: "Aides PAC", icon: Landmark },
+      { id: "exploitation", label: "Exploitation", icon: Tractor },
+    ],
+  },
+  {
+    label: "Climat",
+    items: [
+      { id: "synthese", label: "Sécheresse", icon: Droplets },
+      { id: "climate", label: "Climat 2050", icon: ThermometerSun },
+    ],
+  },
+  { label: "Ressources", items: [{ id: "doc", label: "Documentation", icon: BookOpen }] },
+];
+
+const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
+  info: { group: "Ma parcelle", title: "Vue d'ensemble", sub: "Sol, climat et relief de votre parcelle." },
+  reco: { group: "Ma parcelle", title: "Cultures mixtes", sub: "Les associations de cultures adaptées à votre parcelle." },
+  rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
+  itinerary: { group: "Ma parcelle", title: "Itinéraire technique", sub: "Semis, doses et désherbage." },
+  compare: { group: "Économie", title: "Comparatif", sub: "Votre culture actuelle face à la culture mixte." },
+  subsidies: { group: "Économie", title: "Aides PAC", sub: "Écorégime, aides couplées et dispositifs régionaux." },
+  exploitation: { group: "Économie", title: "Exploitation", sub: "L'effet à l'échelle de toute la ferme." },
+  synthese: { group: "Climat", title: "Sécheresse", sub: "Comment l'association tient une année sèche." },
+  climate: { group: "Climat", title: "Climat 2050", sub: "Projection du climat de la parcelle." },
+  doc: { group: "Ressources", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
+};
+
+const ONBOARDING_KEY = "terra:onboarding-done:v1";
 
 const SAVED_STORAGE_KEY = "terra:saved-parcels:v1";
 
@@ -123,6 +174,23 @@ export default function App() {
 
   const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
 
+  // Commune de la parcelle, pour l'en-tête
+  const [parcelCommuneState, setParcelCommuneState] = useState<string | null>(null);
+  useEffect(() => {
+    setParcelCommuneState(null);
+    if (!activeParcel) return;
+    let cancelled = false;
+    const [lon, lat] = centroidOf(activeParcel.geometry);
+    detectParcelRegion(lat, lon)
+      .then((r) => {
+        if (!cancelled) setParcelCommuneState(r?.commune ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeParcel]);
+
   const [profile, setProfile] = useState<ParcelProfile | null>(null);
   const [baseProfile, setBaseProfile] = useState<ParcelProfile | null>(null);
   const [isProfileEdited, setIsProfileEdited] = useState(false);
@@ -148,9 +216,23 @@ export default function App() {
     });
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>("info");
-  const [ecoMenuOpen, setEcoMenuOpen] = useState(false);
-  const [climateMenuOpen, setClimateMenuOpen] = useState(false);
-  const [docMenuOpen, setDocMenuOpen] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try {
+      return !sessionStorage.getItem(ONBOARDING_KEY);
+    } catch {
+      return true;
+    }
+  });
+  const [drawRequest, setDrawRequest] = useState(0);
+  useEffect(() => {
+    if (!showOnboarding) {
+      try {
+        sessionStorage.setItem(ONBOARDING_KEY, "1");
+      } catch {
+        /* navigation privée : on ignore */
+      }
+    }
+  }, [showOnboarding]);
   const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
 
   // Parcelles sauvegardées (localStorage)
@@ -344,11 +426,6 @@ export default function App() {
 
   async function openLeftPanel(panel: LeftPanel) {
     setActivePanel(panel);
-    if (panel !== "doc") setDocMenuOpen(false);
-    if (panel !== "climate" && panel !== "synthese") setClimateMenuOpen(false);
-    if (panel !== "compare" && panel !== "subsidies" && panel !== "exploitation") {
-      setEcoMenuOpen(false);
-    }
     if (!activeParcel) return;
 
     if (
@@ -492,224 +569,177 @@ export default function App() {
     ? `${chosenAssoc ? chosenAssoc.name + " · " : ""}${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha`
     : null;
 
+  const parcelTitle = activeParcel
+    ? selectedParcels.length > 1
+      ? `Îlot de ${selectedParcels.length} parcelles`
+      : cropLabel(activeParcel.properties.code_cultu)
+    : "";
+  const parcelSub = activeParcel
+    ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha${parcelCommuneState ? ` · ${parcelCommuneState}` : ""}`
+    : "";
+
+  function isDisabled(id: LeftPanel): boolean {
+    if (id === "doc") return false;
+    if (id === "info") return !activeParcel;
+    if (id === "subsidies") return !dataReady;
+    if (id === "exploitation" || id === "synthese") return !activeParcel || calculating;
+    return !dataReady || calculating;
+  }
+
+  function focusSearch() {
+    searchBoxRef.current?.querySelector("input")?.focus();
+  }
+
+  const gettingStartedSteps = [
+    {
+      id: "parcelle",
+      title: "Trouvez votre parcelle",
+      desc: "Cherchez une commune ou une adresse, puis cliquez sur votre champ sur la carte.",
+      done: Boolean(activeParcel),
+      actionLabel: "Rechercher",
+      onAction: focusSearch,
+    },
+    {
+      id: "association",
+      title: "Choisissez une association de cultures",
+      desc: "TERRA classe les associations adaptées à votre sol et à votre climat.",
+      done: false,
+    },
+    {
+      id: "economie",
+      title: "Vérifiez la marge et les aides",
+      desc: "Comparez avec votre culture actuelle et voyez les aides PAC possibles.",
+      done: false,
+    },
+    {
+      id: "rapport",
+      title: "Téléchargez votre rapport",
+      desc: "Un PDF avec la décision, le plan de semis et les questions à poser.",
+      done: false,
+    },
+  ];
+
   return (
     <>
-      <header className="site-header">
-        <img src={terraLogo} alt="Terra" className="header-logo header-logo-terra" />
-        <a
-          href="https://vca.euratechnologies.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="header-logo-link"
-          title="Vibe Coding Arena II — EuraTechnologies Lille"
-          aria-label="Vibe Coding Arena II — EuraTechnologies Lille"
-        >
-          <img src={byLaLineaLogo} alt="by La Linea" className="header-logo header-logo-linea" />
-        </a>
-      </header>
+      {showOnboarding && !activeParcel && (
+        <Onboarding
+          onPick={(r) => {
+            setShowOnboarding(false);
+            selectResult(r);
+          }}
+          onExplore={() => setShowOnboarding(false)}
+          onDraw={() => {
+            setShowOnboarding(false);
+            setDrawRequest((n) => n + 1);
+          }}
+        />
+      )}
 
-      <div className="page-flow">
-        <div className="split-layout">
-          {/* PARTIE GAUCHE : Menu collé à gauche + bloc actif qui remplace le précédent */}
-          <div className="split-left">
-                <aside className="left-rail" aria-label="Actions sur la parcelle">
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "info" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("info")}
-                    disabled={!activeParcel}
-                  >
-                    <Info size={16} />
-                    <span>Informations</span>
-                  </button>
+      <div className="app-shell">
+        <aside className="app-sidebar" aria-label="Navigation">
+          <div className="sb-brand">
+            <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
+            <a
+              href="https://vca.euratechnologies.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sb-logo-linea-link"
+              title="Vibe Coding Arena II, EuraTechnologies Lille"
+            >
+              <img src={byLaLineaLogo} alt="by La Linea" className="sb-logo-linea" />
+            </a>
+          </div>
 
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "reco" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("reco")}
-                    disabled={!dataReady || calculating}
-                  >
-                    {calculating && activePanel === "reco" ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <Calculator size={16} />
-                    )}
-                    <span>Prédictions</span>
-                  </button>
+          <button
+            type="button"
+            className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
+            onClick={() => (activeParcel ? void openLeftPanel("info") : focusSearch())}
+          >
+            <span className="sb-parcel-icon" aria-hidden="true">
+              <MapPin size={15} />
+            </span>
+            <span className="sb-parcel-text">
+              <strong>{activeParcel ? parcelTitle : "Aucune parcelle"}</strong>
+              <small>{activeParcel ? parcelSub : "Cherchez ou cliquez sur la carte"}</small>
+            </span>
+          </button>
 
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "rotation" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("rotation")}
-                    disabled={!dataReady || calculating}
-                  >
-                    {calculating && activePanel === "rotation" ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <Repeat size={16} />
-                    )}
-                    <span>Rotation</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "itinerary" ? "is-active" : ""}`}
-                    onClick={() => void openLeftPanel("itinerary")}
-                    disabled={!dataReady || calculating}
-                  >
-                    {calculating && activePanel === "itinerary" ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <Wrench size={16} />
-                    )}
-                    <span>Itinéraire</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`rail-btn ${
-                      activePanel === "compare" || activePanel === "subsidies" || activePanel === "exploitation"
-                        ? "is-active"
-                        : ""
-                    }`}
-                    onClick={() => {
-                      if (
-                        activePanel === "compare" ||
-                        activePanel === "subsidies" ||
-                        activePanel === "exploitation"
-                      ) {
-                        setEcoMenuOpen((v) => !v);
-                      } else {
-                        setEcoMenuOpen(true);
-                        void openLeftPanel(dataReady ? "compare" : "exploitation");
-                      }
-                    }}
-                    disabled={!activeParcel || calculating}
-                    aria-expanded={ecoMenuOpen}
-                  >
-                    {calculating &&
-                    (activePanel === "compare" || activePanel === "subsidies" || activePanel === "exploitation") ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <Scale size={16} />
-                    )}
-                    <span>Économie</span>
-                  </button>
-
-                  {ecoMenuOpen && (
-                    <nav className="rail-submenu" aria-label="Sous-sections Économie">
+          <nav className="sb-nav">
+            {NAV.map((group) => (
+              <div className="sb-group" key={group.label}>
+                <span className="sb-group-label">{group.label}</span>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const disabled = isDisabled(item.id);
+                  const active = activePanel === item.id;
+                  return (
+                    <div key={item.id}>
                       <button
                         type="button"
-                        className={`rail-subbtn ${activePanel === "compare" ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel("compare")}
-                        disabled={!dataReady || calculating}
+                        className={`sb-item ${active ? "is-active" : ""}`}
+                        onClick={() => void openLeftPanel(item.id)}
+                        disabled={disabled}
+                        aria-current={active ? "page" : undefined}
                       >
-                        Comparatif
+                        {calculating && active ? <Loader2 size={16} className="spin" /> : <Icon size={16} />}
+                        <span>{item.label}</span>
                       </button>
-                      <button
-                        type="button"
-                        className={`rail-subbtn ${activePanel === "subsidies" ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel("subsidies")}
-                        disabled={!dataReady}
-                      >
-                        Aides
-                      </button>
-                      <button
-                        type="button"
-                        className={`rail-subbtn ${activePanel === "exploitation" ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel("exploitation")}
-                        disabled={!activeParcel || calculating}
-                      >
-                        Exploitation
-                      </button>
-                    </nav>
-                  )}
+                      {item.id === "doc" && active && (
+                        <div className="sb-sub">
+                          {DOC_SECTIONS.map((sec) => (
+                            <button
+                              key={sec.id}
+                              type="button"
+                              className={`sb-subitem ${activeDocId === sec.id ? "is-active" : ""}`}
+                              onClick={() => setActiveDocId(sec.id)}
+                            >
+                              {sec.shortLabel}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
 
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "synthese" || activePanel === "climate" ? "is-active" : ""}`}
-                    onClick={() => {
-                      if (activePanel === "synthese" || activePanel === "climate") {
-                        setClimateMenuOpen((v) => !v);
-                      } else {
-                        setClimateMenuOpen(true);
-                        void openLeftPanel("synthese");
-                      }
-                    }}
-                    disabled={!activeParcel || calculating}
-                    aria-expanded={climateMenuOpen}
-                  >
-                    {calculating && (activePanel === "synthese" || activePanel === "climate") ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <ThermometerSun size={16} />
-                    )}
-                    <span>Climat</span>
-                  </button>
+          <div className="sb-foot">
+            <button
+              type="button"
+              className="sb-pdf"
+              onClick={() => void handleExportPdf()}
+              disabled={!dataReady || exportingPdf}
+            >
+              {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
+              <span>{exportingPdf ? "Préparation du rapport…" : "Télécharger le rapport"}</span>
+            </button>
+          </div>
+        </aside>
 
-                  {climateMenuOpen && (
-                    <nav className="rail-submenu" aria-label="Sous-sections Climat">
-                      <button
-                        type="button"
-                        className={`rail-subbtn ${activePanel === "synthese" ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel("synthese")}
-                        disabled={!activeParcel || calculating}
-                      >
-                        Sécheresse
-                      </button>
-                      <button
-                        type="button"
-                        className={`rail-subbtn ${activePanel === "climate" ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel("climate")}
-                        disabled={!dataReady || calculating}
-                      >
-                        Climat 2050
-                      </button>
-                    </nav>
-                  )}
+        <main className="app-main">
+          <header className="main-head">
+            <div className="main-head-text">
+              <span className="main-eyebrow">{PANEL_META[activePanel].group}</span>
+              <h1 className="main-title">{PANEL_META[activePanel].title}</h1>
+              <p className="main-sub">
+                {activePanel === "doc" || !activeParcel ? PANEL_META[activePanel].sub : `${parcelTitle} · ${parcelSub}`}
+              </p>
+            </div>
+            {activeParcel && chosenAssoc && activePanel !== "doc" && (
+              <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
+                <Sprout size={15} />
+                <span>{chosenAssoc.name}</span>
+              </button>
+            )}
+          </header>
 
-                  <button
-                    type="button"
-                    className={`rail-btn ${activePanel === "doc" ? "is-active" : ""}`}
-                    onClick={() => {
-                      setClimateMenuOpen(false);
-                      setEcoMenuOpen(false);
-                      if (activePanel === "doc") {
-                        setDocMenuOpen((v) => !v);
-                      } else {
-                        setActivePanel("doc");
-                        setDocMenuOpen(true);
-                      }
-                    }}
-                    aria-expanded={docMenuOpen}
-                  >
-                    <BookOpen size={16} />
-                    <span>Documentation</span>
-                  </button>
-
-                  {docMenuOpen && (
-                    <nav className="rail-submenu" aria-label="Sections de la documentation">
-                      {DOC_SECTIONS.map((sec) => {
-                        const isSecActive = activePanel === "doc" && activeDocId === sec.id;
-                        return (
-                          <button
-                            key={sec.id}
-                            type="button"
-                            className={`rail-subbtn ${isSecActive ? "is-active" : ""}`}
-                            onClick={() => {
-                              setActiveDocId(sec.id);
-                              setActivePanel("doc");
-                            }}
-                          >
-                            {sec.shortLabel}
-                          </button>
-                        );
-                      })}
-                    </nav>
-                  )}
-                </aside>
-
-                <div className="left-content">
+          <div className="left-content">
+            {!activeParcel && activePanel !== "doc" ? (
+              <GettingStarted steps={gettingStartedSteps} />
+            ) : (
+              <>
                   {activePanel === "doc" ? (
                     <DocumentationCard
                       section={
@@ -800,12 +830,13 @@ export default function App() {
                       )}
                     </>
                   )}
-                </div>
-              </div>
+              </>
+            )}
+          </div>
+        </main>
 
-              {/* PARTIE DROITE : Barre de recherche + Map + résumé sobre + parcelles sauvegardées */}
-              <div className="split-right">
-                <div className="search-wrap" ref={searchBoxRef}>
+        <section className="app-map" aria-label="Carte">
+          <div className="search-wrap" ref={searchBoxRef}>
                   <form className="search-bar" role="search" onSubmit={handleSubmit}>
                     {loading ? (
                       <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
@@ -863,17 +894,19 @@ export default function App() {
                   {error && <p className="search-error">{error}</p>}
                 </div>
 
-                <section className="map-section" aria-label="Carte des parcelles">
+          <section className="map-section" aria-label="Carte des parcelles">
                   <SearchMap
                     target={target}
                     selectedParcels={selectedParcels}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
                     strips={mapStrips}
+                    drawRequest={drawRequest}
                   />
                 </section>
 
-                {activeParcel && (
+          <div className="map-below">
+            {activeParcel && (
                   <ParcelSummaryCard
                     parcel={activeParcel}
                     parcels={selectedParcels}
@@ -889,26 +922,10 @@ export default function App() {
                   onSelectSaved={handleSelectSaved}
                   onRemoveSaved={handleRemoveSaved}
                 />
-              </div>
-        </div>
+          </div>
+        </section>
       </div>
-      {activeParcel && (
-        <button
-          type="button"
-          className="floating-pdf-btn"
-          onClick={() => void handleExportPdf()}
-          disabled={!dataReady || exportingPdf}
-          title="Exporter le résumé complet des onglets en PDF"
-        >
-          {exportingPdf ? (
-            <Loader2 size={16} className="spin" aria-hidden="true" />
-          ) : (
-            <FileDown size={16} aria-hidden="true" />
-          )}
-          <span>{exportingPdf ? "Exportation…" : "Export PDF"}</span>
-        </button>
-      )}
-      <Assistant getDossier={getDossier} sujet={assistantSujet} />
+      {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
     </>
   );
 }

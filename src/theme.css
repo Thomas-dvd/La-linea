@@ -1,0 +1,71 @@
+/* =============================================================================
+ * TERRA · système visuel (palette ivoire et forêt, police Open Sauce Sans)
+ * Chargé après styles.css : il fixe les jetons de couleur, de rayon et de typo.
+ * Les zones se lisent par des aplats clairs sur des surfaces blanches arrondies ;
+ * l'encre forêt signale ce qui est actif ou principal.
+ * ========================================================================== */
+:root {
+  --bg: #f6f5ec;
+  --surface: #fffefa;
+  --surface-2: #faf9f3;
+  --fill: #f3f2ea;
+  --fill-2: #ecebe1;
+  --hover: rgb(32 41 35 / 5%);
+  --ink: #202923;
+  --ink-2: #32443a;
+  --muted: #5a675f;
+  --subtle: #7a857d;
+  --line: #e6e7de;
+  --line-strong: #cdd2c7;
+  --line-focus: #365b43;
+  --accent: #365b43;
+  --accent-hover: #193b2d;
+  --accent-soft: #e5ede2;
+  --accent-ink: #193b2d;
+  --forest: #153d2c;
+  --wheat: #f2c565;
+  --sage: #648368;
+  --warn-bg: #fbf4e6;
+  --warn-ink: #8f570c;
+  --danger: #c43d3d;
+  --danger-soft: #fbeeed;
+  --ok: #1f7a55;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --shadow: 0 1px 2px rgb(16 24 20 / 4%), 0 4px 16px rgb(16 24 20 / 4%);
+  --shadow-pop: 0 1px 2px rgb(16 24 20 / 6%), 0 12px 36px rgb(16 24 20 / 12%);
+  --shadow-focus: 0 0 0 4px rgb(54 91 67 / 14%);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --tight: -0.012em;
+  --font: "Open Sauce Sans", "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+body {
+  background: var(--bg);
+  background-image: none;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: var(--tight);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
