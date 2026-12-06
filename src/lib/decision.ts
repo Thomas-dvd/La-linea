@@ -243,7 +243,7 @@ export function decision(
   if (couvert) pour.push("Couvert fleuri utile aux pollinisateurs, qui protège le sol entre deux cultures.");
   for (const r of assoc.reasons.slice(0, 2)) if (pour.length < 5) pour.push(r);
 
-  const vigilance: string[] = [...assoc.warnings.slice(0, 3)];
+  const vigilance: string[] = [...new Set(assoc.warnings)].slice(0, 3);
   const recolteSeparee = !couvert && plants.length > 1 && plants.some((p) => p.category === "legumineuse");
   if (recolteSeparee) vigilance.push("Récolte en mélange : prévoir un tri des graines (trieur de la ferme, de la CUMA ou de la coopérative).");
   const maturites = new Set(plants.map((p) => Math.max(...(p.harvest_months.length ? p.harvest_months : [0]))));
