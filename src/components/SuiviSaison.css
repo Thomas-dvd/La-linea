@@ -172,7 +172,11 @@
 
 /* Écran « lancer le suivi » */
 .v4-start {
+  /* Largeur explicite : avec container-type, le bloc ne prend plus la largeur de son contenu
+     et se réduisait à une colonne étroite dans un parent centré */
+  width: 100%;
   max-width: 640px;
+  box-sizing: border-box;
   container-type: inline-size; /* le titre se cale sur la largeur du bloc */
   margin: 6vh auto 0;
   display: grid;
@@ -182,6 +186,10 @@
 .v4-start h2 { margin: 0; font: 700 30px/1.1 var(--font); letter-spacing: -0.02em; color: var(--ink); }
 /* Titre sur une seule ligne : la taille suit la largeur disponible, 30 px au plus */
 .v4-start h2 { white-space: nowrap; font-size: min(30px, 4.5cqi); }
+/* Petit écran : une seule ligne rendrait le titre illisible, il passe sur deux lignes */
+@container (max-width: 520px) {
+  .v4-start h2 { white-space: normal; font-size: 24px; }
+}
 .v4-start p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ink-2); }
 .v4-start small { color: var(--muted); font-size: 13px; }
 
