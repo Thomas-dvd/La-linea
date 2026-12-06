@@ -418,12 +418,12 @@ describe("Recommendation engine (Programme 2)", () => {
     }
   });
 
-  it("projects DRIAS 2050 climate deltas and compares today vs 2050 top associations", () => {
+  it("projects TRACC 2050 climate deltas and compares today vs 2050 top associations", () => {
     const profile = makeProfile();
     const comp = compareClimateHorizons(profile, "2050");
 
     expect(comp.horizon).toBe("2050");
-    expect(comp.climateDeltas.futureMeanTempC).toBeGreaterThan(comp.climateDeltas.todayMeanTempC + 1.5);
+    expect(comp.climateDeltas.futureMeanTempC - comp.climateDeltas.todayMeanTempC).toBeCloseTo(1.0, 0);
     expect(comp.climateDeltas.futureSummerRainMm).toBeLessThan(comp.climateDeltas.todaySummerRainMm);
     expect(comp.climateDeltas.futureSummerDeficitMm).toBeGreaterThan(comp.climateDeltas.todaySummerDeficitMm);
     expect(comp.todayTop3).toHaveLength(3);

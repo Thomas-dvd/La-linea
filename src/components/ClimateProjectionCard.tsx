@@ -37,7 +37,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
           </p>
         </div>
 
-        <div className="horizon-switch" role="group" aria-label="Horizon DRIAS">
+        <div className="horizon-switch" role="group" aria-label="Horizon TRACC">
           {(["2040", "2050"] as const).map((h) => (
             <button
               key={h}
@@ -45,7 +45,7 @@ export default function ClimateProjectionCard({ profile }: Readonly<ClimateProje
               className={`horizon-btn ${horizon === h ? "is-active" : ""}`}
               onClick={() => setHorizon(h)}
             >
-              DRIAS {h}
+              Horizon {h}
             </button>
           ))}
         </div>
