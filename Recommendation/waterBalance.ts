@@ -21,7 +21,20 @@ const MONTHS_FR = [
 
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
-/** FAO-56 (Allen et al., 1998, Tableau 12) : coefficients culturaux Kc (ini, mid, end). */
+/**
+ * FAO-56 (Allen et al., 1998, Tableau 12) : coefficients culturaux Kc (ini, mid, end).
+ * Source vérifiée : https://www.fao.org/4/x0490e/x0490e0b.htm (Tableau 12).
+ * Valeurs relues contre le tableau pour blé d'hiver, orge, avoine, maïs grain, sorgho, millet, tournesol,
+ * colza, lin, soja, pois sec, féverole sèche, pois chiche, lentille, haricot sec, luzerne (moyenne),
+ * pomme de terre, betterave, tomate, courgette, concombre, melon, aubergine, poivron, carotte, oignon,
+ * ail, chou, laitue, radis, épinard, fraise. Quand le tableau donne une plage, la valeur est dans la plage
+ * (blé Kc end 0,25-0,4 ; maïs 0,60-0,35 ; sorgho Kc mid 1,00-1,10 ; tournesol et colza 1,0-1,15). Le Kc ini
+ * du blé (0,4) est celui que le tableau donne pour sol gelé ; il indique 0,7 sinon.
+ * Hypothèses (espèces absentes du Tableau 12, valeur reprise d'une espèce voisine) : épeautre, seigle,
+ * sarrasin, quinoa, cameline, chanvre, lupin, trèfles, sainfoin, lotier, vesce, dactyle, poireau, courge.
+ * Hypothèse aussi pour le ray-grass : le tableau donne 0,95 / 1,05 / 1,00 pour le ray-grass fauché (foin) ;
+ * la valeur retenue ici (0,4 / 1,0 / 0,85) vise un couvert semé, non vérifiée.
+ */
 const FAO56_KC: Record<string, { ini: number; mid: number; end: number }> = {
   ble_tendre: { ini: 0.4, mid: 1.15, end: 0.3 },
   ble_dur: { ini: 0.4, mid: 1.15, end: 0.3 },
@@ -76,15 +89,23 @@ const FAO56_KC: Record<string, { ini: number; mid: number; end: number }> = {
 };
 
 /**
- * FAO-33 (Doorenbos et Kassam, 1979, Tableau 24) : sensibilité saisonnière Ky au déficit d'eau.
+ * Sensibilité saisonnière Ky au déficit d'eau, FAO-33 (Doorenbos et Kassam, 1979, « Yield response to
+ * water », FAO Irrigation and Drainage Paper 33). Valeurs relues dans leur reproduction par FAO-66
+ * (Steduto, Hsiao, Fereres et Raes, 2012, « Crop yield response to water », FAO Irrigation and Drainage
+ * Paper 66), chapitre 2, Tableau 1 « Seasonal Ky values from FAO Irrigation and Drainage Paper No. 33 » :
+ * https://www.fao.org/4/i2800e/i2800e02.pdf
+ * (le numéro de tableau dans FAO-33 lui-même n'a pas pu être vérifié, l'original n'étant pas en ligne).
  * Valeurs du tableau, sauf mention « analogie » : l'espèce n'y figure pas et reprend la valeur de
  * l'espèce tabulée la plus proche. Les espèces absentes et sans analogue passent par `defaultKy`.
  */
 const FAO33_KY: Record<string, number> = {
-  // Le tableau distingue le blé d'hiver (1,0) du blé de printemps (1,15) ; en France le blé est d'hiver.
+  // Le tableau distingue le blé d'hiver du blé de printemps (1,15) ; en France le blé est d'hiver.
+  // Blé d'hiver : 1,00 dans le Tableau 2 de FAO-66 (colonne FAO-33, même PDF) et dans le Tableau 1 de
+  // https://www.fao.org/4/y3655e/y3655e04.htm (FAO Water Report 22, d'après FAO-33) ; le Tableau 1 de
+  // FAO-66 imprime 1,05. On garde 1,0 (deux sources sur trois), écart sans effet notable.
   ble_tendre: 1.0,
   ble_dur: 1.0,
-  // Analogie : céréales à paille d'hiver, valeur du blé d'hiver
+  // Analogie : céréales à paille d'hiver absentes du tableau (seul le blé y figure), valeur du blé d'hiver
   epeautre: 1.0,
   orge: 1.0,
   avoine: 1.0,
@@ -116,8 +137,9 @@ function defaultKc(plant: PlantSpec): { ini: number; mid: number; end: number } 
 }
 
 /**
- * Ky des espèces absentes du Tableau 24 de FAO-33, selon leur tolérance à la sécheresse : bornes du même
- * tableau pour les grandes cultures (0,85 soja, 1,0 blé d'hiver et betterave, 1,15 pois et haricot).
+ * Ky des espèces absentes du tableau FAO-33 (voir `FAO33_KY`), selon leur tolérance à la sécheresse.
+ * Hypothèse : on reprend des valeurs du même tableau pour les grandes cultures (0,85 soja, 1,0 blé d'hiver
+ * et betterave, 1,15 pois et haricot) ; le classement par tolérance n'est pas tiré de FAO-33.
  */
 function defaultKy(plant: PlantSpec): number {
   if (plant.drought_tolerance === "elevee") return 0.85;
@@ -126,18 +148,29 @@ function defaultKy(plant: PlantSpec): number {
 }
 
 /**
- * Profondeur d'enracinement effective (m) par classe, pour la réserve utile (FAO-56, Tableau 22).
+ * Profondeur d'enracinement effective (m) par classe, pour la réserve utile.
+ * Hypothèse : les trois classes ne sont pas des valeurs de FAO-56 ; elles restent dans les plages Zr du
+ * Tableau 22 (https://www.fao.org/4/x0490e/x0490e0e.htm), par ex. pomme de terre 0,4-0,6 m, soja
+ * 0,6-1,3 m, blé d'hiver 1,5-1,8 m (la classe « profonde » est donc prudente pour le blé).
  * Toute autre valeur est traitée comme « profonde ».
  */
 const ROOT_DEPTH_M: Record<string, number> = { superficielle: 0.45, moyenne: 0.85, profonde: 1.15 };
 
-/** Pluie efficace mensuelle (mm) — méthode USDA Soil Conservation Service (FAO CROPWAT). */
+/**
+ * Pluie efficace mensuelle (mm), formule empirique « USDA SCS » de FAO CROPWAT (Smith, 1992) :
+ * P × (125 − 0,2 P) / 125 si P ≤ 250 mm, sinon 125 + 0,1 P. Formule relue dans
+ * https://servicio.mapa.gob.es/siarweb/documentos/masInfo/Precipitación-Efectiva.pdf (« USDA SCS (P) »).
+ */
 export function effectiveRain(p: number): number {
   if (p <= 0) return 0;
   return p <= 250 ? (p * (125 - 0.2 * p)) / 125 : 125 + 0.1 * p;
 }
 
-/** Courbe FAO-56 de Kc sur la fraction de cycle [0, 1]. */
+/**
+ * Courbe de Kc en quatre phases de FAO-56 sur la fraction de cycle [0, 1].
+ * Hypothèse : les parts des phases (15 %, 25 %, 35 %, 25 %) sont communes à toutes les espèces ; FAO-56
+ * donne des durées propres à chaque culture (Tableau 11), non reprises ici.
+ */
 export function kcAt(frac: number, kc: { ini: number; mid: number; end: number }): number {
   if (frac <= 0.15) return kc.ini;
   if (frac <= 0.4) return kc.ini + ((frac - 0.15) / 0.25) * (kc.mid - kc.ini);
@@ -145,7 +178,10 @@ export function kcAt(frac: number, kc: { ini: number; mid: number; end: number }
   return kc.mid + ((frac - 0.75) / 0.25) * (kc.end - kc.mid);
 }
 
-/** Utilise `monthly_et0_mm` réel (Open-Meteo) si fourni, sinon répartit l'ETP annuelle (Thornthwaite). */
+/**
+ * Utilise `monthly_et0_mm` réel (Open-Meteo) si fourni, sinon répartit l'ETP annuelle au prorata
+ * température × durée du jour. Hypothèse : approximation inspirée de Thornthwaite, pas sa formule exacte.
+ */
 function getMonthlyEt0(profile: ParcelProfile): number[] | null {
   const given = (profile.climate.evapotranspiration as { monthly_et0_mm?: number[] }).monthly_et0_mm;
   if (given && given.length === 12 && given.every((v) => v != null && Number.isFinite(v))) {
@@ -196,7 +232,8 @@ const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /**
  * Fraction p de la réserve utile facilement utilisable (RFU = p × RU). FAO-56 (Allen et al., 1998),
- * Tableau 22 : 0,50 est la valeur couramment retenue pour de nombreuses cultures.
+ * chapitre 8, texte du Tableau 22 : « A value of 0.50 for p is commonly used for many crops »
+ * (https://www.fao.org/4/x0490e/x0490e0e.htm).
  */
 const FAO56_P = 0.5;
 
@@ -206,7 +243,8 @@ const FAO56_P = 0.5;
  * Méthode FAO-56 (Allen et al., 1998, chapitre 8, éq. 84 à 86) : bilan du réservoir racinaire au pas
  * journalier, pluie efficace et ETP mensuelles réparties sur les jours du mois.
  * - RU du sol (TAW) = RU par mètre × profondeur d'enracinement ; RFU (RAW) = p × TAW.
- * - Sol supposé plein au semis (hypothèse FAO-56 après les pluies d'automne et d'hiver).
+ * - Hypothèse : sol supposé à la capacité au champ au semis (épuisement initial nul, comme FAO-56 le
+ *   permet après de fortes pluies), après les pluies d'automne et d'hiver.
  * - Tant que l'épuisement Dr reste sous la RFU, ETa = ETc. Au-delà, Ks = (TAW − Dr) / (TAW − RAW) et
  *   ETa = Ks × ETc (éq. 84) : la plante puise encore dans la RU, de moins en moins vite.
  * - Un excédent de pluie recharge le sol ; au-delà de la capacité au champ, il draine.
@@ -214,7 +252,8 @@ const FAO56_P = 0.5;
  * L'ancienne version additionnait les déficits mensuels sans recharge du sol d'un mois à l'autre, puis ne
  * retirait que la RFU : l'eau entre RFU et RU et les pluies qui suivent un mois sec étaient ignorées.
  *
- * Réponse du rendement FAO-33 (Doorenbos et Kassam, 1979, éq. 1) : 1 − Ya/Ym = Ky × (1 − ETa/ETm).
+ * Réponse du rendement FAO-33 (Doorenbos et Kassam, 1979) : 1 − Ya/Ym = Ky × (1 − ETa/ETm), équation 1
+ * du chapitre 2 de FAO-66 (https://www.fao.org/4/i2800e/i2800e02.pdf).
  *
  * Retourne `null` si les pluies mensuelles ou l'ETP ne sont pas renseignées.
  */

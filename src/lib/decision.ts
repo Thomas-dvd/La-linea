@@ -347,10 +347,16 @@ export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: 
 
 export type Annee = "normale" | "seche" | "tres_seche";
 
+/**
+ * Scénarios d'année : hypothèses de travail, pas des années observées. Repère : Météo-France a annoncé
+ * pour 2022 un déficit de pluie d'environ 25 % sur l'année en France (presse, par ex.
+ * https://reporterre.net/2022-l-annee-la-plus-chaude-jamais-enregistree-en-France-27332) ; le scénario
+ * « très sèche » (−50 %) va donc au-delà de 2022 et n'est plus présenté comme « type 2022 ».
+ */
 export const ANNEES: { id: Annee; label: string; detail: string; pluie: number; et0: number }[] = [
   { id: "normale", label: "Année normale", detail: "Pluies et chaleur moyennes de la parcelle", pluie: 1, et0: 1 },
-  { id: "seche", label: "Année sèche", detail: "−30 % de pluie, +10 % d'évaporation", pluie: 0.7, et0: 1.1 },
-  { id: "tres_seche", label: "Année très sèche", detail: "−50 % de pluie, +20 % d'évaporation (type 2022)", pluie: 0.5, et0: 1.2 },
+  { id: "seche", label: "Année sèche", detail: "Hypothèse : −30 % de pluie, +10 % d'évaporation", pluie: 0.7, et0: 1.1 },
+  { id: "tres_seche", label: "Année très sèche", detail: "Hypothèse : −50 % de pluie, +20 % d'évaporation", pluie: 0.5, et0: 1.2 },
 ];
 
 function profilAnnee(profile: ParcelProfile, pluie: number, et0: number): ParcelProfile {
@@ -401,12 +407,15 @@ export interface Resilience {
  * de ses espèces et jamais plus que sa meilleure espèce. Si l'espèce principale est la plus tolérante, le
  * mélange peut perdre autant ou plus qu'elle en relatif : le texte le dit (voir `conclusionSecheresse`).
  * Sources sur l'effet tampon, réel mais modéré :
- * - Raseduzzaman et Jensen (2017), Eur. J. Agron. 91, 25-33 : méta-analyse, rendements des associations
- *   plus stables que ceux des cultures seules, sans systématicité.
- * - Bedoussac et al. (2015), Agron. Sustain. Dev. 35, 911-935 : associations céréale-légumineuse,
- *   complémentarité de prélèvement des ressources, dont l'eau, variable selon l'année.
- * - Yu et al. (2015), Field Crops Res. 184, 133-144 : l'avantage des associations vient surtout du
- *   décalage des cycles.
+ * - Raseduzzaman et Jensen (2017), Eur. J. Agron. 91, 25-33, doi:10.1016/j.eja.2017.09.009 : méta-analyse
+ *   de 33 études, rendement plus stable (CV plus faible) en association qu'en culture seule, surtout face
+ *   à la légumineuse seule ; résultat de stabilité entre années, pas spécifique à la sécheresse.
+ * - Bedoussac et al. (2015), Agron. Sustain. Dev. 35, 911-935, doi:10.1007/s13593-014-0277-7 : revue sur
+ *   les associations céréale-légumineuse en agriculture biologique (rendement, protéines, adventices,
+ *   usage des ressources du milieu).
+ * - Yu, Stomph, Makowski et van der Werf (2015), Field Crops Res. 184, 133-144 : méta-analyse, le décalage
+ *   des cycles (différenciation temporelle) augmente le LER, surtout dans les mélanges C3/C4.
+ * Aucune de ces sources ne chiffre la compensation en année sèche : la règle ci-dessous est une hypothèse.
  */
 export function resilience(profile: ParcelProfile, assoc: AssociationRecommendation): Resilience | null {
   // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
