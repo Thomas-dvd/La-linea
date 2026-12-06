@@ -11,14 +11,15 @@ import {
   decision,
   economie,
   resilience,
-  type Annee,
   type Verdict,
 } from "../lib/decision";
 import { estCouvert, ficheAssociation } from "../lib/implantation";
-import { etapesSaison, moisLabel } from "../lib/suivi";
 import { profilApproche } from "../lib/profilStable";
 import "./Parcours.css";
-import { nombreFr } from "../lib/format";
+import Duel from "./parcours/Duel";
+import FicheA4 from "./parcours/FicheA4";
+import { Compteur, nf } from "./parcours/outils";
+import { BlocAlternatives, BlocAvant, BlocDebouche, BlocGain, BlocPour, titreDuVerdict, type Debouche } from "./parcours/blocsVerdict";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
 export type EtapeParcours = "verdict" | "champ" | "duel" | "fiche" | "saison";
@@ -65,12 +66,6 @@ const NIVEAU: Record<Verdict, { label: string; phrase: string }> = {
   deconseille: { label: "Peu adapté", phrase: "le sol ou le climat le limitent ici" },
 };
 
-const ANNEES_DUEL: { id: Annee; label: string }[] = [
-  { id: "normale", label: "Normale" },
-  { id: "seche", label: "Sèche" },
-  { id: "tres_seche", label: "Très sèche (type 2022)" },
-];
-
 /** Fait défiler la seule colonne de contenu jusqu'à un élément (scrollIntoView décalerait aussi la page entière) */
 function defilerVers(el: HTMLElement | null | undefined, marge = 56) {
   const page = document.querySelector<HTMLElement>(".s2-page");
@@ -80,47 +75,6 @@ function defilerVers(el: HTMLElement | null | undefined, marge = 56) {
   // Sur téléphone, c'est la page qui défile (la colonne n'a pas sa propre barre)
   if (page.scrollHeight > page.clientHeight + 1) page.scrollTo({ top: haut, behavior: calme ? "auto" : "smooth" });
   else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - marge, behavior: calme ? "auto" : "smooth" });
-}
-
-const nf = (n: number, d = 0) => nombreFr(n, d, "0");
-const signe = (n: number) => (n >= 0 ? "+" : "−");
-const euros = (n: number) => {
-  const r = Math.round(n);
-  return `${signe(r)}${nf(Math.abs(r))} €`;
-};
-
-/** Chiffre qui défile jusqu'à sa nouvelle valeur (et s'affiche tout de suite si l'utilisateur préfère moins d'animation) */
-function Compteur({ valeur, suffixe = "", decimales = 0 }: Readonly<{ valeur: number; suffixe?: string; decimales?: number }>) {
-  const [affiche, setAffiche] = useState(valeur);
-  const depart = useRef(valeur);
-  useEffect(() => {
-    const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    // une valeur non numérique ne doit pas bloquer le compteur pour la suite
-    if (!Number.isFinite(valeur)) return;
-    const de = Number.isFinite(depart.current) ? depart.current : valeur;
-    if (calme || de === valeur) {
-      depart.current = valeur;
-      setAffiche(valeur);
-      return;
-    }
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / 900);
-      const v = de + (valeur - de) * (1 - (1 - p) ** 3);
-      depart.current = v;
-      setAffiche(v);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [valeur]);
-  return (
-    <>
-      {nf(affiche, decimales)}
-      {suffixe}
-    </>
-  );
 }
 
 /** Les six interfaces du parcours : mêmes fonctions, présentation différente */
@@ -141,6 +95,25 @@ const REPONSES: Record<Exclude<EtapeParcours, "verdict">, (ref: string) => strin
   fiche: () => "Préparez-moi la fiche pour la coop",
   saison: () => "Je me lance : on fait comment ?",
 };
+
+/** Remonte en haut du parcours après un changement d'étape. */
+function remonterAuParcours() {
+  const page = document.querySelector<HTMLElement>(".s2-page");
+  // Sur téléphone, c'est la fenêtre qui défile et non le panneau
+  if (page && page.scrollHeight > page.clientHeight + 1 && getComputedStyle(page).overflowY !== "visible") {
+    page.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    const pc = document.querySelector<HTMLElement>(".pc");
+    if (pc) window.scrollTo({ top: Math.max(0, pc.getBoundingClientRect().top + window.scrollY - 70), behavior: "smooth" });
+  }
+}
+
+/** Pastille d'une étape du fil : icône en mode v6, sinon coche si franchie, sinon numéro. */
+function pastilleEtape(mode: ModeParcours, Icone: typeof Gauge, i: number, idx: number): ReactNode {
+  if (mode === "v6") return <Icone size={14} />;
+  if (i < idx) return <Check size={12} />;
+  return i + 1;
+}
 
 interface ParcoursProps {
   mode?: ModeParcours;
@@ -189,7 +162,7 @@ export default function Parcours({
   const refBas = reference.toLowerCase();
   const niveau = NIVEAU[dec.verdict];
   const lienDebouche = dec.questions.some((q) => q.question.includes("débouché"));
-  const [debouche, setDebouche] = useState<"oui" | "nsp" | "non" | null>(null);
+  const [debouche, setDebouche] = useState<Debouche | null>(null);
   const vigilance = useMemo(() => enClair(dec.vigilance), [dec.vigilance]);
 
   // Quand décider : un mois avant le premier semis
@@ -202,116 +175,21 @@ export default function Parcours({
   const precedente = ETAPES[idx - 1];
   const aller = (e: EtapeParcours) => {
     onEtape(e);
-    requestAnimationFrame(() => {
-      const page = document.querySelector<HTMLElement>(".s2-page");
-      // Sur téléphone, c'est la fenêtre qui défile et non le panneau
-      if (page && page.scrollHeight > page.clientHeight + 1 && getComputedStyle(page).overflowY !== "visible") {
-        page.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        const pc = document.querySelector<HTMLElement>(".pc");
-        if (pc) window.scrollTo({ top: Math.max(0, pc.getBoundingClientRect().top + window.scrollY - 70), behavior: "smooth" });
-      }
-    });
+    requestAnimationFrame(remonterAuParcours);
   };
 
   /* ---------------- Les blocs, communs à toutes les interfaces ---------------- */
 
-  const titreVerdict = couvert
-    ? "Semez un couvert :"
-    : dec.verdict === "recommande"
-      ? "Semez"
-      : dec.verdict === "tester"
-        ? "Essayez sur une bande :"
-        : "Plutôt pas ici :";
+  const titreVerdict = titreDuVerdict(couvert, dec.verdict);
 
-  const blocGain = !couvert && eco.nonChiffre ? (
-    <div className="pc-gain">
-      <span>Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ.</span>
-    </div>
-  ) : !couvert && (
-    <div className="pc-gain">
-      <strong className={eco.gainHa >= 0 ? "" : "is-neg"}>{euros(eco.gainHa)}</strong>
-      <span>
-        par hectare et par an, par rapport à {refBas} seul.
-        <br />
-        Soit <b>{euros(eco.gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
-        {profilApproche(profile) && (
-          <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>
-        )}
-      </span>
-    </div>
+  const blocGain = couvert ? false : (
+    <BlocGain nonChiffre={eco.nonChiffre} gainHa={eco.gainHa} parcelHa={parcelHa} refBas={refBas} approche={profilApproche(profile)} />
   );
-
-  const blocPour = (
-    <div className="pc-card">
-      <h3>{dec.verdict === "recommande" ? "Pourquoi ça marche ici" : "Ce qui joue en sa faveur"}</h3>
-      <ul className="pc-list">
-        {dec.pour.slice(0, 3).map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-        {eco.lerMoyen > 1.02 && (
-          <li>1 ha en mélange produit autant que {nf(eco.lerMoyen, 2)} ha des mêmes cultures semées séparément.</li>
-        )}
-      </ul>
-    </div>
-  );
-
-  const blocAvant = (
-    <div className="pc-card">
-      <h3>À savoir avant</h3>
-      <ul className="pc-list pc-list-warn">
-        {vigilance.slice(0, 2).map((v) => (
-          <li key={v}>{v}</li>
-        ))}
-        {moisDecision && (
-          <li>
-            Semis en {moisLabel([premierSemis])} : décidez et commandez les semences d'ici{" "}
-            <b>{moisLabel([moisDecision])}</b>.
-          </li>
-        )}
-      </ul>
-    </div>
-  );
-
-  const blocDebouche = lienDebouche && (
-    <div className="pc-card pc-ask">
-      <h3>Votre coopérative collecte-t-elle ce mélange&nbsp;?</h3>
-      <div className="pc-choice" role="group" aria-label="Débouché du mélange">
-        {(
-          [
-            ["oui", "Oui"],
-            ["nsp", "Je ne sais pas"],
-            ["non", "Non"],
-          ] as const
-        ).map(([v, l]) => (
-          <button key={v} type="button" aria-pressed={debouche === v} onClick={() => setDebouche(v)}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {debouche && (
-        <p className="pc-answer" role="status">
-          {debouche === "oui"
-            ? "Parfait : demandez-lui le prix du mélange trié et la date de livraison, puis lancez-vous."
-            : debouche === "nsp"
-              ? "Posez la question avant de commander les semences : c'est le premier frein des cultures mixtes. La question est sur votre fiche."
-              : "Sans collecte, gardez le mélange pour vos animaux, faites-le trier à façon, ou choisissez un mélange en bandes que l'on récolte séparément."}
-        </p>
-      )}
-    </div>
-  );
-
+  const blocPour = <BlocPour verdict={dec.verdict} pour={dec.pour} lerMoyen={eco.lerMoyen} />;
+  const blocAvant = <BlocAvant vigilance={vigilance} premierSemis={premierSemis} moisDecision={moisDecision} />;
+  const blocDebouche = lienDebouche && <BlocDebouche debouche={debouche} onDebouche={setDebouche} />;
   const blocAlternatives = alternatives.length > 1 && (
-    <p className="pc-alts">
-      Autres mélanges possibles :{" "}
-      {alternatives
-        .filter((a) => a.id !== assoc.id)
-        .map((a) => (
-          <button key={a.id} type="button" onClick={() => onChoose(a)}>
-            {a.name}
-          </button>
-        ))}
-    </p>
+    <BlocAlternatives alternatives={alternatives} assocId={assoc.id} onChoose={onChoose} />
   );
 
   const badge = (
@@ -617,10 +495,7 @@ export default function Parcours({
         <ol>
           {ETAPES.map((e, i) => {
             const Icone = ICONES[e.id];
-            // Pastille de l'étape : icône en mode v6, sinon coche si franchie, sinon numéro
-            let pastille: ReactNode = i + 1;
-            if (mode === "v6") pastille = <Icone size={14} />;
-            else if (i < idx) pastille = <Check size={12} />;
+            const pastille = pastilleEtape(mode, Icone, i, idx);
             return (
               <li key={e.id}>
                 <button
@@ -813,352 +688,5 @@ function Recit({
       ))}
       {expert}
     </div>
-  );
-}
-
-
-/* ------------------------------------------------------------------ */
-/* Le duel : la culture seule contre le mélange, euro par euro          */
-/* ------------------------------------------------------------------ */
-
-/** Début de phrase du verdict selon le type d'année choisi. */
-const EN_ANNEE: Record<Annee, string> = {
-  normale: "En année normale",
-  seche: "En année sèche",
-  tres_seche: "En année très sèche",
-};
-
-function Duel({
-  titre = true,
-  assoc,
-  econ,
-  res,
-  reference,
-  refId,
-  parcelHa,
-  aidesEur,
-  couvert,
-  margeSeuleHa,
-}: Readonly<{
-  titre?: boolean;
-  assoc: AssociationRecommendation;
-  econ: ReturnType<typeof estimateAssociationEconomics> | null;
-  res: ReturnType<typeof resilience>;
-  reference: string;
-  refId: string;
-  parcelHa: number;
-  aidesEur: number;
-  couvert: boolean;
-  /** Marge de la culture seule, la même que celle du verdict */
-  margeSeuleHa: number;
-}>) {
-  const refBreak = econ?.speciesBreakdown.find((b) => b.speciesId === refId) ?? econ?.speciesBreakdown[0];
-  const prix0 = refBreak?.priceEurPerT ?? 200;
-  const [prix, setPrix] = useState(Math.round(prix0));
-  const [annee, setAnnee] = useState<Annee>("normale");
-  // L'aide n'est pas dans le gain du verdict : elle s'ajoute à la demande, pour que les deux chiffres concordent
-  const [avecAide, setAvecAide] = useState(false);
-
-  if (couvert || !econ || !refBreak)
-    return (
-      <section className="pc-sec">
-        {titre && <h2 className="pc-h1">Le duel</h2>}
-        <p className="pc-muted">
-          {couvert
-            ? "Un couvert ne se vend pas : il se juge sur le sol et la culture suivante, pas sur la marge."
-            : "Le duel s'affiche dès que les données de la parcelle sont chargées."}
-        </p>
-      </section>
-    );
-
-  // Base : même calcul que le verdict (marge de la culture seule = repère TERRA, marge du mélange = moteur)
-  const k = prix0 > 0 ? prix / prix0 : 1;
-  const ligne = (a: Annee) => res?.annees.find((x) => x.annee === a);
-  const normale = ligne("normale");
-  const courante = ligne(annee);
-  const fMono = normale && courante && normale.mono > 0 ? courante.mono / normale.mono : 1;
-  const fMixte = normale && courante && normale.mixte > 0 ? courante.mixte / normale.mixte : 1;
-
-  const ventePure0 = (refBreak.pureYieldQha / 10) * prix0;
-  const chargesPure = Math.max(0, ventePure0 - margeSeuleHa);
-  const ventePure = ventePure0 * k * fMono;
-  // marge de référence du verdict, déplacée de l'écart de vente : à prix et année de base, même gain qu'au verdict
-  const margePure = margeSeuleHa + (ventePure - ventePure0);
-
-  const venteRefMix = econ.speciesBreakdown.find((b) => b.speciesId === refBreak.speciesId)?.revenueEurHa ?? 0;
-  const venteMix = (venteRefMix * k + (econ.grossRevenueEurHa - venteRefMix)) * fMixte;
-  const chargesMix = econ.grossRevenueEurHa - econ.grossMarginEurHa;
-  const margeMix = venteMix - chargesMix;
-  const aideHa = avecAide && parcelHa > 0 ? aidesEur / parcelHa : 0;
-
-  const totPure = margePure * parcelHa;
-  const totMix = (margeMix + aideHa) * parcelHa;
-  const ecart = totMix - totPure;
-  const gagne = ecart >= 0;
-
-  return (
-    <section className="pc-sec pc-sec-duel" aria-label="Le duel">
-      {titre && (
-        <>
-          <span className="pc-kicker">Le duel</span>
-          <h2 className="pc-h1">
-            {reference} seul <span className="pc-vs">contre</span> <em>{assoc.name}</em>
-          </h2>
-        </>
-      )}
-
-      <div className={`pc-winner ${gagne ? "is-mix" : "is-pure"}`} role="status">
-        {gagne ? (
-          <>
-            {EN_ANNEE[annee]}, le
-            mélange rapporte <strong>{nf(ecart)} €</strong> de plus sur ce champ.
-          </>
-        ) : (
-          <>
-            {EN_ANNEE[annee]},{" "}
-            {reference.toLowerCase()} seul reste devant de <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ.
-          </>
-        )}
-      </div>
-
-      <div className="pc-controls">
-        <label className="pc-slider">
-          <span>
-            Prix du {reference.toLowerCase()} <b>{nf(prix)} €/t</b>
-          </span>
-          <input
-            type="range"
-            min={Math.round(prix0 * 0.6)}
-            max={Math.round(prix0 * 1.5)}
-            step={5}
-            value={prix}
-            onChange={(e) => setPrix(Number(e.target.value))}
-          />
-        </label>
-        <div className="pc-years" role="radiogroup" aria-label="Type d'année">
-          <span>L'année</span>
-          <div>
-            {ANNEES_DUEL.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                role="radio"
-                aria-checked={annee === a.id}
-                disabled={!res}
-                onClick={() => setAnnee(a.id)}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {aidesEur > 0 && (
-          <label className="pc-check">
-            <input type="checkbox" checked={avecAide} onChange={(e) => setAvecAide(e.target.checked)} />
-            Compter l'aide PAC du mélange ({nf(aidesEur)} €/an, sous conditions)
-          </label>
-        )}
-      </div>
-
-      <table className="pc-table">
-        <thead>
-          <tr>
-            <th scope="col">
-              <span className="sr-only">Poste</span>
-            </th>
-            <th scope="col">{reference} seul</th>
-            <th scope="col" className="is-mix">
-              Mélange
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Récolte vendue</th>
-            <td>{nf(ventePure)} €/ha</td>
-            <td className="is-mix">{nf(venteMix)} €/ha</td>
-          </tr>
-          <tr>
-            <th scope="row">
-              Charges
-              <small>semences, engrais, traitements{econ.costs.sortingEurHa > 0 ? ", tri" : ""}</small>
-            </th>
-            <td>−{nf(chargesPure)} €/ha</td>
-            <td className="is-mix">−{nf(chargesMix)} €/ha</td>
-          </tr>
-          {econ.costs.sortingEurHa > 0 && (
-            <tr className="pc-sub">
-              <th scope="row">dont tri des graines</th>
-              <td>—</td>
-              <td className="is-mix">−{nf(econ.costs.sortingEurHa)} €/ha</td>
-            </tr>
-          )}
-          {aideHa > 0 && (
-            <tr>
-              <th scope="row">Aide PAC</th>
-              <td>—</td>
-              <td className="is-mix">+{nf(aideHa)} €/ha</td>
-            </tr>
-          )}
-          <tr className="pc-total">
-            <th scope="row">Sur tout le champ</th>
-            <td>
-              <Compteur valeur={totPure} suffixe=" €" />
-            </td>
-            <td className="is-mix">
-              <Compteur valeur={totMix} suffixe=" €" />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p className="pc-muted">
-        Marge brute estimée sur {nf(parcelHa, 2)} ha, rendements de votre région et climat de la parcelle. Bougez le prix
-        ou l'année : les deux colonnes se recalculent.
-      </p>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* La fiche A4 du conseiller, imprimable telle quelle                  */
-/* ------------------------------------------------------------------ */
-
-function FicheA4({
-  assoc,
-  profile,
-  parcelHa,
-  commune,
-  parcelleId,
-  niveau,
-  gainHa,
-  reference,
-  questions,
-  vigilance,
-  rows,
-  totalKg,
-}: Readonly<{
-  assoc: AssociationRecommendation;
-  profile: ParcelProfile | null;
-  parcelHa: number;
-  commune: string | null;
-  parcelleId: string;
-  niveau: string;
-  gainHa: number | null;
-  reference: string;
-  questions: { question: string; aide: string }[];
-  vigilance: string[];
-  rows: ReturnType<typeof ficheAssociation>["rows"];
-  totalKg: number;
-}>) {
-  const etapes = useMemo(
-    () => etapesSaison(assoc, parcelHa, profile, new Date().getMonth() + 1).filter((e) => !e.saisie),
-    [assoc, parcelHa, profile],
-  );
-  const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-  return (
-    <article className="pc-a4" aria-label="Fiche imprimable">
-      <header className="pc-a4-head">
-        <div>
-          <span className="pc-a4-brand">TERRA</span>
-          <span className="pc-a4-type">Fiche culture mixte</span>
-        </div>
-        <div className="pc-a4-meta">
-          {commune ?? "Parcelle"} · {nf(parcelHa, 2)} ha
-          <br />
-          Parcelle {parcelleId} · {date}
-        </div>
-      </header>
-
-      <section className="pc-a4-lead">
-        <h2>{assoc.name}</h2>
-        <p>
-          <b>{niveau}</b>
-          {gainHa != null && (
-            <>
-              {" "}
-              · {euros(gainHa)}/ha par rapport à {reference} seul, soit {euros(gainHa * parcelHa)} sur la parcelle
-            </>
-          )}
-        </p>
-      </section>
-
-      <section>
-        <h3>Semences à commander</h3>
-        <table className="pc-a4-table">
-          <thead>
-            <tr>
-              <th scope="col">Espèce</th>
-              <th scope="col">Semis</th>
-              <th scope="col">Dose</th>
-              <th scope="col">Pour la parcelle</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <span className="pc-a4-dot" style={{ background: r.color }} aria-hidden="true" />
-                  {r.name}
-                </td>
-                <td>{moisLabel(r.semis)}</td>
-                <td>{r.dose}</td>
-                <td>{r.quantite}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {totalKg > 0 && <p className="pc-a4-note">Total : {nf(totalKg)} kg de semences.</p>}
-      </section>
-
-      <section>
-        <h3>Le calendrier</h3>
-        <ol className="pc-a4-steps">
-          {etapes.map((e) => (
-            <li key={e.id}>
-              <b>{moisLabel(e.mois)}</b> {e.titre}
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <div className="pc-a4-cols">
-        <section>
-          <h3>À vérifier avec la coopérative</h3>
-          <ul className="pc-a4-checks">
-            {questions.map((q) => (
-              <li key={q.question}>
-                <span aria-hidden="true" />
-                {q.question}
-              </li>
-            ))}
-          </ul>
-        </section>
-        {vigilance.length > 0 && (
-          <section>
-            <h3>Points de vigilance</h3>
-            <ul className="pc-a4-list">
-              {vigilance.slice(0, 3).map((v) => (
-                <li key={v}>{v}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
-
-      <footer className="pc-a4-foot">
-        <div>
-          Agriculteur
-          <span />
-        </div>
-        <div>
-          Conseiller
-          <span />
-        </div>
-        <p>
-          Estimations TERRA à partir des données publiques de la parcelle (sol, climat, rendements régionaux). À
-          confirmer avec votre conseiller.
-        </p>
-      </footer>
-    </article>
   );
 }

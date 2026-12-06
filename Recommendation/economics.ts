@@ -383,6 +383,14 @@ export interface CultureSeuleMoteur {
 }
 
 /**
+ * Vrai seulement pour un nombre strictement positif : NaN, undefined et valeurs négatives ou nulles
+ * sont rejetés (équivalent de `x > 0`, écrit en fonction pour garder la règle lisible).
+ */
+function estStrictementPositif(x: number | undefined): boolean {
+  return x !== undefined && x > 0;
+}
+
+/**
  * Culture pure de l'espèce principale (ou d'une autre espèce de l'association), chiffrée avec exactement les
  * mêmes références que le mélange : rendement, prix, semences pleine dose, engrais et phytos pleins, sans tri.
  * null si l'espèce n'est pas récoltée ou n'a pas de référence.
@@ -397,7 +405,7 @@ export function estimatePureCropEconomics(
   if (!s) return null;
   const spec = PLANT_BY_ID.get(s.id);
   const ref = cropRef(s.id, spec, estPrairie(assoc));
-  if (!ref.harvestedForGrain || !(ref.baseYieldQha > 0) || !(ref.priceEurPerT > 0)) return null;
+  if (!ref.harvestedForGrain || !estStrictementPositif(ref.baseYieldQha) || !estStrictementPositif(ref.priceEurPerT)) return null;
   const { pureYieldQha } = rendementPur(spec, ref, profile, zoneAgreste(profile), s.individual_score, options);
   const produitEurHa = Math.round((pureYieldQha / 10) * ref.priceEurPerT);
   const chargesEurHa = ref.seedCostEurHa + ref.fertCostEurHa + ref.phytoCostEurHa;
@@ -429,6 +437,183 @@ const PASSAGE_SEMIS_EUR_HA = 50;
 const TRIAGE_EUR_T = 20;
 const TRIAGE_ALVEOLAIRE_EUR_T = 40;
 
+type CropRefValue = ReturnType<typeof cropRef>;
+
+/** Données de l'association partagées par le calcul du détail par espèce. */
+interface BreakdownInputs {
+  profile: ParcelProfile;
+  zone: ReturnType<typeof zoneAgreste>;
+  options: { irrigated?: boolean };
+  refs: CropRefValue[];
+  rawWeights: number[];
+  harvestedFlags: boolean[];
+  harvestedWeightSum: number;
+  totalWeightSum: number;
+  lerMid: number;
+  lerRecolte: number;
+  lentilleTuteuree: boolean;
+}
+
+/** Détail économique d'une espèce de l'association : rendement pur, rendement en mélange, produit. */
+function speciesBreakdownFor(
+  s: AssociationRecommendation["species"][number],
+  idx: number,
+  d: BreakdownInputs,
+): SpeciesEconomicBreakdown {
+  const spec = PLANT_BY_ID.get(s.id);
+  const ref = d.refs[idx];
+  const harvested = d.harvestedFlags[idx];
+  const { pureYieldQha, waterRetentionPct } = rendementPur(spec, ref, d.profile, d.zone, s.individual_score, d.options);
+
+  const share = harvested && d.harvestedWeightSum > 0 ? d.rawWeights[idx] / d.harvestedWeightSum : 0;
+  // Rendement relatif (part du rendement seul). Lentille tuteurée : 0,66 mesuré (1,06 contre 1,61 t/ha,
+  // Viguier et al. 2018) ; le tuteur prend le reste du LER.
+  const relatif = d.lentilleTuteuree ? relatifLentilleTuteuree(s.id, d.lerMid) : share * d.lerRecolte;
+  const mixYieldQha = harvested ? Math.round(pureYieldQha * relatif * 10) / 10 : 0;
+  const revenueEurHa = Math.round((mixYieldQha / 10) * ref.priceEurPerT);
+
+  return {
+    speciesId: s.id,
+    commonName: s.common_name,
+    role: s.role,
+    harvested,
+    sharePct: Math.round((d.rawWeights[idx] / d.totalWeightSum) * 100),
+    pureYieldQha,
+    mixYieldQha,
+    waterRetentionPct,
+    priceEurPerT: ref.priceEurPerT,
+    revenueEurHa,
+  };
+}
+
+/**
+ * Taux d'économie d'engrais (N) et de phytos (P) permis par l'association, par rapport à
+ * l'espèce principale en culture pure.
+ */
+function savingRates(
+  assoc: AssociationRecommendation,
+  iPrincipal: number,
+  primaryRef: CropRefValue,
+  couvert: boolean,
+): { nSavingRate: number; pSavingRate: number } {
+  const primaryId = assoc.species[iPrincipal]?.id ?? "";
+  const fixatrices = assoc.species.filter((sp, i) => i !== iPrincipal && PLANT_BY_ID.get(sp.id)?.nitrogen_fixer);
+  const familles = new Set(assoc.species.map((s) => PLANT_BY_ID.get(s.id)?.botanical_family));
+  const colzaAssocie = primaryId === "colza";
+
+  // Engrais : rien sans légumineuse associée. Colza associé : −30 kg N/ha (Terres Inovia), soit ≈ 38 €/ha
+  // à 1,25 €/kg N. Céréale associée : jusqu'à −38 % d'azote (fermes DEPHY, Yan et al. 2024), appliqué à la
+  // part azote du poste (≈ 82 %, le phosphore et la potasse restent), soit au plus −31 % du poste.
+  let nSavingRate = 0;
+  if (fixatrices.length > 0 && !couvert && primaryRef.fertCostEurHa > 0) {
+    nSavingRate = colzaAssocie
+      ? Math.min(0.31, 38 / primaryRef.fertCostEurHa)
+      : Math.min(0.31, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.31);
+  }
+  // Phytos : −40 à −50 % en céréales associées (fermes DEPHY) ; colza associé non significatif hors
+  // herbicides (15 à 50 €/ha, Terres Inovia) ; rien pour un mélange d'une seule famille.
+  let pSavingRate = 0;
+  if (familles.size > 1 && !couvert) {
+    pSavingRate = colzaAssocie
+      ? 0.1
+      : Math.min(0.5, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
+  }
+  return { nSavingRate, pSavingRate };
+}
+
+/**
+ * Coût de triage (€/ha) : seulement s'il y a au moins deux grains à séparer (pas en maraîchage
+ * ni en prairie), au tarif du trieur alvéolaire si l'itinéraire l'exige.
+ */
+function sortingCost(
+  assoc: AssociationRecommendation,
+  itinerary: ReturnType<typeof buildTechnicalItinerary>,
+  harvestedFlags: boolean[],
+  prairie: boolean,
+  totalYieldQha: number,
+): number {
+  const nbRecoltees = harvestedFlags.filter(Boolean).length;
+  const methode = itinerary.sortingAndSeparation.method.toLowerCase();
+  const needsSorting =
+    nbRecoltees >= 2 && !prairie && !estAssociationMaraichere(assoc) && !methode.includes("aucun");
+  const triageEurT = methode.includes("alvéolaire") ? TRIAGE_ALVEOLAIRE_EUR_T : TRIAGE_EUR_T;
+  return needsSorting ? Math.round((totalYieldQha / 10) * triageEurT) : 0;
+}
+
+/** Données nécessaires au chiffrage des intrants (semences, engrais, phytos) de l'association. */
+interface InputCostInputs {
+  refs: CropRefValue[];
+  rawWeights: number[];
+  totalWeightSum: number;
+  primaryRef: CropRefValue;
+  maraichage: boolean;
+  couvert: boolean;
+  nSavingRate: number;
+  pSavingRate: number;
+}
+
+/**
+ * Charges d'intrants (€/ha) : semences selon la dose semée de chaque espèce, engrais et phytos
+ * de référence diminués des économies permises par l'association ; rien pour un couvert.
+ */
+function inputCosts(d: InputCostInputs): { seedsEurHa: number; fertilizerEurHa: number; phytoEurHa: number } {
+  const { refs, rawWeights, totalWeightSum, primaryRef, maraichage, couvert } = d;
+  const partSurface = (i: number) => rawWeights[i] / totalWeightSum;
+
+  const seedsEurHa = Math.round(
+    refs.reduce((acc, ref, idx) => {
+      // maraîchage : plants et semences au prorata de la surface ; grandes cultures : fraction de dose
+      const doseRatio = maraichage ? partSurface(idx) : Math.max(0.15, Math.min(1, rawWeights[idx]));
+      return acc + ref.seedCostEurHa * doseRatio;
+    }, 0),
+  );
+
+  // Maraîchage : chaque légume reçoit sa fumure et sa protection sur la part de surface qu'il occupe.
+  // Grandes cultures : la fumure et la protection sont celles de l'espèce principale.
+  const fertBase = maraichage
+    ? refs.reduce((acc, r, i) => acc + r.fertCostEurHa * partSurface(i), 0)
+    : primaryRef.fertCostEurHa;
+  const phytoBase = maraichage
+    ? refs.reduce((acc, r, i) => acc + r.phytoCostEurHa * partSurface(i), 0)
+    : primaryRef.phytoCostEurHa;
+  const fertilizerEurHa = couvert ? 0 : Math.round(fertBase * (1 - d.nSavingRate));
+  const phytoEurHa = couvert ? 0 : Math.round(phytoBase * (1 - d.pSavingRate));
+  return { seedsEurHa, fertilizerEurHa, phytoEurHa };
+}
+
+/** Espèces récoltées et parts semées : base de la répartition du LER entre les espèces. */
+interface HarvestShares {
+  harvestedFlags: boolean[];
+  harvestedWeightSum: number;
+  totalWeightSum: number;
+  lerRecolte: number;
+}
+
+/**
+ * Repère les espèces récoltées (ni couvert d'interculture, ni compagne gélive, ni plante de service)
+ * et calcule le LER récolté, réduit à la part semée de ces espèces.
+ */
+function harvestShares(
+  assoc: AssociationRecommendation,
+  refs: CropRefValue[],
+  rawWeights: number[],
+  couvert: boolean,
+  lerMid: number,
+): HarvestShares {
+  // Espèces récoltées : ni couvert d'interculture, ni compagne gélive, ni plante de service
+  const harvestedFlags = assoc.species.map((s, i) => {
+    const isFrostKilled = s.role.toLowerCase().includes("gélive");
+    return !couvert && !isFrostKilled && refs[i].harvestedForGrain && refs[i].baseYieldQha > 0;
+  });
+
+  const harvestedWeightSum = rawWeights.reduce((acc, w, i) => acc + (harvestedFlags[i] ? w : 0), 0);
+  const totalWeightSum = rawWeights.reduce((acc, w) => acc + w, 0) || 1;
+  // Le LER publié inclut la biomasse des compagnes : les espèces récoltées n'en gardent que leur part semée
+  const harvestedFrac = harvestedWeightSum / totalWeightSum;
+  const lerRecolte = 1 + (lerMid - 1) * harvestedFrac;
+  return { harvestedFlags, harvestedWeightSum, totalWeightSum, lerRecolte };
+}
+
 /**
  * Croise le bilan hydrique FAO-33, les rendements régionaux Agreste et les prix de référence pour estimer le
  * rendement (q/ha) et la marge brute (€/ha) de l'association sur cette parcelle.
@@ -454,45 +639,13 @@ export function estimateAssociationEconomics(
   const rawWeights = partsSemees(assoc);
   const refs = assoc.species.map((s) => cropRef(s.id, PLANT_BY_ID.get(s.id), prairie));
 
-  // Espèces récoltées : ni couvert d'interculture, ni compagne gélive, ni plante de service
-  const harvestedFlags = assoc.species.map((s, i) => {
-    const isFrostKilled = s.role.toLowerCase().includes("gélive");
-    return !couvert && !isFrostKilled && refs[i].harvestedForGrain && refs[i].baseYieldQha > 0;
-  });
+  const harvest = harvestShares(assoc, refs, rawWeights, couvert, lerMid);
+  const { harvestedFlags, totalWeightSum } = harvest;
 
-  const harvestedWeightSum = rawWeights.reduce((acc, w, i) => acc + (harvestedFlags[i] ? w : 0), 0);
-  const totalWeightSum = rawWeights.reduce((acc, w) => acc + w, 0) || 1;
-  // Le LER publié inclut la biomasse des compagnes : les espèces récoltées n'en gardent que leur part semée
-  const harvestedFrac = harvestedWeightSum / totalWeightSum;
-  const lerRecolte = 1 + (lerMid - 1) * harvestedFrac;
-  const partSurface = (i: number) => rawWeights[i] / totalWeightSum;
-
-  const speciesBreakdown: SpeciesEconomicBreakdown[] = assoc.species.map((s, idx) => {
-    const spec = PLANT_BY_ID.get(s.id);
-    const ref = refs[idx];
-    const harvested = harvestedFlags[idx];
-    const { pureYieldQha, waterRetentionPct } = rendementPur(spec, ref, profile, zone, s.individual_score, options);
-
-    const share = harvested && harvestedWeightSum > 0 ? rawWeights[idx] / harvestedWeightSum : 0;
-    // Rendement relatif (part du rendement seul). Lentille tuteurée : 0,66 mesuré (1,06 contre 1,61 t/ha,
-    // Viguier et al. 2018) ; le tuteur prend le reste du LER.
-    const relatif = lentilleTuteuree ? relatifLentilleTuteuree(s.id, lerMid) : share * lerRecolte;
-    const mixYieldQha = harvested ? Math.round(pureYieldQha * relatif * 10) / 10 : 0;
-    const revenueEurHa = Math.round((mixYieldQha / 10) * ref.priceEurPerT);
-
-    return {
-      speciesId: s.id,
-      commonName: s.common_name,
-      role: s.role,
-      harvested,
-      sharePct: Math.round((rawWeights[idx] / totalWeightSum) * 100),
-      pureYieldQha,
-      mixYieldQha,
-      waterRetentionPct,
-      priceEurPerT: ref.priceEurPerT,
-      revenueEurHa,
-    };
-  });
+  const breakdownInputs: BreakdownInputs = { profile, zone, options, refs, rawWeights, lerMid, lentilleTuteuree, ...harvest };
+  const speciesBreakdown: SpeciesEconomicBreakdown[] = assoc.species.map((s, idx) =>
+    speciesBreakdownFor(s, idx, breakdownInputs),
+  );
 
   const totalYieldQha =
     Math.round(speciesBreakdown.reduce((acc, b) => acc + b.mixYieldQha, 0) * 10) / 10;
@@ -503,59 +656,15 @@ export function estimateAssociationEconomics(
   const primarySpec = PLANT_BY_ID.get(primaryId);
   const primaryRef = refs[iPrincipal] ?? fallbackCropRef(primarySpec);
 
-  const fixatrices = assoc.species.filter((sp, i) => i !== iPrincipal && PLANT_BY_ID.get(sp.id)?.nitrogen_fixer);
-  const familles = new Set(assoc.species.map((s) => PLANT_BY_ID.get(s.id)?.botanical_family));
-  const colzaAssocie = primaryId === "colza";
+  const rates = savingRates(assoc, iPrincipal, primaryRef, couvert);
 
-  // Engrais : rien sans légumineuse associée. Colza associé : −30 kg N/ha (Terres Inovia), soit ≈ 38 €/ha
-  // à 1,25 €/kg N. Céréale associée : jusqu'à −38 % d'azote (fermes DEPHY, Yan et al. 2024), appliqué à la
-  // part azote du poste (≈ 82 %, le phosphore et la potasse restent), soit au plus −31 % du poste.
-  let nSavingRate = 0;
-  if (fixatrices.length > 0 && !couvert && primaryRef.fertCostEurHa > 0) {
-    nSavingRate = colzaAssocie
-      ? Math.min(0.31, 38 / primaryRef.fertCostEurHa)
-      : Math.min(0.31, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.31);
-  }
-  // Phytos : −40 à −50 % en céréales associées (fermes DEPHY) ; colza associé non significatif hors
-  // herbicides (15 à 50 €/ha, Terres Inovia) ; rien pour un mélange d'une seule famille.
-  let pSavingRate = 0;
-  if (familles.size > 1 && !couvert) {
-    pSavingRate = colzaAssocie
-      ? 0.1
-      : Math.min(0.5, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
-  }
+  const costInputs: InputCostInputs = { refs, rawWeights, totalWeightSum, primaryRef, maraichage, couvert, ...rates };
+  const { seedsEurHa, fertilizerEurHa, phytoEurHa } = inputCosts(costInputs);
 
-  const seedsEurHa = Math.round(
-    assoc.species.reduce((acc, _s, idx) => {
-      const ref = refs[idx];
-      // maraîchage : plants et semences au prorata de la surface ; grandes cultures : fraction de dose
-      const doseRatio = maraichage ? partSurface(idx) : Math.max(0.15, Math.min(1, rawWeights[idx]));
-      return acc + ref.seedCostEurHa * doseRatio;
-    }, 0),
-  );
-
-  // Maraîchage : chaque légume reçoit sa fumure et sa protection sur la part de surface qu'il occupe.
-  // Grandes cultures : la fumure et la protection sont celles de l'espèce principale.
-  const fertBase = maraichage
-    ? refs.reduce((acc, r, i) => acc + r.fertCostEurHa * partSurface(i), 0)
-    : primaryRef.fertCostEurHa;
-  const phytoBase = maraichage
-    ? refs.reduce((acc, r, i) => acc + r.phytoCostEurHa * partSurface(i), 0)
-    : primaryRef.phytoCostEurHa;
-  const fertilizerEurHa = couvert ? 0 : Math.round(fertBase * (1 - nSavingRate));
-  const phytoEurHa = couvert ? 0 : Math.round(phytoBase * (1 - pSavingRate));
-
-  // Triage seulement s'il y a au moins deux grains à séparer (pas en maraîchage ni en prairie)
-  const nbRecoltees = harvestedFlags.filter(Boolean).length;
-  const methode = itinerary.sortingAndSeparation.method.toLowerCase();
-  const needsSorting =
-    nbRecoltees >= 2 && !prairie && !estAssociationMaraichere(assoc) && !methode.includes("aucun");
-  const triageEurT = methode.includes("alvéolaire") ? TRIAGE_ALVEOLAIRE_EUR_T : TRIAGE_EUR_T;
-  const sortingEurHa = needsSorting ? Math.round((totalYieldQha / 10) * triageEurT) : 0;
+  const sortingEurHa = sortingCost(assoc, itinerary, harvestedFlags, prairie, totalYieldQha);
 
   // Passage de semis supplémentaire quand les espèces ne se sèment pas ensemble
-  const doublePass = itinerary.sowingStrategy.toLowerCase().includes("double");
-  const mechanizationEurHa = doublePass ? PASSAGE_SEMIS_EUR_HA : 0;
+  const mechanizationEurHa = itinerary.sowingStrategy.toLowerCase().includes("double") ? PASSAGE_SEMIS_EUR_HA : 0;
 
   const totalOperationalEurHa =
     seedsEurHa + fertilizerEurHa + phytoEurHa + sortingEurHa + mechanizationEurHa;
@@ -581,8 +690,8 @@ export function estimateAssociationEconomics(
     },
     grossMarginEurHa,
     grossMarginTotalEur,
-    nSavingRatePct: Math.round(nSavingRate * 100),
-    pSavingRatePct: Math.round(pSavingRate * 100),
+    nSavingRatePct: Math.round(rates.nSavingRate * 100),
+    pSavingRatePct: Math.round(rates.pSavingRate * 100),
     pureBaselineCosts: {
       fertilizerEurHa: primaryRef.fertCostEurHa,
       phytoEurHa: primaryRef.phytoCostEurHa,

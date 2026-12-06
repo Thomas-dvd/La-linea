@@ -12,6 +12,7 @@
 | [../recommandations.md](../recommandations.md) | agronomes | catalogue des plantes et associations, sources scientifiques |
 | [../integrations/helix/README.md](../integrations/helix/README.md) | mainteneurs | mise à jour du site Helix pour `/terra/` |
 | [images/README.md](images/README.md) | contributeurs | captures attendues pour le README |
+| [demo/README.md](demo/README.md) | tout le monde | démos jouées seules (/demo1 à /demo3), vidéos et leur régénération |
 
 ## Fichier utilisé par l'application
 

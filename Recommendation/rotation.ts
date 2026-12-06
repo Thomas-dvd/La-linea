@@ -50,20 +50,10 @@ function dominantFamily(specs: PlantSpec[]): string {
   return specs[0]?.botanical_family ?? "Autre";
 }
 
-/**
- * Construit un plan de rotation pluriannuel (3 à 5 ans) d'associations mixtes
- * en maximisant la coupure des maladies/adventices et la conformité BCAE 7.
- */
-export function buildMultiYearRotation(
-  profile: ParcelProfile,
-  recommendations: RecommendationResult,
-  horizonYears: 3 | 4 | 5 = 4,
-): RotationPlan {
-  const candidates = recommendations.top_associations.slice(0, 12);
-  const startYear = new Date().getFullYear();
-
+/** Famille botanique du précédent cultural, déduite de son libellé RPG (ensemble vide si inconnue). */
+function familiesFromPreviousCrop(profile: ParcelProfile): Set<string> {
   const prevCropLabel = profile.history.previous_crop.label?.toLowerCase() ?? "";
-  let prevFamilies = new Set<string>();
+  const prevFamilies = new Set<string>();
   if (
     prevCropLabel.includes("blé") ||
     prevCropLabel.includes("orge") ||
@@ -81,96 +71,123 @@ export function buildMultiYearRotation(
   ) {
     prevFamilies.add("Fabaceae");
   }
+  return prevFamilies;
+}
 
-  let prevSeason: RotationStep["seasonType"] | null = null;
-  let prevAssocId: string | null = null;
-  const usedIds = new Map<string, number>();
-  const steps: RotationStep[] = [];
+/** État de la rotation au fil des campagnes : ce qui a été semé l'année précédente et avant. */
+interface RotationState {
+  prevFamilies: Set<string>;
+  prevSeason: RotationStep["seasonType"] | null;
+  prevAssocId: string | null;
+  /** Dernière année (index) d'utilisation de chaque association. */
+  usedIds: Map<string, number>;
+}
 
-  for (let i = 0; i < horizonYears; i++) {
-    let best: AssociationRecommendation | null = null;
-    let bestScore = -Infinity;
+/** Pénalité de délai de retour : une association revient idéalement après 3 ans au moins. */
+function returnDelayPenalty(assocId: string, yearIndex: number, state: RotationState): number {
+  const lastUsedAt = state.usedIds.get(assocId);
+  if (lastUsedAt == null) return 0;
+  const gap = yearIndex - lastUsedAt;
+  if (gap < 3) return 28;
+  if (gap < 4) return 10;
+  return 0;
+}
 
-    for (const assoc of candidates) {
-      const specs = getAssocSpecs(assoc);
-      const season = classifySeason(specs);
+/**
+ * Note d'une association candidate pour l'année `yearIndex` : score agronomique, corrigé
+ * par la répétition, le délai de retour, la coupure de famille, l'alternance de saison et
+ * la présence d'une légumineuse. Les termes sont ajoutés dans l'ordre d'origine.
+ */
+function scoreRotationCandidate(assoc: AssociationRecommendation, yearIndex: number, state: RotationState): number {
+  const specs = getAssocSpecs(assoc);
+  const season = classifySeason(specs);
 
-      let score = assoc.score;
+  let score = assoc.score;
 
-      // Ne jamais répéter la même association deux ans de suite
-      if (assoc.id === prevAssocId) score -= 50;
+  // Ne jamais répéter la même association deux ans de suite
+  if (assoc.id === state.prevAssocId) score -= 50;
 
-      // Pénalité si déjà utilisée récemment (délai de retour >= 3 ans idéalement)
-      const lastUsedAt = usedIds.get(assoc.id);
-      if (lastUsedAt != null) {
-        const gap = i - lastUsedAt;
-        if (gap < 3) score -= 28;
-        else if (gap < 4) score -= 10;
-      }
+  // Pénalité si déjà utilisée récemment (délai de retour >= 3 ans idéalement)
+  score -= returnDelayPenalty(assoc.id, yearIndex, state);
 
-      // Coupure sanitaire : pénalise la répétition de la famille principale
-      const domFam = dominantFamily(specs);
-      if (prevFamilies.has(domFam)) {
-        score -= 18;
-      } else {
-        score += 10;
-      }
-
-      // Alternance de période de semis (Hiver <-> Printemps/Été) pour casser la flore adventice
-      if (prevSeason && season !== prevSeason) {
-        score += 12;
-      }
-
-      // Bonus légumineuse pour l'autonomie en azote sur la rotation
-      if (specs.some((s) => s.nitrogen_fixer)) {
-        score += 4;
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
-        best = assoc;
-      }
-    }
-
-    const chosen = best ?? candidates[0];
-    if (!chosen) break;
-
-    const specs = getAssocSpecs(chosen);
-    const families = [...new Set(specs.map((s) => s.botanical_family))];
-    const seasonType = classifySeason(specs);
-    const domFam = dominantFamily(specs);
-    const breaksFamily = !prevFamilies.has(domFam);
-    const alternatesSeason = prevSeason != null && seasonType !== prevSeason;
-    const bcae7Compliant = chosen.id !== prevAssocId && (i === 0 || breaksFamily || alternatesSeason);
-
-    const diseaseBreakNote = breaksFamily
-      ? `Rupture de famille dominante (${domFam}) : limite les maladies telluriques et foliaires.`
-      : `Présence d'une compagne d'une autre famille (${families.join(", ")}) atténuant le risque sanitaire.`;
-
-    let weedBreakNote = `Maintien d'un couvert associé étouffant ; prévoir un faux-semis avant implantation.`;
-    if (alternatesSeason) {
-      weedBreakNote = `Alternance ${prevSeason} → ${seasonType} : perturbe fortement le stock semencier des adventices.`;
-    } else if (i === 0) {
-      weedBreakNote = `Couvert multi-espèces (${seasonType}) limitant la levée des adventices dès l'implantation.`;
-    }
-
-    steps.push({
-      yearIndex: i + 1,
-      campaignLabel: `${startYear + i}–${startYear + i + 1}`,
-      association: chosen,
-      seasonType,
-      families,
-      diseaseBreakNote,
-      weedBreakNote,
-      bcae7Compliant,
-    });
-
-    usedIds.set(chosen.id, i);
-    prevAssocId = chosen.id;
-    prevSeason = seasonType;
-    prevFamilies = new Set(families);
+  // Coupure sanitaire : pénalise la répétition de la famille principale
+  if (state.prevFamilies.has(dominantFamily(specs))) {
+    score -= 18;
+  } else {
+    score += 10;
   }
 
+  // Alternance de période de semis (Hiver <-> Printemps/Été) pour casser la flore adventice
+  if (state.prevSeason && season !== state.prevSeason) {
+    score += 12;
+  }
+
+  // Bonus légumineuse pour l'autonomie en azote sur la rotation
+  if (specs.some((s) => s.nitrogen_fixer)) {
+    score += 4;
+  }
+  return score;
+}
+
+/** Meilleure candidate pour l'année (la première en cas d'égalité), ou la première de la liste. */
+function pickRotationCandidate(
+  candidates: AssociationRecommendation[],
+  yearIndex: number,
+  state: RotationState,
+): AssociationRecommendation | undefined {
+  let best: AssociationRecommendation | null = null;
+  let bestScore = -Infinity;
+  for (const assoc of candidates) {
+    const score = scoreRotationCandidate(assoc, yearIndex, state);
+    if (score > bestScore) {
+      bestScore = score;
+      best = assoc;
+    }
+  }
+  return best ?? candidates[0];
+}
+
+/** Étape de rotation pour l'association retenue : saison, familles, conformité BCAE 7 et notes. */
+function buildRotationStep(
+  chosen: AssociationRecommendation,
+  yearIndex: number,
+  startYear: number,
+  state: RotationState,
+): RotationStep {
+  const { prevFamilies, prevSeason, prevAssocId } = state;
+  const specs = getAssocSpecs(chosen);
+  const families = [...new Set(specs.map((s) => s.botanical_family))];
+  const seasonType = classifySeason(specs);
+  const domFam = dominantFamily(specs);
+  const breaksFamily = !prevFamilies.has(domFam);
+  const alternatesSeason = prevSeason != null && seasonType !== prevSeason;
+  const bcae7Compliant = chosen.id !== prevAssocId && (yearIndex === 0 || breaksFamily || alternatesSeason);
+
+  const diseaseBreakNote = breaksFamily
+    ? `Rupture de famille dominante (${domFam}) : limite les maladies telluriques et foliaires.`
+    : `Présence d'une compagne d'une autre famille (${families.join(", ")}) atténuant le risque sanitaire.`;
+
+  let weedBreakNote = `Maintien d'un couvert associé étouffant ; prévoir un faux-semis avant implantation.`;
+  if (alternatesSeason) {
+    weedBreakNote = `Alternance ${prevSeason} → ${seasonType} : perturbe fortement le stock semencier des adventices.`;
+  } else if (yearIndex === 0) {
+    weedBreakNote = `Couvert multi-espèces (${seasonType}) limitant la levée des adventices dès l'implantation.`;
+  }
+
+  return {
+    yearIndex: yearIndex + 1,
+    campaignLabel: `${startYear + yearIndex}–${startYear + yearIndex + 1}`,
+    association: chosen,
+    seasonType,
+    families,
+    diseaseBreakNote,
+    weedBreakNote,
+    bcae7Compliant,
+  };
+}
+
+/** Indicateurs de synthèse du plan : coupures sanitaires, adventices et conformité BCAE 7. */
+function summarizeRotation(steps: RotationStep[], horizonYears: RotationPlan["horizonYears"]): RotationPlan {
   const allFamilies = new Set(steps.flatMap((s) => s.families));
   const distinctMainAssocs = new Set(steps.map((s) => s.association.id)).size;
 
@@ -209,4 +226,40 @@ export function buildMultiYearRotation(
     weedBreakScore,
     distinctFamiliesCount: allFamilies.size,
   };
+}
+
+/**
+ * Construit un plan de rotation pluriannuel (3 à 5 ans) d'associations mixtes
+ * en maximisant la coupure des maladies/adventices et la conformité BCAE 7.
+ */
+export function buildMultiYearRotation(
+  profile: ParcelProfile,
+  recommendations: RecommendationResult,
+  horizonYears: 3 | 4 | 5 = 4,
+): RotationPlan {
+  const candidates = recommendations.top_associations.slice(0, 12);
+  const startYear = new Date().getFullYear();
+
+  const state: RotationState = {
+    prevFamilies: familiesFromPreviousCrop(profile),
+    prevSeason: null,
+    prevAssocId: null,
+    usedIds: new Map<string, number>(),
+  };
+  const steps: RotationStep[] = [];
+
+  for (let i = 0; i < horizonYears; i++) {
+    const chosen = pickRotationCandidate(candidates, i, state);
+    if (!chosen) break;
+
+    const step = buildRotationStep(chosen, i, startYear, state);
+    steps.push(step);
+
+    state.usedIds.set(chosen.id, i);
+    state.prevAssocId = chosen.id;
+    state.prevSeason = step.seasonType;
+    state.prevFamilies = new Set(step.families);
+  }
+
+  return summarizeRotation(steps, horizonYears);
 }

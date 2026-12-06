@@ -24,8 +24,6 @@ import {
   X,
   MessageSquareText,
   CalendarCheck,
-  ArrowRight,
-  ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -33,10 +31,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
-import { ecrireStockage, entretenirCache } from "./lib/stockage";
-import { chargerParcellesSauvees, CLE_PARCELLES_SAUVEES } from "./lib/parcellesSauvees";
+import { entretenirCache } from "./lib/stockage";
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
-import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
+import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
 import { detectParcelRegion } from "./lib/data/subsidies";
@@ -45,32 +42,32 @@ import type { MapTarget } from "./components/SearchMap";
 import type SearchMapComposant from "./components/SearchMap";
 // Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
 import "maplibre-gl/dist/maplibre-gl.css";
-import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
-import RecommendationCard from "./components/RecommendationCard";
-import AidesCard from "./components/AidesCard";
-import ComparatorCard from "./components/ComparatorCard";
-import SubsidiesCard from "./components/SubsidiesCard";
+import { ParcelSummaryCard } from "./components/ParcelCard";
 import SavedParcelsCard, { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
-import RotationPlannerCard from "./components/RotationPlannerCard";
-import ItineraryCard from "./components/ItineraryCard";
-import SyntheseCard from "./components/SyntheseCard";
-import ExploitationCard from "./components/ExploitationCard";
 import Onboarding from "./components/Onboarding";
 import GettingStarted from "./components/GettingStarted";
-import DecisionCard from "./components/DecisionCard";
-import FicheCard from "./components/FicheCard";
-import SuiviSaison from "./components/SuiviSaison";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
 import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
-import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
-import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
+import Parcours, { type ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
 import MenuAssociation from "./components/MenuAssociation";
 import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
+import { routeDemo } from "./demo/moteur";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
+import type { ContexteApp, LeftPanel } from "./components/app/contexteApp";
+import { rendreSuivi } from "./components/app/SuiviPanneau";
+import { rendreDetailSite } from "./components/app/DetailSite";
+import { rendrePageSite, rendrePageV4, type OngletDetail, type OngletV4 } from "./components/app/PageSite";
+import { rendreContenuPanneau } from "./components/app/ContenuPanneau";
+import { useEtapeParcours } from "./hooks/useEtapeParcours";
+import { useCommuneParcelle } from "./hooks/useCommuneParcelle";
+import { useAccueil } from "./hooks/useAccueil";
+import { useEcranEtroit } from "./hooks/useEcranEtroit";
+import { useParcellesSauvees } from "./hooks/useParcellesSauvees";
+import { useChargementDiffere } from "./hooks/useChargementDiffere";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -123,6 +120,9 @@ function chargerDoc() {
 }
 const DocumentationNav = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationNav })));
 const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationSection })));
+// Démos jouées seules (/demo1, /demo2, /demo3) : chargées seulement à ces adresses
+const LecteurDemo = lazy(() => import("./demo/LecteurDemo"));
+const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
 
 /**
@@ -141,21 +141,6 @@ function chargerModulesPdf() {
   }
   return modulesPdf;
 }
-
-type LeftPanel =
-  | "fiche"
-  | "decision"
-  | "suivi"
-  | "info"
-  | "reco"
-  | "rotation"
-  | "itinerary"
-  | "climate"
-  | "compare"
-  | "subsidies"
-  | "synthese"
-  | "exploitation"
-  | "doc";
 
 /** Navigation de l'application : sections et pages */
 type NavGroup = { label: string; collapsible?: boolean; items: { id: LeftPanel; label: string; icon: LucideIcon }[] };
@@ -222,6 +207,13 @@ const NAV_AGRI: NavGroup[] = [
   },
 ];
 
+/** Menu de la version : agriculteur, second site (avec la fiche) ou complète (sans la fiche) */
+function navigation(agri: boolean, ficheMode: boolean): NavGroup[] {
+  if (agri) return NAV_AGRI;
+  if (ficheMode) return NAV;
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "fiche") }));
+}
+
 const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string; sub: string }>> = {
   decision: { group: "Mon champ", title: "Ma recommandation", sub: "" },
   subsidies: { group: "Mon champ", title: "Mes aides PAC", sub: "" },
@@ -270,10 +262,6 @@ const PAGES_AVEC_CALCUL: LeftPanel[] = [
 /** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
 const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
 
-const ONBOARDING_KEY = "terra:onboarding-done:v1";
-
-const SAVED_STORAGE_KEY = CLE_PARCELLES_SAUVEES;
-
 /**
  * Plan de semis en bandes de l'association retenue, pour la page « Votre décision » du rapport PDF :
  * au-delà de 2 % de pente, les bandes suivent les courbes de niveau (perpendiculaires à la pente).
@@ -283,18 +271,6 @@ function planEnBandes(parcel: RpgFeature, choice: UnifiedRecommendation, profile
   const slope = profile?.relief_and_environment.slope_pct ?? 0;
   const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
   return buildPlan(parcel.geometry, planSpec(choice), {}, bearing);
-}
-
-/** Parcelle pour laquelle le moteur ne retient aucune association */
-function AucuneAssociation({ suite = "" }: { suite?: string }) {
-  return (
-    <div className="s2-loading">
-      <h2>Aucune culture mixte adaptée à ce champ</h2>
-      <p>
-        Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.{suite}
-      </p>
-    </div>
-  );
 }
 
 const DEFAULT_TARGET: MapTarget = {
@@ -314,25 +290,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const v5 = variant === "v5" || variant === "v6" || variant === "v7" || variant === "v8" || variant === "v9" || variant === "v10";
   const modeParcours: ModeParcours = v5 ? (variant as ModeParcours) : "v5";
   const ficheMode = variant === "fiche" || v4 || v5;
-  const [v5Etape, setV5Etape] = useState<EtapeParcours>("verdict");
-  const [v5Apres, setV5Apres] = useState(true);
-  const v5Timer = useRef<number | null>(null);
-  const v5GarderEtape = useRef(false);
-  useEffect(() => () => {
-    if (v5Timer.current) window.clearTimeout(v5Timer.current);
-  }, []);
-  // Sur mon champ : on montre d'abord le champ tel qu'il est, puis le mélange pousse
-  const allerEtapeV5 = (e: EtapeParcours) => {
-    if (v5Timer.current) window.clearTimeout(v5Timer.current);
-    if (e === "champ") {
-      setV5Apres(false);
-      v5Timer.current = window.setTimeout(() => setV5Apres(true), 1400);
-    } else setV5Apres(true);
-    setV5Etape(e);
-  };
   // V4 : onglet Diagnostic ou Suivi, onglet de détail, et champs suivis (stockés dans le navigateur)
-  const [v4Tab, setV4Tab] = useState<"diagnostic" | "suivi">("diagnostic");
-  const [detailTab, setDetailTab] = useState<"sol" | "cultures" | "semis" | "argent" | "sources" | null>(null);
+  const [v4Tab, setV4Tab] = useState<OngletV4>("diagnostic");
+  const [detailTab, setDetailTab] = useState<OngletDetail | null>(null);
   const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
   useEffect(() => enregistrerSuivis(suivis), [suivis]);
   let panelDepart: LeftPanel = "info";
@@ -348,34 +308,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
 
   const activeParcel = useMemo(() => combinerParcelles(selectedParcels), [selectedParcels]);
-  // V5 : un nouveau champ repart du verdict (sauf ouverture d'un champ suivi, qui va à sa saison)
-  useEffect(() => {
-    if (v5GarderEtape.current) {
-      v5GarderEtape.current = false;
-      return;
-    }
-    setV5Etape("verdict");
-  }, [activeParcel]);
+  // V5 à V10 : étape du parcours, repartie du verdict à chaque nouveau champ
+  const parcours = useEtapeParcours(activeParcel);
 
   // Commune de la parcelle, pour l'en-tête
-  const [parcelCommuneState, setParcelCommuneState] = useState<string | null>(null);
-  useEffect(() => {
-    setParcelCommuneState(null);
-    if (!activeParcel) return;
-    let cancelled = false;
-    const [lon, lat] = centroidOf(activeParcel.geometry);
-    detectParcelRegion(lat, lon)
-      .then((r) => {
-        if (!cancelled) setParcelCommuneState(r?.commune ?? null);
-      })
-      .catch(() => {
-        // Commune introuvable : l'en-tête s'affiche sans commune
-        if (!cancelled) setParcelCommuneState(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeParcel]);
+  const parcelCommuneState = useCommuneParcelle(activeParcel);
 
   const [profile, setProfile] = useState<ParcelProfile | null>(null);
   const [baseProfile, setBaseProfile] = useState<ParcelProfile | null>(null);
@@ -422,48 +359,22 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       setActivePanel("reco");
     }
   }, [agri, ficheMode, v5, profile, profileLoading, recommendation, activePanel]);
-  const [showOnboarding, setShowOnboarding] = useState(() => {
-    try {
-      return !sessionStorage.getItem(ONBOARDING_KEY);
-    } catch {
-      return true;
-    }
-  });
+  const [showOnboarding, setShowOnboarding] = useAccueil();
   const [drawRequest, setDrawRequest] = useState(0);
   const [mapOpen, setMapOpen] = useState(true);
   const [mapPeek, setMapPeek] = useState(false);
   const [navOpen, setNavOpen] = useState(!ficheMode);
   // Sur téléphone, le menu est une barre d'onglets : il n'a pas d'état « réduit » (V1)
-  const [ecranEtroit, setEcranEtroit] = useState(() => window.matchMedia?.("(max-width: 760px)").matches ?? false);
-  useEffect(() => {
-    const mq = window.matchMedia?.("(max-width: 760px)");
-    if (!mq) return;
-    const suivre = () => setEcranEtroit(mq.matches);
-    mq.addEventListener("change", suivre);
-    return () => mq.removeEventListener("change", suivre);
-  }, []);
+  const ecranEtroit = useEcranEtroit();
   const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
   const [navPeek, setNavPeek] = useState(false);
-  useEffect(() => {
-    if (!showOnboarding) {
-      try {
-        sessionStorage.setItem(ONBOARDING_KEY, "1");
-      } catch {
-        /* navigation privée : on ignore */
-      }
-    }
-  }, [showOnboarding]);
   // Nul tant qu'aucune section n'est choisie : la première est affichée
   const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
   // Parcelles sauvegardées (localStorage)
-  const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(chargerParcellesSauvees);
+  const { savedParcels, setSavedParcels, savedHa, savedParcelFeatures } = useParcellesSauvees();
 
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
-
-  useEffect(() => {
-    ecrireStockage(SAVED_STORAGE_KEY, JSON.stringify(savedParcels));
-  }, [savedParcels]);
 
   // Une fois au démarrage : le cache réseau est gardé sous un budget pour ne pas bloquer les sauvegardes
   useEffect(() => {
@@ -471,10 +382,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, []);
 
   // Documentation téléchargée après le démarrage, hors du chemin critique : ouverture instantanée ensuite
-  useEffect(() => {
-    const timer = window.setTimeout(() => void chargerDoc().catch(() => {}), 4000);
-    return () => window.clearTimeout(timer);
-  }, []);
+  useChargementDiffere(chargerDoc, 4000);
 
   function applySelection(nextList: RpgFeature[]) {
     setSelectedParcels(nextList);
@@ -700,23 +608,14 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
   // Profil prêt : le bouton PDF devient actif, on précharge le générateur pendant un moment calme
-  useEffect(() => {
-    if (!dataReady) return;
-    const timer = window.setTimeout(() => void chargerModulesPdf().catch(() => {}), 1500);
-    return () => window.clearTimeout(timer);
-  }, [dataReady]);
+  useChargementDiffere(chargerModulesPdf, 1500, dataReady);
   const needsReco = PAGES_AVEC_CALCUL.includes(activePanel);
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
   const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
-  const chosenAssoc =
-    planChoice?.kind === "mixte"
-      ? planChoice.item
-      : agri || ficheMode || v5
-        ? (recommendation?.top_associations[0] ?? null)
-        : null;
-  const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
-  const savedParcelFeatures = useMemo(() => savedParcels.map((p) => p.feature), [savedParcels]);
+  let chosenAssoc: AssociationRecommendation | null = null;
+  if (planChoice?.kind === "mixte") chosenAssoc = planChoice.item;
+  else if (agri || ficheMode || v5) chosenAssoc = recommendation?.top_associations[0] ?? null;
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(
@@ -744,11 +643,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha` + (parcelCommuneState ? " · " + parcelCommuneState : "")
     : "";
 
-  const nav = agri
-    ? NAV_AGRI
-    : ficheMode
-      ? NAV
-      : NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "fiche") }));
+  const nav = navigation(agri, ficheMode);
   const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
 
   function isDisabled(id: LeftPanel): boolean {
@@ -803,8 +698,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const champsSuivis = Object.values(suivis);
   const ouvrirSuivi = (sv: Suivi) => {
     setV4Tab("suivi");
-    v5GarderEtape.current = true;
-    setV5Etape("saison");
+    parcours.garderEtape.current = true;
+    parcours.setEtape("saison");
     handleSelectSaved(sv.parcel);
   };
   const seLancer = () => {
@@ -824,7 +719,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       },
     }));
     setV4Tab("suivi");
-    setV5Etape("saison");
+    parcours.setEtape("saison");
     requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
   };
 
@@ -836,42 +731,34 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     });
     setV4Tab("diagnostic");
   };
-  const suiviPanel = () =>
-    !activeParcel || !recommendation || !chosenAssoc ? null : suiviCourant && parcelCoords ? (
-      <>
-      {!suiviAssoc && (
-        <p className="ss-warning" role="status">
-          L'association suivie ({suiviCourant.assocName}) n'est plus proposée avec les données actuelles du champ : le
-          calendrier ci-dessous suit {chosenAssoc.name}.
-        </p>
-      )}
-      <SuiviSaison
-        key={parcelId}
-        suivi={suiviCourant}
-        assoc={suiviAssoc ?? chosenAssoc}
-        profile={profile}
-        parcelHa={parcelHa}
-        lat={parcelCoords[1]}
-        lon={parcelCoords[0]}
-        onChange={(sv) => setSuivis((prev) => ({ ...prev, [sv.parcel.id]: sv }))}
-        onStop={arreterSuivi}
-      />
-      </>
-    ) : (
-      <div className="v4-start">
-        <h2>Suivez votre culture mixte toute la saison</h2>
-        <p>
-          TERRA vous dit quoi faire et quand sur ce champ : commande des semences, semis, désherbage, récolte et tri,
-          avec la météo de la semaine. Vous cochez ce qui est fait, et à la récolte vous comparez votre rendement à la
-          prévision.
-        </p>
-        <button type="button" className="v4-cta" onClick={seLancer}>
-          Je me lance avec {chosenAssoc.name}
-          <ArrowRight size={18} />
-        </button>
-        <small>Sans compte : le suivi reste enregistré dans ce navigateur.</small>
-      </div>
-    );
+  // Contexte commun aux fonctions de rendu des pages
+  const ctx: ContexteApp = {
+    activeParcel,
+    profile,
+    profileLoading,
+    pendingSources,
+    isProfileEdited,
+    recommendation,
+    chosenAssoc,
+    parcelHa,
+    savedHa,
+    parcelCoords,
+    parcelTitle,
+    commune: parcelCommuneState,
+    exportingPdf,
+    dataReady,
+    choisir: (a) => setPlanChoice({ kind: "mixte", score: a.score, item: a }),
+    exporter: () => void handleExportPdf(),
+    onUpdateProfile: handleUpdateProfile,
+    onResetProfile: handleResetProfile,
+    parcelId,
+    suiviCourant,
+    suiviAssoc,
+    changerSuivi: (sv) => setSuivis((prev) => ({ ...prev, [sv.parcel.id]: sv })),
+    arreterSuivi,
+    seLancer,
+  };
+  const suiviPanel = () => rendreSuivi(ctx);
 
   // Second site : la parcelle à gauche, la fiche à droite, le détail en volets
   if (ficheMode) {
@@ -887,53 +774,14 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       { id: "climate", label: "Climat 2050", desc: "Projection du climat de la parcelle" },
       { id: "doc", label: "Méthodes et sources", desc: "Comment TERRA calcule" },
     ];
-    const detailContent = (id: LeftPanel) => {
-      if (!activeParcel) return null;
-      if (id === "info")
-        return (
-          <ParcelCard
-            parcel={activeParcel}
-            profile={profile}
-            profileLoading={profileLoading}
-            pendingSources={pendingSources}
-            onUpdateProfile={handleUpdateProfile}
-            onResetProfile={handleResetProfile}
-            isEdited={isProfileEdited}
-          />
-        );
-      if (id === "doc")
-        return (
-          <Suspense fallback={null}>
-            <DocumentationComplete />
-          </Suspense>
-        );
-      if (!recommendation || !profile) return <p className="s2-muted">Calcul en cours…</p>;
-      if (id === "suivi") return suiviPanel();
-      if (id === "reco")
-        return (
-          <>
-            <RecommendationCard
-              result={recommendation}
-              selectedAssocId={chosenAssoc?.id}
-              onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
-            />
-          </>
-        );
-      if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} assoc={chosenAssoc} />;
-      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} assoc={chosenAssoc} />;
-      if (id === "rotation") return <RotationPlannerCard profile={profile} result={recommendation} />;
-      if (id === "climate") return <ClimateProjectionCard profile={profile} />;
-      if (id === "exploitation" && chosenAssoc)
-        return <ExploitationCard assoc={chosenAssoc} parcelHa={parcelHa} savedHa={savedHa} profile={profile} />;
-      if (id === "subsidies")
-        return (
-          <>
-            {chosenAssoc && <AidesCard assoc={chosenAssoc} parcelHa={parcelHa} />}
-            {parcelCoords && <SubsidiesCard lat={parcelCoords[1]} lon={parcelCoords[0]} surfaceHa={parcelHa} />}
-          </>
-        );
-      return null;
-    };
+    const detailContent = (id: LeftPanel) =>
+      rendreDetailSite(
+        id,
+        ctx,
+        <Suspense fallback={null}>
+          <DocumentationComplete />
+        </Suspense>,
+      );
     const openDetail = (id: LeftPanel) => {
       setActivePanel(id);
       requestAnimationFrame(() =>
@@ -941,208 +789,55 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       );
     };
 
-    const DETAIL_TABS: { id: NonNullable<typeof detailTab>; label: string; panels: LeftPanel[] }[] = [
+    const DETAIL_TABS: { id: OngletDetail; label: string; panels: LeftPanel[] }[] = [
       { id: "sol", label: "Sol et climat", panels: ["info", "climate"] },
       { id: "cultures", label: "Autres associations", panels: ["reco"] },
       { id: "semis", label: "Semis et conduite", panels: ["itinerary", "rotation"] },
       { id: "argent", label: "Argent et PAC", panels: ["compare", "subsidies", "exploitation"] },
       { id: "sources", label: "Sources", panels: ["doc"] },
     ];
-    const pageToTab = (page: LeftPanel): NonNullable<typeof detailTab> =>
+    const pageToTab = (page: LeftPanel): OngletDetail =>
       DETAIL_TABS.find((t) => t.panels.includes(page))?.id ?? "sol";
-    const ouvrirDetail = (tab: NonNullable<typeof detailTab>) => {
+    const ouvrirDetail = (tab: OngletDetail) => {
       setDetailTab(tab);
       requestAnimationFrame(() =>
         document.getElementById("v4-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }),
       );
     };
-    const v4Page = !activeParcel ? (
-      <div className="s2-empty v4-empty">
-        <span className="s2-kicker">Diagnostic culture mixte</span>
-        <h1>Quelle culture mixte pour votre champ&nbsp;?</h1>
-        <p>
-          Cliquez sur votre champ : TERRA lit le sol et le climat, vous dit quelles cultures associer, ce que vous y
-          gagnez, puis vous accompagne toute la saison.
-        </p>
-        {champsSuivis.length > 0 && (
-          <div className="v4-followed">
-            <h2>Vos champs suivis</h2>
-            {champsSuivis.map((sv) => (
-              <button key={sv.parcel.id} type="button" className="v4-followed-item" onClick={() => ouvrirSuivi(sv)}>
-                <span>
-                  <strong>{sv.assocName}</strong>
-                  <small>
-                    {sv.parcel.surfaceHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha ·{" "}
-                    {Object.keys(sv.faites).length} étape{Object.keys(sv.faites).length > 1 ? "s" : ""} faite
-                    {Object.keys(sv.faites).length > 1 ? "s" : ""}
-                  </small>
-                </span>
-                <ChevronRight size={18} />
-              </button>
-            ))}
-          </div>
-        )}
-        <ol className="s2-steps">
-          <li>
-            <span>
-              <strong>Cherchez votre commune</strong> dans la barre du haut.
-            </span>
-          </li>
-          <li>
-            <span>
-              <strong>Cliquez sur votre champ</strong> sur la carte, ou tracez-le avec le crayon.
-            </span>
-          </li>
-          <li>
-            <span>
-              <strong>Lisez votre diagnostic</strong>, puis lancez le suivi de la saison.
-            </span>
-          </li>
-        </ol>
-      </div>
-    ) : recommendation && !recommendation.top_associations.length ? (
-      <AucuneAssociation suite=" Essayez un champ voisin." />
-    ) : !recommendation || !chosenAssoc ? (
-      <div className="s2-loading">
-        <Loader2 size={22} className="spin" />
-        <h2>Analyse de votre champ…</h2>
-        <p>Sol, climat et relief de la parcelle, puis les cultures mixtes adaptées.</p>
-      </div>
-    ) : (
-      <>
-        <div className="v4-tabs" role="tablist" aria-label="Vue">
-          <button
-            type="button"
-            role="tab"
-            id="v4-tab-diagnostic"
-            aria-selected={v4Tab === "diagnostic"}
-            aria-controls="v4-panel"
-            className={v4Tab === "diagnostic" ? "is-on" : ""}
-            onClick={() => setV4Tab("diagnostic")}
-          >
-            Diagnostic
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="v4-tab-suivi"
-            aria-selected={v4Tab === "suivi"}
-            aria-controls="v4-panel"
-            className={v4Tab === "suivi" ? "is-on" : ""}
-            onClick={() => setV4Tab("suivi")}
-          >
-            Suivi de saison
-            {suiviCourant && (
-              <>
-                <span className="v4-dot" aria-hidden="true" />
-                <span className="sr-only"> (en cours)</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        <div role="tabpanel" id="v4-panel" aria-labelledby={`v4-tab-${v4Tab}`}>
-        {v4Tab === "suivi" ? (
-          suiviPanel()
-        ) : (
-          <>
-            <FicheCard
-              key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-              kicker="Votre culture mixte"
-              assoc={chosenAssoc}
-              alternatives={recommendation.top_associations.slice(0, 3)}
-              profile={profile}
-              parcelHa={parcelHa}
-              terresArablesHa={Math.max(savedHa, parcelHa)}
-              commune={parcelCommuneState}
-              cultureActuelle={parcelTitle}
-              onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-              onOpen={(page) => ouvrirDetail(pageToTab(page))}
-              onExport={() => void handleExportPdf()}
-              exporting={exportingPdf}
-              exportReady={dataReady}
-              hideMore
-            />
-
-            <div className="v4-launch">
-              {suiviCourant ? (
-                <>
-                  <div>
-                    <strong>Suivi en cours sur ce champ</strong>
-                    <span>{suiviCourant.assocName}</span>
-                  </div>
-                  <button type="button" className="v4-cta" onClick={() => setV4Tab("suivi")}>
-                    Voir ma saison <ArrowRight size={18} />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <strong>Prêt à essayer&nbsp;?</strong>
-                    <span>TERRA vous dit quoi faire et quand, toute la saison.</span>
-                  </div>
-                  <button type="button" className="v4-cta" onClick={seLancer}>
-                    Je me lance sur ce champ <ArrowRight size={18} />
-                  </button>
-                </>
-              )}
-            </div>
-
-            <section className="v4-detail" id="v4-detail" aria-label="Détail">
-              <h3>Pour aller plus loin</h3>
-              <div className="v4-detail-tabs">
-                {DETAIL_TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-expanded={detailTab === t.id}
-                    className={detailTab === t.id ? "is-on" : ""}
-                    onClick={() => setDetailTab(detailTab === t.id ? null : t.id)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              {detailTab && (
-                <div className="v4-detail-body">
-                  {DETAIL_TABS.find((t) => t.id === detailTab)!.panels.map((p) => (
-                    <div key={p}>{detailContent(p)}</div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
-        </div>
-      </>
+    const pageV4 = () =>
+      rendrePageV4({
+        ctx,
+        champsSuivis,
+        ouvrirSuivi,
+        v4Tab,
+        setV4Tab,
+        detailTab,
+        setDetailTab,
+        detailTabs: DETAIL_TABS,
+        ouvrirDetail,
+        pageToTab,
+        detailContent,
+      });
+    const parcoursV5 = (parcel: RpgFeature, reco: RecommendationResult, assoc: AssociationRecommendation) => (
+      <Parcours
+        key={assoc.id}
+        mode={modeParcours}
+        etape={parcours.etape}
+        onEtape={parcours.allerEtape}
+        apres={parcours.apres}
+        onApres={parcours.choisirApres}
+        assoc={assoc}
+        alternatives={reco.top_associations.slice(0, 3)}
+        profile={profile}
+        parcelHa={parcelHa}
+        terresArablesHa={Math.max(savedHa, parcelHa)}
+        commune={parcelCommuneState}
+        parcelleId={String(parcel.properties.id_parcel)}
+        onChoose={ctx.choisir}
+        saison={suiviPanel()}
+        suiviEnCours={!!suiviCourant}
+      />
     );
-
-    const v5Page =
-      !activeParcel || !recommendation || !chosenAssoc ? (
-        v4Page
-      ) : (
-        <Parcours
-          key={chosenAssoc.id}
-          mode={modeParcours}
-          etape={v5Etape}
-          onEtape={allerEtapeV5}
-          apres={v5Apres}
-          onApres={(v) => {
-            if (v5Timer.current) window.clearTimeout(v5Timer.current);
-            setV5Apres(v);
-          }}
-          assoc={chosenAssoc}
-          alternatives={recommendation.top_associations.slice(0, 3)}
-          profile={profile}
-          parcelHa={parcelHa}
-          terresArablesHa={Math.max(savedHa, parcelHa)}
-          commune={parcelCommuneState}
-          parcelleId={String(activeParcel.properties.id_parcel)}
-          onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-          saison={suiviPanel()}
-          suiviEnCours={!!suiviCourant}
-        />
-      );
 
     return (
       <>
@@ -1215,83 +910,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </section>
 
             <main className="s2-page">
-              {v5 ? v5Page : v4 ? v4Page : !activeParcel ? (
-                <div className="s2-empty">
-                  <span className="s2-kicker">Culture mixte</span>
-                  <h1>Cliquez sur votre champ.</h1>
-                  <p>
-                    TERRA lit le sol et le climat de la parcelle, puis vous dit quelles cultures associer, ce que vous y
-                    gagnez et comment les semer.
-                  </p>
-                  <ol className="s2-steps">
-                    <li>
-                      <span>
-                        <strong>Cherchez votre commune</strong> dans la barre du haut.
-                      </span>
-                    </li>
-                    <li>
-                      <span>
-                        <strong>Cliquez sur votre champ</strong> sur la carte, ou tracez-le avec le crayon.
-                      </span>
-                    </li>
-                    <li>
-                      <span>
-                        <strong>Lisez votre fiche</strong> : verdict, gain, aides, semis.
-                      </span>
-                    </li>
-                  </ol>
-                </div>
-              ) : recommendation && !recommendation.top_associations.length ? (
-                <AucuneAssociation />
-              ) : !recommendation || !chosenAssoc ? (
-                <div className="s2-loading">
-                  <Loader2 size={22} className="spin" />
-                  <h2>Analyse de votre champ…</h2>
-                  <p>Sol, climat et relief de la parcelle, puis les associations adaptées.</p>
-                </div>
-              ) : (
-                <>
-                  <FicheCard
-                    key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-                    assoc={chosenAssoc}
-                    alternatives={recommendation.top_associations.slice(0, 3)}
-                    profile={profile}
-                    parcelHa={parcelHa}
-                    terresArablesHa={Math.max(savedHa, parcelHa)}
-                    commune={parcelCommuneState}
-                    cultureActuelle={parcelTitle}
-                    onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                    onOpen={(page) => openDetail(page)}
-                    onExport={() => void handleExportPdf()}
-                    exporting={exportingPdf}
-                    exportReady={dataReady}
-                    hideMore
-                  />
-                  <section className="s2-details" aria-label="Détail">
-                    <h3>Pour aller plus loin</h3>
-                    {DETAILS_SITE.map((d) => {
-                      const open = activePanel === d.id;
-                      return (
-                        <div key={d.id} id={`s2-detail-${d.id}`} className={`s2-detail ${open ? "is-open" : ""}`}>
-                          <button
-                            type="button"
-                            className="s2-detail-head"
-                            onClick={() => (open ? setActivePanel("fiche") : openDetail(d.id))}
-                            aria-expanded={open}
-                          >
-                            <span>
-                              <strong>{d.label}</strong>
-                              <small>{d.desc}</small>
-                            </span>
-                            <ChevronDown size={18} />
-                          </button>
-                          {open && <div className="s2-detail-body">{detailContent(d.id)}</div>}
-                        </div>
-                      );
-                    })}
-                  </section>
-                </>
-              )}
+              {rendrePageSite({
+                ctx,
+                v4,
+                v5,
+                pageV4,
+                parcours: parcoursV5,
+                detailsSite: DETAILS_SITE,
+                activePanel,
+                setActivePanel,
+                openDetail,
+                detailContent,
+              })}
             </main>
           </div>
         </div>
@@ -1546,120 +1176,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <GettingStarted steps={gettingStartedSteps} />
             ) : (
               <>
-                  {activePanel === "doc" ? (
-                    <Suspense fallback={null}>
-                      <DocumentationSection activeId={activeDocId} />
-                    </Suspense>
-                  ) : !activeParcel ? null : PAGES_ASSOCIATION.includes(activePanel) &&
-                    recommendation &&
-                    !recommendation.top_associations.length ? (
-                    <AucuneAssociation />
-                  ) : activePanel === "fiche" && recommendation && chosenAssoc ? (
-                    <FicheCard
-                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-                      assoc={chosenAssoc}
-                      alternatives={recommendation.top_associations.slice(0, 3)}
-                      profile={profile}
-                      parcelHa={parcelHa}
-                      terresArablesHa={Math.max(savedHa, parcelHa)}
-                      commune={parcelCommuneState}
-                      cultureActuelle={parcelTitle}
-                      onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                      onOpen={(page) => void openLeftPanel(page)}
-                      onExport={() => void handleExportPdf()}
-                      exporting={exportingPdf}
-                      exportReady={dataReady}
-                    />
-                  ) : activePanel === "decision" && recommendation && chosenAssoc ? (
-                    <DecisionCard
-                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-                      assoc={chosenAssoc}
-                      alternatives={recommendation.top_associations.slice(0, 3)}
-                      profile={profile}
-                      parcelHa={parcelHa}
-                      terresArablesHa={Math.max(savedHa, parcelHa)}
-                      onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                      onExport={() => void handleExportPdf()}
-                      exporting={exportingPdf}
-                      exportReady={dataReady}
-                      onMore={() => void openLeftPanel("reco")}
-                    />
-                  ) : activePanel === "info" ? (
-                    <ParcelCard
-                      parcel={activeParcel}
-                      profile={profile}
-                      profileLoading={profileLoading}
-                      pendingSources={pendingSources}
-                      onUpdateProfile={handleUpdateProfile}
-                      onResetProfile={handleResetProfile}
-                      isEdited={isProfileEdited}
-                    />
-                  ) : needsReco && (!recommendation || !profile) ? (
-                    <section className="block-card empty-left-card">
-                      <Loader2 size={18} className="spin" />
-                      <span>Calcul agronomique en cours…</span>
-                    </section>
-                  ) : PAGES_ASSOCIATION.includes(activePanel) && !chosenAssoc ? (
-                    // L'association choisie n'est plus proposée après une modification du profil
-                    <section className="block-card empty-left-card">
-                      <span>Choisissez d'abord une culture mixte dans Recommandations.</span>
-                    </section>
-                  ) : activePanel === "suivi" ? (
-                    suiviPanel()
-                  ) : activePanel === "reco" && recommendation ? (
-                    <>
-                      <RecommendationCard
-                        result={recommendation}
-                        selectedAssocId={chosenAssoc?.id}
-                        onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
-                      />
-                    </>
-                  ) : activePanel === "synthese" && recommendation && chosenAssoc ? (
-                    <SyntheseCard
-                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-                      assoc={chosenAssoc}
-                      profile={profile}
-                      parcelHa={parcelHa}
-                    />
-                  ) : activePanel === "exploitation" && recommendation && chosenAssoc ? (
-                    <ExploitationCard
-                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-                      assoc={chosenAssoc}
-                      parcelHa={parcelHa}
-                      savedHa={savedHa}
-                      profile={profile}
-                    />
-                  ) : activePanel === "rotation" && recommendation && profile ? (
-                    <RotationPlannerCard profile={profile} result={recommendation} />
-                  ) : activePanel === "itinerary" && recommendation ? (
-                    <ItineraryCard profile={profile} result={recommendation} assoc={chosenAssoc} />
-                  ) : activePanel === "climate" && profile ? (
-                    <ClimateProjectionCard profile={profile} />
-                  ) : activePanel === "compare" && recommendation && profile ? (
-                    <ComparatorCard
-                      profile={profile}
-                      result={recommendation}
-                      surfaceHa={parcelHa}
-                      assoc={chosenAssoc}
-                    />
-                  ) : activePanel === "subsidies" ? (
-                    <>
-                      {chosenAssoc && (
-                        <AidesCard
-                          key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
-                          assoc={chosenAssoc}
-                          parcelHa={parcelHa}
-                        />
-                      )}
-                      {parcelCoords && (
-                        <SubsidiesCard
-                          lat={parcelCoords[1]}
-                          lon={parcelCoords[0]}
-                          surfaceHa={parcelHa}
-                        />
-                      )}
-                    </>
-                  ) : null}
+                  {rendreContenuPanneau({
+                    ctx,
+                    activePanel,
+                    needsReco,
+                    pageAssociation: PAGES_ASSOCIATION.includes(activePanel),
+                    documentation: (
+                      <Suspense fallback={null}>
+                        <DocumentationSection activeId={activeDocId} />
+                      </Suspense>
+                    ),
+                    openLeftPanel: (page) => void openLeftPanel(page),
+                  })}
               </>
             )}
           </div>
@@ -1740,6 +1268,33 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         </section>
       </div>
       {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
+      {DEMO && v1 && (
+        <Suspense fallback={null}>
+          <LecteurDemo
+            id={DEMO}
+            pilote={{
+              fermerAccueil: () => setShowOnboarding(false),
+              saisir: recherche.setSaisie,
+              choisirLieu: recherche.choisir,
+              allerVers: setTarget,
+              selectionner: handleSelectParcel,
+              ouvrir: (page) => void openLeftPanel(page),
+              choisir: (rang) => {
+                const a = recommendation?.top_associations[rang];
+                if (a) setPlanChoice({ kind: "mixte", score: a.score, item: a });
+              },
+              exporterPdf: () => void handleExportPdf(),
+              etat: {
+                parcelle: !!activeParcel,
+                profilPret: dataReady,
+                associations: recommendation ? recommendation.top_associations.map((a) => a.name) : null,
+                choisie: chosenAssoc?.id ?? null,
+                pdfEnCours: exportingPdf,
+              },
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
