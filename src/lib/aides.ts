@@ -5,7 +5,7 @@ import { planSpec } from "./plan3d";
 /**
  * Aides publiques (France et Union européenne) mobilisables pour une culture mixte.
  *
- * Règles reprises du module de conformité PAC de l'ancienne version (docs/pac.md, campagne 2026 :
+ * Règles reprises du module de conformité PAC de l'ancienne version (campagne 2026 :
  * instruction écorégime DGPE/SDPAC/2026-438, fiches conditionnalité 2026). Les montants sont des
  * repères publiés pour les campagnes indiquées : ils sont fixés chaque année par arrêté et doivent
  * être confirmés sur telepac.

@@ -325,7 +325,7 @@ export default function FicheCard({
       )}
 
       <p className="fp-sources">
-        Estimations TERRA à partir des données publiques de la parcelle : sols SoilGrids et BRGM, climat Open-Meteo,
+        Estimations TERRA à partir des données publiques de la parcelle : sols SoilGrids, climat Open-Meteo,
         rendements Agreste, aides selon les notices telepac 2025, équivalence voiture ADEME Impact CO₂ (0,142 kg CO₂e/km).
         À confirmer avec votre conseiller.
       </p>

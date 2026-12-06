@@ -223,7 +223,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
             <summary>D’où viennent les données&nbsp;?</summary>
             <dl>
               <div><dt>Parcelles</dt><dd>RPG (IGN)</dd></div>
-              <div><dt>Sols</dt><dd>SoilGrids et BRGM</dd></div>
+              <div><dt>Sols</dt><dd>SoilGrids (ISRIC)</dd></div>
               <div><dt>Climat</dt><dd>Open-Meteo et DRIAS</dd></div>
               <div><dt>Aides</dt><dd>Notices telepac 2025</dd></div>
             </dl>
