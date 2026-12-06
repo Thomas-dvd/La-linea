@@ -102,7 +102,10 @@ function doseEtQuantite(
   pctItin: number | null,
 ): { dose: string; quantite: string; kg: number | null } {
   if (ref?.mode === "kg") {
-    const d = ref.doseKgHa * factor;
+    // Dose sourcée de l'itinéraire (grains/m² × PMG de référence) quand elle existe : la fiche et la
+    // carte « Itinéraire technique » affichent alors le même chiffre. Sinon, dose pure × part du mélange.
+    const kgItin = it?.kgPerHa && pctItin != null ? milieuFourchette(it.kgPerHa.replace(/\(PMG[^)]*\)/, "")) : null;
+    const d = kgItin ?? ref.doseKgHa * factor;
     const kg = roundKg(d * surfaceHa);
     const partPure = it && pctItin != null ? ` (${it.pureDosePct} de la dose pure)` : "";
     return { dose: `${fmt(roundKg(d), 1)} kg/ha${partPure}`, quantite: `${fmt(kg, 1)} kg`, kg };

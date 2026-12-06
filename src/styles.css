@@ -1821,7 +1821,7 @@ body {
 
 .dose-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -1849,6 +1849,45 @@ body {
   margin-top: 3px;
   font-size: 11.5px;
   color: var(--muted);
+}
+
+.dose-facts {
+  margin: 7px 0 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dose-facts > div {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 6px;
+}
+
+.dose-facts dt {
+  color: var(--muted);
+}
+
+.dose-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.dose-source {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.dose-source summary {
+  cursor: pointer;
+}
+
+.dose-source p {
+  margin: 4px 0 0;
+  line-height: 1.4;
 }
 
 .dose-note {
