@@ -1,68 +1,77 @@
 # Contribuer à TERRA
 
-Équipe : trois contributeurs, un dépôt, une règle : **rien ne part en production sans passer par une PR verte.**
+Une règle : **rien ne part en production sans une PR à la CI verte.**
 
 ## Installer
 
 ```bash
 git clone https://github.com/Thomas-dvd/La-linea.git terra && cd terra
-bun install            # ou npm install
-cp .env.example .env.local
-bun run dev            # http://localhost:5173
+bun install
+cp .env.example .env.local   # facultatif : seulement pour l'assistant
+bun run dev                  # http://localhost:5173
 ```
 
-Sans `.env.local`, l'application fonctionne entièrement en local (données dans le navigateur).
-Les valeurs Supabase publiques (URL + clé `sb_publishable_…`) se trouvent dans le tableau de bord
-Supabase › Project Settings › API ; elles ne sont pas secrètes mais restent hors du dépôt.
+Sans `.env.local`, toute l'application fonctionne, sauf l'assistant. Variables : voir
+[docs/deploiement.md](docs/deploiement.md#variables-denvironnement).
 
-## Avant chaque push
+Pour ajouter un paquet : `bun add <paquet>`, puis commiter `package.json` et `bun.lock`.
+
+## Vérifier avant chaque push
 
 ```bash
-bun run typecheck && bun run test && bun run build
+bun --bun tsc -b
+bun --bun vitest run
+bun --bun vite build
 ```
 
-La CI GitHub (`.github/workflows/ci.yml`) relance exactement ces trois étapes sur chaque PR.
+La CI (`.github/workflows/ci.yml`) relance types, tests et build sur chaque PR et sur `main`.
 
 ## Branches et PR
 
-- `main` = ce qui est en production. On n'y pousse pas directement.
-- Une branche par sujet : `feat/…`, `fix/…`, `docs/…`.
+- `main` = production. On n'y pousse jamais directement.
+- Une branche par sujet, créée depuis `main` : `feat/…`, `fix/…`, `docs/…`, `opti/…`.
 - PR petite et ciblée, description en français : quoi, pourquoi, comment tester.
-- Une relecture d'un autre membre avant de fusionner (squash merge).
-- Messages de commit en français, à l'impératif ou au présent descriptif.
+- Attendre la CI verte et une relecture.
+- Fusionner par un commit de fusion :
 
-## Organisation du code
+  ```bash
+  gh pr merge N --merge
+  ```
+
+- **Ne jamais supprimer de branche** (ni avec `--delete-branch`, ni sur GitHub) et ne jamais fermer la PR
+  d'un autre membre.
+- Ne pas modifier la branche d'un autre membre : proposer ses changements sur sa propre branche.
+- Après la fusion : `git switch main && git pull --ff-only`, puis déployer
+  ([docs/deploiement.md](docs/deploiement.md)).
+
+## Conventions
+
+- **Français** partout : interface, code (commentaires, noms quand c'est naturel), commits, PR.
+- **Commits clairs** : un sujet par commit, message court qui dit ce qui change
+  (« Moteur : chiffrage des cultures mixtes », « Corrige l'export PDF sur Safari »).
+- **Textes de l'interface** simples, pour un exploitant non technicien.
+- **Chiffres** : toute valeur du moteur a une source, notée dans [docs/sources-moteur.md](docs/sources-moteur.md).
+  Une valeur sans source est marquée « non vérifiée » dans le code.
+- **Tests** : toute règle du moteur ou de la décision a un test (`*.test.ts`, Vitest).
+
+## Où mettre le code
 
 | Dossier | Contenu | Règle |
 |---|---|---|
-| `src/lib/engine/` | moteur agronomique et économique | fonctions pures, testées (`*.test.ts`), aucune requête réseau |
-| `src/lib/data/` | connecteurs aux données publiques | toujours une source citée et un repli en cas d'échec |
-| `src/pages/`, `src/components/` | interface | textes simples, compréhensibles par un exploitant non technicien |
-| `api/` | fonctions serverless Vercel | secrets uniquement via variables d'environnement |
-| `supabase/migrations/` | schéma SQL | une migration numérotée par changement, jamais modifier une migration déjà appliquée |
+| `Recommendation/` | moteur agronomique et économique | fonctions pures, testées, aucune requête réseau ; ne pas modifier sans accord de l'équipe |
+| `Soildata/` | profil de la parcelle | toujours un repli en cas d'échec d'une source ; ne pas modifier sans accord de l'équipe |
+| `src/lib/` | décision, aides, implantation, suivi, PDF | fonctions pures et testées quand c'est possible |
+| `src/lib/data/` | connecteurs aux données publiques | source citée et repli en cas d'échec |
+| `src/components/` | écrans | textes simples |
+| `api/` | fonctions serverless Vercel | secrets uniquement par variables d'environnement, entrées validées et bornées |
+| `docs/` | documentation | à jour avec le code (voir [docs/README.md](docs/README.md)) |
 
-## Base de données (Supabase)
-
-1. Ajouter `supabase/migrations/000N_description.sql`.
-2. Toute nouvelle table : `owner uuid default auth.uid()`, RLS **activé et forcé**, une politique par opération pour `authenticated`, rien pour `anon`.
-3. L'exécuter dans le SQL Editor du projet Supabase, puis le mentionner dans la PR.
-
-## Déployer
-
-Production : projet Vercel `terra`, servi sous `https://www.helix-agence.fr/terra/`.
-
-```bash
-export VERCEL_TOKEN=…        # ou `vercel login` une fois
-export VERCEL_TEAM_ID=…      # identifiant de l'équipe Vercel Helix
-python3 scripts/deploy_vercel.py . terra vite
-```
-
-Variables d'environnement du projet Vercel : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
-`AI_API_KEY`, `AI_MODEL`, `ALLOWED_ORIGINS` (facultatif). L'intégration au site Helix est décrite
-dans [`integrations/helix/`](integrations/helix/README.md).
+Un nouveau service appelé par le navigateur doit être ajouté à la CSP de `vercel.json`
+([docs/securite.md](docs/securite.md)).
 
 ## Sécurité
 
-- Jamais de secret dans le code, les commits, les issues ou les captures d'écran. `.env*` est ignoré par git.
-- Une clé exposée par erreur se **révoque immédiatement**, puis se remplace.
-- Les entrées utilisateur côté serveur sont validées et bornées (voir `api/copilot.ts`).
+- Jamais de secret dans le code, les commits, les issues ou les captures d'écran. `.env*` est ignoré par
+  git.
+- Une clé exposée par erreur se révoque immédiatement, puis se remplace.
+- Une variable préfixée `VITE_` finit dans le code du navigateur : jamais de secret dedans.

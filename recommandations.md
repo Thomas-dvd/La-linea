@@ -35,35 +35,39 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 ## 3. Processus complet de sélection (`Recommendation/`)
 
 ### Étape 1 : Évaluation individuelle de chaque espèce ([`suitability.ts`](Recommendation/suitability.ts) & [`waterBalance.ts`](Recommendation/waterBalance.ts))
-Pour chacune des **64 espèces**, le moteur calcule une note de `0` à `100` à partir du `parcel_profile.json` :
-* **Sol (35 %) :**
-  * **pH** via courbe trapézoïdale FAO EcoCrop (`100` dans `[opt_min, opt_max]`, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà), avec calibration française (tolérance sols calcaires jusqu'à pH `8,1`, calcifuges stricts comme le lupin blanc plafonnés à `7,3`).
+Pour chacune des **64 espèces**, le moteur calcule une note de `0` à `100` à partir du `parcel_profile.json`.
+Pas de moyenne pondérée : c'est le **facteur limitant** (logique FAO EcoCrop), `note = min(sol, climat) × relief × rotation`.
+Détail des règles et des lignes de code : [docs/moteur.md](docs/moteur.md#1-note-dune-plante-sur-la-parcelle).
+* **Sol (minimum des facteurs) :**
+  * **pH** via courbe trapézoïdale FAO EcoCrop (`100` dans `[opt_min, opt_max]`, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà), avec calibration française des plages dans `plants.json` (par exemple lupin blanc plafonné à pH `7,3`).
   * **Texture** (argile / limon / sable), **drainage / hydromorphie** (tolérance explicite pour ray-grass, trèfles, lotier, avoine, vesce, féverole…) et **pierrosité**.
-* **Climat (40 %) :**
-  * **Température active de saison :** moyenne de `monthly_mean_c` sur les mois actifs (mars → récolte pour les cultures d'hiver ; semis → récolte pour les cultures d'été).
+* **Climat (minimum des facteurs) :**
+  * **Température active de saison :** moyenne de `monthly_mean_c` sur les mois actifs.
   * **Bilan hydrique mensuel FAO-56 / FAO-33 :** $ET_c = K_c \times ET_0$, pluie efficace **USDA/CROPWAT**, réserve facilement utilisable ($0{,}5 \times RU$), besoin net d'irrigation en `mm` et rétention de rendement $Y_a/Y_m = 1 - K_y \cdot (\text{déficit}/ET_c)$.
-  * **Gel & sécheresse :** jours de gel, saison sans gel, et séquences sèches consécutives (`max_consecutive_dry_days`).
-* **Relief (10 %) :** pente (`slope_pct > 8 %` pénalise les cultures non couvrantes et favorise les couverts/prairies).
-* **Rotation multi-annuelle (15 %) :**
-  * Même famille botanique à **N-1** → forte pénalité (`35/100`).
-  * Retour trop rapide à **N-2** pour les familles sensibles (`Fabaceae`, `Brassicaceae`, `Solanaceae`, `Asteraceae`) → pénalité modérée (`60/100`).
-  * Alternance céréale ↔ légumineuse → bonus (`100/100`).
-* **Loi du minimum de Liebig continue :** si un facteur critique (pH, T°, eau, gel, hydromorphie) tombe sous `45/100`, la note globale est plafonnée à `minCritical × 0,85 + 12` (un facteur bloquant ne peut pas être masqué par une moyenne).
+  * **Gel, chaleur et sécheresse :** jours de gel, saison sans gel, gelée tardive au semis, échaudage, déficit estival et séquences sèches.
+* **Relief (facteur multiplicatif) :** pente `> 8 %` : facteur `0,78` pour les cultures non couvrantes.
+* **Rotation multi-annuelle (facteur multiplicatif) :**
+  * Même famille botanique à **N-1** : `0,55` pour une famille sensible (légumineuses, crucifères, solanacées, astéracées…), `0,85` sinon (céréale après céréale).
+  * Retour d'une famille sensible à **N-2 ou N-3** : `0,75`.
+  * Alternance céréale ↔ légumineuse : bonus `1,05`.
 * Les champs `null` du JSON sont ignorés proprement sans produire de `NaN`.
 
 ### Étape 2 : Filtrage & classement des associations ([`matcher.ts`](Recommendation/matcher.ts))
 Pour chacune des **28 associations documentées** :
 1. **Exclusion allélopathique :** rejette toute paire incompatible (ex. Alliacées × Fabacées).
-2. **Aptitude du groupe (`74 %`) :** `0,65 × moyenne_espèces + 0,35 × espèce_la_plus_faible` + plafond de Liebig si un membre est `<= 42/100`.
+2. **Aptitude du groupe (`74 %`) :** `0,65 × moyenne_espèces + 0,35 × espèce_la_plus_faible`. Si un membre a `42/100` ou moins, la note de l'association ne dépasse pas sa note `+ 8`.
 3. **Synergies & LER (`26 %`) :** 4 mécanismes (complémentarité racinaire/strates, facilitation azotée, protection *push-pull*, résilience) + LER sourcé, pondérés selon l'objectif choisi (`rendement`, `resilience_secheresse`, `zero_intrant`, `maraichage`).
 4. **Cohérence terrain & options utilisateur :**
    * **Surface (`surface_ha`) :** déclasse le maraîchage pur sur les parcelles `>= 2 ha` hors objectif `maraichage`, et exclut grandes cultures/prairies en mode `maraichage`.
    * **Irrigation (`irrigated`) :** lève la pénalité de déficit hydrique estival tout en conservant l'estimation du besoin en `mm`.
-   * **Filières de niche (`includeNiche`) :** déclasse par défaut les filières spécialisées (chanvre, cameline) en `rendement` au profit des filières courantes.
+   * **Filières de niche (`includeNiche`) :** sans cette option, les associations chanvre + trèfle blanc et cameline + lentille sont écartées du classement.
    * **pH laboratoire (`phOverride`) :** permet de remplacer l'estimation SoilGrids par une analyse terrain.
+   * L'interface actuelle appelle le moteur avec l'objectif `rendement` et sans option.
+
+Le chiffrage (rendements, marge brute, gain affiché) est décrit dans [docs/moteur.md](docs/moteur.md) ; les valeurs et leurs sources dans [docs/sources-moteur.md](docs/sources-moteur.md).
 
 ### Validation
-* Couvert par **16 tests automatisés Vitest** ([`Recommendation/recommendation.test.ts`](Recommendation/recommendation.test.ts)) et validé sur 14 scénarios agronomiques français contrastés.
+* Tests Vitest du moteur : [`Recommendation/recommendation.test.ts`](Recommendation/recommendation.test.ts) (`bun --bun vitest run`).
 
 ---
 
