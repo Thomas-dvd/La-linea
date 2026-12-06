@@ -359,7 +359,7 @@ function pourquoiEcoregime(cl: Classement, part: number, bio: boolean | undefine
     const pluriel = cl.points > 1 ? "s" : "";
     return `La parcelle compte dans la catégorie « ${cl.categorie} » et rapporte ${cl.points} point${pluriel} sur les 4 (niveau de base) ou 5 (niveau supérieur) nécessaires.`;
   }
-  return `Seule, la parcelle n'apporte pas de point dans la catégorie « ${cl.categorie} » (${(part * 100).toFixed(1)} % des terres arables) : elle contribue avec le reste de l'assolement.`;
+  return `Seule, la parcelle n'apporte pas de point dans la catégorie « ${cl.categorie} » (${(part * 100).toFixed(1).replace(".", ",")} % des terres arables) : elle contribue avec le reste de l'assolement.`;
 }
 
 /** 1. Écorégime, estimé sur toutes les terres arables. */

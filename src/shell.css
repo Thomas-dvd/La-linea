@@ -841,14 +841,25 @@
     padding: 4px;
   }
 
+  /* Onglets défilables horizontalement, sans barre visible */
   .sb-nav {
     flex-direction: row;
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     gap: 6px;
+  }
+
+  .sb-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .sb-group {
     flex-direction: row;
+    flex-shrink: 0;
   }
 
   .sb-group-label {
