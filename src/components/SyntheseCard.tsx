@@ -1,24 +1,15 @@
 import { useMemo, useState } from "react";
-import type { FeatureCollection } from "geojson";
 import {
   AlertTriangle,
   CheckCircle2,
   CircleHelp,
   CloudSun,
-  Download,
   Droplets,
-  Landmark,
-  Layers3,
-  Leaf,
-  Package,
   Sun,
-  ThumbsUp,
-  TrendingUp,
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
-import { ANNEES, aidesCulturesMixtes, decision, economie, resilience, type Annee } from "../lib/decision";
-import { ficheAssociation, monthsLabel } from "../lib/implantation";
-import { eur, fmt } from "../lib/geo";
+import { ANNEES, decision, economie, resilience, type Annee } from "../lib/decision";
+import { fmt } from "../lib/geo";
 import { askAssistant } from "./Assistant";
 import "./SyntheseCard.css";
 
@@ -26,82 +17,25 @@ interface SyntheseCardProps {
   assoc: AssociationRecommendation;
   profile: ParcelProfile | null;
   parcelHa: number;
-  /** Plan dessiné sur la carte, pour mesurer la surface réelle de chaque bande */
-  plan?: FeatureCollection | null;
-  onVoirPlan?: () => void;
-  onDownloadPdf?: () => void;
 }
 
 const ANNEE_ICONS: Record<Annee, typeof Sun> = { normale: CloudSun, seche: Sun, tres_seche: Droplets };
 
-export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPlan, onDownloadPdf }: SyntheseCardProps) {
+export default function SyntheseCard({ assoc, profile, parcelHa }: SyntheseCardProps) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa), [assoc, parcelHa]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const fiche = useMemo(() => ficheAssociation(assoc, parcelHa, plan), [assoc, parcelHa, plan]);
 
   const [annee, setAnnee] = useState<Annee>("tres_seche");
   const [reponses, setReponses] = useState<Record<number, boolean | undefined>>({});
 
-  const gainAn = eco.gainHa * parcelHa;
   const an = res?.annees.find((a) => a.annee === annee);
   const normale = res?.annees.find((a) => a.annee === "normale");
   const maxBar = Math.max(100, ...(res?.annees.flatMap((a) => [a.mono, a.mixte]) ?? [100]));
   const pretes = dec.questions.filter((_, i) => reponses[i] !== undefined).length;
 
   return (
-    <section className="block-card syn-card" aria-label="Synthèse de la décision">
-      {/* Verdict */}
-      <div className={`syn-verdict is-${dec.verdict}`}>
-        <div className="syn-verdict-icon">
-          {dec.verdict === "recommande" ? <ThumbsUp size={22} /> : dec.verdict === "tester" ? <CircleHelp size={22} /> : <AlertTriangle size={22} />}
-        </div>
-        <div>
-          <small>Synthèse pour cette parcelle · {fmt(parcelHa, 2)} ha</small>
-          <h2>{dec.titre}</h2>
-          <p>{dec.phrase}</p>
-        </div>
-      </div>
-
-      {/* Chiffres clés */}
-      <div className="syn-kpis">
-        <div className="syn-kpi">
-          <TrendingUp size={16} />
-          <small>Marge en plus</small>
-          <strong className={gainAn >= 0 ? "is-pos" : "is-neg"}>
-            {gainAn >= 0 ? "+" : ""}
-            {eur(gainAn)}/an
-          </strong>
-          <span>
-            {eco.gainHa >= 0 ? "+" : ""}
-            {fmt(eco.gainHa)} €/ha · marge {fmt(eco.margeMixteHa)} €/ha contre {fmt(eco.margeActuelleHa)}
-          </span>
-        </div>
-        <div className="syn-kpi">
-          <Landmark size={16} />
-          <small>Aide couplée possible</small>
-          <strong>{aides.eur > 0 ? `${eur(aides.eur)}/an` : "Aucune"}</strong>
-          <span>
-            {aides.eur > 0 ? "Sous conditions · " : ""}
-            {aides.code ? `code telepac ${aides.code} · ` : ""}
-            {aides.points} point{aides.points > 1 ? "s" : ""} d'écorégime
-          </span>
-        </div>
-        <div className="syn-kpi">
-          <Leaf size={16} />
-          <small>Azote minéral évité</small>
-          <strong>{fmt(eco.azoteEviteKgHa * parcelHa)} kg</strong>
-          <span>≈ {fmt((eco.co2eEviteKgHa * parcelHa) / 1000, 1)} t CO₂e évitées par an</span>
-        </div>
-        <div className="syn-kpi">
-          <Package size={16} />
-          <small>Semences à commander</small>
-          <strong>{fiche.totalKg > 0 ? `${fmt(fiche.totalKg)} kg` : "—"}</strong>
-          <span>Semis : {monthsLabel(fiche.fenetreSemis)}</span>
-        </div>
-      </div>
-
+    <section className="block-card syn-card" aria-label="Simulation sécheresse">
       {/* Simulateur d'année */}
       <div className="syn-block">
         <h3 className="syn-title">
@@ -229,21 +163,6 @@ export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPla
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="syn-actions">
-        {onVoirPlan && (
-          <button type="button" className="syn-btn" onClick={onVoirPlan}>
-            <Layers3 size={15} />
-            Voir le plan 3D et la fiche de semis
-          </button>
-        )}
-        {onDownloadPdf && (
-          <button type="button" className="syn-btn is-primary" onClick={onDownloadPdf}>
-            <Download size={15} />
-            Télécharger le rapport
-          </button>
-        )}
       </div>
 
       <p className="syn-note">

@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { Box, Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Orbit, Pause, Pencil, Satellite, X } from "lucide-react";
+import { Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Pencil, Satellite, X } from "lucide-react";
 import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
@@ -96,19 +96,9 @@ const BASE_STYLE: StyleSpecification = {
   ],
 };
 
-type ViewMode = "plan" | "satellite" | "3d";
-const VIEW_LABELS: Record<ViewMode, string> = { plan: "Plan", satellite: "Satellite", "3d": "3D" };
-const VIEW_ICONS = { plan: MapIcon, satellite: Satellite, "3d": Box } as const;
-const PITCH_3D = 62;
-const SKY = {
-  "sky-color": "#a9c8e8",
-  "horizon-color": "#eef3f6",
-  "fog-color": "#f3efe6",
-  "sky-horizon-blend": 0.6,
-  "horizon-fog-blend": 0.7,
-  "fog-ground-blend": 0.35,
-  "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 16, 0.2],
-};
+type ViewMode = "plan" | "satellite";
+const VIEW_LABELS: Record<ViewMode, string> = { plan: "Plan", satellite: "Satellite" };
+const VIEW_ICONS = { plan: MapIcon, satellite: Satellite } as const;
 
 /**
  * Recolle les morceaux d'une parcelle découpée par les tuiles (parcelles hors PAC)
@@ -136,22 +126,11 @@ function labelPoint(g: RpgFeature["geometry"]): [number, number] {
   return centroidOf({ type: "Polygon", coordinates: largest });
 }
 
-/** Applique un type de vue : fond, relief, bâtiments et ciel. */
+/** Applique un type de vue : fond et relief. */
 function applyMode(m: maplibregl.Map, mode: ViewMode) {
   m.setLayoutProperty("plan", "visibility", mode === "plan" ? "visible" : "none");
   m.setLayoutProperty("ortho", "visibility", mode === "plan" ? "none" : "visible");
   m.setLayoutProperty("hillshade", "visibility", mode === "plan" ? "none" : "visible");
-  m.setLayoutProperty("buildings-3d", "visibility", mode === "3d" ? "visible" : "none");
-  if (mode === "3d") {
-    m.setTerrain({ source: "dem", exaggeration: 1.3 });
-    try {
-      m.setSky(SKY as never);
-    } catch {
-      /* ciel non pris en charge : sans incidence */
-    }
-  } else {
-    m.setTerrain(null);
-  }
 }
 
 const CELL = 0.02;
@@ -194,11 +173,9 @@ export default function SearchMap({
   const onSelectRef = useRef(onSelectParcel);
   onSelectRef.current = onSelectParcel;
 
-  const [mode, setMode] = useState<ViewMode>("3d");
-  const modeRef = useRef<ViewMode>("3d");
+  const [mode, setMode] = useState<ViewMode>("satellite");
+  const modeRef = useRef<ViewMode>("satellite");
   modeRef.current = mode;
-  const [touring, setTouring] = useState(false);
-  const tourRef = useRef<number | null>(null);
   const hadStripsRef = useRef(false);
   const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
 
@@ -238,12 +215,12 @@ export default function SearchMap({
       style: BASE_STYLE,
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
-      pitch: target.zoom && target.zoom < 10 ? 0 : PITCH_3D,
+      pitch: 0,
       maxPitch: 75,
       attributionControl: { compact: true },
     });
 
-    m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(
       new maplibregl.GeolocateControl({
         positionOptions: { enableHighAccuracy: true },
@@ -526,22 +503,12 @@ export default function SearchMap({
     const onMove = () => setZoom(m.getZoom());
     m.on("move", onMove);
 
-    const stopTour = () => {
-      if (tourRef.current != null) cancelAnimationFrame(tourRef.current);
-      tourRef.current = null;
-      setTouring(false);
-    };
-    m.on("mousedown", stopTour);
-    m.on("touchstart", stopTour);
-    m.on("wheel", stopTour);
-
     const ro = new ResizeObserver(() => {
       m.resize();
     });
     ro.observe(containerRef.current);
 
     return () => {
-      stopTour();
       ro.disconnect();
       m.off("move", onMove);
       marker.remove();
@@ -629,7 +596,7 @@ export default function SearchMap({
     m.flyTo({
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
-      pitch: modeRef.current === "3d" && (target.zoom ?? 14.5) >= 10 ? PITCH_3D : 0,
+      pitch: 0,
       duration: 900,
       essential: true,
     });
@@ -641,14 +608,8 @@ export default function SearchMap({
     const has = !!strips?.features.length;
     (m.getSource("strips") as GeoJSONSource).setData(strips ?? { type: "FeatureCollection", features: [] });
     m.setLayoutProperty("sel-rpg-fill", "visibility", has ? "none" : "visible");
-    // Premier affichage d'un plan : passage en 3D inclinée pour voir les volumes
-    if (has && !hadStripsRef.current) {
-      if (modeRef.current !== "3d") {
-        applyMode(m, "3d");
-        setMode("3d");
-      }
-      if (selectedGeomRef.current) fitSelection(PITCH_3D);
-      else m.easeTo({ pitch: PITCH_3D, zoom: Math.max(m.getZoom(), 15.5), duration: 900 });
+    if (has && !hadStripsRef.current && selectedGeomRef.current) {
+      fitSelection();
     }
     hadStripsRef.current = has;
   }, [strips, ready]);
@@ -657,33 +618,7 @@ export default function SearchMap({
     const m = mapRef.current;
     if (!m || next === mode) return;
     applyMode(m, next);
-    m.easeTo({
-      pitch: next === "3d" ? PITCH_3D : 0,
-      bearing: next === "3d" ? m.getBearing() : 0,
-      duration: 900,
-    });
     setMode(next);
-  };
-
-  const toggleTour = () => {
-    const m = mapRef.current;
-    if (!m) return;
-    if (touring) {
-      if (tourRef.current != null) cancelAnimationFrame(tourRef.current);
-      tourRef.current = null;
-      setTouring(false);
-      return;
-    }
-    if (mode !== "3d") changeMode("3d");
-    let last = performance.now();
-    const step = (t: number) => {
-      m.setBearing(m.getBearing() + ((t - last) / 1000) * 9);
-      last = t;
-      tourRef.current = requestAnimationFrame(step);
-    };
-    m.easeTo({ pitch: 65, duration: 600 });
-    tourRef.current = requestAnimationFrame(step);
-    setTouring(true);
   };
 
   // Synchroniser le contour des parcelles sélectionnées (simple ou multi-parcelles)
@@ -915,18 +850,6 @@ export default function SearchMap({
                 );
               })}
             </div>
-            {zoom >= 12 && (
-              <button
-                type="button"
-                className={`map-float-btn map-float-icon-btn${touring ? " is-on" : ""}`}
-                onClick={toggleTour}
-                title={touring ? "Arrêter la rotation" : "Visite 3D : tourner autour du centre de la carte"}
-                aria-label={touring ? "Arrêter la rotation" : "Visite 3D"}
-                aria-pressed={touring}
-              >
-                {touring ? <Pause size={15} /> : <Orbit size={15} />}
-              </button>
-            )}
             <button
               type="button"
               className={`map-float-btn map-float-icon-btn ${drawMode ? "is-active" : ""}`}
@@ -989,9 +912,6 @@ export default function SearchMap({
               <span className="map-float-badge">Zoomez pour les parcelles</span>
             )}
           </div>
-          {mode === "3d" && zoom >= 13 && !touring && (
-            <div className="map-float-help">Clic droit et glisser pour pivoter · molette pour zoomer</div>
-          )}
         </div>
       </div>
     </div>
