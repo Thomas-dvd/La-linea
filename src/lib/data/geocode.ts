@@ -21,7 +21,7 @@ interface GeoplateformeResponse {
 
 /** Parse "43.33, 1.96" ou "43.33 1.96" (lat, lon) ou format DMS simple. */
 export function parseCoordinates(q: string): { lat: number; lon: number } | null {
-  const m = q.trim().match(/^(-?\d+(?:[.,]\d+)?)(?:\s*[,;]\s*|\s+)(-?\d+(?:[.,]\d+)?)$/);
+  const m = q.trim().match(/^(-?\d+(?:[.,]\d+)?)(?:\s+(?:[,;]\s*)?|[,;]\s*)(-?\d+(?:[.,]\d+)?)$/);
   if (!m) return null;
   const a = Number.parseFloat(m[1].replace(",", "."));
   const b = Number.parseFloat(m[2].replace(",", "."));

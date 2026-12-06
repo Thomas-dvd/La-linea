@@ -355,7 +355,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       .then((r) => {
         if (!cancelled) setParcelCommuneState(r?.commune ?? null);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Commune introuvable : l'en-tête s'affiche sans commune
+        if (!cancelled) setParcelCommuneState(null);
+      });
     return () => {
       cancelled = true;
     };

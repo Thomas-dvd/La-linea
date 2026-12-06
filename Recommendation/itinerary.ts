@@ -126,9 +126,10 @@ export function buildTechnicalItinerary(
   const harvestSets = specs
     .map((x) => x.spec?.harvest_months ?? [])
     .filter((arr) => arr.length > 0);
+  // Intersection des mois de récolte : on part du premier ensemble (valeur initiale explicite)
   const commonHarvest =
     harvestSets.length > 0
-      ? harvestSets.reduce((acc, cur) => acc.filter((m) => cur.includes(m)))
+      ? harvestSets.slice(1).reduce((acc, cur) => acc.filter((m) => cur.includes(m)), harvestSets[0])
       : [];
 
   const hasFrostKilledPartner = specs.some((x) =>

@@ -21,11 +21,18 @@ from pathlib import Path
 BASE_URL = "https://entrepot.recherche.data.gouv.fr"
 
 
+# Seul hôte que ce script a le droit d'interroger
+HOTES_AUTORISES = {"entrepot.recherche.data.gouv.fr"}
+
+
 def _exiger_https(url: str) -> str:
-    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
-    if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    """N'ouvre que des adresses https vers un hôte connu : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    adresse = urllib.parse.urlparse(url)
+    if adresse.scheme != "https" or adresse.hostname not in HOTES_AUTORISES:
+        raise ValueError(f"Adresse refusée (https vers {', '.join(sorted(HOTES_AUTORISES))} attendu) : {url}")
     return url
+
+
 DEFAULT_DATAVERSE = "rpg_complete_2023"
 CHUNK_SIZE = 1024 * 1024  # 1 MiB
 
@@ -61,20 +68,10 @@ def list_dataverse_files(dataverse: str, include_pdf: bool = False) -> list[Data
         for entry in ds_files:
             df = entry.get("dataFile", {})
             filename = df.get("filename", "")
-            is_zip = filename.lower().endswith(".zip")
-            is_pdf = filename.lower().endswith(".pdf")
-
-            if is_zip:
-                files.append(
-                    DataFile(
-                        file_id=df["id"],
-                        filename=filename,
-                        filesize=df.get("filesize", 0),
-                        dataset_doi=doi,
-                    )
-                )
-            elif include_pdf and is_pdf and not seen_pdf:
-                seen_pdf = True
+            # Archives ZIP, plus la première notice PDF si demandée
+            is_pdf = include_pdf and not seen_pdf and filename.lower().endswith(".pdf")
+            if filename.lower().endswith(".zip") or is_pdf:
+                seen_pdf = seen_pdf or is_pdf
                 files.append(
                     DataFile(
                         file_id=df["id"],
@@ -181,7 +178,7 @@ def merge_extracted(extract_root: Path, output_path: Path, fmt: str) -> None:
     print(f"[ok] Fichier fusionné écrit : {output_path} ({len(merged):,} polygones)")
 
 
-def main() -> None:
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Télécharge toutes les régions du RPG complété depuis Recherche Data Gouv."
     )
@@ -228,8 +225,11 @@ def main() -> None:
         help="Format du fichier fusionné si --merge est activé (défaut: parquet)",
     )
 
-    args = parser.parse_args()
+    return parser.parse_args()
 
+
+def _selectionner_fichiers(args: argparse.Namespace) -> list[DataFile]:
+    """Fichiers du dataverse, filtrés sur les régions demandées ; quitte si aucun ne correspond."""
     print(f"Interrogation de l'API Recherche Data Gouv ({args.dataverse})...")
     files = list_dataverse_files(args.dataverse, include_pdf=args.include_pdf)
 
@@ -240,36 +240,54 @@ def main() -> None:
     if not files:
         print("Aucun fichier trouvé correspondant aux critères.")
         sys.exit(1)
+    return files
 
+
+def _afficher_fichiers(files: list[DataFile]) -> None:
     total_size = sum(f.filesize for f in files)
     print(f"\n{len(files)} fichier(s) trouvé(s) : taille totale : {format_size(total_size)}\n")
     for f in files:
         print(f"  - {f.filename:<55} {format_size(f.filesize):>10}")
 
+
+def _telecharger_fichiers(files: list[DataFile], out: Path) -> list[Path]:
+    """Télécharge chaque fichier (archives ZIP dans zips/) et renvoie les archives obtenues."""
+    zips_dir = out / "zips"
+    downloaded_zips: list[Path] = []
+    for f in files:
+        dest = download_file(f, zips_dir if f.filename.lower().endswith(".zip") else out)
+        if dest.suffix.lower() == ".zip":
+            downloaded_zips.append(dest)
+    return downloaded_zips
+
+
+def _fusionner(args: argparse.Namespace, extracted_dir: Path) -> None:
+    if args.no_extract:
+        print("[erreur] --merge ne peut pas être utilisé avec --no-extract.", file=sys.stderr)
+        sys.exit(1)
+    ext = "parquet" if args.format == "parquet" else "gpkg"
+    merge_output = args.out / f"{args.dataverse}_france.{ext}"
+    merge_extracted(extracted_dir, merge_output, args.format)
+
+
+def main() -> None:
+    args = _parse_args()
+    files = _selectionner_fichiers(args)
+    _afficher_fichiers(files)
+
     if args.list:
         return
 
     print()
-    zips_dir = args.out / "zips"
     extracted_dir = args.out / "extracted"
-
-    downloaded_zips: list[Path] = []
-    for f in files:
-        dest = download_file(f, zips_dir if f.filename.lower().endswith(".zip") else args.out)
-        if dest.suffix.lower() == ".zip":
-            downloaded_zips.append(dest)
+    downloaded_zips = _telecharger_fichiers(files, args.out)
 
     if not args.no_extract:
         for z in downloaded_zips:
             extract_zip(z, extracted_dir)
 
     if args.merge:
-        if args.no_extract:
-            print("[erreur] --merge ne peut pas être utilisé avec --no-extract.", file=sys.stderr)
-            sys.exit(1)
-        ext = "parquet" if args.format == "parquet" else "gpkg"
-        merge_output = args.out / f"{args.dataverse}_france.{ext}"
-        merge_extracted(extracted_dir, merge_output, args.format)
+        _fusionner(args, extracted_dir)
 
     print("\nTerminé.")
 
