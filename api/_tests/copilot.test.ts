@@ -1,3 +1,4 @@
+import { Writable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -43,29 +44,27 @@ function appeler(options: {
 }): Promise<FausseReponse> {
   const r: FausseReponse = { statut: 200, corps: undefined, texte: "", entetes: {} };
   return new Promise((resolve) => {
-    const res = {
-      writableEnded: false,
-      setHeader: (k: string, v: string) => (r.entetes[k.toLowerCase()] = v),
-      status(code: number) {
-        r.statut = code;
-        return res;
+    // Vraie destination de flux (la fonction relaie la réponse du modèle par un tube)
+    const res = Object.assign(
+      new Writable({
+        write(morceau: Buffer | string, _enc, suite) {
+          r.texte += morceau.toString();
+          suite();
+        },
+      }),
+      {
+        setHeader: (k: string, v: string) => (r.entetes[k.toLowerCase()] = v),
+        status(code: number) {
+          r.statut = code;
+          return res;
+        },
+        json(o: unknown) {
+          r.corps = o;
+          res.end();
+        },
       },
-      json(o: unknown) {
-        r.corps = o;
-        res.writableEnded = true;
-        resolve(r);
-      },
-      write(t: string) {
-        r.texte += t;
-        return true;
-      },
-      end(t?: string) {
-        if (t) r.texte += t;
-        res.writableEnded = true;
-        resolve(r);
-      },
-      on: () => res,
-    };
+    );
+    res.on("finish", () => resolve(r));
     const req = {
       method: options.method ?? "POST",
       headers: {
