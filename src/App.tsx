@@ -99,13 +99,22 @@ function combineParcels(parcels: RpgFeature[]): RpgFeature | null {
   };
 }
 
+const DEFAULT_TARGET: MapTarget = {
+  label: "France",
+  context: "",
+  lon: 2.2137,
+  lat: 46.2276,
+  zoom: 5.5,
+  hideMarker: true,
+};
+
 export default function App() {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [target, setTarget] = useState<MapTarget | null>(null);
+  const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
 
   // Sélection simple ou multi-parcelles + tracé manuel
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
@@ -142,7 +151,6 @@ export default function App() {
   // Parcelles sauvegardées (localStorage)
   const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(loadSavedParcels);
 
-  const searchStageRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
@@ -190,21 +198,6 @@ export default function App() {
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
-
-  // Scroll auto à la recherche de lieu
-  useEffect(() => {
-    if (!target) return;
-    let raf2 = 0;
-    const raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        searchStageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      window.cancelAnimationFrame(raf2);
-    };
-  }, [target]);
 
   function selectResult(res: GeocodeResult) {
     setQuery(res.label);
@@ -489,74 +482,22 @@ export default function App() {
     <>
       <header className="site-header">
         <img src={terraLogo} alt="Terra" className="header-logo header-logo-terra" />
-        <img src={byLaLineaLogo} alt="by La Linea" className="header-logo header-logo-linea" />
+        <a
+          href="https://vca.euratechnologies.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="header-logo-link"
+          title="Vibe Coding Arena II — EuraTechnologies Lille"
+          aria-label="Vibe Coding Arena II — EuraTechnologies Lille"
+        >
+          <img src={byLaLineaLogo} alt="by La Linea" className="header-logo header-logo-linea" />
+        </a>
       </header>
 
-      <div className={`page-flow ${target ? "has-map" : ""}`}>
-        <div className="search-stage" ref={searchStageRef}>
-          <div className="search-wrap" ref={searchBoxRef}>
-            <form className="search-bar" role="search" onSubmit={handleSubmit}>
-              {loading ? (
-                <Loader2 className="search-icon spin" size={18} strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <Search className="search-icon" size={18} strokeWidth={2} aria-hidden="true" />
-              )}
-              <input
-                type="text"
-                className="search-input"
-                value={query}
-                onFocus={() => setDropdownOpen(true)}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setDropdownOpen(true);
-                }}
-                placeholder="Rechercher une commune, une adresse ou des coordonnées…"
-                aria-label="Rechercher une commune, une adresse ou des coordonnées"
-                autoFocus
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  onClick={() => {
-                    setQuery("");
-                    setSuggestions([]);
-                    setError(null);
-                  }}
-                  aria-label="Effacer la recherche"
-                >
-                  <X size={16} strokeWidth={2} />
-                </button>
-              )}
-            </form>
-
-            {dropdownOpen && suggestions.length > 0 && (
-              <ul className="search-dropdown" role="listbox">
-                {suggestions.map((item, i) => (
-                  <li key={`${item.lon}-${item.lat}-${i}`}>
-                    <button
-                      type="button"
-                      className="search-option"
-                      onClick={() => selectResult(item)}
-                    >
-                      <MapPin size={15} className="option-icon" aria-hidden="true" />
-                      <span className="option-text">
-                        <strong>{item.label}</strong>
-                        {item.context && <small>{item.context}</small>}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {error && <p className="search-error">{error}</p>}
-          </div>
-
-          {target && (
-            <div className="split-layout">
-              {/* PARTIE GAUCHE : Menu collé à gauche + bloc actif qui remplace le précédent */}
-              <div className="split-left">
+      <div className="page-flow">
+        <div className="split-layout">
+          {/* PARTIE GAUCHE : Menu collé à gauche + bloc actif qui remplace le précédent */}
+          <div className="split-left">
                 <aside className="left-rail" aria-label="Actions sur la parcelle">
                   <button
                     type="button"
@@ -675,20 +616,6 @@ export default function App() {
                     )}
                     <span>Synthèse</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="rail-btn rail-btn-export"
-                    onClick={() => void handleExportPdf()}
-                    disabled={!dataReady || exportingPdf}
-                  >
-                    {exportingPdf ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <FileDown size={16} />
-                    )}
-                    <span>{exportingPdf ? "Exportation…" : "Exportation sous format PDF"}</span>
-                  </button>
                 </aside>
 
                 <div className="left-content">
@@ -718,7 +645,6 @@ export default function App() {
                       <RecommendationCard
                         result={recommendation}
                         onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
-                        onDownloadPdf={profile ? () => void handleExportPdf() : undefined}
                       />
                       {planChoice && (
                         <Plan3DCard
@@ -783,8 +709,66 @@ export default function App() {
                 </div>
               </div>
 
-              {/* PARTIE DROITE : Map en haut + résumé sobre en dessous + parcelles sauvegardées */}
+              {/* PARTIE DROITE : Barre de recherche + Map + résumé sobre + parcelles sauvegardées */}
               <div className="split-right">
+                <div className="search-wrap" ref={searchBoxRef}>
+                  <form className="search-bar" role="search" onSubmit={handleSubmit}>
+                    {loading ? (
+                      <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Search className="search-icon" size={17} strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <input
+                      type="text"
+                      className="search-input"
+                      value={query}
+                      onFocus={() => setDropdownOpen(true)}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setDropdownOpen(true);
+                      }}
+                      placeholder="Rechercher une commune, une adresse ou des coordonnées…"
+                      aria-label="Rechercher une commune, une adresse ou des coordonnées"
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        className="search-clear"
+                        onClick={() => {
+                          setQuery("");
+                          setSuggestions([]);
+                          setError(null);
+                        }}
+                        aria-label="Effacer la recherche"
+                      >
+                        <X size={16} strokeWidth={2} />
+                      </button>
+                    )}
+                  </form>
+
+                  {dropdownOpen && suggestions.length > 0 && (
+                    <ul className="search-dropdown" role="listbox">
+                      {suggestions.map((item, i) => (
+                        <li key={`${item.lon}-${item.lat}-${i}`}>
+                          <button
+                            type="button"
+                            className="search-option"
+                            onClick={() => selectResult(item)}
+                          >
+                            <MapPin size={15} className="option-icon" aria-hidden="true" />
+                            <span className="option-text">
+                              <strong>{item.label}</strong>
+                              {item.context && <small>{item.context}</small>}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {error && <p className="search-error">{error}</p>}
+                </div>
+
                 <section className="map-section" aria-label="Carte des parcelles">
                   <SearchMap
                     target={target}
@@ -814,10 +798,24 @@ export default function App() {
                   onRemoveSaved={handleRemoveSaved}
                 />
               </div>
-            </div>
-          )}
         </div>
       </div>
+      {activeParcel && (
+        <button
+          type="button"
+          className="floating-pdf-btn"
+          onClick={() => void handleExportPdf()}
+          disabled={!dataReady || exportingPdf}
+          title="Exporter le résumé complet des onglets en PDF"
+        >
+          {exportingPdf ? (
+            <Loader2 size={16} className="spin" aria-hidden="true" />
+          ) : (
+            <FileDown size={16} aria-hidden="true" />
+          )}
+          <span>{exportingPdf ? "Exportation…" : "Export PDF"}</span>
+        </button>
+      )}
       <Assistant getDossier={getDossier} sujet={assistantSujet} />
     </>
   );

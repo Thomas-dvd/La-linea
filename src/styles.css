@@ -75,6 +75,18 @@ body {
   z-index: 40;
 }
 
+.header-logo-link {
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.header-logo-link:hover {
+  opacity: 0.8;
+  transform: translateY(-1px);
+}
+
 .header-logo {
   display: block;
   width: auto;
@@ -107,49 +119,26 @@ body {
 }
 
 .page-flow {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: calc(50vh - 27px) 24px 80px;
-}
-
-.search-stage {
+  height: 100vh;
   width: 100%;
-  max-width: 920px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  scroll-margin-top: 76px;
+  padding: 0 20px 0 192px;
+  overflow: hidden;
 }
 
-.page-flow.has-map {
-  padding-left: 192px;
-  padding-right: 20px;
-  padding-bottom: 16px;
-}
-
-.page-flow.has-map .search-stage {
-  min-height: calc(100vh - 96px);
-  max-width: none;
-  width: 100%;
-}
-
-/* --- Barre de recherche --- */
+/* --- Barre de recherche (dans la colonne droite) --- */
 .search-wrap {
   position: relative;
   width: 100%;
-  max-width: 560px;
+  max-width: none;
 }
 
 .search-bar {
   width: 100%;
-  height: 54px;
+  height: 46px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 18px;
+  gap: 10px;
+  padding: 0 16px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1311,7 +1300,7 @@ body {
 /* --- Layout divisé en 2 : Menu fixe transparent à gauche + scroll indépendant gauche/droite --- */
 .split-layout {
   width: 100%;
-  height: calc(100vh - 156px);
+  height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(380px, 0.95fr);
   gap: 18px;
@@ -1324,7 +1313,8 @@ body {
   height: 100%;
   min-width: 0;
   overflow-y: auto;
-  padding-bottom: 24px;
+  padding-top: 74px;
+  padding-bottom: 32px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1339,11 +1329,13 @@ body {
   left: 0;
   bottom: 0;
   width: 176px;
-  padding: 12px 10px;
+  padding: 12px 10px 72px;
   background: transparent;
   border-right: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  justify-content: safe center;
   gap: 5px;
   overflow-y: auto;
   scrollbar-width: none;
@@ -1412,7 +1404,8 @@ body {
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  padding-bottom: 24px;
+  padding-top: 74px;
+  padding-bottom: 32px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1569,9 +1562,11 @@ body {
 }
 
 @media (max-width: 960px) {
-  .page-flow.has-map {
-    padding-left: 16px;
-    padding-right: 16px;
+  .page-flow {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    padding: 72px 16px 24px;
   }
 
   .split-layout {
@@ -1585,6 +1580,7 @@ body {
     gap: 12px;
     height: auto;
     overflow-y: visible;
+    padding-top: 0;
     padding-bottom: 0;
   }
 
@@ -1610,6 +1606,8 @@ body {
     position: static;
     height: auto;
     overflow-y: visible;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }
 
@@ -2944,24 +2942,99 @@ body {
   width: 54px;
 }
 
-.rail-btn-export {
-  margin-top: 6px;
-  height: auto;
-  padding: 7px 10px;
-  line-height: 1.25;
-  border-color: rgba(31, 122, 85, 0.35);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.rail-btn-export svg {
-  flex-shrink: 0;
-}
-
-.rail-btn-export:hover:not(:disabled) {
+.floating-pdf-btn {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid rgba(31, 122, 85, 0.35);
+  border-radius: 999px;
   background: var(--accent);
-  border-color: var(--accent);
   color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(20, 23, 21, 0.18);
+  transition: background 140ms ease, transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.floating-pdf-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(20, 23, 21, 0.24);
+}
+
+.floating-pdf-btn:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+@media (max-width: 520px) {
+  .floating-pdf-btn {
+    left: 12px;
+    bottom: 12px;
+    height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+}
+
+/* --- Bouton Afficher plus (3 à 9 associations) --- */
+.top3-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.top3-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.top3-more-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.comp-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.comp-more-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comp-more-link:hover {
+  text-decoration: underline;
 }
 
 /* --- Plan 3D d'une recommandation sur la parcelle --- */
