@@ -1194,9 +1194,10 @@ body {
 
 .comp-row-head {
   display: flex;
+  flex-wrap: wrap; /* sur écran étroit, la pastille passe sous le titre au lieu de le chevaucher */
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
 }
 
 .comp-vs {

@@ -1,0 +1,106 @@
+/* Panneaux d'analyse sur téléphone : tableaux empilés, champs à 16 px (pas de zoom iOS),
+   cibles tactiles de 44 px et aucun débordement horizontal. Le rendu ordinateur est inchangé. */
+@media (max-width: 760px) {
+  .left-content {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .left-content .block-card,
+  .left-content .ss {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .left-content img,
+  .left-content svg:not([width]),
+  .left-content canvas {
+    max-width: 100%;
+  }
+  .left-content h2,
+  .left-content h3 {
+    text-wrap: balance;
+    hyphens: auto;
+  }
+
+  /* Comparatif : le tableau des espèces devient une pile de cartes lisibles */
+  .left-content .econ-table-wrap {
+    overflow: visible;
+  }
+  .left-content .econ-table,
+  .left-content .econ-table tbody,
+  .left-content .econ-table tr,
+  .left-content .econ-table td {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .left-content .econ-table thead {
+    display: none;
+  }
+  .left-content .econ-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .left-content .econ-table tr:last-child {
+    border-bottom: 0;
+  }
+  .left-content .econ-table td,
+  .left-content .econ-table td:first-child {
+    min-width: 0;
+    padding: 3px 0;
+    border: 0;
+  }
+  .left-content .econ-table td:first-child .econ-role {
+    display: block;
+  }
+  .left-content .econ-table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+  .left-content .econ-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
+/* Écran tactile : champs à 16 px pour éviter le zoom automatique, cibles de 44 px */
+@media (max-width: 760px), (pointer: coarse) {
+  .left-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .left-content select,
+  .left-content textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .left-content input[type="checkbox"],
+  .left-content input[type="radio"] {
+    width: 20px;
+    height: 20px;
+  }
+  .left-content input[type="range"] {
+    min-height: 44px;
+  }
+  .left-content button {
+    min-height: 44px;
+  }
+}
+
+/* Grilles de cartes : jamais plus larges que l'écran, même à 320 px */
+@media (max-width: 760px) {
+  .left-content .comp-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  }
+  .left-content .comp-grid > *,
+  .left-content .expl-kpis > *,
+  .left-content .expl-inputs > * {
+    min-width: 0;
+  }
+  .left-content .econ-table td[data-label] > *,
+  .left-content .econ-table td[data-label] {
+    white-space: nowrap;
+  }
+  .left-content .econ-table td[data-label]::before {
+    white-space: normal;
+  }
+}
