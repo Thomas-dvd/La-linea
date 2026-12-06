@@ -44,6 +44,7 @@ import { useChargementDiffere } from "./hooks/useChargementDiffere";
 import { useProfilParcelle } from "./hooks/useProfilParcelle";
 import { useNavigationApp } from "./hooks/useNavigationApp";
 import { haFr, useParcelleActive } from "./hooks/useParcelleActive";
+import { useRetourEnHaut } from "./hooks/useRetourEnHaut";
 import { useExportPdf } from "./hooks/useExportPdf";
 
 /**
@@ -373,6 +374,9 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
   let chosenAssoc: AssociationRecommendation | null = null;
   if (planChoice?.kind === "mixte") chosenAssoc = planChoice.item;
   else if (preselection) chosenAssoc = recommendation?.top_associations[0] ?? null;
+
+  // Chaque changement d'écran (page, parcelle, association, onglet) s'ouvre en haut
+  useRetourEnHaut([activePanel, parcelId, hasChosenAssoc ? chosenAssoc?.id : null, v4Tab, detailTab, activeDocId]);
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(

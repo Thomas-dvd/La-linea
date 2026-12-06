@@ -159,7 +159,7 @@
 }
 
 /* Mobile : légende plus compacte, et marge en bas du contenu pour ne rien masquer pendant la lecture */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   .demo-legende {
     bottom: 54px;
     padding: 8px 12px;
@@ -167,6 +167,28 @@
     line-height: 1.35;
   }
   body:has(.demo[data-demo-etat="lecture"]) .app-shell {
-    padding-bottom: 160px;
+    padding-bottom: calc(180px + env(safe-area-inset-bottom));
+  }
+  /* Bandeau au-dessus de la barre d'accueil iOS, boutons de 44 px */
+  .demo-barre {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: calc(100% - 24px);
+    padding: 2px 4px 2px 14px;
+    gap: 4px;
+  }
+  .demo-legende {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    width: calc(100% - 24px);
+  }
+  .demo-controles button,
+  .demo-controles a {
+    width: 44px;
+    height: 44px;
+  }
+  .demo-carton {
+    padding: 24px max(20px, env(safe-area-inset-left)) calc(96px + env(safe-area-inset-bottom));
+  }
+  .demo-carton h2 {
+    text-wrap: balance;
   }
 }
