@@ -4,21 +4,6 @@
  * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType } from "react";
-import {
-  BookOpen,
-  Droplets,
-  Landmark,
-  LayoutGrid,
-  Repeat,
-  Scale,
-  FileText,
-  Sparkles,
-  Sprout,
-  ThermometerSun,
-  Tractor,
-  Wrench,
-  CalendarCheck,
-} from "lucide-react";
 import { entretenirCache } from "./lib/stockage";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
@@ -53,14 +38,14 @@ import SiteFiche from "./components/app/SiteFiche";
 import ContenuPrincipal from "./components/app/ContenuPrincipal";
 import PanneauCarte from "./components/app/PanneauCarte";
 import { rendreContenuPanneau } from "./components/app/ContenuPanneau";
-import BarreLaterale, { type NavGroup } from "./components/app/BarreLaterale";
+import BarreLaterale from "./components/app/BarreLaterale";
 import { useEtapeParcours } from "./hooks/useEtapeParcours";
 import { useCommuneParcelle } from "./hooks/useCommuneParcelle";
 import { useAccueil } from "./hooks/useAccueil";
-import { useEcranEtroit } from "./hooks/useEcranEtroit";
 import { useParcellesSauvees } from "./hooks/useParcellesSauvees";
 import { useChargementDiffere } from "./hooks/useChargementDiffere";
 import { useProfilParcelle } from "./hooks/useProfilParcelle";
+import { useNavigationApp } from "./hooks/useNavigationApp";
 import { useExportPdf } from "./hooks/useExportPdf";
 
 /**
@@ -111,108 +96,6 @@ const LecteurDemo = lazy(() => import("./demo/LecteurDemo"));
 const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
 
-/** Navigation de l'application : sections et pages */
-
-const NAV: NavGroup[] = [
-  {
-    label: "Ma parcelle",
-    items: [
-      { id: "fiche", label: "Fiche parcelle", icon: FileText },
-      { id: "info", label: "Informations", icon: LayoutGrid },
-      { id: "reco", label: "Recommandations", icon: Sprout },
-    ],
-  },
-  {
-    label: "Organisation",
-    items: [
-      { id: "rotation", label: "Rotation", icon: Repeat },
-      { id: "itinerary", label: "Itinéraire", icon: Wrench },
-      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
-    ],
-  },
-  {
-    label: "Économie",
-    items: [
-      { id: "compare", label: "Comparatif", icon: Scale },
-      { id: "subsidies", label: "Aides PAC", icon: Landmark },
-      { id: "exploitation", label: "Exploitation", icon: Tractor },
-    ],
-  },
-  {
-    label: "Climat",
-    items: [
-      { id: "synthese", label: "Sécheresse", icon: Droplets },
-      { id: "climate", label: "Climat 2050", icon: ThermometerSun },
-    ],
-  },
-  { label: "Ressources", items: [{ id: "doc", label: "Documentation", icon: BookOpen }] },
-];
-
-/** Version agriculteur : la réponse d'abord, le détail replié */
-const NAV_AGRI: NavGroup[] = [
-  {
-    label: "Mon champ",
-    items: [
-      { id: "decision", label: "Ma recommandation", icon: Sparkles },
-      { id: "subsidies", label: "Mes aides PAC", icon: Landmark },
-      { id: "itinerary", label: "Comment semer", icon: Wrench },
-      { id: "suivi", label: "Suivi de ma saison", icon: CalendarCheck },
-    ],
-  },
-  {
-    label: "Pour aller plus loin",
-    collapsible: true,
-    items: [
-      { id: "reco", label: "Toutes les associations", icon: Sprout },
-      { id: "info", label: "Mon sol et mon climat", icon: LayoutGrid },
-      { id: "compare", label: "Comparer avec ma culture", icon: Scale },
-      { id: "synthese", label: "Année sèche", icon: Droplets },
-      { id: "exploitation", label: "Sur toute ma ferme", icon: Tractor },
-      { id: "rotation", label: "Rotation", icon: Repeat },
-      { id: "climate", label: "Climat 2050", icon: ThermometerSun },
-      { id: "doc", label: "Documentation", icon: BookOpen },
-    ],
-  },
-];
-
-/** Menu de la version : agriculteur, second site (avec la fiche) ou complète (sans la fiche) */
-function navigation(agri: boolean, ficheMode: boolean): NavGroup[] {
-  if (agri) return NAV_AGRI;
-  if (ficheMode) return NAV;
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "fiche") }));
-}
-
-const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string; sub: string }>> = {
-  decision: { group: "Mon champ", title: "Ma recommandation", sub: "" },
-  subsidies: { group: "Mon champ", title: "Mes aides PAC", sub: "" },
-  itinerary: { group: "Mon champ", title: "Comment semer", sub: "" },
-  suivi: { group: "Mon champ", title: "Suivi de ma saison", sub: "" },
-  reco: { group: "Pour aller plus loin", title: "Toutes les associations", sub: "" },
-  info: { group: "Pour aller plus loin", title: "Mon sol et mon climat", sub: "" },
-  compare: { group: "Pour aller plus loin", title: "Comparer avec ma culture", sub: "" },
-  synthese: { group: "Pour aller plus loin", title: "Année sèche", sub: "" },
-  exploitation: { group: "Pour aller plus loin", title: "Sur toute ma ferme", sub: "" },
-  rotation: { group: "Pour aller plus loin", title: "Rotation", sub: "" },
-  climate: { group: "Pour aller plus loin", title: "Climat 2050", sub: "" },
-  doc: { group: "Pour aller plus loin", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
-};
-
-const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
-  decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
-  fiche: { group: "Ma parcelle", title: "Fiche parcelle", sub: "L'essentiel de votre parcelle, en un coup d'œil." },
-  info: { group: "Ma parcelle", title: "Informations", sub: "Données pédoclimatiques et historique de la parcelle" },
-  suivi: { group: "Ma parcelle", title: "Suivi de saison", sub: "Quoi faire et quand sur ce champ, toute la saison." },
-  reco: { group: "Ma parcelle", title: "Recommandations", sub: "Les associations de cultures adaptées à votre parcelle." },
-  rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
-  itinerary: { group: "Ma parcelle", title: "Itinéraire technique", sub: "Semis, doses et désherbage." },
-  compare: { group: "Économie", title: "Comparatif", sub: "Votre culture actuelle face à la culture mixte." },
-  subsidies: { group: "Économie", title: "Aides PAC", sub: "Écorégime, aides couplées et dispositifs régionaux." },
-  exploitation: { group: "Économie", title: "Exploitation", sub: "L'effet à l'échelle de toute la ferme." },
-  synthese: { group: "Climat", title: "Sécheresse", sub: "Comment l'association tient une année sèche." },
-  climate: { group: "Climat", title: "Climat 2050", sub: "Projection du climat de la parcelle." },
-  doc: { group: "Ressources", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
-};
-
 /** Pages qui montrent les résultats du moteur : les associations sont calculées avant de les ouvrir */
 const PAGES_AVEC_CALCUL: LeftPanel[] = [
   "reco",
@@ -240,6 +123,28 @@ function suffixe(texte: string | null | undefined, apres: string, avant = ""): s
   return texte ? avant + texte + apres : "";
 }
 
+/** Version de l'interface demandée */
+type Variante = "complet" | "agriculteur" | "fiche" | "v4" | ModeParcours;
+
+/** Drapeaux de la version : complète (V1), agriculteur, fiche, V4, parcours V5 à V10 */
+function lireVariante(variant: Variante) {
+  const agri = variant === "agriculteur";
+  const v4 = variant === "v4";
+  // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
+  const v5 = ["v5", "v6", "v7", "v8", "v9", "v10"].includes(variant);
+  const ficheMode = variant === "fiche" || v4 || v5;
+  return {
+    agri,
+    v1: variant === "complet",
+    v4,
+    v5,
+    modeParcours: (v5 ? variant : "v5") as ModeParcours,
+    ficheMode,
+    // Une association est retenue d'office (la n°1) sauf en version complète
+    preselection: agri || ficheMode,
+  };
+}
+
 const DEFAULT_TARGET: MapTarget = {
   label: "France",
   context: "",
@@ -249,22 +154,33 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" | ModeParcours }) {
-  const agri = variant === "agriculteur";
-  const v1 = variant === "complet";
-  const v4 = variant === "v4";
-  // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
-  const v5 = variant === "v5" || variant === "v6" || variant === "v7" || variant === "v8" || variant === "v9" || variant === "v10";
-  const modeParcours: ModeParcours = v5 ? (variant as ModeParcours) : "v5";
-  const ficheMode = variant === "fiche" || v4 || v5;
+export default function App({ variant = "complet" }: { variant?: Variante }) {
+  const { agri, v1, v4, v5, modeParcours, ficheMode, preselection } = lireVariante(variant);
+  const {
+    panelDepart,
+    activePanel,
+    setActivePanel,
+    moreOpen,
+    setMoreOpen,
+    mapOpen,
+    setMapOpen,
+    mapPeek,
+    setMapPeek,
+    navOpen,
+    setNavOpen,
+    navPeek,
+    setNavPeek,
+    menuReduit,
+    activeDocId,
+    setActiveDocId,
+    nav,
+    meta,
+  } = useNavigationApp({ agri, ficheMode, v1 });
   // V4 : onglet Diagnostic ou Suivi, onglet de détail, et champs suivis (stockés dans le navigateur)
   const [v4Tab, setV4Tab] = useState<OngletV4>("diagnostic");
   const [detailTab, setDetailTab] = useState<OngletDetail | null>(null);
   const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
   useEffect(() => enregistrerSuivis(suivis), [suivis]);
-  let panelDepart: LeftPanel = "info";
-  if (agri) panelDepart = "decision";
-  else if (ficheMode) panelDepart = "fiche";
   const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
   // Lieu cherché : la carte s'y rend
   const recherche = useRecherche((lieu) =>
@@ -317,8 +233,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     // Relancé seulement à chaque nouveau calcul : le choix courant ne doit pas être réécrit
     // quand la parcelle active, les suivis ou le mode changent.
   }, [recommendation]);
-  const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
-  const [moreOpen, setMoreOpen] = useState(false);
   // Menus de l'en-tête : utilisables au clavier et au toucher, pas seulement au survol
   const menuParcelles = useMenuDeroulant();
 
@@ -332,15 +246,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, [agri, ficheMode, v5, profile, profileLoading, recommendation, activePanel]);
   const [showOnboarding, setShowOnboarding] = useAccueil();
   const [drawRequest, setDrawRequest] = useState(0);
-  const [mapOpen, setMapOpen] = useState(true);
-  const [mapPeek, setMapPeek] = useState(false);
-  const [navOpen, setNavOpen] = useState(!ficheMode);
-  // Sur téléphone, le menu est une barre d'onglets : il n'a pas d'état « réduit » (V1)
-  const ecranEtroit = useEcranEtroit();
-  const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
-  const [navPeek, setNavPeek] = useState(false);
-  // Nul tant qu'aucune section n'est choisie : la première est affichée
-  const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
   // Parcelles sauvegardées (localStorage)
   const { savedParcels, setSavedParcels, savedHa, savedParcelFeatures } = useParcellesSauvees();
@@ -470,7 +375,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
   let chosenAssoc: AssociationRecommendation | null = null;
   if (planChoice?.kind === "mixte") chosenAssoc = planChoice.item;
-  else if (agri || ficheMode || v5) chosenAssoc = recommendation?.top_associations[0] ?? null;
+  else if (preselection) chosenAssoc = recommendation?.top_associations[0] ?? null;
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(
@@ -494,8 +399,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   else if (activeParcel) parcelTitle = (v1 ? cropLabelCourt : cropLabel)(activeParcel.properties.code_cultu);
   const parcelSub = activeParcel ? `${haFr(parcelHa)} ha` + suffixe(parcelCommuneState, "", " · ") : "";
 
-  const nav = navigation(agri, ficheMode);
-  const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
 
   function isDisabled(id: LeftPanel): boolean {
     if (id === "doc" || id === "info") return false;
