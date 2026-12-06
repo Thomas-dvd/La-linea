@@ -214,6 +214,12 @@ function applyDroughtPenalty(rawScore: number, specs: PlantSpec[], ctx: Associat
   return rawScore;
 }
 
+/** Compagne gélive (détruite par le gel) ou couvert sous la culture : ni récoltée ni irriguée pour elle-même. */
+function especeDeService(rule: AssociationRule, spec: PlantSpec): boolean {
+  const role = (rule.roles[spec.id] ?? "").toLowerCase();
+  return role.includes("gélive") || spec.category === "couvert";
+}
+
 /** Fiche de recommandation d'une association (espèces, calendrier, irrigation, alertes). */
 function buildAssociationRecommendation(
   rule: AssociationRule,
@@ -226,7 +232,10 @@ function buildAssociationRecommendation(
   const sowingMonths = [...new Set(specs.flatMap((s) => s.sowing_months))].sort((a, b) => a - b);
   const harvestMonths = [...new Set(specs.flatMap((s) => s.harvest_months))].sort((a, b) => a - b);
 
-  const waterNeeds = indivScores
+  // Besoin en eau des seules espèces récoltées : une compagne gélive ou un couvert sous la culture n'est
+  // pas irrigué pour lui-même (colza associé du Nord : 154 mm venaient du trèfle blanc, 0 du colza).
+  const recoltees = indivScores.filter((_, i) => !especeDeService(rule, specs[i]));
+  const waterNeeds = (recoltees.length > 0 ? recoltees : indivScores)
     .map((s) => s.water_balance?.irrigation_needed_mm)
     .filter((v): v is number => v != null);
   const assocIrrigationMm = waterNeeds.length > 0 ? Math.max(...waterNeeds) : null;
@@ -302,7 +311,11 @@ function scoreAssociation(
   const isNiche = NICHE_ASSOCIATION_IDS.has(rule.id);
   if (!ctx.includeNiche && isNiche) return null;
 
-  const warnings = [...new Set([...rot.warnings, ...indivScores.flatMap((s) => s.warnings)])];
+  // Le déficit hydrique d'une espèce de service n'est pas un besoin d'irrigation de l'association
+  const memberWarnings = indivScores.flatMap((s, i) =>
+    especeDeService(rule, specs[i]) ? s.warnings.filter((w) => !w.startsWith("Déficit hydrique FAO-56")) : s.warnings,
+  );
+  const warnings = [...new Set([...rot.warnings, ...memberWarnings])];
   if (isNiche) {
     warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
   }

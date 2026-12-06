@@ -53,7 +53,7 @@ export const SCENARIOS: Record<string, ScenarioDemo> = {
       { legende: "Sa parcelle de betteraves de 11 ha, déclarée à la PAC (RPG 2024).", action: { type: "parcelle", lon: 2.83, lat: 49.88 }, duree: 2500, delaiMax: 20000 },
       { legende: "Sol, climat, relief et historique des cultures : TERRA dresse le profil du champ.", action: { type: "page", page: "info", defiler: true }, duree: 4500, delaiMax: 25000 },
       { legende: "Les associations adaptées à une rotation betterave et blé, classées.", action: { type: "page", page: "reco", defiler: true }, duree: 5000 },
-      { legende: "Sophie retient l'orge et le pois protéagineux, en tête du classement.", action: { type: "choix", rang: 0, prefere: "pois" }, duree: 2500 },
+      { legende: "Sophie retient l'orge et le pois protéagineux, parmi les premières associations du classement.", action: { type: "choix", rang: 0, prefere: "pois" }, duree: 2500 },
       ...suite(
         "Comparatif : le mélange face à sa betterave en place (rendement moyen national), puis face à l'orge seule.",
         "Sécheresse : ce que garde le mélange face à l'orge seule quand le printemps est sec.",

@@ -16,6 +16,7 @@ import {
 import { areIncompatible, ASSOCIATIONS } from "./matcher";
 import { growingSeasonMeanTemp } from "./suitability";
 import { projectParcelClimate } from "./climateProjection";
+import { PROFILE_NORD_PEVELE } from "./fixtures.nord-sud";
 import type { PlantSpec } from "./types";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
@@ -720,5 +721,30 @@ describe("itinéraire : doses, dates et valeurs supposées", () => {
   it("sépare céréale et lentille au trieur alvéolaire, pas à la grille ronde", () => {
     const itin = buildTechnicalItinerary(assocById("ble_lentille"), makeProfile());
     expect(itin.sortingAndSeparation.method).toContain("alvéolaire");
+  });
+});
+
+describe("Besoin en eau d'une association", () => {
+  it("ne compte que les espèces récoltées : le trèfle blanc sous le colza associé n'est pas irrigué", () => {
+    // Climat réel de la Pévèle (NASA POWER 2016-2025), RU SoilGrids 156 mm/m
+    const profile = structuredClone(PROFILE_NORD_PEVELE);
+    profile.soil.drainage.available_water_capacity_mm = 156;
+    profile.climate.precipitation.monthly_mm = [72, 56.1, 58.6, 40.6, 57.6, 68.8, 51.6, 51.3, 54.9, 70.5, 69.4, 68.6];
+    (profile.climate.evapotranspiration as { monthly_et0_mm?: number[] }).monthly_et0_mm = [
+      12, 23, 47, 73, 98, 113, 120, 105, 72, 40, 17, 10,
+    ];
+    const besoin = (id: string) =>
+      scorePlant(PLANTS.find((p) => p.id === id)!, profile).water_balance?.irrigation_needed_mm ?? null;
+    const trefle = besoin("trefle_blanc");
+    // Le cas testé : le couvert a un déficit d'été plus fort que le colza récolté
+    expect(trefle).not.toBeNull();
+    expect(trefle!).toBeGreaterThan(besoin("colza") ?? 0);
+
+    const colzaAssocie = recommendCrops(profile, "rendement").top_associations.find(
+      (a) => a.id === "colza_feverole_trefle",
+    );
+    expect(colzaAssocie).toBeDefined();
+    expect(colzaAssocie!.irrigation_needed_mm).toBe(besoin("colza"));
+    expect(colzaAssocie!.warnings.some((w) => w.startsWith(`Déficit hydrique FAO-56 : ${trefle} mm`))).toBe(false);
   });
 });
