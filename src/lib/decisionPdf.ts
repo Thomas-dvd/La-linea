@@ -143,36 +143,17 @@ function para(doc: jsPDF, texte: string, x: number, y: number, w: number, size =
   return y + lines.length * lh;
 }
 
-/** Insère la page « Votre décision » en première position du document. */
-export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
-  const { assoc, profile, parcelHa, plan, terresArablesHa, lieu } = input;
-  const eco = economie(assoc, undefined, profile);
-  const aides = aidesCulturesMixtes(assoc, parcelHa, terresArablesHa);
-  const res = profile ? resilience(profile, assoc) : null;
-  const dec = decision(assoc, eco, res, parcelHa);
-  const fiche = ficheAssociation(assoc, parcelHa, plan);
-  const dateStr = new Date().toLocaleDateString("fr-FR");
+/** Passe sur une page de suite si un bloc de hauteur `h` ne tient pas à partir de `y` ; renvoie le y du bloc. */
+type Placer = (y: number, h: number) => number;
 
-  doc.insertPage(1);
-  doc.setPage(1);
-  let pageEnCours = 1;
-  const suffixeLieu = lieu ? " | " + lieu : "";
-  header(doc, `Synthese de la decision | ${dateStr} | ${nb(parcelHa, 2)} ha${suffixeLieu}`);
-  footer(doc);
+type Economie = ReturnType<typeof economie>;
+type Aides = ReturnType<typeof aidesCulturesMixtes>;
+type Resilience = NonNullable<ReturnType<typeof resilience>>;
+type Decision = ReturnType<typeof decision>;
+type Fiche = ReturnType<typeof ficheAssociation>;
 
-  /** Passe sur une page de suite si le bloc ne tient pas. */
-  const place = (y: number, h: number): number => {
-    if (y + h <= 279) return y;
-    pageEnCours += 1;
-    doc.insertPage(pageEnCours);
-    doc.setPage(pageEnCours);
-    header(doc, `Synthese de la decision (suite) | ${dateStr}`);
-    footer(doc);
-    return 32;
-  };
-
-  // --- Verdict ---------------------------------------------------------------
-  let y = 31;
+/** Bandeau du verdict : étiquette, titre et phrase de synthèse ; renvoie le y suivant. */
+function sectionVerdict(doc: jsPDF, assoc: AssociationRecommendation, dec: Decision, y: number): number {
   const v = VERDICT[dec.verdict];
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
@@ -192,9 +173,11 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   doc.setFontSize(9);
   doc.setTextColor(...C_TEXT);
   doc.text(phrase, X0 + 6, y + 18);
-  y += hV + 5;
+  return y + hV + 5;
+}
 
-  // --- Chiffres clés -----------------------------------------------------------
+/** Quatre cartes de chiffres clés : marge, aide couplée, azote évité, semences ; renvoie le y suivant. */
+function sectionChiffresCles(doc: jsPDF, eco: Economie, aides: Aides, fiche: Fiche, parcelHa: number, y: number): number {
   const gainAn = eco.gainHa * parcelHa;
   const kpis: { label: string; valeur: string; detail: string }[] = [
     {
@@ -243,53 +226,55 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
     doc.setFont("helvetica", "normal");
     para(doc, k.detail, x + 3.5, y + 17, kW - 7, 6.6, C_MUTED, 3);
   });
-  y += 30;
+  return y + 30;
+}
 
-  // --- Année sèche ---------------------------------------------------------------
-  if (res) {
-    y = place(y, 32);
-    y = titre(doc, "Et si l'annee est seche ?", y);
+/** Barres de rendement relatif, culture seule et culture mixte, pour chaque type d'année ; renvoie le y suivant. */
+function sectionAnneeSeche(doc: jsPDF, res: Resilience, place: Placer, yDepart: number): number {
+  let y = place(yDepart, 32);
+  y = titre(doc, "Et si l'annee est seche ?", y);
+  doc.setFont("helvetica", "normal");
+  y = para(doc, `Rendement relatif, 100 = ${res.reference.nom.toLowerCase()} seul en annee normale.`, X0, y, W, 7.4, C_MUTED) + 1;
+  const max = Math.max(100, ...res.annees.flatMap((a) => [a.mono, a.mixte]));
+  const labelW = 32;
+  const barW = (W - labelW - 6) / 2 - 22;
+  // légende
+  doc.setFontSize(7.2);
+  doc.setFillColor(...C_GREY_BAR);
+  doc.rect(X0 + labelW, y - 2.4, 3, 3, "F");
+  doc.setTextColor(...C_MUTED);
+  doc.text(pdfSafe(`${res.reference.nom} seul`), X0 + labelW + 4.5, y);
+  doc.setFillColor(...C_GREEN);
+  doc.rect(X0 + labelW + 3 + barW + 22, y - 2.4, 3, 3, "F");
+  doc.text("Culture mixte", X0 + labelW + 3 + barW + 26.5, y);
+  y += 4;
+  for (const a of res.annees) {
+    const lab = ANNEES.find((x) => x.id === a.annee)?.label ?? a.annee;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C_TEXT);
+    doc.text(pdfSafe(lab), X0, y + 3);
     doc.setFont("helvetica", "normal");
-    y = para(doc, `Rendement relatif, 100 = ${res.reference.nom.toLowerCase()} seul en annee normale.`, X0, y, W, 7.4, C_MUTED) + 1;
-    const max = Math.max(100, ...res.annees.flatMap((a) => [a.mono, a.mixte]));
-    const labelW = 32;
-    const barW = (W - labelW - 6) / 2 - 22;
-    // légende
-    doc.setFontSize(7.2);
-    doc.setFillColor(...C_GREY_BAR);
-    doc.rect(X0 + labelW, y - 2.4, 3, 3, "F");
-    doc.setTextColor(...C_MUTED);
-    doc.text(pdfSafe(`${res.reference.nom} seul`), X0 + labelW + 4.5, y);
-    doc.setFillColor(...C_GREEN);
-    doc.rect(X0 + labelW + 3 + barW + 22, y - 2.4, 3, 3, "F");
-    doc.text("Culture mixte", X0 + labelW + 3 + barW + 26.5, y);
-    y += 4;
-    for (const a of res.annees) {
-      const lab = ANNEES.find((x) => x.id === a.annee)?.label ?? a.annee;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
+    const cols: [number, RGB, number][] = [
+      [a.mono, C_GREY_BAR, X0 + labelW],
+      [a.mixte, C_GREEN, X0 + labelW + 3 + barW + 22],
+    ];
+    for (const [val, color, x] of cols) {
+      doc.setFillColor(238, 241, 239);
+      doc.rect(x, y, barW, 4, "F");
+      doc.setFillColor(...color);
+      doc.rect(x, y, Math.max(1, (barW * val) / max), 4, "F");
+      doc.setFontSize(7.6);
       doc.setTextColor(...C_TEXT);
-      doc.text(pdfSafe(lab), X0, y + 3);
-      doc.setFont("helvetica", "normal");
-      const cols: [number, RGB, number][] = [
-        [a.mono, C_GREY_BAR, X0 + labelW],
-        [a.mixte, C_GREEN, X0 + labelW + 3 + barW + 22],
-      ];
-      for (const [val, color, x] of cols) {
-        doc.setFillColor(238, 241, 239);
-        doc.rect(x, y, barW, 4, "F");
-        doc.setFillColor(...color);
-        doc.rect(x, y, Math.max(1, (barW * val) / max), 4, "F");
-        doc.setFontSize(7.6);
-        doc.setTextColor(...C_TEXT);
-        doc.text(String(val), x + barW + 2, y + 3.2);
-      }
-      y += 6;
+      doc.text(String(val), x + barW + 2, y + 3.2);
     }
-    y += 5;
+    y += 6;
   }
+  return y + 5;
+}
 
-  // --- Pour / vigilance -------------------------------------------------------------
+/** Deux colonnes : raisons de l'association et points de vigilance ; renvoie le y suivant. */
+function sectionPourVigilance(doc: jsPDF, dec: Decision, place: Placer, y: number): number {
   const colW = (W - 6) / 2;
   const liste = (items: string[], x: number, y0: number) => {
     let cy = y0;
@@ -299,106 +284,147 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   };
   const hauteur = (items: string[]) =>
     items.reduce((h, it) => h + (doc.splitTextToSize(pdfSafe(`- ${it}`), colW) as string[]).length * 3.6 + 1.2, 0);
-  if (dec.pour.length || dec.vigilance.length) {
-    doc.setFontSize(7.8);
-    y = place(y, 8 + Math.max(hauteur(dec.pour), hauteur(dec.vigilance)));
-    const yT = y;
-    titre(doc, "Pourquoi cette association", yT);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...C_GREEN);
-    doc.text("POINTS DE VIGILANCE", X0 + colW + 6, yT);
-    doc.setDrawColor(...C_GREEN);
-    doc.line(X0 + colW + 6, yT + 1.5, X0 + colW + 28, yT + 1.5);
-    const y1 = liste(dec.pour, X0, yT + 6);
-    const y2 = liste(dec.vigilance, X0 + colW + 6, yT + 6);
-    y = Math.max(y1, y2) + 3;
-  }
+  doc.setFontSize(7.8);
+  const yT = place(y, 8 + Math.max(hauteur(dec.pour), hauteur(dec.vigilance)));
+  titre(doc, "Pourquoi cette association", yT);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...C_GREEN);
+  doc.text("POINTS DE VIGILANCE", X0 + colW + 6, yT);
+  doc.setDrawColor(...C_GREEN);
+  doc.line(X0 + colW + 6, yT + 1.5, X0 + colW + 28, yT + 1.5);
+  const y1 = liste(dec.pour, X0, yT + 6);
+  const y2 = liste(dec.vigilance, X0 + colW + 6, yT + 6);
+  return Math.max(y1, y2) + 3;
+}
 
-  // --- Fiche de semis ---------------------------------------------------------------
-  if (fiche.rows.length) {
-    y = place(y, 14 + fiche.rows.length * 5.5);
-    y = titre(doc, `Fiche de semis${fiche.couvert ? " (couvert, non recolte)" : ""}`, y);
-    // Colonnes : x de départ, largeur, alignement
-    const cols = [
-      { t: "Espece", x: X0, w: 34, a: "left" as const },
-      { t: "Surface", x: X0 + 36, w: 18, a: "left" as const },
-      { t: "Dose", x: X0 + 56, w: 50, a: "left" as const },
-      { t: "A commander", x: X0 + 108, w: 22, a: "left" as const },
-      { t: "Profondeur", x: X0 + 132, w: 18, a: "left" as const },
-      { t: "Semis", x: X0 + 152, w: W - 152, a: "left" as const },
-    ];
+/** Tableau de la fiche de semis, une ligne par espèce, et total des semences ; renvoie le y suivant. */
+function sectionFicheSemis(doc: jsPDF, fiche: Fiche, place: Placer, yDepart: number): number {
+  let y = place(yDepart, 14 + fiche.rows.length * 5.5);
+  y = titre(doc, `Fiche de semis${fiche.couvert ? " (couvert, non recolte)" : ""}`, y);
+  // Colonnes : x de départ, largeur, alignement
+  const cols = [
+    { t: "Espece", x: X0, w: 34, a: "left" as const },
+    { t: "Surface", x: X0 + 36, w: 18, a: "left" as const },
+    { t: "Dose", x: X0 + 56, w: 50, a: "left" as const },
+    { t: "A commander", x: X0 + 108, w: 22, a: "left" as const },
+    { t: "Profondeur", x: X0 + 132, w: 18, a: "left" as const },
+    { t: "Semis", x: X0 + 152, w: W - 152, a: "left" as const },
+  ];
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.2);
+  doc.setTextColor(...C_MUTED);
+  cols.forEach((c) => doc.text(c.t, c.x, y));
+  doc.setDrawColor(...C_BORDER);
+  doc.line(X0, y + 1.5, X0 + W, y + 1.5);
+  y += 5.2;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.6);
+  for (const r of fiche.rows) {
+    const vals = [r.name, `${nb(r.surfaceHa, 2)} ha`, r.dose, r.quantite, r.profondeur, monthsLabel(r.semis)];
+    const cells = cols.map((c, i) => doc.splitTextToSize(pdfSafe(vals[i]), c.w) as string[]);
+    const lignes = Math.max(...cells.map((l) => l.length));
+    y = place(y, lignes * 3.4 + 2);
+    doc.setTextColor(...C_TEXT);
+    cols.forEach((c, i) => doc.text(cells[i], c.x, y));
+    doc.setDrawColor(238, 241, 239);
+    doc.line(X0, y + (lignes - 1) * 3.4 + 1.6, X0 + W, y + (lignes - 1) * 3.4 + 1.6);
+    y += lignes * 3.4 + 2;
+  }
+  if (fiche.totalKg > 0) {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
-    doc.setTextColor(...C_MUTED);
-    cols.forEach((c) => doc.text(c.t, c.x, y));
+    doc.text(pdfSafe(`Total : ${nb(Math.round(fiche.totalKg))} kg de semences`), X0 + 108, y);
+    y += 5;
+  }
+  return y + 2;
+}
+
+/** Questions à vérifier avant de semer, chacune avec sa case à cocher ; renvoie le y suivant. */
+function sectionQuestions(doc: jsPDF, dec: Decision, place: Placer, yDepart: number): number {
+  doc.setFontSize(7.4);
+  const hQ = dec.questions.reduce((h, q) => h + 4.2 + (doc.splitTextToSize(pdfSafe(`Sinon : ${q.aide}`), W - 8) as string[]).length * 3.4 + 1.5, 0);
+  let y = place(yDepart, 8 + hQ);
+  y = titre(doc, "Avant de semer, verifiez", y);
+  for (const q of dec.questions) {
+    y = place(y, 9);
+    doc.setDrawColor(...C_MUTED);
+    doc.rect(X0, y - 2.8, 3.2, 3.2);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C_TEXT);
+    doc.text(pdfSafe(q.question), X0 + 5.5, y);
+    doc.setFont("helvetica", "normal");
+    y = para(doc, `Sinon : ${q.aide}`, X0 + 5.5, y + 4, W - 8, 7.4, C_MUTED, 3.4) + 1.5;
+  }
+  return y + 2;
+}
+
+/** Trois paliers (10, 20 et 30 % des terres arables) de l'association sur toute l'exploitation. */
+function sectionExploitation(
+  doc: jsPDF,
+  assoc: AssociationRecommendation,
+  profile: ParcelProfile | null,
+  terresArablesHa: number,
+  place: Placer,
+  yDepart: number,
+): void {
+  let y = place(yDepart, 30);
+  y = titre(doc, "Sur votre exploitation", y);
+  doc.setFont("helvetica", "normal");
+  y = para(doc, `Si l'association couvre une part de vos ${nb(terresArablesHa, 1)} ha de terres arables :`, X0, y, W, 7.4, C_MUTED) + 1;
+  const paliers = [0.1, 0.2, 0.3].map((p) => exploitation(assoc, terresArablesHa, p, HYPOTHESES_DEFAUT, profile));
+  const pW = (W - 2 * 3) / 3;
+  paliers.forEach((p, i) => {
+    const x = X0 + i * (pW + 3);
+    doc.setFillColor(...C_GREEN_LIGHT);
     doc.setDrawColor(...C_BORDER);
-    doc.line(X0, y + 1.5, X0 + W, y + 1.5);
-    y += 5.2;
+    doc.roundedRect(x, y, pW, 19, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...C_TEXT);
+    doc.text(pdfSafe(`${Math.round(p.part * 100)} % | ${nb(p.surfaceHa, 1)} ha`), x + 3.5, y + 5.5);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.6);
-    for (const r of fiche.rows) {
-      const vals = [r.name, `${nb(r.surfaceHa, 2)} ha`, r.dose, r.quantite, r.profondeur, monthsLabel(r.semis)];
-      const cells = cols.map((c, i) => doc.splitTextToSize(pdfSafe(vals[i]), c.w) as string[]);
-      const lignes = Math.max(...cells.map((l) => l.length));
-      y = place(y, lignes * 3.4 + 2);
-      doc.setTextColor(...C_TEXT);
-      cols.forEach((c, i) => doc.text(cells[i], c.x, y));
-      doc.setDrawColor(238, 241, 239);
-      doc.line(X0, y + (lignes - 1) * 3.4 + 1.6, X0 + W, y + (lignes - 1) * 3.4 + 1.6);
-      y += lignes * 3.4 + 2;
-    }
-    if (fiche.totalKg > 0) {
-      doc.setFont("helvetica", "bold");
-      doc.text(pdfSafe(`Total : ${nb(Math.round(fiche.totalKg))} kg de semences`), X0 + 108, y);
-      y += 5;
-    }
-    y += 2;
-  }
-
-  // --- Questions avant de semer ----------------------------------------------------------
-  if (dec.questions.length) {
     doc.setFontSize(7.4);
-    const hQ = dec.questions.reduce((h, q) => h + 4.2 + (doc.splitTextToSize(pdfSafe(`Sinon : ${q.aide}`), W - 8) as string[]).length * 3.4 + 1.5, 0);
-    y = place(y, 8 + hQ);
-    y = titre(doc, "Avant de semer, verifiez", y);
-    for (const q of dec.questions) {
-      y = place(y, 9);
-      doc.setDrawColor(...C_MUTED);
-      doc.rect(X0, y - 2.8, 3.2, 3.2);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(...C_TEXT);
-      doc.text(pdfSafe(q.question), X0 + 5.5, y);
-      doc.setFont("helvetica", "normal");
-      y = para(doc, `Sinon : ${q.aide}`, X0 + 5.5, y + 4, W - 8, 7.4, C_MUTED, 3.4) + 1.5;
-    }
-    y += 2;
-  }
+    doc.setTextColor(...C_TEXT);
+    doc.text(pdfSafe(p.margeNonChiffree ? "Marge : non chiffree" : `Marge : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
+    doc.text(pdfSafe(`Aide couplee possible : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
+    doc.text(pdfSafe(`Azote evite : ${nb(Math.round(p.azoteEviteKg))} kg | ${nb(p.co2eEviteT, 1)} t CO2e`), x + 3.5, y + 17.2);
+  });
+}
 
-  // --- Exploitation -----------------------------------------------------------------
-  if (terresArablesHa > 0) {
-    y = place(y, 30);
-    y = titre(doc, "Sur votre exploitation", y);
-    doc.setFont("helvetica", "normal");
-    y = para(doc, `Si l'association couvre une part de vos ${nb(terresArablesHa, 1)} ha de terres arables :`, X0, y, W, 7.4, C_MUTED) + 1;
-    const paliers = [0.1, 0.2, 0.3].map((p) => exploitation(assoc, terresArablesHa, p, HYPOTHESES_DEFAUT, profile));
-    const pW = (W - 2 * 3) / 3;
-    paliers.forEach((p, i) => {
-      const x = X0 + i * (pW + 3);
-      doc.setFillColor(...C_GREEN_LIGHT);
-      doc.setDrawColor(...C_BORDER);
-      doc.roundedRect(x, y, pW, 19, 2, 2, "FD");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...C_TEXT);
-      doc.text(pdfSafe(`${Math.round(p.part * 100)} % | ${nb(p.surfaceHa, 1)} ha`), x + 3.5, y + 5.5);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.4);
-      doc.setTextColor(...C_TEXT);
-      doc.text(pdfSafe(p.margeNonChiffree ? "Marge : non chiffree" : `Marge : ${signe(p.gainMargeEur)}${euros(Math.abs(p.gainMargeEur))}/an`), x + 3.5, y + 10);
-      doc.text(pdfSafe(`Aide couplee possible : ${euros(p.aidesEur)}/an | ${p.points} pt${p.points > 1 ? "s" : ""} ecoregime`), x + 3.5, y + 13.6);
-      doc.text(pdfSafe(`Azote evite : ${nb(Math.round(p.azoteEviteKg))} kg | ${nb(p.co2eEviteT, 1)} t CO2e`), x + 3.5, y + 17.2);
-    });
-  }
+/** Insère la page « Votre décision » en première position du document. */
+export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
+  const { assoc, profile, parcelHa, plan, terresArablesHa, lieu } = input;
+  const eco = economie(assoc, undefined, profile);
+  const aides = aidesCulturesMixtes(assoc, parcelHa, terresArablesHa);
+  const res = profile ? resilience(profile, assoc) : null;
+  const dec = decision(assoc, eco, res, parcelHa);
+  const fiche = ficheAssociation(assoc, parcelHa, plan);
+  const dateStr = new Date().toLocaleDateString("fr-FR");
+
+  doc.insertPage(1);
+  doc.setPage(1);
+  let pageEnCours = 1;
+  const suffixeLieu = lieu ? " | " + lieu : "";
+  header(doc, `Synthese de la decision | ${dateStr} | ${nb(parcelHa, 2)} ha${suffixeLieu}`);
+  footer(doc);
+
+  /** Passe sur une page de suite si le bloc ne tient pas. */
+  const place: Placer = (y, h) => {
+    if (y + h <= 279) return y;
+    pageEnCours += 1;
+    doc.insertPage(pageEnCours);
+    doc.setPage(pageEnCours);
+    header(doc, `Synthese de la decision (suite) | ${dateStr}`);
+    footer(doc);
+    return 32;
+  };
+
+  let y = sectionVerdict(doc, assoc, dec, 31);
+  y = sectionChiffresCles(doc, eco, aides, fiche, parcelHa, y);
+  if (res) y = sectionAnneeSeche(doc, res, place, y);
+  if (dec.pour.length || dec.vigilance.length) y = sectionPourVigilance(doc, dec, place, y);
+  if (fiche.rows.length) y = sectionFicheSemis(doc, fiche, place, y);
+  if (dec.questions.length) y = sectionQuestions(doc, dec, place, y);
+  if (terresArablesHa > 0) sectionExploitation(doc, assoc, profile, terresArablesHa, place, y);
 }
