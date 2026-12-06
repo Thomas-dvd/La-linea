@@ -33,8 +33,6 @@ import { ecrireStockage, entretenirCache } from "./lib/stockage";
 import { chargerParcellesSauvees, CLE_PARCELLES_SAUVEES } from "./lib/parcellesSauvees";
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
-import { buildReportPdf } from "../ReportPdf";
-import { addDecisionPage } from "./lib/decisionPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import { detectParcelRegion } from "./lib/data/subsidies";
@@ -69,6 +67,23 @@ import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
+
+/**
+ * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
+ * il n'est utile qu'au clic sur « Rapport PDF » et ne doit pas retarder l'ouverture de l'application.
+ * La promesse est gardée : un seul téléchargement, même après plusieurs exports.
+ */
+let modulesPdf: Promise<[typeof import("../ReportPdf"), typeof import("./lib/decisionPdf")]> | null = null;
+function chargerModulesPdf() {
+  if (!modulesPdf) {
+    modulesPdf = Promise.all([import("../ReportPdf"), import("./lib/decisionPdf")]);
+    // Échec réseau : on oublie la promesse pour qu'un nouveau clic retente le chargement
+    modulesPdf.catch(() => {
+      modulesPdf = null;
+    });
+  }
+  return modulesPdf;
+}
 
 type LeftPanel =
   | "fiche"
@@ -652,9 +667,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setPdfError(false);
     try {
       const [lon, lat] = centroidOf(activeParcel.geometry);
-      const [activeProfile, detectedRegion] = await Promise.all([
+      const [activeProfile, detectedRegion, [{ buildReportPdf }, { addDecisionPage }]] = await Promise.all([
         isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
         detectParcelRegion(lat, lon).catch(() => null),
+        chargerModulesPdf(),
       ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
       // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
@@ -720,6 +736,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
+  // Profil prêt : le bouton PDF devient actif, on précharge le générateur pendant un moment calme
+  useEffect(() => {
+    if (!dataReady) return;
+    const timer = window.setTimeout(() => void chargerModulesPdf().catch(() => {}), 1500);
+    return () => window.clearTimeout(timer);
+  }, [dataReady]);
   const needsReco =
     activePanel === "reco" ||
     activePanel === "decision" ||
