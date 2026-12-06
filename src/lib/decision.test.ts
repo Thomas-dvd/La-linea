@@ -332,12 +332,12 @@ describe("Moteur : règles de chiffrage sourcées", () => {
     expect(cultureSeule(a, beauce)?.espece).toBe("lentille");
   });
 
-  it("zones Agreste : Perpignan en Méditerranée, Colmar en Alsace", () => {
+  it("zones Agreste : Perpignan en Languedoc-Roussillon, Colmar en Alsace, Beauce en Centre-Val de Loire", () => {
     const at = (lat: number, lon: number) =>
-      agresteRegionalFactor({ ...beauce, parcel: { ...beauce.parcel, lat, lon } }).zoneLabel;
-    expect(at(42.7, 2.9)).toMatch(/méditerranéen/);
+      agresteRegionalFactor({ ...beauce, parcel: { ...beauce.parcel, lat, lon, commune_insee: null } }).zoneLabel;
+    expect(at(42.7, 2.9)).toMatch(/Languedoc-Roussillon/);
     expect(at(48.08, 7.36)).toMatch(/Alsace/);
-    expect(at(48.35, 1.55)).toMatch(/Bassin parisien/);
+    expect(at(48.35, 1.55)).toMatch(/Centre-Val de Loire/);
   });
 
   it("blé de Beauce dans la fourchette Agreste régionale (70 à 85 q/ha)", () => {
