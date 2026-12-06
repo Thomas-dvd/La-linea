@@ -89,20 +89,25 @@ export function useCarteAgrandie(mapRef: RefObject<maplibregl.Map | null>, recad
     }
   };
 
+  // Dernière version de collapseMap, lue par l'écouteur Échap sans relancer l'effet
+  const collapseRef = useRef(collapseMap);
+  useEffect(() => {
+    collapseRef.current = collapseMap;
+  });
+
   // En plein écran : page bloquée et touche Échap pour revenir
   useEffect(() => {
     if (!isExpanded) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") collapseMap();
+      if (e.key === "Escape") collapseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isExpanded]);
 
   useEffect(() => clearAnim, []);

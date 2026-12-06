@@ -221,6 +221,14 @@ const NB_REPLIE = 4;
  * qui se désynchronisait le temps d'un rendu après un recalcul. Une association choisie au-delà des
  * quatre premières (depuis l'en-tête, ou un champ suivi) déplie la liste pour rester visible.
  */
+/** Infobulle d'une case du calendrier : semis, récolte, les deux ou rien. */
+function titreCase(semis: boolean, recolte: boolean): string {
+  if (semis && recolte) return "Semis & Récolte";
+  if (semis) return "Semis";
+  if (recolte) return "Récolte";
+  return "";
+}
+
 export function ongletsAssociations(
   associations: AssociationRecommendation[],
   deplieDemande: boolean,
@@ -391,15 +399,7 @@ export default function RecommendationCard({ result, selectedAssocId, onSelect }
                         <span className="cal-12-label">{m}</span>
                         <span
                           className={`cal-12-cell ${isSow ? "is-sow" : ""} ${isHarv ? "is-harv" : ""}`}
-                          title={
-                            isSow && isHarv
-                              ? "Semis & Récolte"
-                              : isSow
-                                ? "Semis"
-                                : isHarv
-                                  ? "Récolte"
-                                  : ""
-                          }
+                          title={titreCase(isSow, isHarv)}
                         />
                       </div>
                     );

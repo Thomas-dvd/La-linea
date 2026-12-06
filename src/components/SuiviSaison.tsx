@@ -119,6 +119,18 @@ function conseilsMeteo(jours: Jour[], assoc: AssociationRecommendation): { ton: 
   return out;
 }
 
+/** Étiquette du bloc « maintenant » selon l'état de l'étape mise en avant. */
+function libelleMaintenant(etat: string, mois: number[]): string {
+  if (etat === "maintenant") return "À faire ce mois-ci";
+  if (etat === "en-retard") return "À rattraper";
+  return `Prochaine étape · ${moisLabel(mois)}`;
+}
+
+/** Vrai pour un nombre strictement positif ; faux pour 0, un négatif ou NaN. */
+function estPositif(n: number): boolean {
+  return n > 0;
+}
+
 export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon, onChange, onStop }: Readonly<SuiviSaisonProps>) {
   const debutCampagne = suivi.campagne ?? suivi.depuis;
   const moisRef = new Date(debutCampagne).getMonth() + 1;
@@ -199,11 +211,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
       {focus && etats[iFocus] !== "faite" && (
         <div className={`ss-now ss-now-${etats[iFocus]}`}>
           <span className="ss-now-tag">
-            {etats[iFocus] === "maintenant"
-              ? "À faire ce mois-ci"
-              : etats[iFocus] === "en-retard"
-                ? "À rattraper"
-                : `Prochaine étape · ${moisLabel(focus.mois)}`}
+            {libelleMaintenant(etats[iFocus], focus.mois)}
           </span>
           <h3>{focus.titre}</h3>
           <p>{focus.detail}</p>
@@ -293,7 +301,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                     <button
                       type="button"
                       className="ss-done-btn"
-                      disabled={!(valeur > 0)}
+                      disabled={!estPositif(valeur)}
                       onClick={() =>
                         onChange({
                           ...suivi,

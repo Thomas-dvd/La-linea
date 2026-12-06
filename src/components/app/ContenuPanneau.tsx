@@ -80,7 +80,7 @@ function pageAssociationRetenue(p: ProprietesContenuPanneau, parcel: RpgFeature)
 /** Pages de résultats une fois le calcul prêt ; `null` si la page n'a rien à montrer */
 function pageResultats(p: ProprietesContenuPanneau, parcel: RpgFeature): ReactNode {
   const { ctx, activePanel } = p;
-  const { recommendation, chosenAssoc, profile, parcelHa, parcelCoords } = ctx;
+  const { recommendation, chosenAssoc, profile, parcelHa } = ctx;
   const key = chosenAssoc ? `${parcel.properties.id_parcel}-${chosenAssoc.id}` : "";
   if (activePanel === "suivi") return rendreSuivi(ctx);
   if (activePanel === "reco" && recommendation)
@@ -93,6 +93,13 @@ function pageResultats(p: ProprietesContenuPanneau, parcel: RpgFeature): ReactNo
     return <SyntheseCard key={key} assoc={chosenAssoc} profile={profile} parcelHa={parcelHa} />;
   if (activePanel === "exploitation" && recommendation && chosenAssoc)
     return <ExploitationCard key={key} assoc={chosenAssoc} parcelHa={parcelHa} savedHa={ctx.savedHa} profile={profile} />;
+  return pageAnalyses(p, key);
+}
+
+/** Suite des pages de résultats : rotation, itinéraire, climat, comparateur et aides */
+function pageAnalyses(p: ProprietesContenuPanneau, key: string): ReactNode {
+  const { ctx, activePanel } = p;
+  const { recommendation, chosenAssoc, profile, parcelHa, parcelCoords } = ctx;
   if (activePanel === "rotation" && recommendation && profile)
     return <RotationPlannerCard profile={profile} result={recommendation} />;
   if (activePanel === "itinerary" && recommendation)

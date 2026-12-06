@@ -179,7 +179,7 @@ export default function SearchMap({
       ),
     };
     fitSelection(undefined, changedSinceLoad);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // fitSelection omis volontairement : recréé à chaque rendu, il relancerait le cadrage.
   }, [selectedParcels, ready]);
 
   const validateDraft = () => {

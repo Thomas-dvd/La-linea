@@ -3,7 +3,7 @@
  * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
  * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType } from "react";
 import {
   BookOpen,
   Droplets,
@@ -30,13 +30,10 @@ import {
   PanelRightOpen,
   type LucideIcon,
 } from "lucide-react";
-import { buildParcelProfile } from "../Soildata";
 import { entretenirCache } from "./lib/stockage";
-import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
-import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { MapTarget } from "./components/SearchMap";
 import type SearchMapComposant from "./components/SearchMap";
@@ -56,7 +53,7 @@ import MenuAssociation from "./components/MenuAssociation";
 import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
 import { routeDemo } from "./demo/moteur";
 import { estCouvert } from "./lib/implantation";
-import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
+import type { UnifiedRecommendation } from "./lib/plan3d";
 import type { ContexteApp, LeftPanel } from "./components/app/contexteApp";
 import { rendreSuivi } from "./components/app/SuiviPanneau";
 import { rendreDetailSite } from "./components/app/DetailSite";
@@ -68,6 +65,8 @@ import { useAccueil } from "./hooks/useAccueil";
 import { useEcranEtroit } from "./hooks/useEcranEtroit";
 import { useParcellesSauvees } from "./hooks/useParcellesSauvees";
 import { useChargementDiffere } from "./hooks/useChargementDiffere";
+import { useProfilParcelle } from "./hooks/useProfilParcelle";
+import { useExportPdf } from "./hooks/useExportPdf";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -124,23 +123,6 @@ const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.D
 const LecteurDemo = lazy(() => import("./demo/LecteurDemo"));
 const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
-
-/**
- * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
- * il n'est utile qu'au clic sur « Rapport PDF » et ne doit pas retarder l'ouverture de l'application.
- * La promesse est gardée : un seul téléchargement, même après plusieurs exports.
- */
-let modulesPdf: Promise<[typeof import("../ReportPdf"), typeof import("./lib/decisionPdf")]> | null = null;
-function chargerModulesPdf() {
-  if (!modulesPdf) {
-    modulesPdf = Promise.all([import("../ReportPdf"), import("./lib/decisionPdf")]);
-    // Échec réseau : on oublie la promesse pour qu'un nouveau clic retente le chargement
-    modulesPdf.catch(() => {
-      modulesPdf = null;
-    });
-  }
-  return modulesPdf;
-}
 
 /** Navigation de l'application : sections et pages */
 type NavGroup = { label: string; collapsible?: boolean; items: { id: LeftPanel; label: string; icon: LucideIcon }[] };
@@ -262,15 +244,14 @@ const PAGES_AVEC_CALCUL: LeftPanel[] = [
 /** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
 const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
 
-/**
- * Plan de semis en bandes de l'association retenue, pour la page « Votre décision » du rapport PDF :
- * au-delà de 2 % de pente, les bandes suivent les courbes de niveau (perpendiculaires à la pente).
- */
-function planEnBandes(parcel: RpgFeature, choice: UnifiedRecommendation, profile: ParcelProfile | null) {
-  const aspect = profile?.relief_and_environment.aspect_deg ?? null;
-  const slope = profile?.relief_and_environment.slope_pct ?? 0;
-  const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
-  return buildPlan(parcel.geometry, planSpec(choice), {}, bearing);
+/** Surface en hectares au format français, deux décimales au plus. */
+function haFr(ha: number): string {
+  return ha.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+}
+
+/** Entoure `texte` de `avant` et `apres` s'il est renseigné, sinon chaîne vide. */
+function suffixe(texte: string | null | undefined, apres: string, avant = ""): string {
+  return texte ? avant + texte + apres : "";
 }
 
 const DEFAULT_TARGET: MapTarget = {
@@ -314,15 +295,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   // Commune de la parcelle, pour l'en-tête
   const parcelCommuneState = useCommuneParcelle(activeParcel);
 
-  const [profile, setProfile] = useState<ParcelProfile | null>(null);
-  const [baseProfile, setBaseProfile] = useState<ParcelProfile | null>(null);
-  const [isProfileEdited, setIsProfileEdited] = useState(false);
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [pendingSources, setPendingSources] = useState<string[]>([]);
+  const {
+    profile,
+    isProfileEdited,
+    profileLoading,
+    pendingSources,
+    ensureProfile,
+    oublierProfil,
+    modifierProfil,
+    reinitialiserProfil,
+    idProfilCourant,
+  } = useProfilParcelle();
   const [calculating, setCalculating] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
-  const [pdfError, setPdfError] = useState(false);
-  const exportEnCours = useRef(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
 
@@ -344,7 +328,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       const premiere = (v5 ? top.find((a) => !estCouvert(a)) : undefined) ?? top[0];
       return { kind: "mixte", score: premiere.score, item: premiere };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Relancé seulement à chaque nouveau calcul : le choix courant ne doit pas être réécrit
+    // quand la parcelle active, les suivis ou le mode changent.
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -374,8 +359,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   // Parcelles sauvegardées (localStorage)
   const { savedParcels, setSavedParcels, savedHa, savedParcelFeatures } = useParcellesSauvees();
 
-  const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
-
   // Une fois au démarrage : le cache réseau est gardé sous un budget pour ne pas bloquer les sauvegardes
   useEffect(() => {
     entretenirCache();
@@ -386,18 +369,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
   function applySelection(nextList: RpgFeature[]) {
     setSelectedParcels(nextList);
-    setProfile(null);
-    setBaseProfile(null);
-    setIsProfileEdited(false);
     setCalculating(false);
     setRecommendation(null);
     setPlanChoice(null);
     setPdfError(false);
     setActivePanel(panelDepart);
     // Sans parcelle, plus rien à charger : l'indicateur de chargement de l'ancienne parcelle s'arrête
-    setProfileLoading(false);
-    setPendingSources([]);
-    profilePromiseRef.current = null;
+    oublierProfil();
 
     const combined = combinerParcelles(nextList);
     if (combined) {
@@ -424,84 +402,16 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     applySelection([]);
   }
 
-  function ensureProfile(parcel: RpgFeature): Promise<ParcelProfile> {
-    const id = String(parcel.properties.id_parcel);
-    if (profilePromiseRef.current && profilePromiseRef.current.id === id) {
-      return profilePromiseRef.current.promise;
-    }
-
-    const [lon, lat] = centroidOf(parcel.geometry);
-    const ha = surfaceParcelleHa(parcel);
-
-    // Même champ, même réponse : un profil complet déjà obtenu est réutilisé tel quel
-    const memorise = profilMemorise(id);
-    if (memorise && qualiteProfil(memorise) >= QUALITE_MAX) {
-      const promise = Promise.resolve(memorise);
-      profilePromiseRef.current = { id, promise };
-      setBaseProfile(memorise);
-      setProfile(memorise);
-      setIsProfileEdited(false);
-      setPendingSources([]);
-      setProfileLoading(false);
-      return promise;
-    }
-
-    setProfileLoading(true);
-    setPendingSources(["soil", "climate", "relief", "history"]);
-
-    const promise = buildParcelProfile(
-      {
-        id_parc: id,
-        lat,
-        lon,
-        geometry: parcel.geometry,
-        surface_ha: ha,
-        culture: parcel.properties.code_cultu,
-        gc_rpg: parcel.properties.code_group,
-        source: parcel.properties.source ?? null,
-      },
-      (partial, pending) => {
-        if (profilePromiseRef.current?.id !== id) return;
-        setProfile(partial);
-        setPendingSources(pending);
-      },
-    ).then((frais) => {
-      const full = stabiliserProfil(id, frais);
-      if (profilePromiseRef.current?.id === id) {
-        setBaseProfile(full);
-        setProfile(full);
-        setIsProfileEdited(false);
-        setPendingSources([]);
-        setProfileLoading(false);
-      }
-      return full;
-    });
-    // Échec imprévu du calcul du profil : on arrête l'attente (sinon « Calcul en cours » sans fin)
-    // et on laisse l'erreur remonter à l'appelant ; un nouveau clic relance le calcul
-    promise.catch(() => {
-      if (profilePromiseRef.current?.id === id) {
-        profilePromiseRef.current = null;
-        setPendingSources([]);
-        setProfileLoading(false);
-      }
-    });
-
-    profilePromiseRef.current = { id, promise };
-    return promise;
-  }
-
   function handleUpdateProfile(updated: ParcelProfile) {
-    setProfile(updated);
-    setIsProfileEdited(true);
+    modifierProfil(updated);
     if (recommendation) {
       setRecommendation(recommendCrops(updated));
     }
   }
 
   function handleResetProfile() {
+    const baseProfile = reinitialiserProfil();
     if (!baseProfile) return;
-    setProfile(baseProfile);
-    setIsProfileEdited(false);
     if (recommendation) {
       setRecommendation(recommendCrops(baseProfile));
     }
@@ -519,7 +429,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         const activeProfile =
           isProfileEdited && profile ? profile : await ensureProfile(activeParcel);
         // Une autre parcelle a été choisie (ou la sélection vidée) pendant le calcul : ce résultat ne la concerne pas
-        if (profilePromiseRef.current?.id !== parcelId) return;
+        if (idProfilCourant() !== parcelId) return;
         const res = recommendCrops(activeProfile);
         setRecommendation(res);
       } catch (err) {
@@ -527,58 +437,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       } finally {
         setCalculating(false);
       }
-    }
-  }
-
-  async function handleExportPdf() {
-    // Double clic (barre latérale + fiche) : un seul export à la fois
-    if (!activeParcel || exportEnCours.current) return;
-    exportEnCours.current = true;
-    const parcelId = String(activeParcel.properties.id_parcel);
-    setExportingPdf(true);
-    setPdfError(false);
-    try {
-      const [lon, lat] = centroidOf(activeParcel.geometry);
-      const [activeProfile, detectedRegion, [{ buildReportPdf }, { addDecisionPage }]] = await Promise.all([
-        isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
-        detectParcelRegion(lat, lon).catch(() => null),
-        chargerModulesPdf(),
-      ]);
-      const recs = recommendation ?? recommendCrops(activeProfile);
-      // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
-      if (!recommendation && profilePromiseRef.current?.id === parcelId) setRecommendation(recs);
-      const doc = buildReportPdf({
-        profile: activeProfile,
-        recommendations: recs,
-        geometry: activeParcel.geometry,
-        surfaceHa: parcelHa,
-        detectedRegion,
-      });
-      // Page « Votre décision » en tête : l'association retenue, comme dans l'onglet Synthèse
-      const assoc = planChoice?.kind === "mixte" ? planChoice.item : recs.top_associations[0];
-      if (assoc) {
-        addDecisionPage(doc, {
-          assoc,
-          profile: activeProfile,
-          parcelHa,
-          plan:
-            planChoice?.kind === "mixte" && planChoice.item.id === assoc.id
-              ? planEnBandes(activeParcel, planChoice, activeProfile)
-              : null,
-          terresArablesHa: Math.max(savedHa, parcelHa),
-          lieu: detectedRegion
-            ? (detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : "") + detectedRegion.regionName
-            : null,
-        });
-      }
-      const safeId = (activeProfile.parcel.id_parc ?? "parcelle").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
-      doc.save(`rapport_terra_${safeId}.pdf`);
-    } catch (err) {
-      console.error("Erreur lors de l'export PDF :", err);
-      setPdfError(true);
-    } finally {
-      exportEnCours.current = false;
-      setExportingPdf(false);
     }
   }
 
@@ -607,8 +465,19 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
-  // Profil prêt : le bouton PDF devient actif, on précharge le générateur pendant un moment calme
-  useChargementDiffere(chargerModulesPdf, 1500, dataReady);
+  const { exportingPdf, pdfError, setPdfError, handleExportPdf } = useExportPdf({
+    activeParcel,
+    profile,
+    isProfileEdited,
+    ensureProfile,
+    idProfilCourant,
+    recommendation,
+    setRecommendation,
+    planChoice,
+    parcelHa,
+    savedHa,
+    dataReady,
+  });
   const needsReco = PAGES_AVEC_CALCUL.includes(activePanel);
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
@@ -632,16 +501,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         : null,
     [activeParcel, parcelHa, profile, recommendation, chosenAssoc, savedHa],
   );
-  const assistantSujet = activeParcel
-    ? `${chosenAssoc ? chosenAssoc.name + " · " : ""}${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha`
-    : null;
+  const assistantSujet = activeParcel ? `${suffixe(chosenAssoc?.name, " · ")}${haFr(parcelHa)} ha` : null;
 
   let parcelTitle = "";
   if (selectedParcels.length > 1) parcelTitle = `Îlot de ${selectedParcels.length} parcelles`;
   else if (activeParcel) parcelTitle = (v1 ? cropLabelCourt : cropLabel)(activeParcel.properties.code_cultu);
-  const parcelSub = activeParcel
-    ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha` + (parcelCommuneState ? " · " + parcelCommuneState : "")
-    : "";
+  const parcelSub = activeParcel ? `${haFr(parcelHa)} ha` + suffixe(parcelCommuneState, "", " · ") : "";
 
   const nav = navigation(agri, ficheMode);
   const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
