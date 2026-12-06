@@ -29,7 +29,7 @@ def _exiger_https(url: str) -> str:
     if urllib.parse.urlparse(url).scheme != "https":
         raise ValueError(f"Adresse refusée (https attendu) : {url}")
     return url
-SKIP_DIRS = {"node_modules", "dist", "docs"}  # plus tout dossier caché (.git, .vercel…)
+SKIP_DIRS = {"node_modules", "dist"}  # plus tout dossier caché (.git, .vercel…) ; docs/ part : le code importe sa documentation
 SKIP_ROOT_DIRS = {"data"}
 
 
