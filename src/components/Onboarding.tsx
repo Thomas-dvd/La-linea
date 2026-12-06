@@ -234,8 +234,8 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       <aside className="onb-visual" aria-hidden="true">
         {v1 ? (
           <img
-            src={`${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg`}
-            srcSet={`${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg 1920w, ${import.meta.env.BASE_URL}images/terra-bandes-3840.jpg 3840w`}
+            src={`${import.meta.env.BASE_URL}images/terra-bandes-1440.jpg`}
+            srcSet={`${import.meta.env.BASE_URL}images/terra-bandes-960.jpg 960w, ${import.meta.env.BASE_URL}images/terra-bandes-1440.jpg 1440w, ${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg 1920w`}
             sizes="(max-width: 900px) 100vw, 55vw"
             alt=""
             fetchPriority="high"
