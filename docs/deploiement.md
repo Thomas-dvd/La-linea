@@ -15,10 +15,10 @@ trouvent dans le tableau de bord Vercel.
 
 - Commande : `bun run build` (`package.json`). Elle copie le worker MapLibre dans `public/`, vérifie les
   types (`tsc -b`) puis lance `vite build`.
-- Base des URL : `/terra/` par défaut, modifiable par `TERRA_BASE` (`vite.config.ts:76`). Le projet `terra`
+- Base des URL : `/terra/` par défaut, modifiable par `TERRA_BASE` (`vite.config.ts:122`). Le projet `terra`
   répond aussi à la racine : `vercel.json` réécrit `/terra/*` vers `/*`.
 - Pages construites : la v1 seule (`index.html`). Avec `TERRA_VERSIONS=1`, le build ajoute les variantes
-  v2 à v10 et `versions.html` (`vite.config.ts:64-69`). À réserver au projet de prévisualisation.
+  v2 à v10 et `versions.html` (`entreesBuild`, `vite.config.ts:107-112`). À réserver au projet de prévisualisation.
 - Routes : toute adresse sans extension, hors `/api/`, `/assets/` et `/fonts/`, renvoie `index.html`
   (`vercel.json`).
 
@@ -45,7 +45,7 @@ Noms seulement. Toute modification demande un redéploiement.
 |---|---|---|---|
 | `AI_API_KEY` | serveur (`api/copilot.ts`) | clé du fournisseur du modèle de l'assistant | pour l'assistant |
 | `AI_MODEL` | serveur | nom du modèle | pour l'assistant |
-| `AI_REASONING_EFFORT` | serveur | `none`, `low`, `medium` ou `high` ; `none` par défaut (`api/copilot.ts:44-45`) | non |
+| `AI_REASONING_EFFORT` | serveur | `none`, `low`, `medium` ou `high` ; `none` par défaut (`api/copilot.ts:54-55`) | non |
 | `ALLOWED_ORIGINS` | serveur | origines supplémentaires autorisées à appeler l'assistant, séparées par des virgules | non |
 | `VITE_RPGC_PMTILES_URL` | navigateur, au build | adresse des tuiles du RPG complété (`src/lib/data/rpgComplement.ts:11-13`) | non |
 | `TERRA_BASE` | build | base des URL, `/terra/` par défaut | non |

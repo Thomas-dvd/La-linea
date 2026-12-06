@@ -130,8 +130,9 @@ Aucune configuration n'est nécessaire. Seul l'assistant demande des variables c
 |---|---|
 | `bun run dev` | serveur de développement (sert aussi `api/`) |
 | `bun --bun tsc -b` | vérification des types |
-| `bun --bun vitest run` | tests |
+| `bun --bun vitest run` | tests (283 tests, 28 fichiers) |
 | `bun --bun vite build` | build de production (base `/terra/`) |
+| `bun run build` | build complet comme sur Vercel : copie du worker MapLibre, types, build |
 
 ## Variables d'environnement
 
@@ -152,26 +153,39 @@ Détail dans [docs/deploiement.md](docs/deploiement.md#variables-denvironnement)
 ## Structure du dépôt
 
 ```
-src/               application React : App.tsx, écrans (components/), logique (lib/), connecteurs (lib/data/)
-src/demo/          démos jouées seules (/demo1 à /demo3) : scénarios, moteur de lecture, légendes
-Soildata/          profil de la parcelle : sol, climat, relief, historique, cache HTTP
-Recommendation/    moteur : notes des plantes, bilan d'eau, associations, économie, rotation, climat 2050
-ReportPdf/         rapport PDF de 4 pages
-api/copilot.ts     relais de l'assistant (fonction serverless Vercel)
-docs/              documentation
-integrations/      intégration au site Helix
-scripts/           serveur local du RPG complété
-legacy/            scripts de génération des données
-supabase/          schéma SQL des comptes (non utilisé par le code actuel)
-*.html             points d'entrée : index.html (production), variantes v2 à v10, versions.html
+src/                    application React
+  App.tsx               lit la variante, assemble les hooks et le squelette des écrans
+  hooks/                état de l'application : parcelle active, profil, navigation, export PDF…
+  components/app/       squelette des écrans : barre latérale, contenu, panneau de la carte, second site
+  components/carte/     modules de la carte MapLibre (style, couches, événements, chargement RPG)
+  components/parcours/  étapes du parcours : verdict, duel, fiche A4
+  components/           cartes et écrans : fiche, décision, comparatif, aides, suivi, assistant
+  demo/                 démos jouées seules (/demo1 à /demo3) : scénarios, moteur de lecture, lecteur
+  lib/                  décision, aides PAC, implantation, suivi, PDF de décision, sortie de l'assistant
+  lib/data/             connecteurs aux données publiques (RPG, géocodage, aides régionales)
+Soildata/               profil de la parcelle : sol, climat, relief, historique, cache HTTP
+Recommendation/         moteur en fonctions nommées : notes des plantes, bilan d'eau, associations, économie, rotation, climat 2050
+ReportPdf/              rapport PDF de 4 pages, une fonction par section
+api/copilot.ts          relais de l'assistant (fonction serverless Vercel), tests dans api/_tests/
+docs/                   documentation
+integrations/           intégration au site Helix
+scripts/                serveur local du RPG complété
+legacy/                 scripts de génération des données
+supabase/               schéma SQL des comptes (non utilisé par le code actuel)
+.github/                CI, modèles d'issue et de PR
+*.html                  points d'entrée : index.html (production), variantes v2 à v10, versions.html
 ```
+
+Les scripts de déploiement et d'enregistrement des démos sont gardés hors du dépôt. Rôle de chaque hook et
+de chaque composant d'app : [docs/architecture.md](docs/architecture.md#organisation-du-code-front).
+Sécurité : [SECURITY.md](SECURITY.md) et [docs/securite.md](docs/securite.md).
 
 ## Documentation
 
 | Document | Contenu |
 |---|---|
 | [docs/README.md](docs/README.md) | index de la documentation |
-| [docs/architecture.md](docs/architecture.md) | flux de données, dossiers, API, sources externes |
+| [docs/architecture.md](docs/architecture.md) | flux de données, dossiers, organisation du code front, API, sources externes |
 | [docs/moteur.md](docs/moteur.md) | classement, LER, rendements, marge brute, gain affiché |
 | [docs/sources-moteur.md](docs/sources-moteur.md) | valeurs chiffrées et leurs sources |
 | [docs/deploiement.md](docs/deploiement.md) | Vercel, variables, intégration Helix |

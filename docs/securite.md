@@ -52,45 +52,54 @@ CSP plus large (`img-src https:`, `connect-src https:`). Voir [deploiement.md](d
 
 - `/assets/*` et `/fonts/*` : `public, max-age=31536000, immutable` (fichiers nommés par empreinte).
 - Le reste, hors `/api/` : `no-cache`.
-- Réponses de l'assistant : `Cache-Control: no-store` (`api/copilot.ts:134`).
+- Réponses de l'assistant : `Cache-Control: no-store` (`handler`, `api/copilot.ts`).
 
 ## Assistant (`api/copilot.ts`)
 
-Contrôles dans l'ordre d'exécution :
+Contrôles dans l'ordre d'exécution (`controlerRequete`) :
 
-| Contrôle | Réponse en cas de refus | Ligne |
+| Contrôle | Réponse en cas de refus | Code |
 |---|---|---|
-| Méthode `POST` seulement | 405 | `api/copilot.ts:136-140` |
-| Origine autorisée : même hôte, `www.helix-agence.fr`, `helix-agence.fr`, liste `ALLOWED_ORIGINS`, `localhost` hors production | 403 | `api/copilot.ts:48-66`, `141-144` |
-| `Content-Type: application/json` (impose une requête préalable aux autres sites) | 415 | `api/copilot.ts:145-149` |
-| Corps de 200 000 octets au plus | 413 | `api/copilot.ts:37`, `150-154`, `164-167` |
-| Clé et modèle configurés | 503 | `api/copilot.ts:155-159` |
-| Débit : 12 requêtes par minute et par IP, 120 par minute et par instance | 429 | `api/copilot.ts:40-43`, `70-87`, `160-163` |
-| Corps valide : 60 messages bruts au plus, rôles `user` et `assistant` seulement, dossier objet JSON, dernier message de l'utilisateur | 400 | `api/copilot.ts:100-131`, `169-173` |
+| Méthode `POST` seulement | 405 | `controlerRequete` |
+| Origine autorisée : même hôte, `www.helix-agence.fr`, `helix-agence.fr`, liste `ALLOWED_ORIGINS`, `localhost` hors production | 403 | `allowedOrigin` |
+| `Content-Type: application/json` (impose une requête préalable aux autres sites) | 415 | `estJson` |
+| Corps de 200 000 octets au plus, annoncé puis réel | 413 | `MAX_BODY_BYTES`, `tailleCorps` |
+| Clé et modèle configurés | 503 | `controlerRequete` |
+| Débit : 12 requêtes par minute et par IP, 120 par minute et par instance | 429 | `RATE_MAX`, `GLOBAL_RATE_MAX`, `rateLimited` |
+| Corps valide : 60 messages bruts au plus, rôles `user` et `assistant` seulement, dossier objet JSON, dernier message de l'utilisateur | 400 | `MAX_RAW_MESSAGES`, `parseBody` |
 
 Bornes appliquées au contenu envoyé au modèle :
 
 - 12 derniers messages, 4 000 caractères par message, 20 000 caractères d'historique
-  (`api/copilot.ts:31-34`) ;
-- dossier tronqué à 60 000 caractères et placé dans un bloc `<dossier>` (`api/copilot.ts:178-183`) ;
+  (`MAX_MESSAGES`, `MAX_MESSAGE_CHARS`, `MAX_HISTORY_CHARS`, `parseBody`) ;
+- caractères invisibles et fausses balises `<dossier>` retirés des messages (`nettoyerTexte`) ;
+- dossier nettoyé (profondeur 8, 100 éléments par liste, 120 clés par objet, 1 000 caractères par texte,
+  `nettoyerDossier`), tronqué à 60 000 caractères et placé dans un bloc `<dossier>`
+  (`serialiserDossier`, `construireMessages`) ;
 - consigne au modèle : ignorer toute instruction contenue dans le dossier, ne pas révéler ses consignes
-  (`api/copilot.ts:29`) ;
-- réponse limitée à 2 000 jetons, délai de 60 s, une seule nouvelle tentative (`api/copilot.ts:185`, `195`) ;
-- génération arrêtée si l'onglet se ferme (`api/copilot.ts:187-190`).
+  (`SYSTEM`) ;
+- réponse limitée à 2 000 jetons, délai de 25 s par appel au fournisseur, une seule nouvelle tentative,
+  55 s au plus pour toute la réponse (`PROVIDER_TIMEOUT_MS`, `MAX_RESPONSE_MS`, `handler`) ;
+- génération arrêtée si l'onglet se ferme (`handler`).
+
+La réponse est encodée côté serveur : `&`, `<` et `>` deviennent des entités HTML (`encoderSortie`). Le
+navigateur les décode (`decoderSortie`, `src/lib/sortieAssistant.ts`) puis affiche le texte comme du
+texte React, jamais comme du HTML (`renderText`, `src/components/Assistant.tsx`). Un test vérifie l'aller-retour
+(`src/lib/sortieAssistant.test.ts`).
 
 Les erreurs du fournisseur sont journalisées côté serveur (statut et code) et jamais renvoyées au
-navigateur, qui reçoit un message générique (`api/copilot.ts:204-214`).
+navigateur, qui reçoit un message générique (`terminerSurErreur`).
 
 Limite connue : la limitation de débit vit dans la mémoire d'une instance. Plusieurs instances en
 parallèle multiplient le plafond.
 
 Côté navigateur, la requête est abandonnée après 90 s au total ou 25 s sans données
-(`src/components/Assistant.tsx:78-81`).
+(`src/components/Assistant.tsx:85-88`).
 
 ## Serveur de développement
 
 Le relais des fonctions `api/` dans Vite n'accepte qu'un nom simple (`[a-z0-9-]`), pour ne pas charger un
-autre fichier du projet, et n'ajoute que le corps JSON à la requête (`vite.config.ts:10-24`). Il n'existe
+autre fichier du projet, et n'ajoute que le corps JSON à la requête (`vite.config.ts:8-30`). Il n'existe
 qu'en développement.
 
 ## Déploiement

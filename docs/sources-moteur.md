@@ -4,7 +4,7 @@ Révision du 2026-12-06. Ce document justifie les valeurs et les règles de `Rec
 `matcher.ts`, `suitability.ts`, `waterBalance.ts` et `src/lib/decision.ts`. Les annexes reprennent les
 audits complets, avec chaque source.
 
-> Le fonctionnement du moteur (formules, ordre des calculs, renvois `fichier:ligne` à jour) est décrit
+> Le fonctionnement du moteur (formules, ordre des calculs, renvois aux fonctions nommées) est décrit
 > dans [moteur.md](moteur.md). Les annexes A à E sont des audits : leurs numéros de ligne et certains
 > constats renvoient à la version du code auditée, avant les corrections qui ont suivi.
 
