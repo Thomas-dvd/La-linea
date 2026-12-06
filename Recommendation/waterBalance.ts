@@ -28,17 +28,18 @@ const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
  * colza, lin, soja, pois sec, féverole sèche, pois chiche, lentille, haricot sec, luzerne (moyenne),
  * pomme de terre, betterave, tomate, courgette, concombre, melon, aubergine, poivron, carotte, oignon,
  * ail, chou, laitue, radis, épinard, fraise. Quand le tableau donne une plage, la valeur est dans la plage
- * (blé Kc end 0,25-0,4 ; maïs 0,60-0,35 ; sorgho Kc mid 1,00-1,10 ; tournesol et colza 1,0-1,15). Le Kc ini
- * du blé (0,4) est celui que le tableau donne pour sol gelé ; il indique 0,7 sinon.
+ * (blé Kc end 0,25-0,4 ; maïs 0,60-0,35 ; sorgho Kc mid 1,00-1,10 ; tournesol et colza 1,0-1,15). Kc ini du
+ * blé d'hiver : 0,7, valeur du tableau pour sol non gelé (le cas général en France) ; 0,4 est réservé aux
+ * sols gelés.
  * Hypothèses (espèces absentes du Tableau 12, valeur reprise d'une espèce voisine) : épeautre, seigle,
  * sarrasin, quinoa, cameline, chanvre, lupin, trèfles, sainfoin, lotier, vesce, dactyle, poireau, courge.
  * Hypothèse aussi pour le ray-grass : le tableau donne 0,95 / 1,05 / 1,00 pour le ray-grass fauché (foin) ;
  * la valeur retenue ici (0,4 / 1,0 / 0,85) vise un couvert semé, non vérifiée.
  */
 const FAO56_KC: Record<string, { ini: number; mid: number; end: number }> = {
-  ble_tendre: { ini: 0.4, mid: 1.15, end: 0.3 },
-  ble_dur: { ini: 0.4, mid: 1.15, end: 0.3 },
-  epeautre: { ini: 0.4, mid: 1.15, end: 0.3 },
+  ble_tendre: { ini: 0.7, mid: 1.15, end: 0.3 },
+  ble_dur: { ini: 0.7, mid: 1.15, end: 0.3 },
+  epeautre: { ini: 0.7, mid: 1.15, end: 0.3 },
   orge: { ini: 0.3, mid: 1.15, end: 0.25 },
   avoine: { ini: 0.3, mid: 1.15, end: 0.25 },
   seigle: { ini: 0.35, mid: 1.1, end: 0.3 },
@@ -148,13 +149,69 @@ function defaultKy(plant: PlantSpec): number {
 }
 
 /**
- * Profondeur d'enracinement effective (m) par classe, pour la réserve utile.
+ * Profondeur d'enracinement par classe (m), pour les espèces absentes de `FAO56_ZR_P`.
  * Hypothèse : les trois classes ne sont pas des valeurs de FAO-56 ; elles restent dans les plages Zr du
- * Tableau 22 (https://www.fao.org/4/x0490e/x0490e0e.htm), par ex. pomme de terre 0,4-0,6 m, soja
- * 0,6-1,3 m, blé d'hiver 1,5-1,8 m (la classe « profonde » est donc prudente pour le blé).
- * Toute autre valeur est traitée comme « profonde ».
+ * Tableau 22 (https://www.fao.org/4/x0490e/x0490e0e.htm). Toute autre valeur est traitée comme « profonde ».
  */
 const ROOT_DEPTH_M: Record<string, number> = { superficielle: 0.45, moyenne: 0.85, profonde: 1.15 };
+
+/**
+ * FAO-56 (Allen et al., 1998), chapitre 8, Tableau 22 : profondeur d'enracinement maximale Zr (m) et fraction
+ * p de la RU consommable sans stress (à ETc ≈ 5 mm/j). Source relue : https://www.fao.org/4/x0490e/x0490e0e.htm
+ * Zr : borne HAUTE de la plage du tableau, car sa note 1 réserve les petites valeurs au pilotage de
+ * l'irrigation et les grandes à la modélisation du stress hydrique ou des cultures en sec (notre cas).
+ * Plages du tableau : blé d'hiver 1,5-1,8 ; orge 1,0-1,5 ; maïs grain 1,0-1,7 ; sorgho grain 1,0-2,0 ;
+ * betterave 0,7-1,2 ; pomme de terre 0,4-0,6 ; tournesol 0,8-1,5 ; pois sec 0,6-1,0 ; lentille 0,6-0,8 ;
+ * soja 0,6-1,3 ; colza 1,0-1,5 ; féverole sèche 0,5-0,7.
+ * L'ancienne version donnait 0,85 m à la betterave et 1,15 m au maïs, au blé et au tournesol (RU sous-estimée
+ * de 30 à 50 % en sol profond), et 0,85 m à la pomme de terre, 1,15 m à la féverole (au-delà du tableau).
+ */
+const FAO56_ZR_P: Record<string, { zr: number; p: number }> = {
+  ble_tendre: { zr: 1.8, p: 0.55 },
+  ble_dur: { zr: 1.8, p: 0.55 },
+  orge: { zr: 1.5, p: 0.55 },
+  mais: { zr: 1.7, p: 0.55 },
+  sorgho: { zr: 2.0, p: 0.55 },
+  betterave: { zr: 1.2, p: 0.55 },
+  pomme_de_terre: { zr: 0.6, p: 0.35 },
+  tournesol: { zr: 1.5, p: 0.45 },
+  pois: { zr: 1.0, p: 0.4 },
+  lentille: { zr: 0.8, p: 0.5 },
+  soja: { zr: 1.3, p: 0.5 },
+  colza: { zr: 1.5, p: 0.6 },
+  feverole: { zr: 0.7, p: 0.45 },
+};
+
+/**
+ * Fraction p par défaut. FAO-56, texte du Tableau 22 : « A value of 0.50 for p is commonly used for many
+ * crops » (https://www.fao.org/4/x0490e/x0490e0e.htm).
+ */
+const FAO56_P = 0.5;
+
+/**
+ * FAO-56, Tableau 11 : durées des phases (jours : initiale, développement, mi-saison, arrière-saison).
+ * Source relue : https://www.fao.org/4/x0490e/x0490e0b.htm. Ligne retenue par espèce (semis de printemps,
+ * climat tempéré ou frais quand le tableau le propose) :
+ * maïs grain « Idaho, USA », semis d'avril (30/40/50/50 = 170 j) ; betterave « Idaho, USA », avril
+ * (50/40/50/40 = 180 j) ; pomme de terre « Europe », avril (30/35/50/30 = 145 j) ; tournesol « Medit.;
+ * California », avril-mai (25/35/45/25 = 130 j) ; pois « Idaho, USA », avril (35/25/30/20 = 110 j) ;
+ * lentille « Europe », avril (20/30/60/40 = 150 j) ; soja « Central USA », mai (20/35/60/25 = 140 j, le
+ * tableau donnant 30 ou 35 j de développement).
+ * Hypothèse (choix des lignes et date de départ non tirés de FAO-56) : le cycle part du 15 du premier mois de
+ * semis de la fiche plante ; s'il finit avant le premier mois de récolte de la fiche, les quatre phases sont
+ * allongées dans la même proportion jusqu'au 1er de ce mois (cycle plus lent en climat frais).
+ * Les espèces absentes (et les cultures d'hiver) gardent un cycle du premier mois de semis au mois de récolte,
+ * découpé en parts fixes (voir `kcAt`).
+ */
+const FAO56_STAGES: Record<string, [number, number, number, number]> = {
+  mais: [30, 40, 50, 50],
+  betterave: [50, 40, 50, 40],
+  pomme_de_terre: [30, 35, 50, 30],
+  tournesol: [25, 35, 45, 25],
+  pois: [35, 25, 30, 20],
+  lentille: [20, 30, 60, 40],
+  soja: [20, 35, 60, 25],
+};
 
 /**
  * Pluie efficace mensuelle (mm), formule empirique « USDA SCS » de FAO CROPWAT (Smith, 1992) :
@@ -168,14 +225,26 @@ export function effectiveRain(p: number): number {
 
 /**
  * Courbe de Kc en quatre phases de FAO-56 sur la fraction de cycle [0, 1].
- * Hypothèse : les parts des phases (15 %, 25 %, 35 %, 25 %) sont communes à toutes les espèces ; FAO-56
- * donne des durées propres à chaque culture (Tableau 11), non reprises ici.
+ * Hypothèse : parts des phases (15 %, 25 %, 35 %, 25 %) communes aux espèces sans durées FAO-56 (Tableau 11)
+ * dans `FAO56_STAGES`.
  */
 export function kcAt(frac: number, kc: { ini: number; mid: number; end: number }): number {
   if (frac <= 0.15) return kc.ini;
   if (frac <= 0.4) return kc.ini + ((frac - 0.15) / 0.25) * (kc.mid - kc.ini);
   if (frac <= 0.75) return kc.mid;
   return kc.mid + ((frac - 0.75) / 0.25) * (kc.end - kc.mid);
+}
+
+/**
+ * Kc du jour `d` (0 = semis) d'un cycle aux phases `stages` (jours), FAO-56 éq. 66 : paliers Kc ini et Kc mid,
+ * interpolation linéaire pendant le développement et l'arrière-saison.
+ */
+export function kcDay(d: number, stages: readonly number[], kc: { ini: number; mid: number; end: number }): number {
+  const [li, ld, lm, ll] = stages;
+  if (d < li) return kc.ini;
+  if (d < li + ld) return kc.ini + ((d - li) / ld) * (kc.mid - kc.ini);
+  if (d < li + ld + lm) return kc.mid;
+  return kc.mid + (Math.min(ll, d - li - ld - lm) / ll) * (kc.end - kc.mid);
 }
 
 /**
@@ -229,20 +298,44 @@ function getCycleMonths(plant: PlantSpec): number[] {
 
 /** Jours par mois (année non bissextile), pour répartir ETP et pluie au pas journalier. */
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const FIRST_DOY = DAYS_IN_MONTH.map((_, i) => DAYS_IN_MONTH.slice(0, i).reduce((a, b) => a + b, 0));
+const monthOfDoy = (doy: number) => {
+  const d = ((doy % 365) + 365) % 365;
+  let m = 11;
+  while (FIRST_DOY[m] > d) m--;
+  return m;
+};
 
-/**
- * Fraction p de la réserve utile facilement utilisable (RFU = p × RU). FAO-56 (Allen et al., 1998),
- * chapitre 8, texte du Tableau 22 : « A value of 0.50 for p is commonly used for many crops »
- * (https://www.fao.org/4/x0490e/x0490e0e.htm).
- */
-const FAO56_P = 0.5;
+/** Calendrier journalier du cycle : mois (0-11) et Kc de chaque jour, du semis à la récolte. */
+function cycleDays(plant: PlantSpec, kc: { ini: number; mid: number; end: number }): { m: number; kc: number }[] {
+  const stages = FAO56_STAGES[plant.id];
+  if (stages && plant.season !== "hiver" && plant.sowing_months.length && plant.harvest_months.length) {
+    const sow = Math.min(...plant.sowing_months) - 1;
+    const start = FIRST_DOY[sow] + 14;
+    const total = stages.reduce((a, b) => a + b, 0);
+    let firstHarvest = FIRST_DOY[Math.min(...plant.harvest_months) - 1];
+    if (firstHarvest <= start) firstHarvest += 365;
+    const scale = Math.max(1, (firstHarvest - start) / total);
+    const st = stages.map((l) => l * scale);
+    const n = Math.round(total * scale);
+    return Array.from({ length: n }, (_, d) => ({ m: monthOfDoy(start + d), kc: kcDay(d, st, kc) }));
+  }
+  const months = getCycleMonths(plant);
+  return months.flatMap((m, i) => {
+    const k = kcAt((i + 0.5) / months.length, kc);
+    return Array.from({ length: DAYS_IN_MONTH[m] }, () => ({ m, kc: k }));
+  });
+}
 
 /**
  * Calcule le bilan hydrique FAO-56 / FAO-33 pour une plante sur le profil de parcelle.
  *
  * Méthode FAO-56 (Allen et al., 1998, chapitre 8, éq. 84 à 86) : bilan du réservoir racinaire au pas
  * journalier, pluie efficace et ETP mensuelles réparties sur les jours du mois.
- * - RU du sol (TAW) = RU par mètre × profondeur d'enracinement ; RFU (RAW) = p × TAW.
+ * - RU du sol (TAW) = RU par mètre × profondeur d'enracinement Zr ; RFU (RAW) = p × TAW, avec Zr et p du
+ *   Tableau 22 (`FAO56_ZR_P`) et p corrigé chaque jour selon l'ETc.
+ * - Cycle du semis à la récolte au pas journalier, Kc selon les durées de phases du Tableau 11
+ *   (`FAO56_STAGES`) quand elles sont connues.
  * - Hypothèse : sol supposé à la capacité au champ au semis (épuisement initial nul, comme FAO-56 le
  *   permet après de fortes pluies), après les pluies d'automne et d'hiver.
  * - Tant que l'épuisement Dr reste sous la RFU, ETa = ETc. Au-delà, Ks = (TAW − Dr) / (TAW − RAW) et
@@ -264,47 +357,55 @@ export function computeWaterBalance(profile: ParcelProfile, plant: PlantSpec): W
 
   const kc = FAO56_KC[plant.id] ?? defaultKc(plant);
   const ky = FAO33_KY[plant.id] ?? defaultKy(plant);
-  const months = getCycleMonths(plant);
+  const days = cycleDays(plant, kc);
 
-  // La RU du profil est estimée en mm par mètre de sol (Soildata/soil.ts) : on la rapporte à la
-  // profondeur d'enracinement (FAO-56, éq. 82).
+  // La RU du profil est estimée en mm par mètre de sol sur le premier mètre (Soildata/soil.ts) : on la
+  // rapporte à la profondeur d'enracinement (FAO-56, éq. 82). Hypothèse : au-delà de 1 m, le sol est supposé
+  // aussi profond et de même RU que le premier mètre, sauf profondeur utile connue (alors Zr est plafonnée).
+  // Remontées capillaires ignorées : FAO-56 (chapitre 8) les tient pour nulles quand la nappe est à plus
+  // d'environ 1 m sous la zone racinaire, cas des limons profonds sans nappe proche.
   const awcPerM = profile.soil.drainage.available_water_capacity_mm ?? 150;
-  const rootDepthM = ROOT_DEPTH_M[plant.root_depth] ?? ROOT_DEPTH_M.profonde;
+  const fao = FAO56_ZR_P[plant.id];
+  let rootDepthM = fao?.zr ?? ROOT_DEPTH_M[plant.root_depth] ?? ROOT_DEPTH_M.profonde;
+  const usefulCm = profile.soil.depth_and_stoniness?.useful_depth_cm;
+  if (usefulCm != null && usefulCm > 0) rootDepthM = Math.min(rootDepthM, usefulCm / 100);
   const taw = awcPerM * rootDepthM;
-  const raw = FAO56_P * taw;
+  const pTable = fao?.p ?? FAO56_P;
 
-  let etcMm = 0;
-  let etaMm = 0;
+  const etcByMonth = new Array<number>(12).fill(0);
+  const etaByMonth = new Array<number>(12).fill(0);
+  const seenMonth = new Array<boolean>(12).fill(false);
   let effectiveRainMm = 0;
   let depletion = 0;
   let maxDepletion = 0;
+
+  for (const { m, kc: k } of days) {
+    const nd = DAYS_IN_MONTH[m];
+    const etcDay = (k * et0[m]) / nd;
+    const effDay = effectiveRain(rain[m] ?? 0) / nd;
+    // FAO-56, texte du Tableau 22 : p = p(tableau) + 0,04 (5 − ETc), borné entre 0,1 et 0,8
+    const raw = clamp(pTable + 0.04 * (5 - etcDay), 0.1, 0.8) * taw;
+    const ks = depletion <= raw ? 1 : taw > raw ? clamp((taw - depletion) / (taw - raw)) : 0;
+    const eta = ks * etcDay;
+    depletion = clamp(depletion - effDay + eta, 0, taw);
+    if (depletion > maxDepletion) maxDepletion = depletion;
+    etcByMonth[m] += etcDay;
+    etaByMonth[m] += eta;
+    effectiveRainMm += effDay;
+    seenMonth[m] = true;
+  }
+
+  const etcMm = etcByMonth.reduce((x, y) => x + y, 0);
+  const etaMm = etaByMonth.reduce((x, y) => x + y, 0);
   let peakMonth: string | null = null;
   let peakDeficit = 0;
-
-  months.forEach((m, i) => {
-    const k = kcAt((i + 0.5) / months.length, kc);
-    const etcMonth = k * et0[m];
-    const effMonth = effectiveRain(rain[m] ?? 0);
-    const days = DAYS_IN_MONTH[m];
-    const etcDay = etcMonth / days;
-    const effDay = effMonth / days;
-    let etaMonth = 0;
-    for (let d = 0; d < days; d++) {
-      const ks = depletion <= raw ? 1 : taw > raw ? clamp((taw - depletion) / (taw - raw)) : 0;
-      const eta = ks * etcDay;
-      etaMonth += eta;
-      depletion = clamp(depletion - effDay + eta, 0, taw);
-      if (depletion > maxDepletion) maxDepletion = depletion;
-    }
-    etcMm += etcMonth;
-    etaMm += etaMonth;
-    effectiveRainMm += effMonth;
-    const def = etcMonth - etaMonth;
-    if (def > peakDeficit) {
+  for (let m = 0; m < 12; m++) {
+    const def = etcByMonth[m] - etaByMonth[m];
+    if (seenMonth[m] && def > peakDeficit) {
       peakDeficit = def;
       peakMonth = MONTHS_FR[m];
     }
-  });
+  }
 
   // Déficit hydrique net (ETm − ETa) sur le cycle
   const deficitMm = Math.max(0, etcMm - etaMm);

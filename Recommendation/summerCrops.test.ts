@@ -55,9 +55,10 @@ describe("cultures d'été : somme de températures, maturité et eau", () => {
   });
 
   it("annonce « possible seulement avec irrigation » quand plus de la moitié du rendement est perdue", () => {
-    // Toulouse sur un sol à faible réserve utile (120 mm) : rétention FAO-33 sous 50 %
+    // Toulouse sur un sol à faible réserve utile (60 mm/m, soit 100 mm sur les 1,7 m de racines du maïs,
+    // FAO-56 Tableau 22) : rétention FAO-33 sous 50 %
     const dry = structuredClone(PROFILE_SUD_OUEST_TOULOUSE);
-    dry.soil.drainage.available_water_capacity_mm = 120;
+    dry.soil.drainage.available_water_capacity_mm = 60;
     const s = scorePlant(plant("mais"), dry);
     expect(s.water_balance!.yield_retention_pct).toBeLessThan(50);
     expect(s.warnings.some((w) => w.startsWith("Possible seulement avec irrigation"))).toBe(true);

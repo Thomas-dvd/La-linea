@@ -87,7 +87,10 @@ describe("liste des cultures individuelles (top_crops)", () => {
         expect(isListedCrop(c, "rendement", false)).toBe(true);
       }
     }
-    const nord = recommendCrops(PROFILE_NORD_PEVELE).top_crops.map((c) => c.id);
+    // Le blé tendre figure dans la liste du Nord hors retour sur blé (la parcelle type a un blé en précédent,
+    // pénalisé par la rotation)
+    const apresBetterave = withPrevious(PROFILE_NORD_PEVELE, "BTN", "Betterave non fourragère");
+    const nord = recommendCrops(apresBetterave).top_crops.map((c) => c.id);
     expect(nord).toContain("ble_tendre");
   });
 
