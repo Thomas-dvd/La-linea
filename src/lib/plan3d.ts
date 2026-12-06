@@ -64,6 +64,19 @@ function layoutOf(text: string): PlanLayout {
   return "mélange";
 }
 
+// Largeur par défaut d'une bande ou d'un rang (m), selon la disposition : [maraîchage, autre culture].
+const LARGEURS_PAR_DISPOSITION: Record<PlanLayout, [number, number]> = {
+  bandes: [1.2, 6],
+  "rangs alternés": [0.6, 3],
+  mélange: [0, 0],
+};
+
+/** Largeur par défaut selon la disposition et la présence de maraîchage. */
+function largeurParDefaut(layout: PlanLayout, maraichage: boolean): number {
+  const [largeurMaraichage, largeurAutre] = LARGEURS_PAR_DISPOSITION[layout];
+  return maraichage ? largeurMaraichage : largeurAutre;
+}
+
 /** Espèces et disposition à dessiner pour une recommandation. */
 export function planSpec(r: UnifiedRecommendation): PlanSpec {
   if (r.kind === "simple") {
@@ -86,7 +99,7 @@ export function planSpec(r: UnifiedRecommendation): PlanSpec {
   const plants = r.item.species.map((s) => PLANT_BY_ID.get(s.id));
   const maraichage = plants.some((p) => p && MARKET_GARDEN.has(p.category));
   const layout = layoutOf(r.item.layout_suggestion);
-  const width = layout === "bandes" ? (maraichage ? 1.2 : 6) : layout === "rangs alternés" ? (maraichage ? 0.6 : 3) : 0;
+  const width = largeurParDefaut(layout, maraichage);
   return {
     label: r.item.name,
     layout,

@@ -62,7 +62,9 @@ function bboxPolygon([w, s, e, n]: [number, number, number, number]): Polygon {
 }
 
 async function query(year: number, geom: object, start = 0): Promise<FeatureCollection<ParcelGeometry, RpgProps>> {
-  const url = `${API}?annee=${year}&geom=${encodeURIComponent(JSON.stringify(geom))}${start ? `&_start=${start}` : ""}`;
+  // Paramètre de pagination, absent pour la première page
+  const pagination = start ? `&_start=${start}` : "";
+  const url = `${API}?annee=${year}&geom=${encodeURIComponent(JSON.stringify(geom))}${pagination}`;
   const fc = await fetchJson<FeatureCollection<ParcelGeometry, RpgProps>>(url, {
     label: `RPG ${year} (IGN)`,
     timeoutMs: 40000,

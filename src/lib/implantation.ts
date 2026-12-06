@@ -90,6 +90,74 @@ function intersect(lists: number[][]): number[] {
     .sort((x, y) => x - y);
 }
 
+// Densité de semis d'une espèce selon l'itinéraire technique
+type DensiteItin = ReturnType<typeof buildTechnicalItinerary>["seedingDensities"][number];
+
+/** Dose par hectare et quantité à commander, en kg de semences ou en nombre de plants. */
+function doseEtQuantite(
+  ref: (typeof SOWING)[string] | undefined,
+  factor: number,
+  surfaceHa: number,
+  it: DensiteItin | undefined,
+  pctItin: number | null,
+): { dose: string; quantite: string; kg: number | null } {
+  if (ref?.mode === "kg") {
+    const d = ref.doseKgHa * factor;
+    const kg = roundKg(d * surfaceHa);
+    const partPure = it && pctItin != null ? ` (${it.pureDosePct} de la dose pure)` : "";
+    return { dose: `${fmt(roundKg(d), 1)} kg/ha${partPure}`, quantite: `${fmt(kg, 1)} kg`, kg };
+  }
+  if (ref?.mode === "plants") {
+    const per = plantsPerHa(ref.rowCm, ref.plantCm) * factor;
+    return {
+      dose: `${fmt(roundPlants(per))} plants/ha (${ref.rowCm} × ${ref.plantCm} cm)`,
+      quantite: `${fmt(roundPlants(per * surfaceHa))} plants`,
+      kg: null,
+    };
+  }
+  return { dose: "n.d.", quantite: "n.d.", kg: null };
+}
+
+/** Étape de semis selon le mode : mélange (un ou deux passages), bandes séparées, ou espèce seule. */
+function etapeSemis(mixed: boolean, sown: ImplantationRow[], parcelHa: number): string | null {
+  if (mixed && sown.length > 1) {
+    const depths = sown.map((r) => r.depthCm as number);
+    const min = Math.min(...depths);
+    const max = Math.max(...depths);
+    if (max - min <= 1.5) {
+      return `Mélanger les semences dans la trémie et semer en un passage au semoir à céréales à ${fmt((min + max) / 2, 1)} cm de profondeur (${fmt(
+        sown.reduce((s, r) => s + (r.kg ?? 0), 0) / (parcelHa || 1),
+        0,
+      )} kg/ha de mélange au total).`;
+    }
+    const deep = sown.filter((r) => (r.depthCm as number) > min + 1.5).map((r) => `${r.name} (${fmt(r.depthCm as number, 1)} cm)`);
+    const shallow = sown.filter((r) => (r.depthCm as number) <= min + 1.5).map((r) => `${r.name} (${fmt(r.depthCm as number, 1)} cm)`);
+    return `Semer en deux passages, ou avec un semoir à double trémie : d'abord ${deep.join(", ")}, puis ${shallow.join(", ")} en surface.`;
+  }
+  if (!mixed) {
+    return "Semer chaque bande séparément à la dose pure de son espèce ; caler la largeur des bandes sur un multiple de la largeur du semoir et du pulvérisateur.";
+  }
+  if (sown.length === 1) return `Semer au semoir à ${fmt(sown[0].depthCm as number, 1)} cm de profondeur.`;
+  return null;
+}
+
+/** Étapes de fin de cycle : destruction et déclaration d'un couvert, ou récolte de la culture. */
+function etapesFinDeCycle(couvert: boolean, mixed: boolean, n: number): string[] {
+  if (couvert) {
+    return [
+      "Laisser fleurir pour les pollinisateurs, puis détruire mécaniquement (broyage, roulage par gel ou déchaumage) au moins 4 à 6 semaines avant la culture suivante.",
+      n >= 5
+        ? "En jachère mellifère (telepac : code JAC, précision 002), si les espèces figurent sur la liste nationale : couvert présent et non récolté ni pâturé du 15 avril au 15 octobre, sans produit phytosanitaire."
+        : `En interculture, la culture principale garde son code telepac. Pour le déclarer en jachère mellifère (code JAC, précision 002), il faut au moins 5 espèces de la liste nationale : ce mélange en a ${n}.`,
+    ];
+  }
+  if (mixed && n > 1) {
+    return ["Récolter en une fois à la moissonneuse quand l'espèce la plus tardive est mûre, puis séparer les graines au trieur (grilles et alvéolaires)."];
+  }
+  if (!mixed) return ["Récolter chaque bande à sa maturité."];
+  return [];
+}
+
 /**
  * Fiche d'implantation concrète pour la parcelle : quantités de semences ou de plants par espèce,
  * profondeur, fenêtre de semis et étapes de travail.
@@ -118,20 +186,7 @@ export function implantation(
     const factor = facteurDose(mixed, n, pctItin);
     const depthItin = it ? milieuFourchette(it.sowingDepthCm) : null;
     const depthCm = depthItin ?? ref?.depthCm ?? null;
-    let dose = "n.d.";
-    let quantite = "n.d.";
-    let kg: number | null = null;
-    if (ref?.mode === "kg") {
-      const d = ref.doseKgHa * factor;
-      kg = roundKg(d * surfaceHa);
-      const partPure = it && pctItin != null ? ` (${it.pureDosePct} de la dose pure)` : "";
-      dose = `${fmt(roundKg(d), 1)} kg/ha${partPure}`;
-      quantite = `${fmt(kg, 1)} kg`;
-    } else if (ref?.mode === "plants") {
-      const per = plantsPerHa(ref.rowCm, ref.plantCm) * factor;
-      dose = `${fmt(roundPlants(per))} plants/ha (${ref.rowCm} × ${ref.plantCm} cm)`;
-      quantite = `${fmt(roundPlants(per * surfaceHa))} plants`;
-    }
+    const { dose, quantite, kg } = doseEtQuantite(ref, factor, surfaceHa, it, pctItin);
     return {
       id: m.id,
       name: m.name,
@@ -167,40 +222,19 @@ export function implantation(
       : "Préparer le sol : déchaumage puis reprise superficielle, sans lisser l'horizon de semis.",
   );
 
-  if (mixed && sown.length > 1) {
-    const depths = sown.map((r) => r.depthCm as number);
-    const min = Math.min(...depths);
-    const max = Math.max(...depths);
-    if (max - min <= 1.5) {
-      etapes.push(
-        `Mélanger les semences dans la trémie et semer en un passage au semoir à céréales à ${fmt((min + max) / 2, 1)} cm de profondeur (${fmt(
-          sown.reduce((s, r) => s + (r.kg ?? 0), 0) / (parcelHa || 1),
-          0,
-        )} kg/ha de mélange au total).`,
-      );
-    } else {
-      const deep = sown.filter((r) => (r.depthCm as number) > min + 1.5).map((r) => `${r.name} (${fmt(r.depthCm as number, 1)} cm)`);
-      const shallow = sown.filter((r) => (r.depthCm as number) <= min + 1.5).map((r) => `${r.name} (${fmt(r.depthCm as number, 1)} cm)`);
-      etapes.push(
-        `Semer en deux passages, ou avec un semoir à double trémie : d'abord ${deep.join(", ")}, puis ${shallow.join(", ")} en surface.`,
-      );
-    }
-  } else if (!mixed) {
-    etapes.push(
-      "Semer chaque bande séparément à la dose pure de son espèce ; caler la largeur des bandes sur un multiple de la largeur du semoir et du pulvérisateur.",
-    );
-  } else if (sown.length === 1) {
-    etapes.push(`Semer au semoir à ${fmt(sown[0].depthCm as number, 1)} cm de profondeur.`);
-  }
+  const semis = etapeSemis(mixed, sown, parcelHa);
+  if (semis) etapes.push(semis);
   for (const r of planted) {
     etapes.push(`Planter ${r.name} : ${r.dose}, soit ${r.quantite} pour ${fmt(r.surfaceHa, 2)} ha.`);
   }
   const horsFenetre = rows.filter((r) => r.semis.length && fenetreSemis.length && !r.semis.some((m) => fenetreSemis.includes(m)));
+  // Conseil pour une espèce semée hors de la fenêtre commune
+  const conseilHorsFenetre = couvert
+    ? "en couvert, le semer avec les autres sur la fenêtre commune ; il fera un cycle court"
+    : "le semer à part à sa période";
   for (const r of horsFenetre) {
     etapes.push(
-      `${r.name} se sème d'habitude en ${monthsLabel(r.semis)}, hors de la fenêtre commune (${monthsLabel(fenetreSemis)}) : ${
-        couvert ? "en couvert, le semer avec les autres sur la fenêtre commune ; il fera un cycle court" : "le semer à part à sa période"
-      }.`,
+      `${r.name} se sème d'habitude en ${monthsLabel(r.semis)}, hors de la fenêtre commune (${monthsLabel(fenetreSemis)}) : ${conseilHorsFenetre}.`,
     );
   }
   if (smallSeeds) etapes.push("Rouler juste après le semis pour assurer le contact terre-graine.");
@@ -209,22 +243,7 @@ export function implantation(
       `${fixers.map((m) => m.name).join(" et ")} fixe${fixers.length > 1 ? "nt" : ""} l'azote : réduire ou supprimer l'apport d'azote minéral sur la parcelle.`,
     );
   }
-  if (couvert) {
-    etapes.push(
-      "Laisser fleurir pour les pollinisateurs, puis détruire mécaniquement (broyage, roulage par gel ou déchaumage) au moins 4 à 6 semaines avant la culture suivante.",
-    );
-    etapes.push(
-      n >= 5
-        ? "En jachère mellifère (telepac : code JAC, précision 002), si les espèces figurent sur la liste nationale : couvert présent et non récolté ni pâturé du 15 avril au 15 octobre, sans produit phytosanitaire."
-        : `En interculture, la culture principale garde son code telepac. Pour le déclarer en jachère mellifère (code JAC, précision 002), il faut au moins 5 espèces de la liste nationale : ce mélange en a ${n}.`,
-    );
-  } else if (mixed && n > 1) {
-    etapes.push(
-      "Récolter en une fois à la moissonneuse quand l'espèce la plus tardive est mûre, puis séparer les graines au trieur (grilles et alvéolaires).",
-    );
-  } else if (!mixed) {
-    etapes.push("Récolter chaque bande à sa maturité.");
-  }
+  etapes.push(...etapesFinDeCycle(couvert, mixed, n));
 
   return {
     rows,
@@ -236,6 +255,12 @@ export function implantation(
   };
 }
 
+/** Surface de chaque bande : celle du plan dessiné s'il existe, sinon partage égal de la parcelle. */
+function surfacesBandes(spec: PlanSpec, parcelHa: number, plan?: FeatureCollection | null): Record<string, number> {
+  if (plan?.features.length) return stripAreas(plan as Parameters<typeof stripAreas>[0]);
+  return Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
+}
+
 /**
  * Fiche de semis d'une association pour la parcelle : surfaces réelles des bandes du plan quand il existe,
  * sinon partage égal. Même calcul pour la Synthèse et le rapport PDF.
@@ -244,10 +269,6 @@ export function ficheAssociation(assoc: AssociationRecommendation, parcelHa: num
   const choice: UnifiedRecommendation = { kind: "mixte", score: assoc.score, item: assoc };
   const spec = planSpec(choice);
   const mixed = spec.members.every((m) => m.defaultWidthM === 0);
-  const areas = mixed
-    ? {}
-    : plan?.features.length
-      ? stripAreas(plan as Parameters<typeof stripAreas>[0])
-      : Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
+  const areas = mixed ? {} : surfacesBandes(spec, parcelHa, plan);
   return implantation(choice, spec, mixed, areas, parcelHa);
 }
