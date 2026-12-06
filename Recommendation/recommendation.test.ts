@@ -129,7 +129,7 @@ describe("Recommendation engine (Programme 2)", () => {
     });
     const res = recommendCrops(sparse);
     expect(res.top_crops.length).toBeGreaterThan(0);
-    expect(res.top_associations.length).toBe(3);
+    expect(res.top_associations.length).toBe(9);
     for (const c of res.top_crops) expect(Number.isNaN(c.score)).toBe(false);
     for (const a of res.top_associations) expect(Number.isNaN(a.score)).toBe(false);
   });
@@ -169,7 +169,7 @@ describe("Recommendation engine (Programme 2)", () => {
     const s = scorePlant(lupin, alkaline);
     expect(s.score).toBeLessThanOrEqual(25);
     const res = recommendCrops(alkaline, "rendement");
-    expect(res.top_associations.some((a) => a.id === "avoine_lupin")).toBe(false);
+    expect(res.top_associations.slice(0, 3).some((a) => a.id === "avoine_lupin")).toBe(false);
   });
 
   it("excludes pure market gardening from Top 3 on large 25 ha field unless objective is maraichage", () => {
@@ -178,7 +178,7 @@ describe("Recommendation engine (Programme 2)", () => {
     });
     const resField = recommendCrops(largeField, "rendement");
     const marketIds = new Set(["tomate_basilic_oeillet", "carotte_poireau", "chou_laitue_trefle", "carotte_radis"]);
-    expect(resField.top_associations.some((a) => marketIds.has(a.id))).toBe(false);
+    expect(resField.top_associations.slice(0, 3).some((a) => marketIds.has(a.id))).toBe(false);
   });
 
   it("penalizes non-cover crops on steep slopes", () => {
@@ -211,7 +211,7 @@ describe("Recommendation engine (Programme 2)", () => {
       },
     });
     const res = recommendCrops(brittany, "rendement");
-    const ids = res.top_associations.map((a) => a.id);
+    const ids = res.top_associations.slice(0, 3).map((a) => a.id);
     expect(ids[0]).toBe("ray_grass_trefle_violet");
     expect(ids).not.toContain("trois_soeurs");
     expect(ids).not.toContain("ble_dur_pois_chiche");
@@ -243,7 +243,7 @@ describe("Recommendation engine (Programme 2)", () => {
       },
     });
     const res = recommendCrops(provence, "resilience_secheresse");
-    const ids = res.top_associations.map((a) => a.id);
+    const ids = res.top_associations.slice(0, 3).map((a) => a.id);
     expect(ids).toContain("ble_dur_pois_chiche");
     expect(ids).not.toContain("trois_soeurs");
     expect(ids).not.toContain("avoine_lupin");
@@ -255,10 +255,10 @@ describe("Recommendation engine (Programme 2)", () => {
       soil: { ...makeProfile().soil, ph: 6.6 },
     });
     const res = recommendCrops(garden, "maraichage");
-    const ids = res.top_associations.map((a) => a.id);
+    const ids = res.top_associations.slice(0, 3).map((a) => a.id);
     expect(ids).not.toContain("luzerne_dactyle");
     expect(ids).not.toContain("ray_grass_trefle_violet");
-    expect(res.top_associations.every((a) => a.score <= 100 && a.score >= 70)).toBe(true);
+    expect(res.top_associations.slice(0, 3).every((a) => a.score <= 100 && a.score >= 70)).toBe(true);
   });
 
   it("penalizes rapeseed association when previous crop was rapeseed (CZH)", () => {

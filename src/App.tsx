@@ -505,20 +505,6 @@ export default function App() {
                     <Landmark size={16} />
                     <span>Aides</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="rail-btn rail-btn-export"
-                    onClick={() => void handleExportPdf()}
-                    disabled={!dataReady || exportingPdf}
-                  >
-                    {exportingPdf ? (
-                      <Loader2 size={16} className="spin" />
-                    ) : (
-                      <FileDown size={16} />
-                    )}
-                    <span>{exportingPdf ? "Exportation…" : "Exportation sous format PDF"}</span>
-                  </button>
                 </aside>
 
                 <div className="left-content">
@@ -662,6 +648,22 @@ export default function App() {
               </div>
         </div>
       </div>
+      {activeParcel && (
+        <button
+          type="button"
+          className="floating-pdf-btn"
+          onClick={() => void handleExportPdf()}
+          disabled={!dataReady || exportingPdf}
+          title="Exporter le résumé complet des onglets en PDF"
+        >
+          {exportingPdf ? (
+            <Loader2 size={16} className="spin" aria-hidden="true" />
+          ) : (
+            <FileDown size={16} aria-hidden="true" />
+          )}
+          <span>{exportingPdf ? "Exportation…" : "Export PDF"}</span>
+        </button>
+      )}
     </>
   );
 }

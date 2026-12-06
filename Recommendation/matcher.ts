@@ -262,6 +262,6 @@ export function recommendCrops(
     objective,
     site_constraints: constraints,
     top_crops: cropScores.slice(0, 8),
-    top_associations: scoredList.slice(0, 3).map((x) => x.rec),
+    top_associations: scoredList.slice(0, 9).map((x) => x.rec),
   };
 }

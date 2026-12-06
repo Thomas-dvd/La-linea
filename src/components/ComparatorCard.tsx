@@ -108,19 +108,29 @@ function buildComparisonRows(
 }
 
 export default function ComparatorCard({ profile, result, surfaceHa }: ComparatorCardProps) {
-  const top3 = result.top_associations.slice(0, 3);
+  const [showAll, setShowAll] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
+
+  const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
+  const canExpand = result.top_associations.length > 3;
 
   const [profitHa, setProfitHa] = useState("450");
   const [fertilizerHa, setFertilizerHa] = useState("180");
   const [pesticideHa, setPesticideHa] = useState("140");
 
   useEffect(() => {
+    setShowAll(false);
     setSelectedIdx(0);
   }, [result]);
 
-  const selected = top3[selectedIdx] ?? top3[0];
+  useEffect(() => {
+    if (!showAll && selectedIdx >= 3) {
+      setSelectedIdx(0);
+    }
+  }, [showAll, selectedIdx]);
+
+  const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
   if (!selected) return null;
 
   const numProfit = Math.max(0, Number(profitHa) || 0);
@@ -183,12 +193,23 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
         </label>
 
         <label className="comp-field">
-          <span>Association comparée</span>
+          <div className="comp-field-head">
+            <span>Association comparée</span>
+            {canExpand && (
+              <button
+                type="button"
+                className="comp-more-link"
+                onClick={() => setShowAll((v) => !v)}
+              >
+                {showAll ? "Afficher moins (3)" : `Afficher plus (${Math.min(9, result.top_associations.length)})`}
+              </button>
+            )}
+          </div>
           <select
             value={selectedIdx}
             onChange={(e) => setSelectedIdx(Number(e.target.value))}
           >
-            {top3.map((a, idx) => (
+            {visibleAssocs.map((a, idx) => (
               <option key={a.id} value={idx}>
                 #{idx + 1} {a.name} ({a.score}/100)
               </option>

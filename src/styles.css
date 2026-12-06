@@ -1262,11 +1262,13 @@ body {
   left: 0;
   bottom: 0;
   width: 176px;
-  padding: 12px 10px;
+  padding: 12px 10px 72px;
   background: transparent;
   border-right: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  justify-content: safe center;
   gap: 5px;
   overflow-y: auto;
   scrollbar-width: none;
@@ -2866,22 +2868,97 @@ body {
   width: 54px;
 }
 
-.rail-btn-export {
-  margin-top: 6px;
-  height: auto;
-  padding: 7px 10px;
-  line-height: 1.25;
-  border-color: rgba(31, 122, 85, 0.35);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.rail-btn-export svg {
-  flex-shrink: 0;
-}
-
-.rail-btn-export:hover:not(:disabled) {
+.floating-pdf-btn {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid rgba(31, 122, 85, 0.35);
+  border-radius: 999px;
   background: var(--accent);
-  border-color: var(--accent);
   color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(20, 23, 21, 0.18);
+  transition: background 140ms ease, transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.floating-pdf-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(20, 23, 21, 0.24);
+}
+
+.floating-pdf-btn:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+@media (max-width: 520px) {
+  .floating-pdf-btn {
+    left: 12px;
+    bottom: 12px;
+    height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+}
+
+/* --- Bouton Afficher plus (3 à 9 associations) --- */
+.top3-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.top3-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.top3-more-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.comp-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.comp-more-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comp-more-link:hover {
+  text-decoration: underline;
 }

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   CloudSun,
   Download,
   Droplets,
@@ -204,14 +206,24 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
 }
 
 export default function RecommendationCard({ result, onDownloadPdf }: RecommendationCardProps) {
-  const top3 = result.top_associations.slice(0, 3);
+  const [showAll, setShowAll] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
 
+  const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
+  const canExpand = result.top_associations.length > 3;
+
   useEffect(() => {
+    setShowAll(false);
     setSelectedIdx(0);
     setExpandedGains({});
   }, [result]);
+
+  useEffect(() => {
+    if (!showAll && selectedIdx >= 3) {
+      setSelectedIdx(0);
+    }
+  }, [showAll, selectedIdx]);
 
   useEffect(() => {
     setExpandedGains({});
@@ -221,7 +233,7 @@ export default function RecommendationCard({ result, onDownloadPdf }: Recommenda
     setExpandedGains((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  const selected = top3[selectedIdx] ?? top3[0];
+  const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
   const gains = selected ? buildGainCards(selected) : [];
 
   return (
@@ -230,14 +242,14 @@ export default function RecommendationCard({ result, onDownloadPdf }: Recommenda
         <div>
           <h2 className="reco-title">Prédictions & Recommandations</h2>
           <p className="reco-sub">
-            Sélectionnez une des 3 meilleures associations mixtes pour afficher son détail complet
+            Sélectionnez une des {visibleAssocs.length} meilleures associations mixtes pour afficher son détail complet
           </p>
         </div>
       </div>
 
-      {/* Top 3 cliquable : uniquement nom + score */}
-      <div className="top3-tabs" role="tablist" aria-label="Top 3 des associations mixtes">
-        {top3.map((assoc, idx) => {
+      {/* Top 3 ou Top 9 cliquable : uniquement nom + score */}
+      <div className="top3-tabs" role="tablist" aria-label="Meilleures associations mixtes">
+        {visibleAssocs.map((assoc, idx) => {
           const active = idx === selectedIdx;
           return (
             <button
@@ -257,6 +269,28 @@ export default function RecommendationCard({ result, onDownloadPdf }: Recommenda
           );
         })}
       </div>
+
+      {canExpand && (
+        <div className="top3-more-wrap">
+          <button
+            type="button"
+            className="top3-more-btn"
+            onClick={() => setShowAll((v) => !v)}
+          >
+            {showAll ? (
+              <>
+                <ChevronUp size={14} />
+                <span>Afficher moins (Top 3)</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown size={14} />
+                <span>Afficher plus ({Math.min(9, result.top_associations.length)} propositions)</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Détail complet de l'association sélectionnée */}
       {selected && (
