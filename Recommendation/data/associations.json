@@ -113,14 +113,14 @@
       "tournesol": "strate haute mellifère & racine pivotante profonde",
       "soja": "strate moyenne fixatrice d'azote"
     },
-    "estimated_ler": { "min": 1.12, "max": 1.24 },
-    "ler_source": {"statut": "estimation", "reference": "Estimation : aucun LER publié trouvé pour ce couple d'espèces ; repère général : LER moyen 1,22 ± 0,02 toutes associations confondues (Yu et al. 2015, Field Crops Res. 184:133-144, méta-analyse).", "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1016/j.fcr.2015.09.010%22&resultType=core&format=json"},
-    "layout_suggestion": "Bandes alternées (2 rangs tournesol / 4 rangs soja)",
+    "estimated_ler": { "min": 0.96, "max": 1.15 },
+    "ler_source": {"statut": "publie", "reference": "Lande et al. 2012 (CETIOM, INRA Toulouse), 18e conférence internationale tournesol (ISA) : essais 2010 dans le Sud-Ouest, dispositif 2 rangs tournesol / 4 rangs soja ; LER de 0,96 en système irrigué à hauts intrants et de 1,15 en bas intrants sans irrigation (2/2 rangs : 0,97 à 0,98), écarts non significatifs. Récoltes séparées : tournesol le 23/09, soja le 05/10. Aucune référence lue pour le nord de la France.", "url": "https://www.isasunflower.org/fileadmin/documents/aaProceedings/18thISAArgentina-vol1/Crop_Management/Evaluating_economic_and_technical_performances_of_sunflower-soybean_intercrop_in_French_farming_systems.pdf"},
+    "layout_suggestion": "Bandes alternées (2 rangs tournesol / 4 rangs soja), récoltées séparément (le soja mûrit après le tournesol)",
     "reasons": [
       "Exploitation complémentaire de la lumière (tournesol haut + soja bas).",
       "Le soja apporte de l'azote et le tournesol attire les pollinisateurs."
     ],
-    "sources": ["Terres Inovia", "LEGUMINOSE"]
+    "sources": ["Terres Inovia", "LEGUMINOSE", "CETIOM et INRA (essais 2010, Sud-Ouest)"]
   },
   {
     "id": "trois_soeurs",

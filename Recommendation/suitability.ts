@@ -400,18 +400,29 @@ function frostFactor(plant: PlantSpec, profile: ParcelProfile, seasonTemp: numbe
  *   L'article ne précise pas le stade final : maturité physiologique supposée (HYPOTHÈSE).
  *
  * Autres espèces d'été (maraîchage, millet, sarrasin) : pas de référence fiable, pas de contrôle.
+ *
+ * `late_harvest` (tournesol seulement) : fenêtre de maturité au-delà de laquelle la récolte devient
+ * tardive et risquée, voir `lateHarvestFactor`.
  */
 interface ThermalNeed {
   base_c: number;
   need_min: number;
   need_ref: number;
   sowing_temp_c: number;
+  late_harvest?: { safe_doy: number; risky_doy: number; limit_doy: number };
 }
 
 export const SUMMER_THERMAL_NEEDS: Record<string, ThermalNeed> = {
   mais: { base_c: 6, need_min: 1620, need_ref: 1700, sowing_temp_c: 10 },
   sorgho: { base_c: 6, need_min: 1650, need_ref: 1800, sowing_temp_c: 12 },
-  tournesol: { base_c: 4.8, need_min: 1700, need_ref: 1780, sowing_temp_c: 8 },
+  // 243 = 31 août, 273 = 30 septembre, 288 = 15 octobre (voir `lateHarvestFactor`)
+  tournesol: {
+    base_c: 4.8,
+    need_min: 1700,
+    need_ref: 1780,
+    sowing_temp_c: 8,
+    late_harvest: { safe_doy: 243, risky_doy: 273, limit_doy: 288 },
+  },
   soja: { base_c: 6, need_min: 1300, need_ref: 1400, sowing_temp_c: 10 },
 };
 
@@ -516,6 +527,75 @@ function thermalTimeFactor(plant: PlantSpec, profile: ParcelProfile): Factor | n
   };
 }
 
+/**
+ * Écart de température d'une « année fraîche » appliqué à toute la saison. RÉGLAGE de l'équipe, sans
+ * source chiffrée : il sert à tester si la culture mûrit encore quand l'été est un peu plus frais que
+ * la normale (les normales climatiques du profil sont des moyennes, 2016-2025 avec NASA POWER).
+ */
+export const COOL_YEAR_SHIFT_C = 1;
+
+/**
+ * Jour où une variété précoce de référence (`need_ref`) atteint la maturité une année fraîche
+ * (normales − `COOL_YEAR_SHIFT_C`), même semis que `summerThermalBalance`, recherche jusqu'au
+ * 31 octobre. Null si la culture n'a pas de fenêtre de récolte tardive ou si le besoin n'est pas atteint.
+ */
+export function coolYearMaturityDoy(plant: PlantSpec, profile: ParcelProfile): number | null {
+  const tb = summerThermalBalance(plant, profile);
+  if (!tb || !tb.need.late_harvest) return null;
+  const temps = profile.climate.temperatures.monthly_mean_c as number[];
+  let sum = 0;
+  for (let d = tb.sowing_doy; d <= 304; d++) {
+    sum += Math.max(0, dailyMeanC(temps, d) - COOL_YEAR_SHIFT_C - tb.need.base_c);
+    if (sum >= tb.need.need_ref) return d;
+  }
+  return null;
+}
+
+/**
+ * Récolte tardive du tournesol, jugée sur la date de maturité d'une variété précoce une année fraîche.
+ * Faits lus :
+ * - Guide de culture tournesol 2021 de Terres Inovia (copie diffusée par un distributeur,
+ *   https://pavillard.ch/wp-content/uploads/2021/02/Guide-tournesol-2021.pdf). Rubrique « Sclérotinia » :
+ *   viser « une récolte début septembre », les attaques sur capitule les plus nuisibles « sont souvent
+ *   observées sur les récoltes tardives ». Rubrique « Botrytis » : « récolter tôt est le moyen le plus
+ *   efficace ». Rubrique « Tournesol en double culture » : récolter avant la mi-octobre, après quoi les
+ *   derniers points d'humidité sont très longs, voire impossibles à perdre.
+ * - La France Agricole, 12/09/2023 (Terres Inovia cité) : récoltes du Nord et de l'Est jusqu'à la
+ *   mi-octobre, risque de non-récolte important pour les parcelles tardives du nord
+ *   (https://www.lafranceagricole.fr/tournesol/article/844762/comment-gerer-la-recolte-tardive-du-tournesol-dans-le-nord-et-l-est).
+ * - Le Betteravier français, 23/02/2026 (Terres Inovia cité) : dans le Nord, variétés très précoces
+ *   seulement, offre très limitée ; 4 260 ha de tournesol en Hauts-de-France en 2025 (Agreste et
+ *   Terres Inovia), après 11 000 ha en 2023
+ *   (https://www.lebetteravier.fr/2026/02/23/precocite-et-profil-maladies-guident-le-choix-varietal/).
+ *
+ * RÉGLAGE (pas de source chiffrée) : maturité au plus tard le 31 août → 100 ; le 30 septembre → 55
+ * (même niveau que « variété très précoce seulement »), décroissance linéaire entre les deux ; après le
+ * 30 septembre → 55 ; après le 15 octobre ou jamais atteinte → 40. Le délai entre maturité et récolte
+ * (dessiccation du grain) n'est pas chiffré ici.
+ */
+function lateHarvestFactor(plant: PlantSpec, profile: ParcelProfile): Factor | null {
+  const lh = SUMMER_THERMAL_NEEDS[plant.id]?.late_harvest;
+  const tb = summerThermalBalance(plant, profile);
+  // Maturité non atteinte en année moyenne : déjà pénalisé (et signalé) par `thermalTimeFactor`
+  if (!lh || !tb || tb.available_gdd < tb.need.need_min) return null;
+  const doy = coolYearMaturityDoy(plant, profile);
+  if (doy != null && doy <= lh.safe_doy) return { score: 100 };
+  const when = doy == null ? "pas avant novembre" : `vers le ${formatDoy(doy)}`;
+  const facts = "sclérotinia et botrytis du capitule plus nuisibles, séchage du grain difficile";
+  if (doy == null || doy > lh.limit_doy) {
+    return {
+      score: 40,
+      warning: `Récolte très tardive les années fraîches (maturité ${when}) : risque de non-récolte, ${facts}`,
+    };
+  }
+  const score =
+    doy >= lh.risky_doy ? 55 : Math.round(100 - ((doy - lh.safe_doy) / (lh.risky_doy - lh.safe_doy)) * 45);
+  return {
+    score,
+    warning: `Récolte tardive les années fraîches (maturité ${when}, au lieu de fin août) : ${facts}`,
+  };
+}
+
 /** Échaudage : plus de 18 jours au-dessus de 32 °C pour une céréale d'hiver peu tolérante à la sécheresse. */
 function heatFactor(plant: PlantSpec, profile: ParcelProfile): Factor | null {
   const heatDays = profile.climate.temperatures.heat_days_per_year ?? 0;
@@ -548,6 +628,8 @@ function climateFactors(
   if (frost) factors.push(frost);
   const thermal = thermalTimeFactor(plant, profile);
   if (thermal) factors.push(thermal);
+  const late = lateHarvestFactor(plant, profile);
+  if (late) factors.push(late);
   const heat = heatFactor(plant, profile);
   if (heat) factors.push(heat);
   return factors;
