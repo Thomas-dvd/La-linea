@@ -1,3 +1,7 @@
+/**
+ * Implantation d'une association sur la parcelle : pour chaque espèce, surface, dose, quantité de
+ * semences à commander et profondeur de semis. Repère aussi les couverts d'interculture.
+ */
 import { buildTechnicalItinerary, PLANTS, type PlantSpec } from "../../Recommendation";
 import type { FeatureCollection } from "geojson";
 import type { AssociationRecommendation } from "../../Recommendation";

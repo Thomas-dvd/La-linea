@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import struct
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -108,16 +109,21 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="TERRA : RPG Complété 2023 (hors PAC)", lifespan=lifespan)
 
-# Origines autorisées : le serveur de développement de TERRA par défaut, d'autres via RPG_ALLOWED_ORIGINS
-# (liste séparée par des virgules). Pas de « * » : un site tiers ne doit pas pouvoir interroger ce service.
-ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get(
+# Origines autorisées : le serveur de développement Vite de TERRA par défaut, d'autres ports via
+# RPG_ALLOWED_ORIGINS (liste séparée par des virgules). Seules des origines locales (localhost, 127.0.0.1)
+# en http sont retenues : pas de « * », un site tiers ne doit pas pouvoir interroger ce service.
+_LOCAL_ORIGIN = re.compile(r"http://(?:localhost|127\.0\.0\.1):\d{1,5}")
+
+
+def _allowed_origins() -> list[str]:
+    brut = os.environ.get(
         "RPG_ALLOWED_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5181,http://127.0.0.1:5181",
-    ).split(",")
-    if o.strip() and o.strip() != "*"
-]
+    )
+    return [o.strip() for o in brut.split(",") if _LOCAL_ORIGIN.fullmatch(o.strip())]
+
+
+ALLOWED_ORIGINS = _allowed_origins()
 
 app.add_middleware(
     CORSMiddleware,

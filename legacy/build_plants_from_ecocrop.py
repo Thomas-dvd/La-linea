@@ -20,11 +20,18 @@ from typing import Any
 ECOCROP_URL = "https://raw.githubusercontent.com/OpenCLIM/ecocrop/main/EcoCrop_DB.csv"
 
 
+# Seul hôte que ce script a le droit d'interroger
+HOTES_AUTORISES = {"raw.githubusercontent.com"}
+
+
 def _exiger_https(url: str) -> str:
-    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
-    if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    """N'ouvre que des adresses https vers un hôte connu : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    adresse = urllib.parse.urlparse(url)
+    if adresse.scheme != "https" or adresse.hostname not in HOTES_AUTORISES:
+        raise ValueError(f"Adresse refusée (https vers {', '.join(sorted(HOTES_AUTORISES))} attendu) : {url}")
     return url
+
+
 OUT_PATH = Path(__file__).resolve().parents[1] / "Recommendation" / "data" / "plants.json"
 
 ECOCROP_SYNONYMS: dict[str, str] = {
@@ -1624,99 +1631,117 @@ RAIN_FRENCH_OVERRIDES: dict[str, dict[str, float]] = {
 }
 
 
-def main() -> None:
+def _charger_ecocrop() -> dict[str, dict[str, str]]:
+    """Télécharge la base FAO EcoCrop et l'indexe par nom scientifique (première ligne retenue)."""
     print(f"Téléchargement de {ECOCROP_URL}...")
     req = urllib.request.Request(_exiger_https(ECOCROP_URL), headers={"User-Agent": "LaLinea-EcoCrop/1.0"})
     raw_bytes = urllib.request.urlopen(req, timeout=30).read()
     text = raw_bytes.decode("utf-8", errors="replace")
 
-    reader = csv.DictReader(io.StringIO(text))
     by_sci: dict[str, dict[str, str]] = {}
-    for row in reader:
+    for row in csv.DictReader(io.StringIO(text)):
         sci = (row.get("ScientificName") or "").strip().lower()
         if sci and sci not in by_sci:
             by_sci[sci] = row
+    return by_sci
+
+
+def _trouver_ecocrop(sci_key: str, by_sci: dict[str, dict[str, str]]) -> dict[str, str] | None:
+    """Ligne EcoCrop de l'espèce : nom exact, sinon recherche souple par préfixe (ex: Tagetes patula / Tagetes)."""
+    ec = by_sci.get(sci_key)
+    if ec:
+        return ec
+    for k, v in by_sci.items():
+        if k.startswith(sci_key):
+            return v
+    return None
+
+
+def _plages_ecocrop(ec: dict[str, str], sci_key: str) -> dict[str, Any]:
+    """Plages agronomiques lues dans EcoCrop, avec des valeurs par défaut pour les champs vides."""
+    return {
+        "ph": {
+            "abs_min": _num(ec.get("PHMIN")) or 5.0,
+            "opt_min": _num(ec.get("PHOPMN")) or 6.0,
+            "opt_max": _num(ec.get("PHOPMX")) or 7.5,
+            "abs_max": _num(ec.get("PHMAX")) or 8.5,
+        },
+        "temp_c": {
+            "abs_min": _num(ec.get("TMIN")) or 2.0,
+            "opt_min": _num(ec.get("TOPMN")) or 12.0,
+            "opt_max": _num(ec.get("TOPMX")) or 24.0,
+            "abs_max": _num(ec.get("TMAX")) or 35.0,
+            "killing_temp_c": _num(ec.get("KTMP")),
+        },
+        "rain_mm": {
+            "abs_min": _num(ec.get("RMIN")) or 300.0,
+            "opt_min": _num(ec.get("ROPMN")) or 550.0,
+            "opt_max": _num(ec.get("ROPMX")) or 950.0,
+            "abs_max": _num(ec.get("RMAX")) or 1500.0,
+        },
+        "preferred_textures": _map_texture(ec.get("TEXT") or ec.get("TEXTR")),
+        "accepted_drainage": _map_drainage(ec.get("DRA") or ec.get("DRAR")),
+        "cycle_days": {
+            "min": int(_num(ec.get("GMIN")) or 70),
+            "max": int(_num(ec.get("GMAX")) or 150),
+        },
+        "source": f"FAO EcoCrop (code {ec.get('EcoPortCode') or sci_key}) + traits agronomiques",
+    }
+
+
+def _plages_calibrees(spec_id: str) -> dict[str, Any]:
+    """Plages du référentiel calibré pour une espèce absente d'EcoCrop (valeurs génériques à défaut)."""
+    cal = CALIBRATED_FALLBACKS.get(spec_id)
+    if cal:
+        ph, temp, rain, cycle = cal["ph"], cal["temp_c"], cal["rain_mm"], cal["cycle_days"]
+    else:
+        ph = {"abs_min": 5.5, "opt_min": 6.0, "opt_max": 7.5, "abs_max": 8.0}
+        temp = {"abs_min": 4.0, "opt_min": 14.0, "opt_max": 24.0, "abs_max": 34.0, "killing_temp_c": -2.0}
+        rain = {"abs_min": 350.0, "opt_min": 550.0, "opt_max": 900.0, "abs_max": 1400.0}
+        cycle = {"min": 60, "max": 120}
+    return {
+        "ph": ph,
+        "temp_c": temp,
+        "rain_mm": rain,
+        "preferred_textures": ["leger", "equilibre", "lourd"],
+        "accepted_drainage": ["filtrant", "modere"],
+        "cycle_days": cycle,
+        "source": "Référentiel agronomique calibré (PFAF / ITAB)",
+    }
+
+
+def _appliquer_ajustements(spec_id: str, plages: dict[str, Any]) -> None:
+    """Tolérance à l'hydromorphie et corrections françaises (pH, température, pluie)."""
+    if spec_id in HYDROMORPHIC_TOLERANT_IDS and "hydromorphe" not in plages["accepted_drainage"]:
+        plages["accepted_drainage"].append("hydromorphe")
+    for cle, corrections in (
+        ("ph", PH_FRENCH_OVERRIDES),
+        ("temp_c", TEMP_FRENCH_OVERRIDES),
+        ("rain_mm", RAIN_FRENCH_OVERRIDES),
+    ):
+        override = corrections.get(spec_id)
+        if override:
+            plages[cle] = {**plages[cle], **override}
+
+
+def main() -> None:
+    by_sci = _charger_ecocrop()
 
     plants: list[dict[str, Any]] = []
     matched = 0
 
     for spec in SPECIES_CATALOG:
         sci_key = ECOCROP_SYNONYMS.get(spec["scientific_name"].lower(), spec["scientific_name"].lower())
-        ec = by_sci.get(sci_key)
-        if not ec:
-            # Recherche souple par préfixe (ex: Tagetes patula / Tagetes)
-            for k, v in by_sci.items():
-                if k.startswith(sci_key):
-                    ec = v
-                    break
-
+        ec = _trouver_ecocrop(sci_key, by_sci)
         if ec:
             matched += 1
-            ph_range = {
-                "abs_min": _num(ec.get("PHMIN")) or 5.0,
-                "opt_min": _num(ec.get("PHOPMN")) or 6.0,
-                "opt_max": _num(ec.get("PHOPMX")) or 7.5,
-                "abs_max": _num(ec.get("PHMAX")) or 8.5,
-            }
-            temp_range = {
-                "abs_min": _num(ec.get("TMIN")) or 2.0,
-                "opt_min": _num(ec.get("TOPMN")) or 12.0,
-                "opt_max": _num(ec.get("TOPMX")) or 24.0,
-                "abs_max": _num(ec.get("TMAX")) or 35.0,
-                "killing_temp_c": _num(ec.get("KTMP")),
-            }
-            rain_range = {
-                "abs_min": _num(ec.get("RMIN")) or 300.0,
-                "opt_min": _num(ec.get("ROPMN")) or 550.0,
-                "opt_max": _num(ec.get("ROPMX")) or 950.0,
-                "abs_max": _num(ec.get("RMAX")) or 1500.0,
-            }
-            textures = _map_texture(ec.get("TEXT") or ec.get("TEXTR"))
-            drainages = _map_drainage(ec.get("DRA") or ec.get("DRAR"))
-            cycle_days = {
-                "min": int(_num(ec.get("GMIN")) or 70),
-                "max": int(_num(ec.get("GMAX")) or 150),
-            }
-            source = f"FAO EcoCrop (code {ec.get('EcoPortCode') or sci_key}) + traits agronomiques"
+            plages = _plages_ecocrop(ec, sci_key)
         else:
-            cal = CALIBRATED_FALLBACKS.get(spec["id"])
-            ph_range = cal["ph"] if cal else {"abs_min": 5.5, "opt_min": 6.0, "opt_max": 7.5, "abs_max": 8.0}
-            temp_range = cal["temp_c"] if cal else {"abs_min": 4.0, "opt_min": 14.0, "opt_max": 24.0, "abs_max": 34.0, "killing_temp_c": -2.0}
-            rain_range = cal["rain_mm"] if cal else {"abs_min": 350.0, "opt_min": 550.0, "opt_max": 900.0, "abs_max": 1400.0}
-            textures = ["leger", "equilibre", "lourd"]
-            drainages = ["filtrant", "modere"]
-            cycle_days = cal["cycle_days"] if cal else {"min": 60, "max": 120}
-            source = "Référentiel agronomique calibré (PFAF / ITAB)"
+            plages = _plages_calibrees(spec["id"])
+        _appliquer_ajustements(spec["id"], plages)
 
-        if spec["id"] in HYDROMORPHIC_TOLERANT_IDS and "hydromorphe" not in drainages:
-            drainages.append("hydromorphe")
-
-        ph_override = PH_FRENCH_OVERRIDES.get(spec["id"])
-        if ph_override:
-            ph_range = {**ph_range, **ph_override}
-
-        temp_override = TEMP_FRENCH_OVERRIDES.get(spec["id"])
-        if temp_override:
-            temp_range = {**temp_range, **temp_override}
-
-        rain_override = RAIN_FRENCH_OVERRIDES.get(spec["id"])
-        if rain_override:
-            rain_range = {**rain_range, **rain_override}
-
-        plants.append(
-            {
-                **spec,
-                "ecocrop": {
-                    "ph": ph_range,
-                    "temp_c": temp_range,
-                    "rain_mm": rain_range,
-                    "preferred_textures": textures,
-                    "accepted_drainage": drainages,
-                    "cycle_days": cycle_days,
-                },
-                "source": source,
-            }
-        )
+        source = plages.pop("source")
+        plants.append({**spec, "ecocrop": plages, "source": source})
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(plants, ensure_ascii=False, indent=2), encoding="utf-8")

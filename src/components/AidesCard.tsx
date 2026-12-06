@@ -1,3 +1,7 @@
+/**
+ * Aides publiques pour l'association retenue (écorégime, aides couplées, bio, montagne), estimées sur
+ * la surface en terres arables saisie.
+ */
 import { useMemo, useState } from "react";
 import { ExternalLink, Euro, Landmark, ListChecks } from "lucide-react";
 import type { AssociationRecommendation } from "../../Recommendation";

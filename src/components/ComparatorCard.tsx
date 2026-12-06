@@ -1,3 +1,7 @@
+/**
+ * Page « Comparatif » : la culture actuelle (valeurs calculées ou saisies) face à l'association
+ * retenue, en marge, engrais, phytos et effets agronomiques.
+ */
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { recommendCrops, type ParcelProfile } from "../Recommendation";
 import { buildReportPdf } from "./index";
+import { contoursExterieurs } from "./generator";
 
 const sampleProfile: ParcelProfile = {
   parcel: {
@@ -113,6 +114,20 @@ describe("ReportPdf generator", () => {
   it("handles missing geometry and region gracefully", () => {
     const recs = recommendCrops(sampleProfile, "zero_intrant");
     const doc = buildReportPdf({ profile: sampleProfile, recommendations: recs, geometry: null });
+    expect(doc.getNumberOfPages()).toBe(4);
+  });
+
+  it("dessine chaque morceau d'une parcelle en plusieurs polygones", () => {
+    const carre = (x: number) => [[[x, 44], [x + 0.01, 44], [x + 0.01, 44.01], [x, 44.01], [x, 44]]];
+    expect(contoursExterieurs({ type: "MultiPolygon", coordinates: [carre(0), carre(0.02)] })).toHaveLength(2);
+    expect(contoursExterieurs({ type: "Polygon", coordinates: carre(0) })).toHaveLength(1);
+    expect(contoursExterieurs(null)).toEqual([]);
+    const recs = recommendCrops(sampleProfile, "rendement");
+    const doc = buildReportPdf({
+      profile: sampleProfile,
+      recommendations: recs,
+      geometry: { type: "MultiPolygon", coordinates: [carre(-0.156), carre(-0.14)] },
+    });
     expect(doc.getNumberOfPages()).toBe(4);
   });
 });

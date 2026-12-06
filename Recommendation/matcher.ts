@@ -1,3 +1,7 @@
+/**
+ * Cœur du moteur : note chaque plante sur le profil de la parcelle (adéquation, contraintes,
+ * incompatibilités) puis classe les associations du catalogue.
+ */
 import plantsData from "./data/plants.json";
 import associationsData from "./data/associations.json";
 import { scorePlant } from "./suitability";
@@ -108,7 +112,7 @@ function computeWeightedSynergy(
 /**
  * Programme 2 (Moteur de recommandation) :
  * Prend le `parcel_profile.json` issu de `Soildata/` et retourne le classement
- * des cultures et le Top 3 des associations mixtes adaptées.
+ * des cultures et les associations mixtes adaptées (jusqu'à 9, de la meilleure à la moins bonne).
  */
 export function recommendCrops(
   rawProfile: ParcelProfile,

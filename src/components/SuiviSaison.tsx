@@ -1,3 +1,7 @@
+/**
+ * Suivi de saison d'un champ : étapes à cocher mois par mois, météo de la semaine et conseils, saisie
+ * du rendement et historique des campagnes.
+ */
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,

@@ -16,6 +16,14 @@ export interface DailySeries {
 }
 
 const END_YEAR = new Date().getFullYear() - 1;
+/**
+ * Délais d'expiration par requête. Pas de nouvelle tentative : Open-Meteo a NASA POWER en repli,
+ * et NASA POWER a les données de secours du profil. Pire cas du climat : environ 35 s.
+ */
+const OPEN_METEO_DELAI_MS = 15000;
+const NASA_POWER_DELAI_MS = 20000;
+/** Budget total du climat (les deux sources en série), utilisé par le profil de parcelle. */
+export const CLIMAT_DELAI_MS = OPEN_METEO_DELAI_MS + NASA_POWER_DELAI_MS + 1000;
 const START_YEAR = END_YEAR - 9; // 10 campagnes complètes
 
 const doyOf = (d: string) => {
@@ -29,8 +37,12 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** Agrège une série journalière en indicateurs agroclimatiques (fonction pure, testée). */
-export function summarizeClimate(s: DailySeries, source: string): ClimateSummary {
+/**
+ * Agrège une série journalière en indicateurs agroclimatiques (fonction pure, testée).
+ * Renvoie null s'il n'y a aucune année complète (au moins 360 jours) : des moyennes calculées sur rien
+ * vaudraient 0 et passeraient pour un climat réel sans pluie ni gel.
+ */
+export function summarizeClimate(s: DailySeries, source: string): ClimateSummary | null {
   const years = new Map<number, number[]>();
   s.dates.forEach((d, i) => {
     const y = +d.slice(0, 4);
@@ -38,7 +50,8 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
     years.get(y)!.push(i);
   });
   const fullYears = [...years.entries()].filter(([, idx]) => idx.length >= 360);
-  const n = fullYears.length || 1;
+  if (!fullYears.length) return null;
+  const n = fullYears.length;
   let rain = 0, et0 = 0, tsum = 0, tcount = 0, frost = 0, heat = 0, heavy = 0, sun = 0, sunCount = 0;
   let gddW = 0, gddS = 0, deficit = 0;
   let minExt = Infinity, maxExt = -Infinity;
@@ -113,12 +126,12 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
   const yrs = fullYears.map(([y]) => y);
   return {
     years: fullYears.length,
-    periodLabel: yrs.length ? `${Math.min(...yrs)}–${Math.max(...yrs)}` : "—",
+    periodLabel: `${Math.min(...yrs)}–${Math.max(...yrs)}`,
     annualRainMm: rain / n,
     growingRainMm: meanGr,
     annualEt0Mm: et0 / n,
     summerDeficitMm: Math.max(0, deficit / n),
-    meanTempC: tcount ? tsum / tcount : NaN,
+    meanTempC: tcount ? tsum / tcount : Number.NaN,
     gddWinterCrops: gddW / n,
     gddSummerCrops: gddS / n,
     frostDaysPerYear: frost / n,
@@ -136,7 +149,7 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
     windMeanSpeedKmh: windCount > 300 * n ? Math.round((windSum / windCount) * 10) / 10 : null,
     windMaxGustKmh: Number.isFinite(windMaxGust) ? Math.round(windMaxGust * 10) / 10 : null,
     windDominantDirDeg: dominantDir,
-    monthly: monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : NaN })),
+    monthly: monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : Number.NaN })),
     source,
   };
 }
@@ -147,10 +160,13 @@ async function fromOpenMeteo(lon: number, lat: number): Promise<ClimateSummary> 
     `&start_date=${START_YEAR}-01-01&end_date=${END_YEAR}-12-31&timezone=Europe%2FParis` +
     `&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,et0_fao_evapotranspiration,sunshine_duration,shortwave_radiation_sum,wind_speed_10m_mean,wind_gusts_10m_max,wind_direction_10m_dominant`;
   const d = await fetchJson<{ daily: Record<string, (number | null)[]> & { time: string[] } }>(url, {
-    label: "Open-Meteo (ERA5)", timeoutMs: 45000, ttlMs: 1000 * 60 * 60 * 24 * 30,
+    label: "Open-Meteo (ERA5)", timeoutMs: OPEN_METEO_DELAI_MS, retries: 0, ttlMs: 1000 * 60 * 60 * 24 * 30,
+    valider: (r) => {
+      if (!Array.isArray(r?.daily?.time)) throw new Error("réponse invalide");
+    },
   });
-  const n = (k: string) => (d.daily[k] ?? []).map((v) => (v == null ? NaN : v));
-  return summarizeClimate(
+  const n = (k: string) => (d.daily[k] ?? []).map((v) => (v == null ? Number.NaN : v));
+  const resume = summarizeClimate(
     {
       dates: d.daily.time,
       tmax: n("temperature_2m_max"),
@@ -166,6 +182,8 @@ async function fromOpenMeteo(lon: number, lat: number): Promise<ClimateSummary> 
     },
     `Open-Meteo Historical API (réanalyse ERA5 / ERA5-Land, Copernicus), ${START_YEAR}–${END_YEAR}`,
   );
+  if (!resume) throw new Error("Open-Meteo (ERA5) : aucune année complète");
+  return resume;
 }
 
 /** ET0 Hargreaves-Samani (mm/j) — utilisée seulement en repli NASA POWER. */
@@ -184,30 +202,66 @@ async function fromNasaPower(lon: number, lat: number): Promise<ClimateSummary> 
     `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX,T2M_MIN,T2M,PRECTOTCORR&community=AG` +
     `&longitude=${lon.toFixed(4)}&latitude=${lat.toFixed(4)}&start=${START_YEAR}0101&end=${END_YEAR}1231&format=JSON`;
   const d = await fetchJson<{ properties: { parameter: Record<string, Record<string, number>> } }>(url, {
-    label: "NASA POWER", timeoutMs: 60000, ttlMs: 1000 * 60 * 60 * 24 * 30,
+    label: "NASA POWER", timeoutMs: NASA_POWER_DELAI_MS, retries: 0, ttlMs: 1000 * 60 * 60 * 24 * 30,
+    valider: (r) => {
+      const q = r?.properties?.parameter;
+      if (!q?.T2M || !q.T2M_MAX || !q.T2M_MIN || !q.PRECTOTCORR) throw new Error("réponse invalide");
+    },
   });
   const p = d.properties.parameter;
-  const keys = Object.keys(p.T2M).sort();
-  const clean = (v: number) => (v === -999 ? NaN : v);
+  const keys = Object.keys(p.T2M).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); // clés AAAAMMJJ : ordre chronologique
+  const clean = (v: number) => (v === -999 ? Number.NaN : v);
   const dates = keys.map((k) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`);
   const tmax = keys.map((k) => clean(p.T2M_MAX[k]));
   const tmin = keys.map((k) => clean(p.T2M_MIN[k]));
-  return summarizeClimate(
+  const resume = summarizeClimate(
     { dates, tmax, tmin, tmean: keys.map((k) => clean(p.T2M[k])), rain: keys.map((k) => Math.max(0, clean(p.PRECTOTCORR[k]) || 0)),
       et0: dates.map((dt, i) => hargreavesEt0(tmax[i], tmin[i], lat, doyOf(dt))) },
-    `NASA POWER (MERRA-2), ${START_YEAR}–${END_YEAR} — ET0 Hargreaves`,
+    `NASA POWER (MERRA-2), ${START_YEAR}–${END_YEAR}, ET0 Hargreaves`,
   );
+  if (!resume) throw new Error("NASA POWER : aucune année complète");
+  return resume;
 }
 
-/** Climat des 10 dernières années : Open-Meteo, avec repli NASA POWER. */
+/**
+ * Quota gratuit Open-Meteo atteint (429) : on passe directement par NASA POWER pendant 1 h.
+ * L'échéance est gardée en sessionStorage pour survivre à un rechargement de la page.
+ */
+const CLE_BLOCAGE = "terra:openmeteo:bloque-jusqua";
 let openMeteoBlockedUntil = 0;
+function openMeteoBloque(): boolean {
+  try {
+    openMeteoBlockedUntil = Math.max(openMeteoBlockedUntil, Number(sessionStorage.getItem(CLE_BLOCAGE)) || 0);
+  } catch {
+    /* sessionStorage indisponible (hors navigateur) : mémoire seulement */
+  }
+  return Date.now() < openMeteoBlockedUntil;
+}
+function bloquerOpenMeteo() {
+  openMeteoBlockedUntil = Date.now() + 3600_000;
+  try {
+    sessionStorage.setItem(CLE_BLOCAGE, String(openMeteoBlockedUntil));
+  } catch {
+    /* sessionStorage indisponible : mémoire seulement */
+  }
+}
+/** Lève le blocage Open-Meteo (tests). */
+export function reinitialiserBlocageOpenMeteo() {
+  openMeteoBlockedUntil = 0;
+  try {
+    sessionStorage.removeItem(CLE_BLOCAGE);
+  } catch {
+    /* rien à faire */
+  }
+}
+
+/** Climat des 10 dernières années : Open-Meteo, avec repli NASA POWER immédiat (aucune relance d'Open-Meteo). */
 export async function fetchClimate(lon: number, lat: number): Promise<ClimateSummary> {
-  if (Date.now() > openMeteoBlockedUntil) {
+  if (!openMeteoBloque()) {
     try {
       return await fromOpenMeteo(lon, lat);
     } catch (e) {
-      // Quota gratuit Open-Meteo atteint (429) : on passe directement par NASA POWER pendant 1 h
-      if ((e as { status?: number }).status === 429) openMeteoBlockedUntil = Date.now() + 3600_000;
+      if ((e as { status?: number }).status === 429) bloquerOpenMeteo();
       console.warn("Open-Meteo indisponible, repli NASA POWER", e);
     }
   }

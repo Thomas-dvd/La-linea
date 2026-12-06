@@ -1,3 +1,6 @@
+/**
+ * Page « Itinéraire technique » : semis, doses, récolte, triage et désherbage de l'association retenue.
+ */
 import { Calendar, Filter, Leaf, Sprout, Wrench } from "lucide-react";
 import {
   buildTechnicalItinerary,

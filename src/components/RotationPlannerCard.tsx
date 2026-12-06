@@ -1,3 +1,6 @@
+/**
+ * Page « Rotation » : enchaînement d'associations sur 3 à 5 ans proposé par le moteur.
+ */
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Repeat, ShieldCheck, Sprout } from "lucide-react";
 import {

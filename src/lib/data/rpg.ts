@@ -23,33 +23,6 @@ export interface RpgProps {
 }
 export type RpgFeature = Feature<ParcelGeometry, RpgProps>;
 
-export const RPG_GROUP_LABELS: Record<string, string> = {
-  "1": "Blé tendre",
-  "2": "Maïs grain et ensilage",
-  "3": "Orge",
-  "4": "Autres céréales",
-  "5": "Colza",
-  "6": "Tournesol",
-  "7": "Autres oléagineux",
-  "8": "Protéagineux",
-  "9": "Plantes à fibres",
-  "11": "Gel (surfaces sans production)",
-  "14": "Riz",
-  "15": "Légumineuses à grains",
-  "16": "Fourrage",
-  "17": "Estives et landes",
-  "18": "Prairies permanentes",
-  "19": "Prairies temporaires",
-  "20": "Vergers",
-  "21": "Vignes",
-  "22": "Fruits à coque",
-  "23": "Oliviers",
-  "24": "Autres cultures industrielles",
-  "25": "Légumes ou fleurs",
-  "26": "Canne à sucre",
-  "28": "Divers",
-};
-
 /** Couleur cartographique par groupe de cultures RPG. */
 export const RPG_GROUP_COLORS: Record<string, string> = {
   "1": "#e9c46a", "2": "#f4a261", "3": "#d9b86c", "4": "#c9a227", "5": "#f6e05e",
@@ -71,11 +44,6 @@ export function cropLabelCourt(code?: string | null): string {
   const tete = sansParentheses.split(" - ")[0].trim();
   return tete.length <= 40 ? tete : `${tete.slice(0, 38).trimEnd()}…`;
 }
-export function groupLabel(code?: string | null): string {
-  if (!code) return "n.d.";
-  return RPG_GROUP_LABELS[code] ?? `Groupe ${code}`;
-}
-
 function bboxPolygon([w, s, e, n]: [number, number, number, number]): Polygon {
   return { type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] };
 }
@@ -133,24 +101,6 @@ export async function fetchRpgInBbox(
 
   const [ignFeatures, compFeatures] = await Promise.all([ignPromise, fetchComplementInBbox(bbox)]);
   return [...ignFeatures, ...compFeatures];
-}
-
-/** Parcelle RPG contenant un point, en remontant les millésimes si besoin (puis repli hors PAC). */
-export async function fetchRpgAtPoint(lon: number, lat: number): Promise<{ feature: RpgFeature; year: number } | null> {
-  for (const year of RPG_YEARS) {
-    const fc = await query(year, { type: "Point", coordinates: [lon, lat] });
-    if (fc.features.length) return { feature: fc.features[0] as RpgFeature, year };
-  }
-  try {
-    const fc = await fetchJson<FeatureCollection<ParcelGeometry, RpgProps>>(
-      `/api/rpg-complement?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`,
-      { label: "RPG Complété 2023", timeoutMs: 8000, retries: 0 },
-    );
-    if (fc.features?.length) return { feature: fc.features[0] as RpgFeature, year: 2023 };
-  } catch {
-    // Repli silencieux
-  }
-  return null;
 }
 
 /** Historique cultural d'une parcelle : culture déclarée au même endroit sur chaque millésime. */

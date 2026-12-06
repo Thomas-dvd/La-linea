@@ -1,7 +1,10 @@
+/**
+ * Carte MapLibre : fonds IGN, parcelles RPG (IGN) et hors PAC (INRAE) chargées par cases selon la vue,
+ * sélection au clic, tracé manuel d'une parcelle et plein écran.
+ */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
 import { Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Pencil, Satellite, X } from "lucide-react";
 import {
@@ -147,9 +150,6 @@ interface SearchMapProps {
   drawRequest?: number;
   /** Largeur (px) cachée à droite par un panneau posé sur la carte (V6) : le cadrage l'évite */
   masqueDroite?: number;
-  /** Props optionnelles conservées pour compatibilité avec App.tsx */
-  strips?: GeoJSON.FeatureCollection | null;
-  vue3d?: boolean;
 }
 
 export default function SearchMap({

@@ -1,3 +1,6 @@
+/**
+ * Outils géographiques (surface, centroïde, emprise, échantillonnage) et formats d'affichage courants.
+ */
 import turfArea from "@turf/area";
 import turfBbox from "@turf/bbox";
 import turfCentroid from "@turf/centroid";
@@ -6,6 +9,13 @@ import type { ParcelGeometry } from "./types";
 import { arrondi, nombreFr } from "./format";
 
 export const areaHa = (g: ParcelGeometry) => turfArea({ type: "Feature", geometry: g, properties: {} }) / 10000;
+
+/**
+ * Surface d'une parcelle en hectares : celle déclarée au RPG quand elle existe, sinon celle du tracé.
+ * Les parcelles tracées à la main ou hors PAC n'ont pas de surface déclarée (0) : on la calcule.
+ */
+export const surfaceParcelleHa = (p: { geometry: ParcelGeometry; properties: { surf_parc: number } }) =>
+  p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
 
 export const centroidOf = (g: ParcelGeometry): [number, number] =>
   turfCentroid({ type: "Feature", geometry: g, properties: {} }).geometry.coordinates as [number, number];
@@ -33,9 +43,4 @@ export const fmt = (n: number | null | undefined, digits = 0) => nombreFr(n, dig
 export const eur = (n: number | null | undefined) => {
   const r = arrondi(n, 0);
   return r == null ? "n.d." : r.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-};
-export const doyToDate = (doy: number | null) => {
-  if (doy == null) return "n.d.";
-  const d = new Date(Date.UTC(2023, 0, doy));
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 };

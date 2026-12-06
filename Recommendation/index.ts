@@ -1,3 +1,6 @@
+/**
+ * Point d'entrée du moteur de recommandation : tout ce que l'interface et le rapport PDF utilisent.
+ */
 export { recommendCrops, PLANTS, ASSOCIATIONS } from "./matcher";
 export { scorePlant, ecocropTrapScore } from "./suitability";
 export { computeWaterBalance, effectiveRain, kcAt } from "./waterBalance";

@@ -35,14 +35,29 @@ export interface ExtendedSoilProfile extends SoilProfile {
   availableWaterCapacityMm: number;
 }
 
-async function querySoilGrids(lon: number, lat: number): Promise<SoilGridsResponse> {
+/**
+ * Budget total de SoilGrids, requête de repli à 300 m comprise. Le profil de parcelle attend exactement
+ * ce délai avant de passer aux données de secours : les deux valeurs viennent de cette constante.
+ * ISRIC limite à 5 requêtes par minute : une nouvelle tentative après un 429 ne tiendrait pas dans le budget.
+ */
+export const SOILGRIDS_DELAI_MS = 15000;
+
+async function querySoilGrids(lon: number, lat: number, timeoutMs: number): Promise<SoilGridsResponse> {
   // Résolution SoilGrids = 250 m (~0,0025°) : 3 décimales (~110 m) maximisent le cache et évitent le rate-limit ISRIC (5 req/min).
   const params = new URLSearchParams({ lon: lon.toFixed(3), lat: lat.toFixed(3), value: "mean" });
   PROPS.forEach((p) => params.append("property", p));
   DEPTHS.forEach((d) => params.append("depth", d));
   return fetchJson<SoilGridsResponse>(
     `https://rest.isric.org/soilgrids/v2.0/properties/query?${params}`,
-    { label: "SoilGrids (ISRIC)", timeoutMs: 45000, retries: 2, ttlMs: 1000 * 60 * 60 * 24 * 90 },
+    {
+      label: "SoilGrids (ISRIC)",
+      timeoutMs,
+      retries: 0,
+      ttlMs: 1000 * 60 * 60 * 24 * 90,
+      valider: (d) => {
+        if (!Array.isArray(d?.properties?.layers)) throw new Error("réponse invalide");
+      },
+    },
   );
 }
 
@@ -60,8 +75,14 @@ function extractLayerMean(data: SoilGridsResponse, name: string): number | null 
   return w ? sum / w : null;
 }
 
-export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilProfile> {
-  let data = await querySoilGrids(lon, lat);
+export async function fetchSoil(lon: number, lat: number, delaiMs = SOILGRIDS_DELAI_MS): Promise<ExtendedSoilProfile> {
+  const echeance = Date.now() + delaiMs;
+  const restant = () => {
+    const ms = echeance - Date.now();
+    if (ms < 500) throw new Error(`SoilGrids (ISRIC) : délai dépassé (${Math.round(delaiMs / 1000)} s)`);
+    return ms;
+  };
+  let data = await querySoilGrids(lon, lat, restant());
   let ph = extractLayerMean(data, "phh2o");
   let clay = extractLayerMean(data, "clay");
   let sand = extractLayerMean(data, "sand");
@@ -69,7 +90,7 @@ export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilP
 
   // Repli à ~300 m si le pixel exact tombe sur un masque urbain ou un cours d'eau
   if (ph == null || clay == null || sand == null || silt == null) {
-    data = await querySoilGrids(lon + 0.003, lat + 0.002);
+    data = await querySoilGrids(lon + 0.003, lat + 0.002, restant());
     ph = extractLayerMean(data, "phh2o");
     clay = extractLayerMean(data, "clay");
     sand = extractLayerMean(data, "sand");
@@ -105,6 +126,6 @@ export async function fetchSoil(lon: number, lat: number): Promise<ExtendedSoilP
     drainageClass,
     availableWaterCapacityMm: awcMm,
     textureClass: textureClass(clay, sand, silt),
-    source: "SoilGrids 2.0 — ISRIC (CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
+    source: "SoilGrids 2.0 (ISRIC, CC-BY 4.0), moyenne 0–30 cm, résolution 250 m",
   };
 }

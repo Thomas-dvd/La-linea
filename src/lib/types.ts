@@ -1,48 +1,10 @@
-import type { Feature, MultiPolygon, Polygon } from "geojson";
+/**
+ * Types partagés entre l'interface et Soildata : géométrie d'une parcelle et résumés du sol, du climat
+ * et du relief tels que les services de données les renvoient.
+ */
+import type { MultiPolygon, Polygon } from "geojson";
 
 export type ParcelGeometry = Polygon | MultiPolygon;
-
-/** Parcelle telle que l'utilisateur la suit dans son exploitation. */
-export interface Parcel {
-  id: string;
-  /** Identifiant RPG d'origine si la parcelle vient du Registre Parcellaire Graphique. */
-  rpgId?: string;
-  name: string;
-  geometry: ParcelGeometry;
-  areaHa: number;
-  centroid: [number, number]; // [lon, lat]
-  /** Code culture RPG déclaré (ex. BTH). */
-  rpgCropCode?: string;
-  rpgYear?: number;
-  /** Culture actuelle dans le catalogue TERRA (peut différer du code RPG). */
-  currentCropId?: string;
-  previousCropId?: string;
-  irrigable: boolean;
-  /** Culture imposée dans les simulations (contrat, pérenne…) */
-  lockedCropId?: string;
-  /** Analyse de sol de laboratoire fournie par l'exploitant (prime sur SoilGrids) */
-  soilAnalysis?: SoilAnalysis;
-  notes?: string;
-}
-
-export interface SoilAnalysis {
-  date: string;
-  lab?: string;
-  ph?: number;
-  clayPct?: number;
-  siltPct?: number;
-  sandPct?: number;
-  /** Matière organique % */
-  organicMatterPct?: number;
-  /** Phosphore assimilable (Olsen), mg P2O5/kg */
-  pOlsen?: number;
-  /** Potassium échangeable, mg K2O/kg */
-  kExch?: number;
-  cec?: number;
-  limestonePct?: number;
-}
-
-export type ParcelFeature = Feature<ParcelGeometry, { id: string }>;
 
 export interface SoilProfile {
   /** pH eau, 0–30 cm */
@@ -114,14 +76,4 @@ export interface SiteDiagnostic {
   relief: ReliefSummary | null;
   errors: string[];
   fetchedAt: string;
-}
-
-export type RiskLevel = "faible" | "modéré" | "élevé" | "très élevé";
-
-export interface RiskIndicator {
-  id: "secheresse" | "gel" | "chaleur" | "erosion" | "engorgement" | "concentration";
-  label: string;
-  score: number; // 0–100
-  level: RiskLevel;
-  explanation: string;
 }

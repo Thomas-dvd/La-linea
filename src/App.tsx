@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+/**
+ * Application TERRA : recherche du champ sur la carte, chargement du profil de la parcelle (Soildata),
+ * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
+ * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
+ */
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import {
   BookOpen,
   Droplets,
@@ -9,7 +14,6 @@ import {
   MapPin,
   Repeat,
   Scale,
-  Search,
   ChevronDown,
   FileText,
   Sparkles,
@@ -33,14 +37,14 @@ import { ecrireStockage, entretenirCache } from "./lib/stockage";
 import { chargerParcellesSauvees, CLE_PARCELLES_SAUVEES } from "./lib/parcellesSauvees";
 import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./lib/profilStable";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
-import { buildReportPdf } from "../ReportPdf";
-import { addDecisionPage } from "./lib/decisionPdf";
-import { areaHa, centroidOf } from "./lib/geo";
-import { geocode, type GeocodeResult } from "./lib/data/geocode";
+import { centroidOf, surfaceParcelleHa } from "./lib/geo";
+import { combinerParcelles } from "./lib/ilot";
 import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
-import type { ParcelGeometry } from "./lib/types";
-import SearchMap, { type MapTarget } from "./components/SearchMap";
+import type { MapTarget } from "./components/SearchMap";
+import type SearchMapComposant from "./components/SearchMap";
+// Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
+import "maplibre-gl/dist/maplibre-gl.css";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import AidesCard from "./components/AidesCard";
@@ -59,16 +63,73 @@ import SuiviSaison from "./components/SuiviSaison";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
 import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
-import DocumentationCard from "./components/DocumentationCard";
 import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
-import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
+import MenuAssociation from "./components/MenuAssociation";
+import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
+
+/**
+ * Carte (MapLibre, la plus grosse dépendance) dans un fichier à part : l'interface s'affiche sans l'attendre.
+ * Le téléchargement part dès l'évaluation de ce module (et dès le HTML grâce au modulepreload ajouté au build),
+ * en parallèle du reste ; en attendant, un emplacement vide de même classe garde la mise en page.
+ * Pas de React.lazy ici : React retarde d'environ 300 ms l'affichage d'un contenu suspendu, la carte
+ * apparaît dès que son code est prêt.
+ */
+type ProprietesCarte = ComponentProps<typeof SearchMapComposant>;
+let carteChargee: ComponentType<ProprietesCarte> | null = null;
+const moduleCarte = import("./components/SearchMap").then((m) => (carteChargee = m.default));
+moduleCarte.catch((err) => console.error("Chargement de la carte impossible :", err));
+const attenteCarte = <div className="map-slot" />;
+function SearchMap(props: ProprietesCarte) {
+  const [Carte, setCarte] = useState(() => carteChargee);
+  useEffect(() => {
+    if (Carte) return;
+    let actif = true;
+    moduleCarte.then((C) => actif && setCarte(() => C)).catch(() => {});
+    return () => {
+      actif = false;
+    };
+  }, [Carte]);
+  return Carte ? <Carte {...props} /> : attenteCarte;
+}
+
+/** Dossier scientifique (texte Markdown de 46 ko) chargé à l'ouverture de la Documentation */
+let moduleDoc: Promise<typeof import("./components/Documentation")> | null = null;
+function chargerDoc() {
+  if (!moduleDoc) {
+    moduleDoc = import("./components/Documentation");
+    moduleDoc.catch(() => {
+      moduleDoc = null;
+    });
+  }
+  return moduleDoc;
+}
+const DocumentationNav = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationNav })));
+const DocumentationSection = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationSection })));
+const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
+
+/**
+ * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
+ * il n'est utile qu'au clic sur « Rapport PDF » et ne doit pas retarder l'ouverture de l'application.
+ * La promesse est gardée : un seul téléchargement, même après plusieurs exports.
+ */
+let modulesPdf: Promise<[typeof import("../ReportPdf"), typeof import("./lib/decisionPdf")]> | null = null;
+function chargerModulesPdf() {
+  if (!modulesPdf) {
+    modulesPdf = Promise.all([import("../ReportPdf"), import("./lib/decisionPdf")]);
+    // Échec réseau : on oublie la promesse pour qu'un nouveau clic retente le chargement
+    modulesPdf.catch(() => {
+      modulesPdf = null;
+    });
+  }
+  return modulesPdf;
+}
 
 type LeftPanel =
   | "fiche"
@@ -181,42 +242,48 @@ const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string 
   doc: { group: "Ressources", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
 };
 
+/** Pages qui montrent les résultats du moteur : les associations sont calculées avant de les ouvrir */
+const PAGES_AVEC_CALCUL: LeftPanel[] = [
+  "reco",
+  "decision",
+  "fiche",
+  "suivi",
+  "rotation",
+  "itinerary",
+  "climate",
+  "compare",
+  "synthese",
+  "exploitation",
+];
+
+/** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
+const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
+
 const ONBOARDING_KEY = "terra:onboarding-done:v1";
 
 const SAVED_STORAGE_KEY = CLE_PARCELLES_SAUVEES;
 
-function combineParcels(parcels: RpgFeature[]): RpgFeature | null {
-  if (parcels.length === 0) return null;
-  if (parcels.length === 1) return parcels[0];
+/**
+ * Plan de semis en bandes de l'association retenue, pour la page « Votre décision » du rapport PDF :
+ * au-delà de 2 % de pente, les bandes suivent les courbes de niveau (perpendiculaires à la pente).
+ */
+function planEnBandes(parcel: RpgFeature, choice: UnifiedRecommendation, profile: ParcelProfile | null) {
+  const aspect = profile?.relief_and_environment.aspect_deg ?? null;
+  const slope = profile?.relief_and_environment.slope_pct ?? 0;
+  const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
+  return buildPlan(parcel.geometry, planSpec(choice), {}, bearing);
+}
 
-  const coords: GeoJSON.Polygon["coordinates"][] = [];
-  let totalHa = 0;
-  for (const p of parcels) {
-    const ha = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
-    totalHa += ha;
-    if (p.geometry.type === "Polygon") {
-      coords.push(p.geometry.coordinates);
-    } else if (p.geometry.type === "MultiPolygon") {
-      coords.push(...p.geometry.coordinates);
-    }
-  }
-
-  const geometry: ParcelGeometry = {
-    type: "MultiPolygon",
-    coordinates: coords,
-  };
-
-  return {
-    type: "Feature",
-    geometry,
-    properties: {
-      id_parcel: parcels.map((p) => p.properties.id_parcel).join("+"),
-      surf_parc: Math.round(totalHa * 100) / 100,
-      code_cultu: parcels[0].properties.code_cultu,
-      code_group: parcels[0].properties.code_group,
-      source: `Îlot de ${parcels.length} parcelles`,
-    },
-  };
+/** Parcelle pour laquelle le moteur ne retient aucune association */
+function AucuneAssociation({ suite = "" }: { suite?: string }) {
+  return (
+    <div className="s2-loading">
+      <h2>Aucune culture mixte adaptée à ce champ</h2>
+      <p>
+        Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.{suite}
+      </p>
+    </div>
+  );
 }
 
 const DEFAULT_TARGET: MapTarget = {
@@ -232,7 +299,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const agri = variant === "agriculteur";
   const v1 = variant === "complet";
   const v4 = variant === "v4";
-  // V5 : un seul parcours (verdict, champ, duel, fiche, saison), sans menu
   // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
   const v5 = variant === "v5" || variant === "v6" || variant === "v7" || variant === "v8" || variant === "v9" || variant === "v10";
   const modeParcours: ModeParcours = v5 ? (variant as ModeParcours) : "v5";
@@ -259,17 +325,16 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
   useEffect(() => enregistrerSuivis(suivis), [suivis]);
   const panelDepart: LeftPanel = agri ? "decision" : ficheMode ? "fiche" : "info";
-  const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
+  // Lieu cherché : la carte s'y rend
+  const recherche = useRecherche((lieu) =>
+    setTarget({ label: lieu.label, context: lieu.context, lon: lieu.lon, lat: lieu.lat }),
+  );
 
   // Sélection de parcelle + tracé manuel
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
 
-  const activeParcel = useMemo(() => combineParcels(selectedParcels), [selectedParcels]);
+  const activeParcel = useMemo(() => combinerParcelles(selectedParcels), [selectedParcels]);
   // V5 : un nouveau champ repart du verdict (sauf ouverture d'un champ suivi, qui va à sa saison)
   useEffect(() => {
     if (v5GarderEtape.current) {
@@ -290,7 +355,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       .then((r) => {
         if (!cancelled) setParcelCommuneState(r?.commune ?? null);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Commune introuvable : l'en-tête s'affiche sans commune
+        if (!cancelled) setParcelCommuneState(null);
+      });
     return () => {
       cancelled = true;
     };
@@ -308,7 +376,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
 
-  // Dès que les prédictions sont prêtes, l'association n°1 est retenue (et dessinée sur la carte) ;
+  // Dès que les prédictions sont prêtes, l'association n°1 est retenue (sauf en version complète) ;
   // après un recalcul, l'association choisie est conservée si elle est toujours proposée.
   useEffect(() => {
     if (!recommendation) return;
@@ -363,20 +431,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, []);
   const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
   const [navPeek, setNavPeek] = useState(false);
-  const [assocMenuOpen, setAssocMenuOpen] = useState(false);
-  const [assocMenuExpanded, setAssocMenuExpanded] = useState(false);
-  const assocCloseTimer = useRef<number | null>(null);
-  const openAssocMenu = () => {
-    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
-    setAssocMenuOpen(true);
-  };
-  const scheduleCloseAssocMenu = () => {
-    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
-    assocCloseTimer.current = window.setTimeout(() => {
-      setAssocMenuOpen(false);
-      setAssocMenuExpanded(false);
-    }, 280);
-  };
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -386,12 +440,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       }
     }
   }, [showOnboarding]);
-  const [activeDocId, setActiveDocId] = useState<string>(DOC_SECTIONS[0]?.id ?? "sec-1");
+  // Nul tant qu'aucune section n'est choisie : la première est affichée
+  const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
   // Parcelles sauvegardées (localStorage)
   const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(chargerParcellesSauvees);
 
-  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
@@ -403,84 +457,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     entretenirCache();
   }, []);
 
+  // Documentation téléchargée après le démarrage, hors du chemin critique : ouverture instantanée ensuite
   useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 3) {
-      setSuggestions([]);
-      setError(null);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await geocode(trimmed);
-        if (!cancelled) {
-          setSuggestions(res);
-          setError(null);
-        }
-      } catch {
-        // Service de recherche en panne (502, délai dépassé) : le dire plutôt qu'une liste vide muette
-        if (!cancelled) {
-          setSuggestions([]);
-          setError("La recherche est indisponible pour le moment. Réessayez dans un instant.");
-        }
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
-
-  useEffect(() => {
-    function onPointerDown(e: MouseEvent) {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    const timer = window.setTimeout(() => void chargerDoc().catch(() => {}), 4000);
+    return () => window.clearTimeout(timer);
   }, []);
-
-  function selectResult(res: GeocodeResult) {
-    setQuery(res.label);
-    setDropdownOpen(false);
-    setError(null);
-    setTarget({
-      label: res.label,
-      context: res.context,
-      lon: res.lon,
-      lat: res.lat,
-    });
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-
-    if (suggestions.length > 0) {
-      selectResult(suggestions[0]);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await geocode(trimmed);
-      if (res.length > 0) {
-        selectResult(res[0]);
-      } else {
-        setError("Aucun lieu trouvé pour cette recherche.");
-      }
-    } catch {
-      setError("Impossible de contacter le service de recherche.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function applySelection(nextList: RpgFeature[]) {
     setSelectedParcels(nextList);
@@ -497,7 +478,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setPendingSources([]);
     profilePromiseRef.current = null;
 
-    const combined = combineParcels(nextList);
+    const combined = combinerParcelles(nextList);
     if (combined) {
       void ensureProfile(combined);
     }
@@ -529,10 +510,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     }
 
     const [lon, lat] = centroidOf(parcel.geometry);
-    const ha =
-      parcel.properties.surf_parc > 0
-        ? parcel.properties.surf_parc
-        : areaHa(parcel.geometry);
+    const ha = surfaceParcelleHa(parcel);
 
     // Même champ, même réponse : un profil complet déjà obtenu est réutilisé tel quel
     const memorise = profilMemorise(id);
@@ -612,20 +590,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setActivePanel(panel);
     if (!activeParcel) return;
 
-    if (
-      (panel === "reco" ||
-        panel === "decision" ||
-        panel === "fiche" ||
-        panel === "suivi" ||
-        panel === "rotation" ||
-        panel === "itinerary" ||
-        panel === "climate" ||
-        panel === "compare" ||
-        panel === "synthese" ||
-        panel === "exploitation" ||
-        panel === "subsidies") &&
-      !recommendation
-    ) {
+    // Les aides PAC dépendent aussi de l'association retenue, donc du calcul
+    if ((PAGES_AVEC_CALCUL.includes(panel) || panel === "subsidies") && !recommendation) {
       setCalculating(true);
       try {
         const parcelId = String(activeParcel.properties.id_parcel);
@@ -652,9 +618,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setPdfError(false);
     try {
       const [lon, lat] = centroidOf(activeParcel.geometry);
-      const [activeProfile, detectedRegion] = await Promise.all([
+      const [activeProfile, detectedRegion, [{ buildReportPdf }, { addDecisionPage }]] = await Promise.all([
         isProfileEdited && profile ? Promise.resolve(profile) : ensureProfile(activeParcel),
         detectParcelRegion(lat, lon).catch(() => null),
+        chargerModulesPdf(),
       ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
       // Parcelle changée pendant la préparation : ne pas poser ces résultats sur la nouvelle parcelle
@@ -673,7 +640,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           assoc,
           profile: activeProfile,
           parcelHa,
-          plan: planChoice?.kind === "mixte" && planChoice.item.id === assoc.id ? defaultStrips : null,
+          plan:
+            planChoice?.kind === "mixte" && planChoice.item.id === assoc.id
+              ? planEnBandes(activeParcel, planChoice, activeProfile)
+              : null,
           terresArablesHa: Math.max(savedHa, parcelHa),
           lieu: detectedRegion
             ? `${detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : ""}${detectedRegion.regionName}`
@@ -713,24 +683,16 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setSavedParcels((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const parcelHa = activeParcel
-    ? activeParcel.properties.surf_parc > 0
-      ? activeParcel.properties.surf_parc
-      : areaHa(activeParcel.geometry)
-    : 0;
+  const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
-  const needsReco =
-    activePanel === "reco" ||
-    activePanel === "decision" ||
-    activePanel === "fiche" ||
-    activePanel === "suivi" ||
-    activePanel === "rotation" ||
-    activePanel === "itinerary" ||
-    activePanel === "climate" ||
-    activePanel === "compare" ||
-    activePanel === "synthese" ||
-    activePanel === "exploitation";
+  // Profil prêt : le bouton PDF devient actif, on précharge le générateur pendant un moment calme
+  useEffect(() => {
+    if (!dataReady) return;
+    const timer = window.setTimeout(() => void chargerModulesPdf().catch(() => {}), 1500);
+    return () => window.clearTimeout(timer);
+  }, [dataReady]);
+  const needsReco = PAGES_AVEC_CALCUL.includes(activePanel);
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
   const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
@@ -742,16 +704,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         : null;
   const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
   const savedParcelFeatures = useMemo(() => savedParcels.map((p) => p.feature), [savedParcels]);
-
-  // Plan dessiné sur la carte : celui réglé dans l'onglet Prédictions, sinon le plan par défaut
-  // de l'association retenue (bandes perpendiculaires à la pente au-delà de 2 %)
-  const defaultStrips = useMemo(() => {
-    if (!planChoice || !activeParcel) return null;
-    const aspect = profile?.relief_and_environment.aspect_deg ?? null;
-    const slope = profile?.relief_and_environment.slope_pct ?? 0;
-    const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
-    return buildPlan(activeParcel.geometry, planSpec(planChoice), {}, bearing);
-  }, [planChoice, activeParcel, profile]);
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(
@@ -799,7 +751,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
   function focusSearch() {
     setMapOpen(true);
-    requestAnimationFrame(() => searchBoxRef.current?.querySelector("input")?.focus());
+    // La carte (et donc la barre) peut être repliée : on attend qu'elle soit affichée
+    requestAnimationFrame(recherche.focaliser);
   }
 
   const gettingStartedSteps = [
@@ -939,7 +892,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             isEdited={isProfileEdited}
           />
         );
-      if (id === "doc") return DOC_SECTIONS.map((sec) => <DocumentationCard key={sec.id} section={sec} />);
+      if (id === "doc")
+        return (
+          <Suspense fallback={null}>
+            <DocumentationComplete />
+          </Suspense>
+        );
       if (!recommendation || !profile) return <p className="s2-muted">Calcul en cours…</p>;
       if (id === "suivi") return suiviPanel();
       if (id === "reco")
@@ -1034,10 +992,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         </ol>
       </div>
     ) : recommendation && !recommendation.top_associations.length ? (
-      <div className="s2-loading">
-        <h2>Aucune culture mixte adaptée à ce champ</h2>
-        <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA. Essayez un champ voisin.</p>
-      </div>
+      <AucuneAssociation suite=" Essayez un champ voisin." />
     ) : !recommendation || !chosenAssoc ? (
       <div className="s2-loading">
         <Loader2 size={22} className="spin" />
@@ -1192,7 +1147,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             }
             onPick={(r) => {
               setShowOnboarding(false);
-              selectResult(r);
+              recherche.choisir(r);
             }}
             onExplore={() => setShowOnboarding(false)}
             onDraw={() => {
@@ -1215,63 +1170,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               </a>
             </div>
             <div className="s2-search">
-              <div className="search-wrap" ref={searchBoxRef}>
-                  <form className="search-bar" role="search" onSubmit={handleSubmit}>
-                    {loading ? (
-                      <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <Search className="search-icon" size={17} strokeWidth={2} aria-hidden="true" />
-                    )}
-                    <input
-                      type="text"
-                      className="search-input"
-                      value={query}
-                      onFocus={() => setDropdownOpen(true)}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setDropdownOpen(true);
-                      }}
-                      placeholder="Rechercher une commune, une adresse ou des coordonnées…"
-                      aria-label="Rechercher une commune, une adresse ou des coordonnées"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        className="search-clear"
-                        onClick={() => {
-                          setQuery("");
-                          setSuggestions([]);
-                          setError(null);
-                        }}
-                        aria-label="Effacer la recherche"
-                      >
-                        <X size={16} strokeWidth={2} />
-                      </button>
-                    )}
-                  </form>
-
-                  {dropdownOpen && suggestions.length > 0 && (
-                    <ul className="search-dropdown">
-                      {suggestions.map((item, i) => (
-                        <li key={`${item.lon}-${item.lat}-${i}`}>
-                          <button
-                            type="button"
-                            className="search-option"
-                            onClick={() => selectResult(item)}
-                          >
-                            <MapPin size={15} className="option-icon" aria-hidden="true" />
-                            <span className="option-text">
-                              <strong>{item.label}</strong>
-                              {item.context && <small>{item.context}</small>}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {error && <p className="search-error">{error}</p>}
-                </div>
+              <BarreRecherche recherche={recherche} />
             </div>
             <div className="s2-actions">
               <button type="button" className="s2-ghost" onClick={() => askAssistant("")} aria-label="Poser une question">
@@ -1334,10 +1233,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   </ol>
                 </div>
               ) : recommendation && !recommendation.top_associations.length ? (
-                <div className="s2-loading">
-                  <h2>Aucune culture mixte adaptée à ce champ</h2>
-                  <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.</p>
-                </div>
+                <AucuneAssociation />
               ) : !recommendation || !chosenAssoc ? (
                 <div className="s2-loading">
                   <Loader2 size={22} className="spin" />
@@ -1408,7 +1304,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           }
           onPick={(r) => {
             setShowOnboarding(false);
-            selectResult(r);
+            recherche.choisir(r);
           }}
           onExplore={() => setShowOnboarding(false)}
           onDraw={() => {
@@ -1581,18 +1477,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         <span>{item.label}</span>
                       </button>
                       {item.id === "doc" && active && (
-                        <div className="sb-sub">
-                          {DOC_SECTIONS.map((sec) => (
-                            <button
-                              key={sec.id}
-                              type="button"
-                              className={`sb-subitem ${activeDocId === sec.id ? "is-active" : ""}`}
-                              onClick={() => setActiveDocId(sec.id)}
-                            >
-                              {sec.shortLabel}
-                            </button>
-                          ))}
-                        </div>
+                        <Suspense fallback={null}>
+                          <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
+                        </Suspense>
                       )}
                     </div>
                   );
@@ -1636,58 +1523,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             </div>
             <div className="main-head-actions">
               {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && activePanel !== "reco" && (
-                <div
-                  className={`main-assoc-wrap ${assocMenuOpen ? "is-open" : ""}`}
-                  onMouseEnter={openAssocMenu}
-                  onMouseLeave={scheduleCloseAssocMenu}
-                >
-                  <button
-                    type="button"
-                    className="main-assoc"
-                    onClick={() => setAssocMenuOpen((v) => !v)}
-                    aria-expanded={assocMenuOpen}
-                  >
-                    <Sprout size={15} />
-                    <span>{chosenAssoc.name}</span>
-                    {recommendation && recommendation.top_associations.length > 0 && (
-                      <ChevronDown size={14} className="main-assoc-chevron" aria-hidden="true" />
-                    )}
-                  </button>
-                  {recommendation && recommendation.top_associations.length > 0 && (
-                    <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
-                      <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
-                      {recommendation.top_associations
-                        .slice(0, assocMenuExpanded ? 8 : 3)
-                        .map((a) => {
-                          const isActive = a.id === chosenAssoc.id;
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              role="menuitem"
-                              className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
-                              onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                            >
-                              <strong>{a.name}</strong>
-                              <small>{Math.round(a.score)} %</small>
-                            </button>
-                          );
-                        })}
-                      {recommendation.top_associations.length > 3 && (
-                        <button
-                          type="button"
-                          className="main-assoc-menu-more"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAssocMenuExpanded((v) => !v);
-                          }}
-                        >
-                          {assocMenuExpanded ? "Afficher moins" : "Afficher plus"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <MenuAssociation
+                  choisie={chosenAssoc}
+                  associations={recommendation?.top_associations ?? []}
+                  onChoisir={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                />
               )}
             </div>
           </header>
@@ -1698,16 +1538,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             ) : (
               <>
                   {activePanel === "doc" ? (
-                    <DocumentationCard
-                      section={
-                        DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
-                      }
-                    />
-                  ) : !activeParcel ? null : activePanel === "fiche" && recommendation && !recommendation.top_associations.length ? (
-                    <div className="s2-loading">
-                      <h2>Aucune culture mixte adaptée à ce champ</h2>
-                      <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.</p>
-                    </div>
+                    <Suspense fallback={null}>
+                      <DocumentationSection activeId={activeDocId} />
+                    </Suspense>
+                  ) : !activeParcel ? null : PAGES_ASSOCIATION.includes(activePanel) &&
+                    recommendation &&
+                    !recommendation.top_associations.length ? (
+                    <AucuneAssociation />
                   ) : activePanel === "fiche" && recommendation && chosenAssoc ? (
                     <FicheCard
                       key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
@@ -1753,6 +1590,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       <Loader2 size={18} className="spin" />
                       <span>Calcul agronomique en cours…</span>
                     </section>
+                  ) : PAGES_ASSOCIATION.includes(activePanel) && !chosenAssoc ? (
+                    // L'association choisie n'est plus proposée après une modification du profil
+                    <section className="block-card empty-left-card">
+                      <span>Choisissez d'abord une culture mixte dans Recommandations.</span>
+                    </section>
                   ) : activePanel === "suivi" ? (
                     suiviPanel()
                   ) : activePanel === "reco" && recommendation ? (
@@ -1791,7 +1633,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       surfaceHa={parcelHa}
                       assoc={chosenAssoc}
                     />
-                  ) : (
+                  ) : activePanel === "subsidies" ? (
                     <>
                       {chosenAssoc && (
                         <AidesCard
@@ -1808,7 +1650,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         />
                       )}
                     </>
-                  )}
+                  ) : null}
               </>
             )}
           </div>
@@ -1856,63 +1698,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           >
             {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </button>
-          <div className="search-wrap" ref={searchBoxRef}>
-                  <form className="search-bar" role="search" onSubmit={handleSubmit}>
-                    {loading ? (
-                      <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <Search className="search-icon" size={17} strokeWidth={2} aria-hidden="true" />
-                    )}
-                    <input
-                      type="text"
-                      className="search-input"
-                      value={query}
-                      onFocus={() => setDropdownOpen(true)}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setDropdownOpen(true);
-                      }}
-                      placeholder="Rechercher une commune, une adresse ou des coordonnées…"
-                      aria-label="Rechercher une commune, une adresse ou des coordonnées"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        className="search-clear"
-                        onClick={() => {
-                          setQuery("");
-                          setSuggestions([]);
-                          setError(null);
-                        }}
-                        aria-label="Effacer la recherche"
-                      >
-                        <X size={16} strokeWidth={2} />
-                      </button>
-                    )}
-                  </form>
-
-                  {dropdownOpen && suggestions.length > 0 && (
-                    <ul className="search-dropdown">
-                      {suggestions.map((item, i) => (
-                        <li key={`${item.lon}-${item.lat}-${i}`}>
-                          <button
-                            type="button"
-                            className="search-option"
-                            onClick={() => selectResult(item)}
-                          >
-                            <MapPin size={15} className="option-icon" aria-hidden="true" />
-                            <span className="option-text">
-                              <strong>{item.label}</strong>
-                              {item.context && <small>{item.context}</small>}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {error && <p className="search-error">{error}</p>}
-                </div>
+          <BarreRecherche recherche={recherche} />
 
           <section className="map-section" aria-label="Carte des parcelles">
                   <SearchMap

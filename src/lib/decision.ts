@@ -1,3 +1,8 @@
+/**
+ * Règles de décision de TERRA : économie de l'association face à la culture seule, résistance aux
+ * années sèches et verdict (recommandé, à tester, déconseillé). Partagé par les fiches, le rapport et
+ * l'assistant pour que tous affichent les mêmes chiffres.
+ */
 import {
   computeWaterBalance,
   estimateAssociationEconomics,

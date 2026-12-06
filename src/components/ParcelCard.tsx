@@ -1,8 +1,12 @@
+/**
+ * Page « Informations » : sol, climat, relief et historique de la parcelle, modifiables à la main
+ * (une analyse de sol de l'exploitant, par exemple). Contient aussi le résumé d'un îlot de parcelles.
+ */
 import { useEffect, useState } from "react";
 import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
-import { aspectLabel, textureClass } from "../../Soildata";
-import { areaHa, fmt } from "../lib/geo";
+import { aspectLabel, avertissementSecours, textureClass } from "../../Soildata";
+import { fmt, surfaceParcelleHa } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
 import { lireSaisie } from "../lib/saisieProfil";
@@ -72,7 +76,7 @@ export function ParcelSummaryCard({
   const list = parcels && parcels.length > 0 ? parcels : [parcel];
   const isMulti = list.length > 1;
   const totalHa = list.reduce(
-    (acc, p) => acc + (p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry)),
+    (acc, p) => acc + surfaceParcelleHa(p),
     0,
   );
   const title = isMulti ? `Îlot · ${list.length} parcelles` : cropLabel(parcel.properties.code_cultu);
@@ -112,7 +116,7 @@ export function ParcelSummaryCard({
         <div className="ilot-chips">
           {list.map((p) => {
             const pId = String(p.properties.id_parcel);
-            const pHa = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
+            const pHa = surfaceParcelleHa(p);
             return (
               <span key={pId} className="ilot-chip">
                 <span>
@@ -226,7 +230,7 @@ export default function ParcelCard({
     setExpandedHelp((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const startEdit = () => {
-    if (!profile) return;
+    if (!profile || profileLoading) return;
     setDraft(makeDraft(profile));
     setEditing(true);
   };
@@ -333,6 +337,8 @@ export default function ParcelCard({
   const climate = profile?.climate;
   const relief = profile?.relief_and_environment;
   const history = profile?.history?.rotation_history ?? [];
+  // Une source n'a pas répondu : ses valeurs viennent d'une autre parcelle (données de démonstration)
+  const secours = avertissementSecours(profile?.metadata);
 
   return (
     <section className="parcel-info-panel" aria-label="Informations Soildata">
@@ -354,10 +360,13 @@ export default function ParcelCard({
                     <span>Réinitialiser</span>
                   </button>
                 )}
+                {/* Pendant le chargement, chaque source arrivée remplace le profil : une saisie serait perdue */}
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
                   onClick={startEdit}
+                  disabled={profileLoading}
+                  title={profileLoading ? "Modifiable une fois toutes les données chargées" : undefined}
                 >
                   <Pencil size={13} />
                   <span>Modifier</span>
@@ -393,6 +402,8 @@ export default function ParcelCard({
           <span>Chargement Soildata ({pendingSources.join(", ")})…</span>
         </div>
       )}
+
+      {secours && <small className="note-approche" role="note">{secours}</small>}
 
       {profile && (
         <div className="soil-grid">

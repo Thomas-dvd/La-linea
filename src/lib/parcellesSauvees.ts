@@ -1,3 +1,6 @@
+/**
+ * Lecture des parcelles sauvegardées dans le navigateur, robuste aux données abîmées.
+ */
 import type { SavedParcel } from "../components/SavedParcelsCard";
 
 export const CLE_PARCELLES_SAUVEES = "terra:saved-parcels:v1";

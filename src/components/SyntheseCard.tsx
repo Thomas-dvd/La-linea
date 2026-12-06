@@ -1,3 +1,7 @@
+/**
+ * Page « Sécheresse » : rendement relatif de l'association face à la culture seule en année normale,
+ * sèche et très sèche.
+ */
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,

@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/copilot.ts": {
+      "maxDuration": 60
+    }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -19,7 +24,16 @@
       ]
     },
     {
-      "source": "/((?!assets/|fonts/|api/).*)",
+      "source": "/images/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/((?!assets/|fonts/|images/|api/).*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -32,7 +46,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://data.geopf.fr https://s3.amazonaws.com; connect-src 'self' https://data.geopf.fr https://apicarto.ign.fr https://geo.api.gouv.fr https://api.open-meteo.com https://archive-api.open-meteo.com https://power.larc.nasa.gov https://rest.isric.org https://demotiles.maplibre.org https://s3.amazonaws.com https://*.public.blob.vercel-storage.com; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://cdn.wikifarmer.com; connect-src 'self' https://data.geopf.fr https://apicarto.ign.fr https://geo.api.gouv.fr https://api.open-meteo.com https://archive-api.open-meteo.com https://power.larc.nasa.gov https://rest.isric.org https://demotiles.maplibre.org https://s3.amazonaws.com/elevation-tiles-prod/ https://*.public.blob.vercel-storage.com; upgrade-insecure-requests"
         },
         {
           "key": "X-Frame-Options",

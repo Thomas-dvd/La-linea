@@ -1,3 +1,6 @@
+/**
+ * Écran d'accueil plein écran : recherche du champ, exploration libre de la carte ou tracé à la main.
+ */
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Loader2, MapPin, Pencil, Search, Map as MapIcon } from "lucide-react";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
@@ -54,7 +57,8 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       return;
     }
     setLoading(true);
-    const timer = window.setTimeout(async () => {
+    // Recherche différée : les erreurs sont traitées dans la fonction, la minuterie ne reçoit pas de promesse
+    const chercher = async () => {
       try {
         const found = await geocode(q);
         if (id !== request.current) return;
@@ -69,7 +73,8 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       } finally {
         if (id === request.current) setLoading(false);
       }
-    }, 250);
+    };
+    const timer = window.setTimeout(() => void chercher(), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
 
@@ -220,7 +225,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
             <summary>D’où viennent les données&nbsp;?</summary>
             <dl>
               <div><dt>Parcelles</dt><dd>RPG (IGN)</dd></div>
-              <div><dt>Sols</dt><dd>SoilGrids et BRGM</dd></div>
+              <div><dt>Sols</dt><dd>SoilGrids (ISRIC)</dd></div>
               <div><dt>Climat</dt><dd>Open-Meteo et DRIAS</dd></div>
               <div><dt>Aides</dt><dd>Notices telepac 2025</dd></div>
             </dl>
@@ -231,8 +236,8 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       <aside className="onb-visual" aria-hidden="true">
         {v1 ? (
           <img
-            src={`${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg`}
-            srcSet={`${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg 1920w, ${import.meta.env.BASE_URL}images/terra-bandes-3840.jpg 3840w`}
+            src={`${import.meta.env.BASE_URL}images/terra-bandes-1440.jpg`}
+            srcSet={`${import.meta.env.BASE_URL}images/terra-bandes-960.jpg 960w, ${import.meta.env.BASE_URL}images/terra-bandes-1440.jpg 1440w, ${import.meta.env.BASE_URL}images/terra-bandes-1920.jpg 1920w`}
             sizes="(max-width: 900px) 100vw, 55vw"
             alt=""
             fetchPriority="high"
