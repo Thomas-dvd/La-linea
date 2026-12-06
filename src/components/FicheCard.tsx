@@ -40,6 +40,8 @@ interface FicheCardProps {
   onExport: () => void;
   exporting: boolean;
   exportReady: boolean;
+  /** Masque la grille « Voir le détail » (le second site l'affiche en volets) */
+  hideMore?: boolean;
 }
 
 const NIVEAUX: { id: Verdict; label: string; phrase: string }[] = [
@@ -74,6 +76,7 @@ export default function FicheCard({
   onExport,
   exporting,
   exportReady,
+  hideMore = false,
 }: FicheCardProps) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
@@ -285,6 +288,7 @@ export default function FicheCard({
       </button>
 
       {/* 7. Le détail, pour qui veut creuser */}
+      {!hideMore && (
       <section className="fp-more">
         <h3>Voir le détail</h3>
         <div className="fp-more-grid">
@@ -303,6 +307,7 @@ export default function FicheCard({
           })}
         </div>
       </section>
+      )}
 
       <p className="fp-sources">
         Estimations TERRA à partir des données publiques de la parcelle : sols SoilGrids et BRGM, climat Open-Meteo,

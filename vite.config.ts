@@ -28,12 +28,33 @@ function devApi(): Plugin {
   };
 }
 
+/** En développement, adresses courtes vers les versions de l'interface : /v1, /v2, /v3 et /versions. */
+const VERSIONS: Record<string, string> = {
+  "/versions": "/versions.html",
+  "/v1": "/index.html",
+  "/v2": "/agriculteur.html",
+  "/v3": "/fiche.html",
+};
+function devVersions(): Plugin {
+  return {
+    name: "terra-dev-versions",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const [path, query] = (req.url ?? "").split("?");
+        const target = VERSIONS[path.replace(/\/$/, "")];
+        if (target) req.url = target + (query ? `?${query}` : "");
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
   return {
     // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
     base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
-    plugins: [react(), devApi()],
+    plugins: [react(), devApi(), devVersions()],
     server: {
       port: 5173,
       proxy: {

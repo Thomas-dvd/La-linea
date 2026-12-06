@@ -218,8 +218,10 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" }) {
+export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" }) {
   const agri = variant === "agriculteur";
+  const ficheMode = variant === "fiche";
+  const panelDepart: LeftPanel = agri ? "decision" : ficheMode ? "fiche" : "info";
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -273,7 +275,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       return { kind: "mixte", score: item.score, item };
     });
   }, [recommendation]);
-  const [activePanel, setActivePanel] = useState<LeftPanel>(agri ? "decision" : "fiche");
+  const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Les associations se calculent dès que le profil de la parcelle est prêt (fiche et recommandation)
@@ -291,7 +293,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   });
   const [drawRequest, setDrawRequest] = useState(0);
   const [mapOpen, setMapOpen] = useState(true);
-  const [navOpen, setNavOpen] = useState(true);
+  const [navOpen, setNavOpen] = useState(!ficheMode);
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -401,7 +403,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setRecommendation(null);
     setPlanChoice(null);
     setStrips(null);
-    setActivePanel(agri ? "decision" : "fiche");
+    setActivePanel(panelDepart);
     profilePromiseRef.current = null;
 
     const combined = combineParcels(nextList);
@@ -650,7 +652,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha${parcelCommuneState ? ` · ${parcelCommuneState}` : ""}`
     : "";
 
-  const nav = agri ? NAV_AGRI : NAV;
+  const nav = agri
+    ? NAV_AGRI
+    : ficheMode
+      ? NAV
+      : NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "fiche") }));
   const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
 
   function isDisabled(id: LeftPanel): boolean {
@@ -694,6 +700,279 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       done: false,
     },
   ];
+
+  // Second site : la parcelle à gauche, la fiche à droite, le détail en volets
+  if (ficheMode) {
+    const DETAILS_SITE: { id: LeftPanel; label: string; desc: string }[] = [
+      { id: "info", label: "Sol, climat et relief", desc: "Les données de votre parcelle" },
+      { id: "reco", label: "Toutes les associations", desc: "Les propositions et leur plan sur le champ" },
+      { id: "itinerary", label: "Comment semer et conduire", desc: "Doses, récolte, désherbage" },
+      { id: "compare", label: "Comparer avec ma culture", desc: "Rendements, prix et charges" },
+      { id: "subsidies", label: "Aides PAC", desc: "Écorégime, aides couplées, aides de la région" },
+      { id: "exploitation", label: "Sur toute ma ferme", desc: "Si vous passez une part de la ferme en culture mixte" },
+      { id: "rotation", label: "Rotation", desc: "L'enchaînement sur 3 à 5 ans" },
+      { id: "climate", label: "Climat 2050", desc: "Projection du climat de la parcelle" },
+      { id: "doc", label: "Méthodes et sources", desc: "Comment TERRA calcule" },
+    ];
+    const detailContent = (id: LeftPanel) => {
+      if (!activeParcel) return null;
+      if (id === "info")
+        return (
+          <ParcelCard
+            parcel={activeParcel}
+            profile={profile}
+            profileLoading={profileLoading}
+            pendingSources={pendingSources}
+            onUpdateProfile={handleUpdateProfile}
+            onResetProfile={handleResetProfile}
+            isEdited={isProfileEdited}
+          />
+        );
+      if (id === "doc") return DOC_SECTIONS.map((sec) => <DocumentationCard key={sec.id} section={sec} />);
+      if (!recommendation || !profile) return <p className="s2-muted">Calcul en cours…</p>;
+      if (id === "reco")
+        return (
+          <>
+            <RecommendationCard
+              result={recommendation}
+              onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
+            />
+            {planChoice && (
+              <Plan3DCard
+                key={`${activeParcel.properties.id_parcel}-${recommendationKey(planChoice)}`}
+                geometry={activeParcel.geometry}
+                parcelHa={parcelHa}
+                slopePct={profile.relief_and_environment.slope_pct ?? null}
+                aspectDeg={profile.relief_and_environment.aspect_deg ?? null}
+                choice={planChoice}
+                onStripsChange={handleStripsChange}
+              />
+            )}
+          </>
+        );
+      if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} />;
+      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} />;
+      if (id === "rotation") return <RotationPlannerCard profile={profile} result={recommendation} />;
+      if (id === "climate") return <ClimateProjectionCard profile={profile} />;
+      if (id === "exploitation" && chosenAssoc)
+        return <ExploitationCard assoc={chosenAssoc} parcelHa={parcelHa} savedHa={savedHa} profile={profile} />;
+      if (id === "subsidies")
+        return (
+          <>
+            {chosenAssoc && <AidesCard assoc={chosenAssoc} parcelHa={parcelHa} />}
+            {parcelCoords && <SubsidiesCard lat={parcelCoords[1]} lon={parcelCoords[0]} surfaceHa={parcelHa} />}
+          </>
+        );
+      return null;
+    };
+    const openDetail = (id: LeftPanel) => {
+      setActivePanel(id);
+      requestAnimationFrame(() =>
+        document.getElementById(`s2-detail-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    };
+
+    return (
+      <>
+        {showOnboarding && !activeParcel && (
+          <Onboarding
+            onPick={(r) => {
+              setShowOnboarding(false);
+              selectResult(r);
+            }}
+            onExplore={() => setShowOnboarding(false)}
+            onDraw={() => {
+              setShowOnboarding(false);
+              setDrawRequest((n) => n + 1);
+            }}
+          />
+        )}
+        <div className="s2">
+          <header className="s2-top">
+            <div className="s2-brand">
+              <img src={terraLogo} alt="Terra" className="s2-logo-terra" />
+              <a
+                href="https://vca.euratechnologies.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Vibe Coding Arena II, EuraTechnologies Lille"
+              >
+                <img src={byLaLineaLogo} alt="by La Linea" className="s2-logo-linea" />
+              </a>
+            </div>
+            <div className="s2-search">
+              <div className="search-wrap" ref={searchBoxRef}>
+                  <form className="search-bar" role="search" onSubmit={handleSubmit}>
+                    {loading ? (
+                      <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Search className="search-icon" size={17} strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <input
+                      type="text"
+                      className="search-input"
+                      value={query}
+                      onFocus={() => setDropdownOpen(true)}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setDropdownOpen(true);
+                      }}
+                      placeholder="Rechercher une commune, une adresse ou des coordonnées…"
+                      aria-label="Rechercher une commune, une adresse ou des coordonnées"
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        className="search-clear"
+                        onClick={() => {
+                          setQuery("");
+                          setSuggestions([]);
+                          setError(null);
+                        }}
+                        aria-label="Effacer la recherche"
+                      >
+                        <X size={16} strokeWidth={2} />
+                      </button>
+                    )}
+                  </form>
+
+                  {dropdownOpen && suggestions.length > 0 && (
+                    <ul className="search-dropdown" role="listbox">
+                      {suggestions.map((item, i) => (
+                        <li key={`${item.lon}-${item.lat}-${i}`}>
+                          <button
+                            type="button"
+                            className="search-option"
+                            onClick={() => selectResult(item)}
+                          >
+                            <MapPin size={15} className="option-icon" aria-hidden="true" />
+                            <span className="option-text">
+                              <strong>{item.label}</strong>
+                              {item.context && <small>{item.context}</small>}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {error && <p className="search-error">{error}</p>}
+                </div>
+            </div>
+            <div className="s2-actions">
+              <button type="button" className="s2-ghost" onClick={() => askAssistant("")}>
+                <MessageSquareText size={16} />
+                <span>Poser une question</span>
+              </button>
+              <button
+                type="button"
+                className="s2-primary"
+                onClick={() => void handleExportPdf()}
+                disabled={!dataReady || exportingPdf}
+              >
+                {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
+                <span>Rapport PDF</span>
+              </button>
+            </div>
+          </header>
+
+          <div className="s2-body">
+            <section className="s2-map app-map" aria-label="Carte">
+              <section className="map-section" aria-label="Carte des parcelles">
+                  <SearchMap
+                    target={target}
+                    selectedParcels={selectedParcels}
+                    onSelectParcel={handleSelectParcel}
+                    onCreateCustomParcel={handleCreateCustomParcel}
+                    strips={mapStrips}
+                    drawRequest={drawRequest}
+                  />
+                </section>
+            </section>
+
+            <main className="s2-page">
+              {!activeParcel ? (
+                <div className="s2-empty">
+                  <span className="s2-kicker">Culture mixte</span>
+                  <h1>Cliquez sur votre champ.</h1>
+                  <p>
+                    TERRA lit le sol et le climat de la parcelle, puis vous dit quelles cultures associer, ce que vous y
+                    gagnez et comment les semer.
+                  </p>
+                  <ol className="s2-steps">
+                    <li>
+                      <span>
+                        <strong>Cherchez votre commune</strong> dans la barre du haut.
+                      </span>
+                    </li>
+                    <li>
+                      <span>
+                        <strong>Cliquez sur votre champ</strong> sur la carte, ou tracez-le avec le crayon.
+                      </span>
+                    </li>
+                    <li>
+                      <span>
+                        <strong>Lisez votre fiche</strong> : verdict, gain, aides, semis.
+                      </span>
+                    </li>
+                  </ol>
+                </div>
+              ) : !recommendation || !chosenAssoc ? (
+                <div className="s2-loading">
+                  <Loader2 size={22} className="spin" />
+                  <h2>Analyse de votre champ…</h2>
+                  <p>Sol, climat et relief de la parcelle, puis les associations adaptées.</p>
+                </div>
+              ) : (
+                <>
+                  <FicheCard
+                    key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+                    assoc={chosenAssoc}
+                    alternatives={recommendation.top_associations.slice(0, 3)}
+                    profile={profile}
+                    parcelHa={parcelHa}
+                    terresArablesHa={Math.max(savedHa, parcelHa)}
+                    commune={parcelCommuneState}
+                    cultureActuelle={parcelTitle}
+                    onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                    onOpen={(page) => openDetail(page)}
+                    onExport={() => void handleExportPdf()}
+                    exporting={exportingPdf}
+                    exportReady={dataReady}
+                    hideMore
+                  />
+                  <section className="s2-details" aria-label="Détail">
+                    <h3>Pour aller plus loin</h3>
+                    {DETAILS_SITE.map((d) => {
+                      const open = activePanel === d.id;
+                      return (
+                        <div key={d.id} id={`s2-detail-${d.id}`} className={`s2-detail ${open ? "is-open" : ""}`}>
+                          <button
+                            type="button"
+                            className="s2-detail-head"
+                            onClick={() => (open ? setActivePanel("fiche") : openDetail(d.id))}
+                            aria-expanded={open}
+                          >
+                            <span>
+                              <strong>{d.label}</strong>
+                              <small>{d.desc}</small>
+                            </span>
+                            <ChevronDown size={18} />
+                          </button>
+                          {open && <div className="s2-detail-body">{detailContent(d.id)}</div>}
+                        </div>
+                      );
+                    })}
+                  </section>
+                </>
+              )}
+            </main>
+          </div>
+        </div>
+        {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
+      </>
+    );
+  }
 
   return (
     <>
