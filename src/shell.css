@@ -16,16 +16,80 @@
   transition: grid-template-columns 320ms var(--ease);
 }
 
-/* Carte repliée : la page prend toute la largeur */
+/* Carte repliée : la page prend toute la largeur, la carte réapparaît au survol du bord droit */
 .app-shell.is-map-closed {
   grid-template-columns: 252px minmax(520px, 1fr) 0fr;
   gap: 10px 0;
 }
 
+.map-edge-trigger {
+  position: fixed;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  z-index: 49;
+}
+
+.map-reopen-btn {
+  position: fixed;
+  top: 16px;
+  right: 0;
+  z-index: 49;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.map-reopen-btn:hover {
+  background: var(--fill-2);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
 .app-shell.is-map-closed .app-map {
-  visibility: hidden;
-  opacity: 0;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: max(382px, calc((100vw - 282px) * 0.4 + 22px));
+  z-index: 50;
+  padding: 10px 10px 10px 12px;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  box-shadow: -12px 0 32px rgba(15, 23, 18, 0.16);
+  transform: translateX(100%);
   pointer-events: none;
+  transition: transform 220ms var(--ease);
+}
+
+.app-shell.is-nav-closed.is-map-closed .app-map {
+  width: max(382px, calc((100vw - 30px) * 0.4 + 22px));
+}
+
+.app-shell.is-map-closed .app-map .search-wrap {
+  top: 24px;
+  left: 26px;
+  right: 82px;
+}
+
+.app-shell.is-map-closed .app-map .map-collapse-btn {
+  top: 24px;
+  right: 24px;
+}
+
+.app-shell.is-map-closed .app-map.is-peek {
+  transform: translateX(0);
+  pointer-events: auto;
 }
 
 .app-map {
@@ -107,7 +171,7 @@
 }
 
 .sb-logo-linea {
-  height: 15px;
+  height: 20px;
   width: auto;
   display: block;
 }
@@ -134,7 +198,7 @@
 
 .sb-parcel-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 2px);
   left: 0;
   right: 0;
   z-index: 40;
@@ -266,10 +330,6 @@
 .sb-parcel-menu-remove:hover {
   background: rgba(0, 0, 0, 0.06);
   color: var(--ink);
-}
-
-.is-nav-closed .sb-parcel-menu {
-  display: none !important;
 }
 
 .sb-parcel:hover {
@@ -566,7 +626,7 @@
 
 .main-assoc-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   right: 0;
   min-width: 260px;
   max-width: 340px;
@@ -587,17 +647,7 @@
   transition: opacity 160ms var(--ease), transform 200ms var(--ease), clip-path 200ms var(--ease), visibility 180ms;
 }
 
-.main-assoc-menu::before {
-  content: "";
-  position: absolute;
-  top: -8px;
-  left: 0;
-  right: 0;
-  height: 8px;
-}
-
-.main-assoc-wrap:hover .main-assoc-menu,
-.main-assoc-wrap:focus-within .main-assoc-menu {
+.main-assoc-wrap.is-open .main-assoc-menu {
   opacity: 1;
   visibility: visible;
   /* visible dès l'ouverture : un élément encore masqué ne peut pas recevoir le focus */
@@ -613,8 +663,7 @@
   transition: transform 160ms var(--ease);
 }
 
-.main-assoc-wrap:hover .main-assoc-chevron,
-.main-assoc-wrap:focus-within .main-assoc-chevron {
+.main-assoc-wrap.is-open .main-assoc-chevron {
   transform: rotate(180deg);
 }
 
@@ -661,6 +710,23 @@
   flex: 0 0 auto;
   font-size: 11.5px;
   font-weight: 600;
+  color: var(--accent);
+}
+
+.main-assoc-menu-more {
+  align-self: flex-start;
+  padding: 5px 10px 3px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 120ms var(--ease);
+}
+
+.main-assoc-menu-more:hover {
   color: var(--accent);
 }
 
@@ -857,83 +923,91 @@
   }
 }
 
-/* Menu replié : icônes seules */
+/* Menu replié : barre masquée, réapparaît au survol du bord gauche */
+.sb-edge-trigger {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  bottom: 0;
+  width: 16px;
+  z-index: 49;
+}
+
+.sb-reopen-btn {
+  position: fixed;
+  top: 16px;
+  left: 0;
+  z-index: 49;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.sb-reopen-btn:hover {
+  background: var(--fill-2);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
 .app-shell.is-nav-closed {
-  grid-template-columns: 68px minmax(520px, 1.2fr) minmax(360px, 0.8fr);
+  grid-template-columns: 0px minmax(520px, 1.2fr) minmax(360px, 0.8fr);
 }
 
 .app-shell.is-nav-closed.is-map-closed {
-  grid-template-columns: 68px minmax(520px, 1fr) 0fr;
+  grid-template-columns: 0px minmax(520px, 1fr) 0fr;
 }
 
 .is-nav-closed .app-sidebar {
-  padding: 10px 8px 12px 10px;
-  align-items: center;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 252px;
+  z-index: 50;
+  padding: 20px 12px 22px 18px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  box-shadow: 12px 0 32px rgba(15, 23, 18, 0.16);
+  transform: translateX(-100%);
+  pointer-events: none;
+  transition: transform 220ms var(--ease);
 }
 
-.is-nav-closed .sb-brand {
-  align-items: center;
-  padding: 6px 0 14px;
+.is-nav-closed .app-sidebar.is-peek {
+  transform: translateX(0);
+  pointer-events: auto;
 }
 
-.is-nav-closed .sb-brand-row {
-  justify-content: center;
+.is-nav-closed .app-main {
+  grid-column: 2;
 }
 
-.is-nav-closed .sb-logos,
-.is-nav-closed .sb-logo-terra,
-.is-nav-closed .sb-logo-linea-link,
-.is-nav-closed .sb-parcel-text,
-.is-nav-closed .sb-group-label,
-.is-nav-closed .sb-item span,
-.is-nav-closed .sb-sub,
-.is-nav-closed .sb-pdf span {
-  display: none;
-}
-
-.is-nav-closed .sb-parcel {
-  width: 46px;
-  justify-content: center;
-  padding: 6px;
-}
-
-.is-nav-closed .sb-nav {
-  gap: 12px;
-  width: 100%;
-}
-
-.is-nav-closed .sb-group {
-  align-items: center;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.is-nav-closed .sb-group:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.is-nav-closed .sb-item {
-  width: 40px;
-  height: 40px;
-  justify-content: center;
-  padding: 0;
-}
-
-.is-nav-closed .sb-pdf {
-  width: 44px;
-  padding: 0;
+.is-nav-closed .app-map {
+  grid-column: 3;
 }
 
 @media (max-width: 1180px) {
   .app-shell.is-nav-closed {
-    grid-template-columns: 68px 1fr;
+    grid-template-columns: 0px 1fr;
+  }
+
+  .is-nav-closed .app-map {
+    grid-column: 2;
   }
 }
 
 @media (max-width: 1180px) {
   .app-shell.is-nav-closed.is-map-closed {
-    grid-template-columns: 68px 1fr;
+    grid-template-columns: 0px 1fr;
     grid-template-rows: minmax(0, 1fr) 0;
   }
 }
@@ -1100,7 +1174,7 @@
     padding-bottom: 10px;
   }
 
-  .sb-parcel {
+  .sb-parcel-wrap {
     margin-bottom: 10px;
   }
 
@@ -1157,12 +1231,15 @@
   }
 
   .sb-logo-linea {
-    height: 14px;
+    height: 18px;
+  }
+
+  .sb-parcel-wrap {
+    margin-bottom: 12px;
   }
 
   .sb-parcel {
     padding: 7px 10px;
-    margin-bottom: 12px;
   }
 
   .sb-parcel-icon {
@@ -1314,150 +1391,6 @@
   display: none;
 }
 
-/* =============================================================================
- * V1 : commandes explicites pour replier le menu et la carte
- * ========================================================================== */
-
-/* Menu : un bouton libellé en bas, qui devient une flèche quand le menu est réduit */
-.is-v1 .sb-collapse {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 36px;
-  margin-top: 10px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
-}
-
-.is-v1 .sb-collapse:hover {
-  background: var(--hover);
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-
-.is-v1.is-nav-closed .sb-collapse {
-  width: 44px;
-  justify-content: center;
-  padding: 0;
-  color: var(--ink-2);
-}
-
-.is-v1.is-nav-closed .sb-collapse span {
-  display: none;
-}
-
-/* Menu réduit : l'en-tête ne garde pas d'espace vide à la place du logo */
-.is-v1.is-nav-closed .sb-brand {
-  display: none;
-}
-
-.is-v1.is-nav-closed .sb-parcel {
-  margin-top: 6px;
-}
-
-/* Carte : poignée sur son bord gauche pour la masquer */
-.is-v1 .app-map {
-  position: relative;
-}
-
-.is-v1 .map-edge {
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  z-index: 21;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 64px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgb(255 254 250 / 94%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--ink-2);
-  box-shadow: var(--shadow-pop);
-  cursor: pointer;
-  transform: translateY(-50%);
-  transition: background 140ms var(--ease), color 140ms var(--ease), width 140ms var(--ease);
-}
-
-.is-v1 .map-edge:hover {
-  width: 34px;
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.is-v1 .app-map .search-wrap {
-  right: 14px;
-}
-
-/* Carte masquée : un onglet « Carte » collé au bord droit pour la rouvrir */
-.is-v1 .map-reopen {
-  position: fixed;
-  top: 50%;
-  right: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 8px;
-  border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: 14px 0 0 14px;
-  background: var(--surface);
-  color: var(--forest);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: var(--shadow-pop);
-  cursor: pointer;
-  transform: translateY(-50%);
-  transition: padding 140ms var(--ease), background 140ms var(--ease);
-}
-
-.is-v1 .map-reopen span {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-
-.is-v1 .map-reopen:hover {
-  padding-right: 12px;
-  background: var(--surface-2);
-}
-
-/* Écrans moyens et téléphones : la carte passe sous la page, le bouton de l'en-tête suffit */
-@media (max-width: 1180px) {
-  .is-v1 .map-edge,
-  .is-v1 .map-reopen {
-    display: none;
-  }
-}
-
-@media (max-width: 760px) {
-  .is-v1 .sb-collapse {
-    display: none;
-  }
-}
-
-/* Pied du menu en ligne (écrans peu hauts) : le bouton « Réduire le menu » passe sur sa propre ligne */
-.is-v1 .sb-foot {
-  flex-wrap: wrap;
-}
-
-@media (min-width: 761px) and (max-height: 860px) {
-  .is-v1:not(.is-nav-closed) .sb-collapse {
-    flex: 1 0 100%;
-  }
-}
-
 /* En-tête de page : les boutons gardent leur largeur, le titre et le sous-titre se coupent proprement */
 .is-v1 .main-head-text {
   flex: 1 1 0;
@@ -1500,14 +1433,6 @@
 
   .is-v1 .main-head-actions {
     max-width: 100%;
-  }
-}
-
-/* V1 : une seule commande pour la carte. Sur grand écran, la poignée de la carte suffit ;
-   le bouton de l'en-tête ne sert que quand la carte passe sous la page */
-@media (min-width: 1181px) {
-  .is-v1 .main-map-toggle {
-    display: none;
   }
 }
 

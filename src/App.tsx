@@ -23,11 +23,9 @@ import {
   ArrowRight,
   ChevronRight,
   PanelLeftClose,
-  ChevronsLeft,
-  ChevronsRight,
-  Map as MapIcon,
   PanelLeftOpen,
   PanelRightClose,
+  PanelRightOpen,
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
@@ -95,11 +93,16 @@ const NAV: NavGroup[] = [
     label: "Ma parcelle",
     items: [
       { id: "fiche", label: "Fiche parcelle", icon: FileText },
-      { id: "info", label: "Vue d'ensemble", icon: LayoutGrid },
-      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
-      { id: "reco", label: "Cultures mixtes", icon: Sprout },
+      { id: "info", label: "Informations", icon: LayoutGrid },
+      { id: "reco", label: "Recommandations", icon: Sprout },
+    ],
+  },
+  {
+    label: "Organisation",
+    items: [
       { id: "rotation", label: "Rotation", icon: Repeat },
       { id: "itinerary", label: "Itinéraire", icon: Wrench },
+      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
     ],
   },
   {
@@ -165,9 +168,9 @@ const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string;
 const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
   decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
   fiche: { group: "Ma parcelle", title: "Fiche parcelle", sub: "L'essentiel de votre parcelle, en un coup d'œil." },
-  info: { group: "Ma parcelle", title: "Vue d'ensemble", sub: "Sol, climat et relief de votre parcelle." },
+  info: { group: "Ma parcelle", title: "Informations", sub: "Données pédoclimatiques et historique de la parcelle" },
   suivi: { group: "Ma parcelle", title: "Suivi de saison", sub: "Quoi faire et quand sur ce champ, toute la saison." },
-  reco: { group: "Ma parcelle", title: "Cultures mixtes", sub: "Les associations de cultures adaptées à votre parcelle." },
+  reco: { group: "Ma parcelle", title: "Recommandations", sub: "Les associations de cultures adaptées à votre parcelle." },
   rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
   itinerary: { group: "Ma parcelle", title: "Itinéraire technique", sub: "Semis, doses et désherbage." },
   compare: { group: "Économie", title: "Comparatif", sub: "Votre culture actuelle face à la culture mixte." },
@@ -315,10 +318,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       const kept = prev?.kind === "mixte" ? top.find((a) => a.id === prev.item.id) : undefined;
       // Champ suivi : on garde l'association choisie au départ du suivi
       const suivie = activeParcel ? suivis[String(activeParcel.properties.id_parcel)] : undefined;
-      // V5 (culture mixte) : à défaut de choix, la première association récoltée plutôt qu'un couvert
+      const fromSuivi = suivie ? top.find((a) => a.id === suivie.assocId) : undefined;
+      if (fromSuivi) return { kind: "mixte", score: fromSuivi.score, item: fromSuivi };
+      if (kept) return { kind: "mixte", score: kept.score, item: kept };
+      // En mode standard : pas de culture pré-sélectionnée tant que l'utilisateur n'a pas choisi
+      if (!agri && !ficheMode && !v5) return null;
       const premiere = (v5 ? top.find((a) => !estCouvert(a)) : undefined) ?? top[0];
-      const item = (suivie ? top.find((a) => a.id === suivie.assocId) : undefined) ?? kept ?? premiere;
-      return { kind: "mixte", score: item.score, item };
+      return { kind: "mixte", score: premiere.score, item: premiere };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recommendation]);
@@ -326,15 +332,15 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [moreOpen, setMoreOpen] = useState(false);
   // Menus de l'en-tête : utilisables au clavier et au toucher, pas seulement au survol
   const menuParcelles = useMenuDeroulant();
-  const menuAssoc = useMenuDeroulant();
 
-  // Les associations se calculent dès que le profil de la parcelle est prêt (fiche et recommandation)
+  // Les associations se calculent dès que le profil complet est prêt, et on bascule sur Recommandations
   useEffect(() => {
-    // Profil complet seulement : un calcul sur un profil partiel donnerait une autre réponse
     if (!profile || profileLoading || recommendation) return;
-    if (!agri && !ficheMode && activePanel !== "fiche") return;
     setRecommendation(recommendCrops(profile));
-  }, [agri, ficheMode, profile, profileLoading, recommendation, activePanel]);
+    if (!agri && !ficheMode && !v5 && activePanel === "info") {
+      setActivePanel("reco");
+    }
+  }, [agri, ficheMode, v5, profile, profileLoading, recommendation, activePanel]);
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return !sessionStorage.getItem(ONBOARDING_KEY);
@@ -344,6 +350,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   });
   const [drawRequest, setDrawRequest] = useState(0);
   const [mapOpen, setMapOpen] = useState(true);
+  const [mapPeek, setMapPeek] = useState(false);
   const [navOpen, setNavOpen] = useState(!ficheMode);
   // Sur téléphone, le menu est une barre d'onglets : il n'a pas d'état « réduit » (V1)
   const [ecranEtroit, setEcranEtroit] = useState(() => window.matchMedia?.("(max-width: 760px)").matches ?? false);
@@ -355,6 +362,21 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     return () => mq.removeEventListener("change", suivre);
   }, []);
   const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
+  const [navPeek, setNavPeek] = useState(false);
+  const [assocMenuOpen, setAssocMenuOpen] = useState(false);
+  const [assocMenuExpanded, setAssocMenuExpanded] = useState(false);
+  const assocCloseTimer = useRef<number | null>(null);
+  const openAssocMenu = () => {
+    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
+    setAssocMenuOpen(true);
+  };
+  const scheduleCloseAssocMenu = () => {
+    if (assocCloseTimer.current) window.clearTimeout(assocCloseTimer.current);
+    assocCloseTimer.current = window.setTimeout(() => {
+      setAssocMenuOpen(false);
+      setAssocMenuExpanded(false);
+    }, 280);
+  };
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -711,8 +733,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     activePanel === "exploitation";
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
+  const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
   const chosenAssoc =
-    planChoice?.kind === "mixte" ? planChoice.item : (recommendation?.top_associations[0] ?? null);
+    planChoice?.kind === "mixte"
+      ? planChoice.item
+      : agri || ficheMode || v5
+        ? (recommendation?.top_associations[0] ?? null)
+        : null;
   const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
   const savedParcelFeatures = useMemo(() => savedParcels.map((p) => p.feature), [savedParcels]);
 
@@ -764,11 +791,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
 
   function isDisabled(id: LeftPanel): boolean {
-    if (id === "doc") return false;
-    if (id === "info" || id === "decision" || id === "fiche") return !activeParcel;
-    if (id === "subsidies") return !dataReady;
-    if (id === "exploitation" || id === "synthese") return !activeParcel || calculating;
-    return !dataReady || calculating;
+    if (id === "doc" || id === "info") return false;
+    if (id === "decision" || id === "fiche") return !activeParcel;
+    if (id === "reco") return !dataReady || calculating;
+    return !dataReady || calculating || (!agri && !ficheMode && !v5 && !hasChosenAssoc);
   }
 
   function focusSearch() {
@@ -921,13 +947,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <>
             <RecommendationCard
               result={recommendation}
-              selectedId={chosenAssoc?.id ?? null}
+              selectedAssocId={chosenAssoc?.id}
               onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
             />
           </>
         );
-      if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} />;
-      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} chosen={chosenAssoc} />;
+      if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} assoc={chosenAssoc} />;
+      if (id === "compare") return <ComparatorCard profile={profile} result={recommendation} surfaceHa={parcelHa} assoc={chosenAssoc} />;
       if (id === "rotation") return <RotationPlannerCard profile={profile} result={recommendation} />;
       if (id === "climate") return <ClimateProjectionCard profile={profile} />;
       if (id === "exploitation" && chosenAssoc)
@@ -1397,7 +1423,34 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}
         inert={showOnboarding && !activeParcel ? true : undefined}
       >
-        <aside className="app-sidebar" aria-label="Navigation">
+        {menuReduit && (
+          <>
+            <div
+              className="sb-edge-trigger"
+              onMouseEnter={() => setNavPeek(true)}
+              aria-hidden="true"
+            />
+            {!navPeek && (
+              <button
+                type="button"
+                className="sb-reopen-btn"
+                onClick={() => {
+                  setNavOpen(true);
+                  setNavPeek(false);
+                }}
+                title="Ré-ancrer le menu"
+                aria-label="Ré-ancrer le menu"
+              >
+                <PanelLeftOpen size={16} />
+              </button>
+            )}
+          </>
+        )}
+        <aside
+          className={`app-sidebar ${!navOpen && navPeek ? "is-peek" : ""}`}
+          aria-label="Navigation"
+          onMouseLeave={() => setNavPeek(false)}
+        >
           <div className="sb-brand">
             <div className="sb-brand-row">
               <div className="sb-logos">
@@ -1412,18 +1465,19 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   <img src={byLaLineaLogo} alt="by La Linea" className="sb-logo-linea" />
                 </a>
               </div>
-              {!v1 && (
               <button
                 type="button"
                 className="sb-toggle"
-                onClick={() => setNavOpen((v) => !v)}
-                title={navOpen ? "Replier le menu" : "Déplier le menu"}
-                aria-label={navOpen ? "Replier le menu" : "Déplier le menu"}
+                onClick={() => {
+                  setNavOpen((v) => !v);
+                  setNavPeek(false);
+                }}
+                title={navOpen ? "Replier le menu" : "Épingler le menu"}
+                aria-label={navOpen ? "Replier le menu" : "Épingler le menu"}
                 aria-expanded={navOpen}
               >
                 {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
               </button>
-              )}
             </div>
           </div>
 
@@ -1572,19 +1626,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               </span>
             </button>
             )}
-            {v1 && (
-              <button
-                type="button"
-                className="sb-collapse"
-                onClick={() => setNavOpen((v) => !v)}
-                title={navOpen ? "Réduire le menu" : "Agrandir le menu"}
-                aria-label={navOpen ? "Réduire le menu" : "Agrandir le menu"}
-                aria-expanded={navOpen}
-              >
-                {navOpen ? <ChevronsLeft size={16} /> : <ChevronsRight size={16} />}
-                <span>Réduire le menu</span>
-              </button>
-            )}
           </div>
         </aside>
 
@@ -1594,20 +1635,17 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               <h1 className="main-title">{meta.title}</h1>
             </div>
             <div className="main-head-actions">
-              {activeParcel && chosenAssoc && activePanel !== "doc" && (
+              {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && activePanel !== "reco" && (
                 <div
-                  className="main-assoc-wrap"
-                  {...(recommendation && recommendation.top_associations.length > 0 ? menuAssoc.conteneur : {})}
+                  className={`main-assoc-wrap ${assocMenuOpen ? "is-open" : ""}`}
+                  onMouseEnter={openAssocMenu}
+                  onMouseLeave={scheduleCloseAssocMenu}
                 >
                   <button
                     type="button"
                     className="main-assoc"
-                    onClick={(e) => {
-                      if (recommendation && recommendation.top_associations.length > 0) menuAssoc.ouvrirAuClic(e);
-                      void openLeftPanel("reco");
-                    }}
-                    aria-haspopup={recommendation && recommendation.top_associations.length > 0 ? "menu" : undefined}
-                    aria-expanded={recommendation && recommendation.top_associations.length > 0 ? menuAssoc.ouvert : undefined}
+                    onClick={() => setAssocMenuOpen((v) => !v)}
+                    aria-expanded={assocMenuOpen}
                   >
                     <Sprout size={15} />
                     <span>{chosenAssoc.name}</span>
@@ -1618,41 +1656,38 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   {recommendation && recommendation.top_associations.length > 0 && (
                     <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
                       <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
-                      {recommendation.top_associations.slice(0, 3).map((a) => {
-                        const isActive = a.id === chosenAssoc.id;
-                        return (
-                          <button
-                            key={a.id}
-                            type="button"
-                            role="menuitem"
-                            className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
-                            aria-current={isActive ? "true" : undefined}
-                            onClick={() => {
-                              setPlanChoice({ kind: "mixte", score: a.score, item: a });
-                              menuAssoc.fermer();
-                            }}
-                          >
-                            <strong>{a.name}</strong>
-                            <small>{Math.round(a.score)} %</small>
-                          </button>
-                        );
-                      })}
+                      {recommendation.top_associations
+                        .slice(0, assocMenuExpanded ? 8 : 3)
+                        .map((a) => {
+                          const isActive = a.id === chosenAssoc.id;
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              role="menuitem"
+                              className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
+                              onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                            >
+                              <strong>{a.name}</strong>
+                              <small>{Math.round(a.score)} %</small>
+                            </button>
+                          );
+                        })}
+                      {recommendation.top_associations.length > 3 && (
+                        <button
+                          type="button"
+                          className="main-assoc-menu-more"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAssocMenuExpanded((v) => !v);
+                          }}
+                        >
+                          {assocMenuExpanded ? "Afficher moins" : "Afficher plus"}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
-              {v1 && (
-              <button
-                type="button"
-                className="main-map-toggle"
-                onClick={() => setMapOpen((v) => !v)}
-                aria-pressed={!mapOpen}
-                aria-label={mapOpen ? "Masquer la carte" : "Afficher la carte"}
-                title={mapOpen ? "Masquer la carte" : "Afficher la carte"}
-              >
-                <MapIcon size={16} />
-                <span>{mapOpen ? "Masquer la carte" : "Afficher la carte"}</span>
-              </button>
               )}
             </div>
           </header>
@@ -1724,7 +1759,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     <>
                       <RecommendationCard
                         result={recommendation}
-                        selectedId={chosenAssoc?.id ?? null}
+                        selectedAssocId={chosenAssoc?.id}
                         onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
                       />
                     </>
@@ -1746,7 +1781,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   ) : activePanel === "rotation" && recommendation && profile ? (
                     <RotationPlannerCard profile={profile} result={recommendation} />
                   ) : activePanel === "itinerary" && recommendation ? (
-                    <ItineraryCard profile={profile} result={recommendation} />
+                    <ItineraryCard profile={profile} result={recommendation} assoc={chosenAssoc} />
                   ) : activePanel === "climate" && profile ? (
                     <ClimateProjectionCard profile={profile} />
                   ) : activePanel === "compare" && recommendation && profile ? (
@@ -1754,7 +1789,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       profile={profile}
                       result={recommendation}
                       surfaceHa={parcelHa}
-                      chosen={chosenAssoc}
+                      assoc={chosenAssoc}
                     />
                   ) : (
                     <>
@@ -1779,41 +1814,48 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           </div>
         </main>
 
-        {v1 && !mapOpen && (
-          <button
-            type="button"
-            className="map-reopen"
-            onClick={() => setMapOpen(true)}
-            title="Afficher la carte"
-            aria-label="Afficher la carte"
-          >
-            <ChevronsLeft size={16} />
-            <MapIcon size={16} />
-            <span>Carte</span>
-          </button>
+        {!mapOpen && (
+          <>
+            <div
+              className="map-edge-trigger"
+              onMouseEnter={() => setMapPeek(true)}
+              aria-hidden="true"
+            />
+            {!mapPeek && (
+              <button
+                type="button"
+                className="map-reopen-btn"
+                onClick={() => {
+                  setMapOpen(true);
+                  setMapPeek(false);
+                }}
+                title="Ré-ancrer la carte"
+                aria-label="Ré-ancrer la carte"
+              >
+                <PanelRightOpen size={16} />
+              </button>
+            )}
+          </>
         )}
-        <section className="app-map" aria-label="Carte" aria-hidden={!mapOpen}>
-          {v1 ? (
-            <button
-              type="button"
-              className="map-edge"
-              onClick={() => setMapOpen(false)}
-              title="Masquer la carte"
-              aria-label="Masquer la carte"
-            >
-              <ChevronsRight size={16} />
-            </button>
-          ) : (
+
+        <section
+          className={`app-map ${!mapOpen && mapPeek ? "is-peek" : ""}`}
+          aria-label="Carte"
+          aria-hidden={!mapOpen && !mapPeek}
+          onMouseLeave={() => setMapPeek(false)}
+        >
           <button
             type="button"
             className="map-collapse-btn"
-            onClick={() => setMapOpen(false)}
-            title="Replier la carte"
-            aria-label="Replier la carte"
+            onClick={() => {
+              setMapOpen((v) => !v);
+              setMapPeek(false);
+            }}
+            title={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
+            aria-label={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
           >
-            <PanelRightClose size={16} />
+            {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </button>
-          )}
           <div className="search-wrap" ref={searchBoxRef}>
                   <form className="search-bar" role="search" onSubmit={handleSubmit}>
                     {loading ? (
@@ -1897,6 +1939,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   saved={savedParcels}
                   currentParcel={activeParcel}
                   onSaveCurrent={handleSaveCurrent}
+                  onRemoveSaved={handleRemoveSaved}
                 />
           </div>
         </section>

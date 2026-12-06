@@ -22,8 +22,8 @@ interface ComparatorCardProps {
   profile: ParcelProfile;
   result: RecommendationResult;
   surfaceHa: number;
-  /** Association retenue par l'agriculteur : comparée par défaut */
-  chosen?: AssociationRecommendation | null;
+  /** Association retenue par l'agriculteur (en-tête) : c'est elle qui est comparée */
+  assoc?: AssociationRecommendation | null;
 }
 
 interface ComparisonRow {
@@ -110,37 +110,22 @@ function buildComparisonRows(
   return rows;
 }
 
-export default function ComparatorCard({ profile, result, surfaceHa, chosen }: ComparatorCardProps) {
-  const rangChoisi = chosen ? result.top_associations.findIndex((a) => a.id === chosen.id) : -1;
-  const idxDepart = rangChoisi >= 0 ? rangChoisi : 0;
-  const [showAll, setShowAll] = useState(idxDepart >= 3);
-  const [selectedIdx, setSelectedIdx] = useState(idxDepart);
+export default function ComparatorCard({ profile, result, surfaceHa, assoc }: ComparatorCardProps) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-
-  const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
-  const canExpand = result.top_associations.length > 3;
 
   // null = valeur calculée sur ce champ (culture principale seule) ; une saisie la remplace
   const [profitHa, setProfitHa] = useState<string | null>(null);
   const [fertilizerHa, setFertilizerHa] = useState<string | null>(null);
   const [pesticideHa, setPesticideHa] = useState<string | null>(null);
 
+  const selected = assoc ?? result.top_associations[0];
+
+  // Autre association ou autre parcelle : on repart des valeurs calculées
   useEffect(() => {
-    setShowAll(idxDepart >= 3);
-    setSelectedIdx(idxDepart);
     setProfitHa(null);
     setFertilizerHa(null);
     setPesticideHa(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, chosen?.id]);
-
-  useEffect(() => {
-    if (!showAll && selectedIdx >= 3) {
-      setSelectedIdx(0);
-    }
-  }, [showAll, selectedIdx]);
-
-  const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
+  }, [result, selected?.id]);
   if (!selected) return null;
 
   const econ = estimateAssociationEconomics(selected, profile, surfaceHa);
@@ -208,35 +193,6 @@ export default function ComparatorCard({ profile, result, surfaceHa, chosen }: C
           />
         </label>
 
-        <label className="comp-field">
-          <div className="comp-field-head">
-            <span>Association comparée</span>
-            {canExpand && (
-              <button
-                type="button"
-                className="comp-more-link"
-                onClick={() => setShowAll((v) => !v)}
-              >
-                {showAll ? "Afficher moins (3)" : `Afficher plus (${Math.min(9, result.top_associations.length)})`}
-              </button>
-            )}
-          </div>
-          <select
-            value={selectedIdx}
-            onChange={(e) => {
-              setSelectedIdx(Number(e.target.value));
-              setProfitHa(null);
-              setFertilizerHa(null);
-              setPesticideHa(null);
-            }}
-          >
-            {visibleAssocs.map((a, idx) => (
-              <option key={a.id} value={idx}>
-                #{idx + 1} {a.name} ({a.score}/100)
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {/* Détail des rendements réels q/ha (FAO-33 x Agreste) & cours */}

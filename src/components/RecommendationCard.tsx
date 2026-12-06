@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Calendar,
@@ -23,9 +23,8 @@ import {
 interface RecommendationCardProps {
   result: RecommendationResult;
   /** Association affichée (onglet actif), pour la dessiner sur la parcelle */
+  selectedAssocId?: string | null;
   onSelect?: (assoc: AssociationRecommendation) => void;
-  /** Association déjà retenue ailleurs (en-tête, fiche) : l'onglet ouvert au départ, au lieu de la n°1 */
-  selectedId?: string | null;
 }
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -207,45 +206,30 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   ];
 }
 
-export default function RecommendationCard({ result, onSelect, selectedId = null }: RecommendationCardProps) {
-  // Position de l'association retenue parmi les 9 affichables (0 si elle n'y est pas)
-  const indexDe = (id: string | null) => {
-    const i = id ? result.top_associations.slice(0, 9).findIndex((a) => a.id === id) : -1;
-    return i < 0 ? 0 : i;
-  };
-  // Sans cela, ouvrir ce panneau remettait l'association n°1 à la place de celle choisie dans l'en-tête
-  const [showAll, setShowAll] = useState(() => indexDe(selectedId) >= 3);
-  const [selectedIdx, setSelectedIdx] = useState(() => indexDe(selectedId));
+export default function RecommendationCard({ result, selectedAssocId, onSelect }: RecommendationCardProps) {
+  const initialIdx = selectedAssocId
+    ? result.top_associations.findIndex((a) => a.id === selectedAssocId)
+    : -1;
+  const [showAll, setShowAll] = useState(initialIdx >= 4);
+  const [selectedIdx, setSelectedIdx] = useState(initialIdx);
   const [expandedGains, setExpandedGains] = useState<Record<string, boolean>>({});
-  const selectedIdRef = useRef(selectedId);
-  selectedIdRef.current = selectedId;
 
-  const visibleAssocs = result.top_associations.slice(0, showAll ? 9 : 3);
-  const canExpand = result.top_associations.length > 3;
+  const visibleAssocs = result.top_associations.slice(0, showAll ? 8 : 4);
+  const canExpand = result.top_associations.length > 4;
 
   useEffect(() => {
-    const i = indexDe(selectedIdRef.current);
-    setShowAll(i >= 3);
-    setSelectedIdx(i);
-    setExpandedGains({});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result]);
-
-  // Association changée depuis l'en-tête pendant que ce panneau est ouvert : l'onglet suit
-  useEffect(() => {
-    if (!selectedId) return;
-    const i = result.top_associations.slice(0, 9).findIndex((a) => a.id === selectedId);
-    if (i < 0) return;
-    if (i >= 3) setShowAll(true);
-    setSelectedIdx(i);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId]);
-
-  useEffect(() => {
-    if (!showAll && selectedIdx >= 3) {
-      setSelectedIdx(0);
+    const idx = selectedAssocId
+      ? result.top_associations.findIndex((a) => a.id === selectedAssocId)
+      : -1;
+    if (idx >= 0) {
+      if (idx >= 4) setShowAll(true);
+      setSelectedIdx(idx);
+    } else {
+      setShowAll(false);
+      setSelectedIdx(-1);
     }
-  }, [showAll, selectedIdx]);
+    setExpandedGains({});
+  }, [result, selectedAssocId]);
 
   useEffect(() => {
     setExpandedGains({});
@@ -255,12 +239,7 @@ export default function RecommendationCard({ result, onSelect, selectedId = null
     setExpandedGains((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  const selected = visibleAssocs[selectedIdx] ?? visibleAssocs[0];
-
-  useEffect(() => {
-    if (selected) onSelect?.(selected);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
+  const selected = selectedIdx >= 0 ? (visibleAssocs[selectedIdx] ?? null) : null;
   const gains = selected ? buildGainCards(selected) : [];
 
   return (
@@ -285,7 +264,10 @@ export default function RecommendationCard({ result, onSelect, selectedId = null
               role="tab"
               aria-selected={active}
               className={`top3-tab ${active ? "is-active" : ""}`}
-              onClick={() => setSelectedIdx(idx)}
+              onClick={() => {
+                setSelectedIdx(idx);
+                onSelect?.(assoc);
+              }}
             >
               <div className="top3-tab-left">
                 <span className="rank-num">#{idx + 1}</span>
@@ -302,17 +284,24 @@ export default function RecommendationCard({ result, onSelect, selectedId = null
           <button
             type="button"
             className="top3-more-btn"
-            onClick={() => setShowAll((v) => !v)}
+            onClick={() => {
+              const next = !showAll;
+              setShowAll(next);
+              if (!next && selectedIdx >= 4) {
+                setSelectedIdx(0);
+                if (result.top_associations[0]) onSelect?.(result.top_associations[0]);
+              }
+            }}
           >
             {showAll ? (
               <>
                 <ChevronUp size={14} />
-                <span>Afficher moins (Top 3)</span>
+                <span>Afficher moins (Top 4)</span>
               </>
             ) : (
               <>
                 <ChevronDown size={14} />
-                <span>Afficher plus ({Math.min(9, result.top_associations.length)} propositions)</span>
+                <span>Afficher plus ({Math.min(8, result.top_associations.length)} propositions)</span>
               </>
             )}
           </button>
@@ -320,7 +309,11 @@ export default function RecommendationCard({ result, onSelect, selectedId = null
       )}
 
       {/* Détail complet de l'association sélectionnée */}
-      {selected && (
+      {!selected ? (
+        <p className="reco-sub" style={{ textAlign: "center", padding: "18px 8px 6px" }}>
+          Sélectionnez une culture mixte ci-dessus pour consulter son détail et débloquer toutes les analyses.
+        </p>
+      ) : (
         <div className="assoc-detail" role="tabpanel">
           <div className="assoc-detail-head">
             <div>

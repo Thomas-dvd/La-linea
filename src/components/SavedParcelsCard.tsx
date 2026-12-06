@@ -1,4 +1,4 @@
-import { Bookmark } from "lucide-react";
+import { Bookmark, Trash2 } from "lucide-react";
 import { areaHa, centroidOf } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 
@@ -16,12 +16,14 @@ interface SavedParcelsCardProps {
   saved: SavedParcel[];
   currentParcel: RpgFeature | null;
   onSaveCurrent: () => void;
+  onRemoveSaved: (id: string) => void;
 }
 
 export default function SavedParcelsCard({
   saved,
   currentParcel,
   onSaveCurrent,
+  onRemoveSaved,
 }: SavedParcelsCardProps) {
   const currentId = currentParcel ? String(currentParcel.properties.id_parcel) : null;
   const alreadySaved = currentId ? saved.some((s) => s.id === currentId) : false;
@@ -30,13 +32,17 @@ export default function SavedParcelsCard({
     <section className="block-card saved-card" aria-label="Sauvegarder la parcelle">
       <button
         type="button"
-        className="btn-save-parcel"
-        onClick={onSaveCurrent}
-        disabled={!currentParcel || alreadySaved}
+        className={`btn-save-parcel ${alreadySaved ? "is-saved" : ""}`}
+        onClick={() => {
+          if (!currentId) return;
+          if (alreadySaved) onRemoveSaved(currentId);
+          else onSaveCurrent();
+        }}
+        disabled={!currentParcel}
         style={{ width: "100%", justifyContent: "center" }}
       >
-        <Bookmark size={15} />
-        <span>{alreadySaved ? "Déjà sauvegardée" : "Sauvegarder"}</span>
+        {alreadySaved ? <Trash2 size={15} /> : <Bookmark size={15} />}
+        <span>{alreadySaved ? "Supprimer" : "Sauvegarder"}</span>
       </button>
     </section>
   );
