@@ -56,8 +56,9 @@ const CROP_ECONOMICS: Record<string, CropEconomicRef> = {
   // maïs grain non irrigué. R Agreste SAA 2024 et 2025 : 87 et 77 (le moteur raisonne en sec) ; P moyenne
   // 3 ans (FranceAgriMer 2025 : 165 ; Réussir nov. 2026 : 250 rendu Bordeaux) ; C NV
   mais: { baseYieldQha: 82, priceEurPerT: 190, seedCostEurHa: 185, fertCostEurHa: 225, phytoCostEurHa: 135, harvestedForGrain: true },
-  // R SAA 21-25 48,2 ; P NV (pas de cotation publiée) ; C NV
-  sorgho: { baseYieldQha: 48, priceEurPerT: 195, seedCostEurHa: 115, fertCostEurHa: 155, phytoCostEurHa: 90, harvestedForGrain: true },
+  // R SAA 21-25 48,2 ; P Réussir / La Dépêche, 172 départ Indre/Cher (17-22 déc. 2025), une seule cotation
+  // (ancien 195 sans source) ; C NV
+  sorgho: { baseYieldQha: 48, priceEurPerT: 175, seedCostEurHa: 115, fertCostEurHa: 155, phytoCostEurHa: 90, harvestedForGrain: true },
   // R NV (agrégat « autres céréales » SAA 20-24 : 30,4) ; P NV ; C NV
   millet: { baseYieldQha: 34, priceEurPerT: 310, seedCostEurHa: 70, fertCostEurHa: 95, phytoCostEurHa: 50, harvestedForGrain: true },
   // R Eurostat 2025 : 16,2 (une seule année) ; P NV en conventionnel (bio 510-710, CRIT 2026) ; C NV
@@ -72,20 +73,31 @@ const CROP_ECONOMICS: Record<string, CropEconomicRef> = {
   // ancien 16) ; P prix contrat Saipol 2024 et 2025 (Réussir) ; C NV
   cameline: { baseYieldQha: 14, priceEurPerT: 600, seedCostEurHa: 75, fertCostEurHa: 65, phytoCostEurHa: 45, harvestedForGrain: true },
   // paille + chènevis ramenés à la tonne de paille : recette ≈ 1 400 €/ha pour 8 t de paille (Chanvrière de
-  // l'Aube, Réussir, non daté). R paille SAA 21-25 : 63,3, contre 75 retenu (écart NV) ; C NV
-  chanvre: { baseYieldQha: 75, priceEurPerT: 175, seedCostEurHa: 145, fertCostEurHa: 95, phytoCostEurHa: 20, harvestedForGrain: true },
-  // R SAA 21-25 31,8 ; P Terres Univia 2023-24 (239-270), Réussir nov. 2026 ; C NV (engrais : P et K seulement)
-  pois: { baseYieldQha: 31, priceEurPerT: 250, seedCostEurHa: 135, fertCostEurHa: 35, phytoCostEurHa: 120, harvestedForGrain: true },
-  // R SAA 21-25 25,2 ; P Terres Univia 2023-24 (263), Réussir déc. 2025 (222) ; C NV
-  feverole: { baseYieldQha: 25, priceEurPerT: 250, seedCostEurHa: 125, fertCostEurHa: 30, phytoCostEurHa: 105, harvestedForGrain: true },
+  // l'Aube, Réussir, non daté). R paille SAA 21-25 : 63,3 (ancien 75), cohérent avec InterChanvre 2024 :
+  // 140 000 t de paille sur 22 600 ha, soit 6,2 t/ha (fiche filière chanvre FranceAgriMer 2026) ; C NV
+  chanvre: { baseYieldQha: 63, priceEurPerT: 175, seedCostEurHa: 145, fertCostEurHa: 95, phytoCostEurHa: 20, harvestedForGrain: true },
+  // R SAA 21-25 31,8 ; P Terres Univia 2023-24 (239-270), Réussir nov. 2026 ; C total Terres Inovia, guide
+  // féverole 2024 (charges du pois « proches » de celles de la féverole, 300-400 €/ha) : 350 retenu (ancien
+  // 290). Répartition NV : semences et phytos conservés, engrais (P et K seulement) = reste
+  pois: { baseYieldQha: 31, priceEurPerT: 250, seedCostEurHa: 135, fertCostEurHa: 95, phytoCostEurHa: 120, harvestedForGrain: true },
+  // R SAA 21-25 25,2 ; P Terres Univia 2023-24 (263), Réussir déc. 2025 (222) ; C total Terres Inovia, guide
+  // féverole 2024 (300-400 €/ha) : 350 retenu (ancien 260). Répartition NV : semences et phytos conservés,
+  // engrais (P et K) = reste
+  feverole: { baseYieldQha: 25, priceEurPerT: 250, seedCostEurHa: 125, fertCostEurHa: 120, phytoCostEurHa: 105, harvestedForGrain: true },
   // R SAA 21-25 25,2 ; P Terres Univia 2023-24 (443-499), Réussir 2026 ; C chambre d'agriculture des Landes 2025 (sec)
   soja: { baseYieldQha: 25, priceEurPerT: 460, seedCostEurHa: 225, fertCostEurHa: 100, phytoCostEurHa: 95, harvestedForGrain: true },
-  // R SAA 20-24 21,7 (lupin doux, toutes espèces) ; P NV ; C NV
-  lupin_blanc: { baseYieldQha: 22, priceEurPerT: 320, seedCostEurHa: 120, fertCostEurHa: 30, phytoCostEurHa: 85, harvestedForGrain: true },
-  // R SAA 2024 et 2025 : 17 et 15 ; P Terres Univia 2023-24 (850), Max Havelaar 2025-26 (1 019) ; C NV
-  lentille: { baseYieldQha: 14, priceEurPerT: 950, seedCostEurHa: 145, fertCostEurHa: 25, phytoCostEurHa: 70, harvestedForGrain: true },
-  // R SAA 2024 et 2025 : 19 et 16 ; P Terres Univia 2023-24 (729), Max Havelaar 2025-26 (769) ; C NV
-  pois_chiche: { baseYieldQha: 17, priceEurPerT: 750, seedCostEurHa: 135, fertCostEurHa: 25, phytoCostEurHa: 75, harvestedForGrain: true },
+  // R SAA 20-24 21,7 (lupin doux, toutes espèces) ; P NV (320 conservé, dans la grille 300-450 €/t du guide
+  // Terres Inovia 2022) ; C Terres Inovia, guide lupin 2022, lupin d'hiver : semences 200, P et K 140,
+  // herbicides 110 + fongicides 50 (total 500)
+  lupin_blanc: { baseYieldQha: 22, priceEurPerT: 320, seedCostEurHa: 200, fertCostEurHa: 140, phytoCostEurHa: 160, harvestedForGrain: true },
+  // R SAA 2024 et 2025 : 17 et 15 ; P Terres Univia 2023-24 (850), Max Havelaar 2025-26 (1 019) ; C Terres
+  // Inovia, guide lentille 2023 : semences 150, P et K 174, herbicides 155 + insecticides 19 + fongicides 20
+  // (total 518)
+  lentille: { baseYieldQha: 14, priceEurPerT: 950, seedCostEurHa: 150, fertCostEurHa: 174, phytoCostEurHa: 194, harvestedForGrain: true },
+  // R SAA 2024 et 2025 : 19 et 16 ; P Terres Univia 2023-24 (729), Max Havelaar 2025-26 (769) ; C Terres
+  // Inovia, guide pois chiche 2023 (conventionnel) : semences 200, P et K non comptés (raisonnés sur la
+  // rotation), herbicides 96 + insecticides 0-56 + fongicides 0-40, soit 144 en moyenne (total 296-392)
+  pois_chiche: { baseYieldQha: 17, priceEurPerT: 750, seedCostEurHa: 200, fertCostEurHa: 0, phytoCostEurHa: 144, harvestedForGrain: true },
   // vesce grain. R NV : aucune statistique Agreste ni référence Arvalis ou Terres Inovia trouvée en grain pur
   // (recherche du 2026-12-06). L'ancien 42 q/ha dépassait la féverole (SAA 21-25 : 25,2). Valeur prudente :
   // 15 q/ha, bas de la fourchette 15-25 relevée en recette, à confirmer. P NV (155 conservé, sous pois et
