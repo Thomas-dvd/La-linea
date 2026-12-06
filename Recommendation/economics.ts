@@ -417,6 +417,12 @@ export function estimatePureCropEconomics(
 /** Lentille associée à un tuteur : 66 % de son rendement seul (Viguier et al. 2018). */
 const LENTILLE_ASSOCIEE_RELATIF = 0.66;
 
+/** Lentille + tuteur : la lentille garde 66 % de son rendement seul, le tuteur prend le reste du LER. */
+function relatifLentilleTuteuree(speciesId: string, lerMid: number): number {
+  if (speciesId === "lentille") return LENTILLE_ASSOCIEE_RELATIF;
+  return Math.max(0, lerMid - LENTILLE_ASSOCIEE_RELATIF);
+}
+
 /** Coût d'un passage de semis supplémentaire (45 à 60 €/ha, références de travaux par tiers). */
 const PASSAGE_SEMIS_EUR_HA = 50;
 /** Triage (€/t récoltée) : 20 €/t au nettoyeur-séparateur, 40 €/t s'il faut un trieur alvéolaire. */
@@ -470,11 +476,7 @@ export function estimateAssociationEconomics(
     const share = harvested && harvestedWeightSum > 0 ? rawWeights[idx] / harvestedWeightSum : 0;
     // Rendement relatif (part du rendement seul). Lentille tuteurée : 0,66 mesuré (1,06 contre 1,61 t/ha,
     // Viguier et al. 2018) ; le tuteur prend le reste du LER.
-    const relatif = lentilleTuteuree
-      ? s.id === "lentille"
-        ? LENTILLE_ASSOCIEE_RELATIF
-        : Math.max(0, lerMid - LENTILLE_ASSOCIEE_RELATIF)
-      : share * lerRecolte;
+    const relatif = lentilleTuteuree ? relatifLentilleTuteuree(s.id, lerMid) : share * lerRecolte;
     const mixYieldQha = harvested ? Math.round(pureYieldQha * relatif * 10) / 10 : 0;
     const revenueEurHa = Math.round((mixYieldQha / 10) * ref.priceEurPerT);
 

@@ -147,11 +147,12 @@ export function buildMultiYearRotation(
       ? `Rupture de famille dominante (${domFam}) : limite les maladies telluriques et foliaires.`
       : `Présence d'une compagne d'une autre famille (${families.join(", ")}) atténuant le risque sanitaire.`;
 
-    const weedBreakNote = alternatesSeason
-      ? `Alternance ${prevSeason} → ${seasonType} : perturbe fortement le stock semencier des adventices.`
-      : i === 0
-        ? `Couvert multi-espèces (${seasonType}) limitant la levée des adventices dès l'implantation.`
-        : `Maintien d'un couvert associé étouffant ; prévoir un faux-semis avant implantation.`;
+    let weedBreakNote = `Maintien d'un couvert associé étouffant ; prévoir un faux-semis avant implantation.`;
+    if (alternatesSeason) {
+      weedBreakNote = `Alternance ${prevSeason} → ${seasonType} : perturbe fortement le stock semencier des adventices.`;
+    } else if (i === 0) {
+      weedBreakNote = `Couvert multi-espèces (${seasonType}) limitant la levée des adventices dès l'implantation.`;
+    }
 
     steps.push({
       yearIndex: i + 1,

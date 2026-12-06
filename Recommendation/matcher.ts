@@ -70,7 +70,9 @@ function scoreSynergies(specs: PlantSpec[]): {
 
   const hasFixer = specs.some((s) => s.nitrogen_fixer);
   const hasDemanding = specs.some((s) => s.nitrogen_demand !== "faible");
-  const nitrogen = hasFixer && hasDemanding ? 100 : hasFixer ? 75 : 30;
+  // Complémentarité azotée : fixatrice + espèce exigeante (transfert d'azote) > fixatrice seule > aucune
+  let nitrogen = 30;
+  if (hasFixer) nitrogen = hasDemanding ? 100 : 75;
 
   const hasPushPull = specs.some((s) => s.push_pull_role !== null);
   const families = new Set(specs.map((s) => s.botanical_family));

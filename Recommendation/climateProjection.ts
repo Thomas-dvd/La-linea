@@ -53,6 +53,16 @@ export interface ClimateProjectionComparison {
  * - 2050 : niveau +2,7 °C TRACC France
  * Modulés légèrement selon la latitude (réchauffement et assèchement estival plus marqués au sud de 45°N).
  */
+/**
+ * Valeur saisonnière d'un mois (0 = janvier) : hiver = décembre à février, été = juin à août,
+ * le reste en intersaison (découpage météorologique utilisé par DRIAS).
+ */
+function bySeason(monthIdx: number, winter: number, summer: number, springAutumn: number): number {
+  if (monthIdx === 11 || monthIdx === 0 || monthIdx === 1) return winter;
+  if (monthIdx >= 5 && monthIdx <= 7) return summer;
+  return springAutumn;
+}
+
 export function projectParcelClimate(
   profile: ParcelProfile,
   horizon: ClimateHorizon,
@@ -92,25 +102,13 @@ export function projectParcelClimate(
   const monthlyTemps = profile.climate.temperatures.monthly_mean_c ?? [];
   const nextMonthlyTemps = monthlyTemps.map((t, idx) => {
     if (t == null) return null;
-    const isWinter = idx === 11 || idx === 0 || idx === 1;
-    const isSummer = idx >= 5 && idx <= 7;
-    const delta = isWinter
-      ? cfg.tempWinterDelta
-      : isSummer
-        ? cfg.tempSummerDelta
-        : cfg.tempSpringAutumnDelta;
+    const delta = bySeason(idx, cfg.tempWinterDelta, cfg.tempSummerDelta, cfg.tempSpringAutumnDelta);
     return Math.round((t + delta) * 10) / 10;
   });
 
   const monthlyRain = profile.climate.precipitation.monthly_mm ?? [];
   const nextMonthlyRain = monthlyRain.map((r, idx) => {
-    const isWinter = idx === 11 || idx === 0 || idx === 1;
-    const isSummer = idx >= 5 && idx <= 7;
-    const factor = isWinter
-      ? cfg.winterRainFactor
-      : isSummer
-        ? cfg.summerRainFactor
-        : cfg.springAutumnRainFactor;
+    const factor = bySeason(idx, cfg.winterRainFactor, cfg.summerRainFactor, cfg.springAutumnRainFactor);
     return Math.round(r * factor * 10) / 10;
   });
 
