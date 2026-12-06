@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "@fontsource-variable/inter/opsz.css";
-import "@fontsource/open-sauce-sans/400.css";
+import "./police-400.css";
 import "@fontsource/open-sauce-sans/500.css";
 import "@fontsource/open-sauce-sans/600.css";
 import "@fontsource/open-sauce-sans/700.css";
