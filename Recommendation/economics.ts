@@ -383,6 +383,14 @@ export interface CultureSeuleMoteur {
 }
 
 /**
+ * Vrai seulement pour un nombre strictement positif : NaN, undefined et valeurs négatives ou nulles
+ * sont rejetés (équivalent de `x > 0`, écrit en fonction pour garder la règle lisible).
+ */
+function estStrictementPositif(x: number | undefined): boolean {
+  return x !== undefined && x > 0;
+}
+
+/**
  * Culture pure de l'espèce principale (ou d'une autre espèce de l'association), chiffrée avec exactement les
  * mêmes références que le mélange : rendement, prix, semences pleine dose, engrais et phytos pleins, sans tri.
  * null si l'espèce n'est pas récoltée ou n'a pas de référence.
@@ -397,7 +405,7 @@ export function estimatePureCropEconomics(
   if (!s) return null;
   const spec = PLANT_BY_ID.get(s.id);
   const ref = cropRef(s.id, spec, estPrairie(assoc));
-  if (!ref.harvestedForGrain || !(ref.baseYieldQha > 0) || !(ref.priceEurPerT > 0)) return null;
+  if (!ref.harvestedForGrain || !estStrictementPositif(ref.baseYieldQha) || !estStrictementPositif(ref.priceEurPerT)) return null;
   const { pureYieldQha } = rendementPur(spec, ref, profile, zoneAgreste(profile), s.individual_score, options);
   const produitEurHa = Math.round((pureYieldQha / 10) * ref.priceEurPerT);
   const chargesEurHa = ref.seedCostEurHa + ref.fertCostEurHa + ref.phytoCostEurHa;
