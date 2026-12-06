@@ -4,7 +4,7 @@ import { fetchJson } from "../../../Soildata/http";
 import { RPG_CROP_LABELS } from "./rpgCodes";
 import { oublierReponse } from "../stockage";
 
-/** Registre Parcellaire Graphique — API Carto IGN (module RPG v2). */
+/** Registre Parcellaire Graphique : API Carto IGN (module RPG v2). */
 const API = "https://apicarto.ign.fr/api/rpg/v2";
 /** Millésimes publiés, du plus récent au plus ancien. */
 export const RPG_YEARS = [2024, 2023, 2022] as const;
@@ -64,7 +64,7 @@ export function cropLabel(code?: string | null): string {
   return RPG_CROP_LABELS[code] ?? code;
 }
 export function groupLabel(code?: string | null): string {
-  if (!code) return "—";
+  if (!code) return "n.d.";
   return RPG_GROUP_LABELS[code] ?? `Groupe ${code}`;
 }
 

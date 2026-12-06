@@ -217,10 +217,10 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
                     <span className="ss-day">{jourCourt(j.date)}</span>
                     <I size={20} />
                     <span className="ss-temp">
-                      {Number.isFinite(j.tmax) ? `${nf(j.tmax)}°` : "—"}{" "}
+                      {Number.isFinite(j.tmax) ? `${nf(j.tmax)}°` : "n.d."}{" "}
                       <small>{Number.isFinite(j.tmin) ? `${nf(j.tmin)}°` : ""}</small>
                     </span>
-                    <span className="ss-rain">{j.pluie >= 0.5 ? `${nf(j.pluie, 1)} mm` : "—"}</span>
+                    <span className="ss-rain">{j.pluie >= 0.5 ? `${nf(j.pluie, 1)} mm` : "0 mm"}</span>
                   </li>
                 );
               })}

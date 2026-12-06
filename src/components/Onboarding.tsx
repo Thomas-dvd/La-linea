@@ -12,7 +12,15 @@ interface Props {
   /** Titre et phrase d'accroche, si la version de l'interface les change */
   titre?: string;
   sousTitre?: string;
+  /** Mise en page de la V1 : mot « cultures mixtes » en tête et accueil qui tient dans la hauteur de l'écran */
+  v1?: boolean;
 }
+
+const STEPS_V1 = [
+  "Trouvez votre parcelle",
+  "Comparez les cultures mixtes adaptées",
+  "Récupérez votre plan et votre rapport PDF",
+];
 
 const STEPS = [
   "Trouvez votre parcelle",
@@ -21,7 +29,8 @@ const STEPS = [
 ];
 
 /** Écran d'accueil plein écran : recherche du champ puis entrée dans l'application. */
-export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre }: Props) {
+export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre, v1 = false }: Props) {
+  const etapes = v1 ? STEPS_V1 : STEPS;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [active, setActive] = useState(-1);
@@ -105,7 +114,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
   const showList = open && results.length > 0;
 
   return (
-    <div className="onb" role="dialog" aria-modal="true" aria-labelledby="onb-title">
+    <div className={v1 ? "onb onb-v1" : "onb"} role="dialog" aria-modal="true" aria-labelledby="onb-title">
       <div className="onb-left">
         <header className="onb-brand onb-in" style={{ "--d": 0 } as React.CSSProperties}>
           <img className="onb-logo" src={terraLogo} alt="TERRA" />
@@ -115,6 +124,11 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
         </header>
 
         <main className="onb-main">
+          {v1 && (
+            <span className="onb-kicker onb-in" style={{ "--d": 1 } as React.CSSProperties}>
+              Cultures mixtes, champ par champ
+            </span>
+          )}
           <h1 id="onb-title" className="onb-title onb-in" style={{ "--d": 1 } as React.CSSProperties}>
             {titre ?? "Où se trouve votre champ\u00a0?"}
           </h1>
@@ -146,7 +160,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
                 aria-controls={listId}
                 aria-autocomplete="list"
                 aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
-                placeholder="Commune, adresse ou coordonnées GPS"
+                placeholder={v1 ? "Commune, adresse ou GPS" : "Commune, adresse ou coordonnées GPS"}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -194,7 +208,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
           </div>
 
           <ol className="onb-steps onb-in" style={{ "--d": 5 } as React.CSSProperties} aria-label="Comment ça marche">
-            {STEPS.map((s, i) => (
+            {etapes.map((s, i) => (
               <li key={s}>
                 <span className="onb-step-num">{i + 1}</span>
                 <span>{s}</span>
@@ -217,7 +231,7 @@ export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre
       <aside className="onb-visual" aria-hidden="true">
         <img src={`${import.meta.env.BASE_URL}images/terra-champs.jpg`} alt="" fetchPriority="high" />
         <div className="onb-glass">
-          <span className="onb-glass-kicker">Exemple de résultat</span>
+          <span className="onb-glass-kicker">{v1 ? "Exemple de culture mixte" : "Exemple de résultat"}</span>
           <strong className="onb-glass-title">Blé tendre + Pois protéagineux</strong>
           <div className="onb-glass-row">
             <span className="onb-chip">LER 1,15 à 1,28</span>

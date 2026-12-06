@@ -53,7 +53,7 @@ def main() -> None:
         total_bytes += out_path.stat().st_size
         print(f"[{i:02d}/{len(shp_files)}] {out_path.name} ({len(gdf):,} parcelles, {size_mb:.1f} Mo) en {time.time() - t0:.1f}s")
 
-    print(f"\nTerminé en {time.time() - t_total:.1f}s — taille totale FGB : {total_bytes / (1024**3):.2f} Go")
+    print(f"\nTerminé en {time.time() - t_total:.1f}s : taille totale FGB : {total_bytes / (1024**3):.2f} Go")
 
 
 if __name__ == "__main__":

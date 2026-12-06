@@ -242,7 +242,7 @@ def main() -> None:
         sys.exit(1)
 
     total_size = sum(f.filesize for f in files)
-    print(f"\n{len(files)} fichier(s) trouvé(s) — taille totale : {format_size(total_size)}\n")
+    print(f"\n{len(files)} fichier(s) trouvé(s) : taille totale : {format_size(total_size)}\n")
     for f in files:
         print(f"  - {f.filename:<55} {format_size(f.filesize):>10}")
 

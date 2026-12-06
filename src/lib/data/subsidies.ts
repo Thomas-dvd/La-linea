@@ -71,7 +71,7 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
   {
     id: "pac-ecoregime",
     scope: "europe",
-    title: "Écorégime — Voie des pratiques (diversification des cultures)",
+    title: "Écorégime : Voie des pratiques (diversification des cultures)",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
     amountLabel: "~46–48 €/ha (base) · ~63–66 €/ha (supérieur) · ~93–110 €/ha (AB), sur toute l'exploitation",
     mixedCropLink:
@@ -84,7 +84,7 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
   {
     id: "pac-maec",
     scope: "europe",
-    title: "MAEC — Mesures Agro-Environnementales et Climatiques",
+    title: "MAEC : Mesures Agro-Environnementales et Climatiques",
     operator: "PAC 2023–2027 (2e pilier · FEADER + État / Agences de l'eau)",
     amountLabel: "Forfait pluriannuel sur 5 ans (selon territoire PAEC)",
     mixedCropLink:
@@ -97,7 +97,7 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
   {
     id: "pac-bcae7",
     scope: "europe",
-    title: "Conditionnalité BCAE 7 — Rotation & diversification",
+    title: "Conditionnalité BCAE 7 : Rotation & diversification",
     operator: "PAC 2023–2027 (Conditionnalité obligatoire)",
     amountLabel: "Condition d'accès aux aides PAC",
     mixedCropLink:
@@ -113,7 +113,7 @@ export const NATIONAL_SUBSIDIES: SubsidyItem[] = [
   {
     id: "fr-plan-proteines-materiel",
     scope: "france",
-    title: "Plan Protéines Végétales — Aides aux agroéquipements",
+    title: "Plan Protéines Végétales : Aides aux agroéquipements",
     operator: "FranceAgriMer / Planification écologique",
     amountLabel: "30 % HT (+10 pts JA, CUMA, Bio ou HVE)",
     mixedCropLink:
@@ -260,7 +260,7 @@ export const REGIONAL_SUBSIDIES: SubsidyItem[] = [
     scope: "region",
     regionCode: "28",
     regionName: "Normandie",
-    title: "PCAE Normandie — Autonomie protéique & transition végétale",
+    title: "PCAE Normandie : Autonomie protéique & transition végétale",
     operator: "Région Normandie (FEADER)",
     amountLabel: "Subventions agroéquipements & bâtiments de stockage",
     mixedCropLink:
@@ -290,7 +290,7 @@ export const REGIONAL_SUBSIDIES: SubsidyItem[] = [
     scope: "region",
     regionCode: "24",
     regionName: "Centre-Val de Loire",
-    title: "CAP Filières & PCAE — Diversification des grandes cultures",
+    title: "CAP Filières & PCAE : Diversification des grandes cultures",
     operator: "Région Centre-Val de Loire (FEADER)",
     amountLabel: "Aides aux matériels économes en intrants & diversification",
     mixedCropLink:
@@ -335,7 +335,7 @@ export const REGIONAL_SUBSIDIES: SubsidyItem[] = [
     scope: "region",
     regionCode: "93",
     regionName: "Provence-Alpes-Côte d'Azur",
-    title: "FEADER / PCAE — Résilience climatique & diversification",
+    title: "FEADER / PCAE : Résilience climatique & diversification",
     operator: "Région Sud PACA (FEADER)",
     amountLabel: "Aides aux investissements agroécologiques & économie d'eau",
     mixedCropLink:
@@ -350,7 +350,7 @@ export const REGIONAL_SUBSIDIES: SubsidyItem[] = [
     scope: "region",
     regionCode: "94",
     regionName: "Corse",
-    title: "FEADER / ODARC — Autonomie fourragère & diversification",
+    title: "FEADER / ODARC : Autonomie fourragère & diversification",
     operator: "Collectivité de Corse / ODARC (FEADER)",
     amountLabel: "Aides investissements matériels & autonomie alimentaire",
     mixedCropLink:

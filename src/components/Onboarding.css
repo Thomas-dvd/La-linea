@@ -524,3 +524,70 @@
   background: var(--surface);
   box-shadow: var(--shadow-pop);
 }
+
+/* V1 : sur-titre « Cultures mixtes » et accueil qui tient dans la hauteur de l'écran, sans défilement */
+.onb-v1 .onb-kicker {
+  display: inline-block;
+  align-self: flex-start;
+  margin-bottom: clamp(10px, 1.8vh, 16px);
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+
+@media (min-width: 901px) {
+  .onb-v1 .onb-left {
+    padding-top: clamp(16px, 3.2vh, 32px);
+    padding-bottom: clamp(16px, 3.2vh, 40px);
+  }
+
+  .onb-v1 .onb-main {
+    padding-top: clamp(12px, 3vh, 48px);
+  }
+
+  .onb-v1 .onb-title {
+    font-size: clamp(34px, min(5vw, 7.2vh), 62px);
+  }
+
+  .onb-v1 .onb-sub {
+    margin-top: clamp(10px, 1.8vh, 18px);
+    font-size: clamp(15px, 2.2vh, 17px);
+  }
+
+  .onb-v1 .onb-form {
+    margin-top: clamp(16px, 3.2vh, 32px);
+  }
+
+  .onb-v1 .onb-links {
+    margin-top: clamp(8px, 1.6vh, 18px);
+  }
+
+  .onb-v1 .onb-steps {
+    margin-top: clamp(14px, 3.6vh, 40px);
+  }
+
+  .onb-v1 .onb-sources {
+    margin-top: clamp(10px, 2.2vh, 24px);
+  }
+}
+
+@media (min-width: 901px) and (max-height: 700px) {
+  .onb-v1 .onb-steps li {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .onb-v1 .onb-field input,
+  .onb-v1 .onb-cta {
+    height: 46px;
+  }
+
+  .onb-v1 .onb-field-ico,
+  .onb-v1 .onb-field-load {
+    top: 14px;
+  }
+}

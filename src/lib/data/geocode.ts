@@ -26,7 +26,7 @@ export function parseCoordinates(q: string): { lat: number; lon: number } | null
   return { lat: a, lon: b };
 }
 
-/** Géocodage via la Géoplateforme IGN (adresses, communes, lieux-dits — France). */
+/** Géocodage via la Géoplateforme IGN (adresses, communes, lieux-dits : France). */
 export async function geocode(q: string): Promise<GeocodeResult[]> {
   const coords = parseCoordinates(q);
   if (coords) {

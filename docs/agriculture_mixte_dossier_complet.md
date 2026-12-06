@@ -1,5 +1,5 @@
 # L’Agriculture Mixte : Systèmes de Polyculture-Élevage et Systèmes Intégrés Cultures-Élevage (SICE)
-### Dossier scientifique de référence — Synthèse de l’enjeu global, mécanismes biophysiques et analyse détaillée par axe
+### Dossier scientifique de référence. Synthèse de l’enjeu global, mécanismes biophysiques et analyse détaillée par axe
 
 ---
 
@@ -7,7 +7,7 @@
 
 ### 1.1. Du découplage historique à la nécessité d’une réintégration systémique
 
-Au cours de la seconde moitié du XXᵉ siècle, la modernisation agricole dans les pays industrialisés s’est appuyée sur un paradigme de **spécialisation** — à l’échelle de l’exploitation comme à l’échelle des bassins de production — guidé par la recherche d’**économies d’échelle** et de gains de productivité horaire du travail ([Peyraud *et al.*, 2014](https://doi.org/10.1016/j.eja.2014.02.005)). En France, selon les résultats du **Recensement Agricole 2020** (*Agreste*, Ministère de l’Agriculture), les exploitations classées dans l’orientation technico-économique (OTEX) « polyculture et/ou polyélevage » ne représentent plus qu’**un peu plus de 10 %** des exploitations agricoles, alors qu’elles constituaient le modèle majoritaire dans les années 1950.
+Au cours de la seconde moitié du XXᵉ siècle, la modernisation agricole dans les pays industrialisés s’est appuyée sur un paradigme de **spécialisation** (à l’échelle de l’exploitation comme à l’échelle des bassins de production), guidé par la recherche d’**économies d’échelle** et de gains de productivité horaire du travail ([Peyraud *et al.*, 2014](https://doi.org/10.1016/j.eja.2014.02.005)). En France, selon les résultats du **Recensement Agricole 2020** (*Agreste*, Ministère de l’Agriculture), les exploitations classées dans l’orientation technico-économique (OTEX) « polyculture et/ou polyélevage » ne représentent plus qu’**un peu plus de 10 %** des exploitations agricoles, alors qu’elles constituaient le modèle majoritaire dans les années 1950.
 
 Cette trajectoire a provoqué un **découplage fonctionnel et spatial** entre productions végétales et animales, qui fragilise les équilibres biogéochimiques et économiques des agroécosystèmes ([Lemaire *et al.*, 2014](https://doi.org/10.1016/j.agee.2013.08.009)) :
 * **Dans les bassins spécialisés en grandes cultures** : simplification des rotations culturales, érosion continue des stocks de **Matière Organique des Sols (MOS)**, perte de biodiversité fonctionnelle et dépendance structurelle aux intrants exogènes (engrais azotés de synthèse issus du gaz naturel, produits phytopharmaceutiques). À l’échelle mondiale, la chaîne de valeur des engrais azotés de synthèse représente à elle seule environ **1,13 Gt $\text{CO}_2\text{e}$/an**, soit **10,6 % des émissions agricoles mondiales** et **2,1 % des émissions anthropiques totales de GES** ([Menegat *et al.*, 2022](https://doi.org/10.1038/s41598-022-18773-w)).
@@ -15,14 +15,14 @@ Cette trajectoire a provoqué un **découplage fonctionnel et spatial** entre pr
 
 ### 1.2. Formulation de l’enjeu global
 
-**L’enjeu global de l’agriculture mixte** — conceptualisée par la recherche agronomique sous les termes de **Systèmes Intégrés Cultures-Élevage (SICE)** ou ***Integrated Crop-Livestock Systems* (ICLS)** — consiste à **recoupler les cycles biogéochimiques (carbone, azote, phosphore, eau) et les flux économiques** entre compartiments végétal et animal ([FAO, 2010](https://www.fao.org/publications/card/en/c/1ffb177e-64c9-5e77-8614-1342b8643e9d/) ; [Bonaudo *et al.*, 2014](https://doi.org/10.1016/j.eja.2013.09.010)).
+**L’enjeu global de l’agriculture mixte**, conceptualisée par la recherche agronomique sous les termes de **Systèmes Intégrés Cultures-Élevage (SICE)** ou ***Integrated Crop-Livestock Systems* (ICLS)**, consiste à **recoupler les cycles biogéochimiques (carbone, azote, phosphore, eau) et les flux économiques** entre compartiments végétal et animal ([FAO, 2010](https://www.fao.org/publications/card/en/c/1ffb177e-64c9-5e77-8614-1342b8643e9d/) ; [Bonaudo *et al.*, 2014](https://doi.org/10.1016/j.eja.2013.09.010)).
 
-Il s’agit de substituer, autant que possible, des **régulations écologiques internes** (fixation symbiotique de l’azote, recyclage organique, contrôle biologique des bioagresseurs) à des **intrants industriels exogènes**. Cette démarche s’inscrit directement au cœur des **10 éléments de l’agroécologie** formalisés par la FAO — en particulier les principes de *diversité*, *synergies*, *recyclage*, *efficience* et *résilience* ([FAO, 2018](https://www.fao.org/3/i9037en/I9037EN.pdf)).
+Il s’agit de substituer, autant que possible, des **régulations écologiques internes** (fixation symbiotique de l’azote, recyclage organique, contrôle biologique des bioagresseurs) à des **intrants industriels exogènes**. Cette démarche s’inscrit directement au cœur des **10 éléments de l’agroécologie** formalisés par la FAO : en particulier les principes de *diversité*, *synergies*, *recyclage*, *efficience* et *résilience* ([FAO, 2018](https://www.fao.org/3/i9037en/I9037EN.pdf)).
 
 > [!IMPORTANT]
 > **Postulat scientifique central** : l’agriculture mixte ne tire pas sa performance d’une simple *juxtaposition* de cultures et d’animaux (coexistence), mais de leur **intégration fonctionnelle** (complémentarité et synergie), permettant de générer des **économies de gamme** (*economies of scope*) et des services écosystémiques qu’aucun atelier spécialisé ne peut produire isolément ([Martin *et al.*, 2016](https://doi.org/10.1007/s13593-016-0390-x)).
 
-Face aux trois crises convergentes du XXIᵉ siècle — **dérèglement climatique et érosion de la biodiversité**, **volatilité géopolitique des intrants énergétiques et protéiques**, et **renouvellement démographique des agriculteurs** — l’enjeu n’est pas un retour nostalgique à la ferme de polyculture-élevage des années 1950, mais la **reconception moderne de la mixité**, tant à l’échelle de la ferme qu’à l’échelle du territoire.
+Face aux trois crises convergentes du XXIᵉ siècle (**dérèglement climatique et érosion de la biodiversité**, **volatilité géopolitique des intrants énergétiques et protéiques**, et **renouvellement démographique des agriculteurs**), l’enjeu n’est pas un retour nostalgique à la ferme de polyculture-élevage des années 1950, mais la **reconception moderne de la mixité**, tant à l’échelle de la ferme qu’à l’échelle du territoire.
 
 ---
 
@@ -65,7 +65,7 @@ flowchart TD
 
 1. **Intégration à l’échelle de la parcelle** : cultures et animaux se succèdent ou cohabitent sur la même surface (pâturage de **CIPAN/CIVE** en interculture, **déprimage** de céréales d’hiver par des ovins avant la montaison, pâturage sous vergers ou agroforesterie).
 2. **Intégration à l’échelle de l’exploitation** : une même unité économique pilote l’assolement (rotations longues avec prairies temporaires) et le troupeau, assurant l’autonomie fourragère/protéique et la restitution organique.
-3. **Intégration à l’échelle du territoire (ICET — *Intégration Culture-Élevage à l’échelle du Territoire*)** : des exploitations spécialisées voisines (céréaliers et éleveurs) mettent en place des échanges contractualisés de matière, de foncier ou d’animaux, recréant un « méta-système » mixte à l’échelle d’un petit territoire agricole ([Martin *et al.*, 2016](https://doi.org/10.1007/s13593-016-0390-x)).
+3. **Intégration à l’échelle du territoire (ICET : *Intégration Culture-Élevage à l’échelle du Territoire*)** : des exploitations spécialisées voisines (céréaliers et éleveurs) mettent en place des échanges contractualisés de matière, de foncier ou d’animaux, recréant un « méta-système » mixte à l’échelle d’un petit territoire agricole ([Martin *et al.*, 2016](https://doi.org/10.1007/s13593-016-0390-x)).
 
 ### 2.3. Architecture des flux biogéochimiques dans un SICE
 
@@ -106,13 +106,13 @@ flowchart LR
 
 ---
 
-### Enjeu 1 : Agronomique et pédologique — Dynamique des sols, cycles nutritifs et maîtrise sanitaire
+### Enjeu 1 : Agronomique et pédologique. Dynamique des sols, cycles nutritifs et maîtrise sanitaire
 
 L’enjeu agronomique constitue le socle biophysique de l’agriculture mixte. Il vise à restaurer la **fertilité intrinsèque des sols** et à mobiliser les **régulations biologiques** afin de réduire l’usage d’engrais minéraux et de produits phytopharmaceutiques.
 
 #### 1.1. Dynamique de la Matière Organique des Sols (MOS) et propriétés physico-chimiques
 En grandes cultures spécialisées, l’exportation répétée de la biomasse et le travail mécanique du sol accélèrent l’oxydation du carbone organique. Dans un SICE, la restitution combinée des **effluents d’élevage** (notamment le fumier pailleux ou composté, riche en carbone stable) et des **résidus racinaires de prairies** agit simultanément sur les trois piliers de la fertilité pédologique :
-* **Fertilité physique** : la matière organique humifiée s’associe aux particules d’argile via des ponts calciques pour former le **Complexe Argilo-Humique (CAH)**. Cela accroît la stabilité structurale des agrégats, réduit la battance et le ruissellement érosif, améliore la porosité et augmente la **Réserve Utile en eau (RU)** — améliorant la résilience hydrique des cultures face aux épisodes de sécheresse.
+* **Fertilité physique** : la matière organique humifiée s’associe aux particules d’argile via des ponts calciques pour former le **Complexe Argilo-Humique (CAH)**. Cela accroît la stabilité structurale des agrégats, réduit la battance et le ruissellement érosif, améliore la porosité et augmente la **Réserve Utile en eau (RU)** : améliorant la résilience hydrique des cultures face aux épisodes de sécheresse.
 * **Fertilité chimique** : les effluents restituent de l’azote ($\text{N}$), du phosphore ($\text{P}$), du potassium ($\text{K}$), du soufre et des oligo-éléments. Par ailleurs, l’humus possède une **Capacité d’Échange Cationique (CEC)** très élevée, qui retient les cations nutritifs ($\text{Ca}^{2+}$, $\text{Mg}^{2+}$, $\text{K}^{+}$, $\text{NH}_4^{+}$) et limite leur lessivage.
 * **Fertilité biologique** : les apports organiques et la rhizosphère dense des prairies nourrissent les réseaux trophiques du sol (bactéries, champignons mycorhiziens arbusculaires, collemboles, vers de terre anéciques), indispensables à la minéralisation progressive des nutriments et à la bioturbation.
 
@@ -131,7 +131,7 @@ La simplification des rotations en zones céréalières (ex. : colza–blé–or
 
 ---
 
-### Enjeu 2 : Zootechnique et autonomie alimentaire — Efficience nette et souveraineté protéique
+### Enjeu 2 : Zootechnique et autonomie alimentaire. Efficience nette et souveraineté protéique
 
 L’enjeu zootechnique porte sur la capacité du troupeau à **convertir efficacement des ressources végétales locales et non concurrentielles** en produits animaux à haute valeur nutritionnelle, tout en optimisant la santé et le bien-être animal.
 
@@ -154,7 +154,7 @@ La reconception agroécologique des systèmes mixtes s’accompagne d’évoluti
 
 ---
 
-### Enjeu 3 : Économique et financier — Économies de gamme, gestion du risque et structure de coûts
+### Enjeu 3 : Économique et financier. Économies de gamme, gestion du risque et structure de coûts
 
 D’un point de vue microéconomique, la polyculture-élevage soulève une question centrale : pourquoi un système reconnu pour ses vertus écologiques recule-t-il statistiquement face à la spécialisation ? La réponse réside dans l’arbitrage entre **économies d’échelle** et **économies de gamme**, ainsi que dans la structure des coûts fixes.
 
@@ -184,7 +184,7 @@ En polyculture-élevage, ce risque est amplifié par l’effet de **double équi
 
 ---
 
-### Enjeu 4 : Environnemental, climatique et biodiversité — Bilans biogéochimiques et arbitrages
+### Enjeu 4 : Environnemental, climatique et biodiversité. Bilans biogéochimiques et arbitrages
 
 L’évaluation scientifique des performances environnementales de l’agriculture mixte exige une **approche en Analyse de Cycle de Vie (ACV)** rigoureuse, afin de ne pas occulter les arbitrages (*trade-offs*) entre différentes externalités.
 
@@ -192,7 +192,7 @@ L’évaluation scientifique des performances environnementales de l’agricultu
 Selon le rapport mondial de la **FAO** (*Pathways towards lower emissions*, basé sur le modèle GLEAM, [FAO, 2023](https://openknowledge.fao.org/handle/20.500.14283/cc9029en)), les systèmes agroalimentaires d’élevage émettent environ **6,2 Gt $\text{CO}_2\text{e}$/an**, soit approximativement **12 % des émissions anthropiques mondiales de GES** (principalement du méthane entérique $\text{CH}_4$, du protoxyde d’azote $\text{N}_2\text{O}$ issu des déjections et des sols, et du $\text{CO}_2$ lié au changement d’affectation des terres et à l’énergie).
 
 L’agriculture mixte ne supprime pas les émissions entériques des ruminants, mais elle agit simultanément sur **trois leviers d’atténuation majeurs** :
-1. **Séquestration de carbone organique dans les sols** : l’étude de référence de l’**INRAE** commanditée par l’ADEME et le Ministère de l’Agriculture (*Pellerin, Bamière et al., 2019* — *« Stocker du carbone dans les sols français : quel potentiel au regard de l’objectif de 4 pour 1000 et à quel coût ? »*) établit que les **prairies permanentes représentent à elles seules environ 22 % du stock total de carbone des sols** en France métropolitaine. L’étude montre qu’en combinant l’allongement des prairies temporaires, l’optimisation des prairies permanentes, les cultures intermédiaires, l’agroforesterie et les apports organiques, l’agriculture française dispose d’un potentiel de stockage additionnel net d’environ **31 Mt $\text{CO}_2\text{e}$/an sur 30 ans** (soit environ **41 % des émissions agricoles nationales**).
+1. **Séquestration de carbone organique dans les sols** : l’étude de référence de l’**INRAE** commanditée par l’ADEME et le Ministère de l’Agriculture (*Pellerin, Bamière et al., 2019* : *« Stocker du carbone dans les sols français : quel potentiel au regard de l’objectif de 4 pour 1000 et à quel coût ? »*) établit que les **prairies permanentes représentent à elles seules environ 22 % du stock total de carbone des sols** en France métropolitaine. L’étude montre qu’en combinant l’allongement des prairies temporaires, l’optimisation des prairies permanentes, les cultures intermédiaires, l’agroforesterie et les apports organiques, l’agriculture française dispose d’un potentiel de stockage additionnel net d’environ **31 Mt $\text{CO}_2\text{e}$/an sur 30 ans** (soit environ **41 % des émissions agricoles nationales**).
 2. **Évitement d’émissions liées aux engrais azotés de synthèse** : chaque tonne d’azote minéral remplacée par de la fixation symbiotique et du recyclage organique évite les émissions du procédé Haber-Bosch (38,8 % du bilan GES des engrais azotés, [Menegat *et al.*, 2022](https://doi.org/10.1038/s41598-022-18773-w)).
 3. **Limitation de la déforestation importée** : l’autonomie protéique locale réduit l’empreinte liée au changement d’affectation des terres (*Land Use Change*) dans les pays exportateurs de soja.
 
@@ -207,7 +207,7 @@ La biodiversité agricole dépend directement de la **complexité compositionnel
 
 ---
 
-### Enjeu 5 : Organisationnel, humain et social — Travail, charge cognitive et transmissibilité
+### Enjeu 5 : Organisationnel, humain et social. Travail, charge cognitive et transmissibilité
 
 L’approche scientifique de la durabilité ne peut ignorer le pilier social. De nombreux travaux de l’INRAE (notamment autour de la méthode *Bilan Travail*) montrent que les contraintes humaines et organisationnelles expliquent en grande partie l’érosion de la polyculture-élevage.
 
@@ -231,7 +231,7 @@ La combinaison de foncier, de cheptel, de bâtiments d’élevage et de matérie
 
 ---
 
-### Enjeu 6 : Territorial, filières et politiques publiques — Dépasser le verrouillage sociotechnique
+### Enjeu 6 : Territorial, filières et politiques publiques. Dépasser le verrouillage sociotechnique
 
 L’adoption de systèmes mixtes ne dépend pas uniquement des choix individuels des agriculteurs ; elle est fortement contrainte par l’environnement institutionnel, industriel et territorial.
 
@@ -304,7 +304,7 @@ Dans un marché où les externalités négatives (pollution azotée, émissions 
 * **FAO (2023).** *Pathways towards lower emissions – A global assessment of the greenhouse gas emissions and mitigation options from livestock agrifood systems*. Rome, FAO (modèle GLEAM).
   * Dépôt officiel : [openknowledge.fao.org](https://openknowledge.fao.org/handle/20.500.14283/cc9029en)
 * **Pellerin, S., Bamière, L. *et al.* (2019).** *Stocker du carbone dans les sols français : quel potentiel au regard de l’objectif de 4 pour 1000 et à quel coût ?* Étude scientifique INRA (INRAE) commanditée par l’ADEME et le Ministère de l’Agriculture et de l’Alimentation (publiée aux éditions Quæ).
-* **Agreste / Ministère de l’Agriculture (2020–2022).** *Recensement Agricole 2020 — Résultats définitifs et évolution des orientations technico-économiques (OTEX)*.
+* **Agreste / Ministère de l’Agriculture (2020–2022).** *Recensement Agricole 2020 : Résultats définitifs et évolution des orientations technico-économiques (OTEX)*.
 
 ### Articles scientifiques à comité de lecture
 * **Anglade, J., Billen, G., & Garnier, J. (2015).** Relationships for estimating $\text{N}_2$ fixation in legumes: incidence for N balance of legume-based cropping systems in Europe. *Ecosphere*, 6(3), art37. [https://doi.org/10.1890/ES14-00353.1](https://doi.org/10.1890/ES14-00353.1)

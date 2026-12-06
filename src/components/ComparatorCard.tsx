@@ -254,7 +254,7 @@ export default function ComparatorCard({ profile, result, surfaceHa }: Comparato
                   <td className="tnum">
                     {sp.harvested ? `${fmt(sp.mixYieldQha, 1)} q/ha` : "Couvert / gélive"}
                   </td>
-                  <td className="tnum">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "—"}</td>
+                  <td className="tnum">{sp.harvested ? `${fmt(sp.priceEurPerT, 0)} €/t` : "n.d."}</td>
                   <td className="tnum">
                     <strong>{sp.harvested ? `${fmt(sp.revenueEurHa, 0)} €/ha` : "0 €"}</strong>
                   </td>

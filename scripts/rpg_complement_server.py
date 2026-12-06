@@ -106,7 +106,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="TERRA — RPG Complété 2023 (hors PAC)", lifespan=lifespan)
+app = FastAPI(title="TERRA : RPG Complété 2023 (hors PAC)", lifespan=lifespan)
 
 # Origines autorisées : le serveur de développement de TERRA par défaut, d'autres via RPG_ALLOWED_ORIGINS
 # (liste séparée par des virgules). Pas de « * » : un site tiers ne doit pas pouvoir interroger ce service.

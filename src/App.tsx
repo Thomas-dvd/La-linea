@@ -1369,6 +1369,13 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     <>
       {showOnboarding && !activeParcel && (
         <Onboarding
+          v1={variant === "complet"}
+          titre={variant === "complet" ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
+          sousTitre={
+            variant === "complet"
+              ? "Trouvez votre parcelle : TERRA vous dit quelles cultures mixtes semer, ce que vous y gagnez et comment les conduire."
+              : undefined
+          }
           onPick={(r) => {
             setShowOnboarding(false);
             selectResult(r);

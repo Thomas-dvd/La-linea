@@ -1,5 +1,5 @@
 // Libellés des codes cultures PAC/RPG.
-// Source : EuroCrops (Schneider et al.), table fr_2018.csv, Zenodo 10.5281/zenodo.14094196 — CC-BY 4.0.
+// Source : EuroCrops (Schneider et al.), table fr_2018.csv, Zenodo 10.5281/zenodo.14094196, CC-BY 4.0.
 export const RPG_CROP_LABELS: Record<string, string> = {
 "AGR": "Agrume",
 "AIL": "Aïl",

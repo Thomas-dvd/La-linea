@@ -8,7 +8,7 @@ import { plantsPerHa, SOWING } from "./sowing";
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 
 export const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
-export const monthsLabel = (m: number[]) => (m.length ? m.map((x) => MONTHS[x - 1]).join(", ") : "—");
+export const monthsLabel = (m: number[]) => (m.length ? m.map((x) => MONTHS[x - 1]).join(", ") : "n.d.");
 
 export interface ImplantationRow {
   id: string;
@@ -98,8 +98,8 @@ export function implantation(
     const factor = mixed && n > 1 ? (pctItin != null ? pctItin / 100 : 1 / n) : 1;
     const depthItin = it ? milieuFourchette(it.sowingDepthCm) : null;
     const depthCm = depthItin ?? ref?.depthCm ?? null;
-    let dose = "—";
-    let quantite = "—";
+    let dose = "n.d.";
+    let quantite = "n.d.";
     let kg: number | null = null;
     if (ref?.mode === "kg") {
       const d = ref.doseKgHa * factor;
@@ -120,7 +120,7 @@ export function implantation(
       quantite,
       kg,
       depthCm,
-      profondeur: it ? it.sowingDepthCm : depthCm != null ? `${fmt(depthCm, 1)} cm` : "—",
+      profondeur: it ? it.sowingDepthCm : depthCm != null ? `${fmt(depthCm, 1)} cm` : "n.d.",
       semis: plant?.sowing_months ?? [],
       recolte: plant?.harvest_months ?? [],
     };

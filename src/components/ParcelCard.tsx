@@ -417,7 +417,7 @@ export default function ParcelCard({
             <dl className="kv-list">
               <div>
                 <dt>Texture</dt>
-                <dd>{soil?.texture.texture_class ?? "—"}</dd>
+                <dd>{soil?.texture.texture_class ?? "n.d."}</dd>
               </div>
               <div>
                 <dt>Argile / Limon / Sable (%)</dt>
@@ -461,7 +461,7 @@ export default function ParcelCard({
                   ) : soil?.texture.clay_pct != null ? (
                     `${fmt(soil.texture.clay_pct, 0)} % · ${fmt(soil.texture.silt_pct, 0)} % · ${fmt(soil.texture.sand_pct, 0)} %`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -503,7 +503,7 @@ export default function ParcelCard({
                   ) : soil?.fertility.organic_matter_pct != null ? (
                     `${fmt(soil.fertility.organic_matter_pct, 1)} %`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -523,7 +523,7 @@ export default function ParcelCard({
                   ) : soil?.fertility.cec_cmol_kg != null ? (
                     `${fmt(soil.fertility.cec_cmol_kg, 1)} cmol/kg`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -547,7 +547,7 @@ export default function ParcelCard({
                       <option value="hydromorphe">hydromorphe</option>
                     </select>
                   ) : (
-                    soil?.drainage.class ?? "—"
+                    soil?.drainage.class ?? "n.d."
                   )}
                 </dd>
               </div>
@@ -568,7 +568,7 @@ export default function ParcelCard({
                   ) : soil?.drainage.available_water_capacity_mm != null ? (
                     `${fmt(soil.drainage.available_water_capacity_mm, 0)} mm`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -589,7 +589,7 @@ export default function ParcelCard({
                   ) : soil?.depth_and_stoniness.coarse_fragments_pct != null ? (
                     `${fmt(soil.depth_and_stoniness.coarse_fragments_pct, 0)} %`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -628,7 +628,7 @@ export default function ParcelCard({
                   ) : climate?.temperatures.annual_mean_c != null ? (
                     `${fmt(climate.temperatures.annual_mean_c, 1)} °C`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -637,7 +637,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.temperatures.min_extreme_c != null
                     ? `${fmt(climate.temperatures.min_extreme_c, 1)} °C / ${fmt(climate.temperatures.max_extreme_c, 1)} °C`
-                    : "—"}
+                    : "n.d."}
                 </dd>
               </div>
               <div>
@@ -656,7 +656,7 @@ export default function ParcelCard({
                   ) : climate?.precipitation.annual_mm != null ? (
                     `${fmt(climate.precipitation.annual_mm, 0)} mm`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -676,7 +676,7 @@ export default function ParcelCard({
                   ) : climate?.evapotranspiration.annual_etp_mm != null ? (
                     `${fmt(climate.evapotranspiration.annual_etp_mm, 0)} mm (${fmt(climate.evapotranspiration.water_balance_mm, 0)} mm)`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -698,7 +698,7 @@ export default function ParcelCard({
                   ) : climate?.evapotranspiration.summer_deficit_mm != null ? (
                     `${fmt(climate.evapotranspiration.summer_deficit_mm, 0)} mm`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -726,7 +726,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.evapotranspiration.max_consecutive_dry_days != null
                     ? `${fmt(climate.evapotranspiration.max_consecutive_dry_days, 0)} j`
-                    : "—"}
+                    : "n.d."}
                 </dd>
               </div>
               <div>
@@ -734,7 +734,7 @@ export default function ParcelCard({
                 <dd>
                   {climate?.wind.mean_speed_kmh != null
                     ? `${fmt(climate.wind.mean_speed_kmh, 0)} km/h`
-                    : "—"}
+                    : "n.d."}
                 </dd>
               </div>
             </dl>
@@ -772,7 +772,7 @@ export default function ParcelCard({
                   ) : relief?.altitude_m != null ? (
                     `${fmt(relief.altitude_m, 0)} m`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -792,7 +792,7 @@ export default function ParcelCard({
                   ) : relief?.slope_pct != null ? (
                     `${fmt(relief.slope_pct, 1)} %`
                   ) : (
-                    "—"
+                    "n.d."
                   )}
                 </dd>
               </div>
@@ -801,7 +801,7 @@ export default function ParcelCard({
                 <dd>
                   {relief?.aspect_deg != null
                     ? `${aspectLabel(relief.aspect_deg)} (${relief.aspect_deg}°)`
-                    : "—"}
+                    : "n.d."}
                 </dd>
               </div>
               <div>

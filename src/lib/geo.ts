@@ -28,11 +28,11 @@ export function sampleInside(g: ParcelGeometry, target = 36): [number, number][]
 }
 
 export const fmt = (n: number | null | undefined, digits = 0) =>
-  n == null || Number.isNaN(n) ? "—" : n.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  n == null || Number.isNaN(n) ? "n.d." : n.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 export const eur = (n: number | null | undefined) =>
-  n == null || Number.isNaN(n) ? "—" : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  n == null || Number.isNaN(n) ? "n.d." : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 export const doyToDate = (doy: number | null) => {
-  if (doy == null) return "—";
+  if (doy == null) return "n.d.";
   const d = new Date(Date.UTC(2023, 0, doy));
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 };

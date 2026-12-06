@@ -1,4 +1,4 @@
-# Programme 2 — Moteur de Recommandation (`Recommendation/`)
+# Programme 2 : Moteur de Recommandation (`Recommendation/`)
 
 Ce document décrit les sources scientifiques, les jeux de données et le périmètre actuel du moteur de recommandation de cultures et d'associations mixtes.
 
@@ -34,7 +34,7 @@ Ce document décrit les sources scientifiques, les jeux de données et le périm
 
 ## 3. Processus complet de sélection (`Recommendation/`)
 
-### Étape 1 — Évaluation individuelle de chaque espèce ([`suitability.ts`](Recommendation/suitability.ts) & [`waterBalance.ts`](Recommendation/waterBalance.ts))
+### Étape 1 : Évaluation individuelle de chaque espèce ([`suitability.ts`](Recommendation/suitability.ts) & [`waterBalance.ts`](Recommendation/waterBalance.ts))
 Pour chacune des **64 espèces**, le moteur calcule une note de `0` à `100` à partir du `parcel_profile.json` :
 * **Sol (35 %) :**
   * **pH** via courbe trapézoïdale FAO EcoCrop (`100` dans `[opt_min, opt_max]`, décroissance linéaire jusqu'aux bornes absolues, `0` au-delà), avec calibration française (tolérance sols calcaires jusqu'à pH `8,1`, calcifuges stricts comme le lupin blanc plafonnés à `7,3`).
@@ -51,7 +51,7 @@ Pour chacune des **64 espèces**, le moteur calcule une note de `0` à `100` à 
 * **Loi du minimum de Liebig continue :** si un facteur critique (pH, T°, eau, gel, hydromorphie) tombe sous `45/100`, la note globale est plafonnée à `minCritical × 0,85 + 12` (un facteur bloquant ne peut pas être masqué par une moyenne).
 * Les champs `null` du JSON sont ignorés proprement sans produire de `NaN`.
 
-### Étape 2 — Filtrage & classement des associations ([`matcher.ts`](Recommendation/matcher.ts))
+### Étape 2 : Filtrage & classement des associations ([`matcher.ts`](Recommendation/matcher.ts))
 Pour chacune des **28 associations documentées** :
 1. **Exclusion allélopathique :** rejette toute paire incompatible (ex. Alliacées × Fabacées).
 2. **Aptitude du groupe (`74 %`) :** `0,65 × moyenne_espèces + 0,35 × espèce_la_plus_faible` + plafond de Liebig si un membre est `<= 42/100`.

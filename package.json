@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "TERRA — plateforme d'optimisation et de suivi des parcelles agricoles",
+  "description": "TERRA : plateforme d'optimisation et de suivi des parcelles agricoles",
   "scripts": {
     "dev": "vite",
     "build": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\" && tsc -b && vite build",

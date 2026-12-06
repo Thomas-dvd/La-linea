@@ -39,14 +39,14 @@ const BASE_STYLE: StyleSpecification = {
       tiles: [WMTS("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg")],
       tileSize: 256,
       maxzoom: 19,
-      attribution: "© IGN — Géoplateforme",
+      attribution: "© IGN, Géoplateforme",
     },
     plan: {
       type: "raster",
       tiles: [WMTS("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png")],
       tileSize: 256,
       maxzoom: 18,
-      attribution: "© IGN — Plan IGN",
+      attribution: "© IGN, Plan IGN",
     },
     bdtopo: {
       type: "vector",

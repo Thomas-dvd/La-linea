@@ -130,7 +130,7 @@ export function etapesSaison(
   const automne = s0 >= 8 && s0 <= 11;
   const fixatrices = assoc.species.filter((s) => PLANT_BY_ID.get(s.id)?.nitrogen_fixer).map((s) => s.common_name);
   const semences = fiche.rows
-    .filter((r) => r.quantite !== "—")
+    .filter((r) => r.quantite !== "n.d.")
     .map((r) => `${r.name} : ${r.quantite}`)
     .join(" · ");
 
