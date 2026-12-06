@@ -219,6 +219,97 @@ function makeDraft(profile: ParcelProfile): EditDraft {
 }
 
 
+/**
+ * Applique la saisie de l'exploitant au profil : chaque champ est relu et borné, la classe de texture
+ * et le bilan hydrique sont recalculés quand leurs composantes sont connues.
+ */
+function appliquerSaisie(profile: ParcelProfile, draft: EditDraft): ParcelProfile {
+  const clay = lireSaisie(draft.clayPct, profile.soil.texture.clay_pct, 0, 100);
+  const silt = lireSaisie(draft.siltPct, profile.soil.texture.silt_pct, 0, 100);
+  const sand = lireSaisie(draft.sandPct, profile.soil.texture.sand_pct, 0, 100);
+  const computedTexture =
+    clay != null && sand != null && silt != null
+      ? textureClass(clay, sand, silt)
+      : profile.soil.texture.texture_class;
+
+  const ph = lireSaisie(draft.ph, profile.soil.ph, 3, 10);
+  const mo = lireSaisie(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct, 0, 100);
+  const cec = lireSaisie(draft.cec, profile.soil.fertility.cec_cmol_kg, 0, 200);
+  const awc = lireSaisie(draft.awcMm, profile.soil.drainage.available_water_capacity_mm, 0, 500);
+  const coarse = lireSaisie(draft.coarsePct, profile.soil.depth_and_stoniness.coarse_fragments_pct, 0, 100);
+
+  const meanT = lireSaisie(draft.meanTempC, profile.climate.temperatures.annual_mean_c, -30, 40);
+  const annualRain = lireSaisie(draft.annualRainMm, profile.climate.precipitation.annual_mm, 0, 5000);
+  const annualEtp = lireSaisie(draft.annualEtpMm, profile.climate.evapotranspiration.annual_etp_mm, 0, 3000);
+  const summerDeficit = lireSaisie(
+    draft.summerDeficitMm,
+    profile.climate.evapotranspiration.summer_deficit_mm,
+    -2000,
+    2000,
+  );
+  const frostDays = lireSaisie(draft.frostDays, profile.climate.frost.frost_days_per_year, 0, 366);
+
+  const alt = lireSaisie(draft.altitudeM, profile.relief_and_environment.altitude_m, -500, 5000);
+  const slope = lireSaisie(draft.slopePct, profile.relief_and_environment.slope_pct, 0, 300);
+
+  return {
+    ...profile,
+    soil: {
+      ...profile.soil,
+      ph,
+      texture: {
+        clay_pct: clay,
+        silt_pct: silt,
+        sand_pct: sand,
+        texture_class: computedTexture,
+      },
+      drainage: {
+        class: draft.drainageClass,
+        available_water_capacity_mm: awc,
+        hydromorphic: draft.drainageClass === "hydromorphe",
+      },
+      depth_and_stoniness: {
+        ...profile.soil.depth_and_stoniness,
+        coarse_fragments_pct: coarse,
+      },
+      fertility: {
+        ...profile.soil.fertility,
+        organic_matter_pct: mo,
+        cec_cmol_kg: cec,
+      },
+    },
+    climate: {
+      ...profile.climate,
+      temperatures: {
+        ...profile.climate.temperatures,
+        annual_mean_c: meanT,
+      },
+      frost: {
+        ...profile.climate.frost,
+        frost_days_per_year: frostDays,
+      },
+      precipitation: {
+        ...profile.climate.precipitation,
+        annual_mm: annualRain,
+      },
+      evapotranspiration: {
+        ...profile.climate.evapotranspiration,
+        annual_etp_mm: annualEtp,
+        water_balance_mm:
+          annualRain != null && annualEtp != null
+            ? Math.round(annualRain - annualEtp)
+            : profile.climate.evapotranspiration.water_balance_mm,
+        summer_deficit_mm: summerDeficit,
+      },
+    },
+    relief_and_environment: {
+      ...profile.relief_and_environment,
+      altitude_m: alt,
+      slope_pct: slope,
+    },
+  };
+}
+
 interface ParcelCardProps {
   parcel: RpgFeature;
   profile: ParcelProfile | null;
@@ -264,93 +355,7 @@ export default function ParcelCard({
 
   const saveEdit = () => {
     if (!profile || !draft || !onUpdateProfile) return;
-
-    const clay = lireSaisie(draft.clayPct, profile.soil.texture.clay_pct, 0, 100);
-    const silt = lireSaisie(draft.siltPct, profile.soil.texture.silt_pct, 0, 100);
-    const sand = lireSaisie(draft.sandPct, profile.soil.texture.sand_pct, 0, 100);
-    const computedTexture =
-      clay != null && sand != null && silt != null
-        ? textureClass(clay, sand, silt)
-        : profile.soil.texture.texture_class;
-
-    const ph = lireSaisie(draft.ph, profile.soil.ph, 3, 10);
-    const mo = lireSaisie(draft.organicMatterPct, profile.soil.fertility.organic_matter_pct, 0, 100);
-    const cec = lireSaisie(draft.cec, profile.soil.fertility.cec_cmol_kg, 0, 200);
-    const awc = lireSaisie(draft.awcMm, profile.soil.drainage.available_water_capacity_mm, 0, 500);
-    const coarse = lireSaisie(draft.coarsePct, profile.soil.depth_and_stoniness.coarse_fragments_pct, 0, 100);
-
-    const meanT = lireSaisie(draft.meanTempC, profile.climate.temperatures.annual_mean_c, -30, 40);
-    const annualRain = lireSaisie(draft.annualRainMm, profile.climate.precipitation.annual_mm, 0, 5000);
-    const annualEtp = lireSaisie(draft.annualEtpMm, profile.climate.evapotranspiration.annual_etp_mm, 0, 3000);
-    const summerDeficit = lireSaisie(
-      draft.summerDeficitMm,
-      profile.climate.evapotranspiration.summer_deficit_mm,
-      -2000,
-      2000,
-    );
-    const frostDays = lireSaisie(draft.frostDays, profile.climate.frost.frost_days_per_year, 0, 366);
-
-    const alt = lireSaisie(draft.altitudeM, profile.relief_and_environment.altitude_m, -500, 5000);
-    const slope = lireSaisie(draft.slopePct, profile.relief_and_environment.slope_pct, 0, 300);
-
-    const updated: ParcelProfile = {
-      ...profile,
-      soil: {
-        ...profile.soil,
-        ph,
-        texture: {
-          clay_pct: clay,
-          silt_pct: silt,
-          sand_pct: sand,
-          texture_class: computedTexture,
-        },
-        drainage: {
-          class: draft.drainageClass,
-          available_water_capacity_mm: awc,
-          hydromorphic: draft.drainageClass === "hydromorphe",
-        },
-        depth_and_stoniness: {
-          ...profile.soil.depth_and_stoniness,
-          coarse_fragments_pct: coarse,
-        },
-        fertility: {
-          ...profile.soil.fertility,
-          organic_matter_pct: mo,
-          cec_cmol_kg: cec,
-        },
-      },
-      climate: {
-        ...profile.climate,
-        temperatures: {
-          ...profile.climate.temperatures,
-          annual_mean_c: meanT,
-        },
-        frost: {
-          ...profile.climate.frost,
-          frost_days_per_year: frostDays,
-        },
-        precipitation: {
-          ...profile.climate.precipitation,
-          annual_mm: annualRain,
-        },
-        evapotranspiration: {
-          ...profile.climate.evapotranspiration,
-          annual_etp_mm: annualEtp,
-          water_balance_mm:
-            annualRain != null && annualEtp != null
-              ? Math.round(annualRain - annualEtp)
-              : profile.climate.evapotranspiration.water_balance_mm,
-          summer_deficit_mm: summerDeficit,
-        },
-      },
-      relief_and_environment: {
-        ...profile.relief_and_environment,
-        altitude_m: alt,
-        slope_pct: slope,
-      },
-    };
-
-    onUpdateProfile(updated);
+    onUpdateProfile(appliquerSaisie(profile, draft));
     setEditing(false);
     setDraft(null);
   };
