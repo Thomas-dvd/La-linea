@@ -30,7 +30,8 @@ function cleanLatexChemistry(text: string): string {
 function renderInline(raw: string): ReactNode[] {
   const text = cleanLatexChemistry(raw);
   const out: ReactNode[] = [];
-  const tokenRe = /\[([^\]]+)\]\((https?:\/\/[^)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+  // Longueurs bornées : une étoile orpheline ne fait plus rescanner toute la ligne à chaque position
+  const tokenRe = /\[([^\]\n]{1,300})\]\((https?:\/\/[^)\s]{1,500})\)|\*\*([^*\n]{1,300})\*\*|\*([^*\n]{1,300})\*/g;
   let lastIdx = 0;
   let key = 0;
 
@@ -173,7 +174,7 @@ function renderMarkdownBlocks(markdown: string): ReactNode[] {
     }
 
     // Titres ### et #### (sans numérotation 1.1., 2.3., etc.)
-    const h3 = trimmed.match(/^###\s+(.+)$/);
+    const h3 = trimmed.match(/^###\s+(\S.*)$/);
     if (h3) {
       blocks.push(
         <h3 key={k++} className="doc-h3">
@@ -184,7 +185,7 @@ function renderMarkdownBlocks(markdown: string): ReactNode[] {
       continue;
     }
 
-    const h4 = trimmed.match(/^####\s+(.+)$/);
+    const h4 = trimmed.match(/^####\s+(\S.*)$/);
     if (h4) {
       blocks.push(
         <h4 key={k++} className="doc-h4">

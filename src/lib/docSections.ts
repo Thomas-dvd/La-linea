@@ -36,12 +36,12 @@ function splitEnjeux(md: string): DocSection[] {
       id: `enjeu-${currentNum}`,
       shortLabel: ENJEU_SHORT_LABELS[currentNum] ?? currentTitle,
       title: currentTitle,
-      markdown: buffer.join("\n").replace(/^\s*---\s*$/gm, "").trim(),
+      markdown: buffer.join("\n").replace(/^[ \t]*---[ \t]*$/gm, "").trim(),
     });
   };
 
   for (const line of lines) {
-    const m = line.match(/^###\s+Enjeu\s+(\d+)\s*:\s*(.+)$/);
+    const m = line.match(/^###\s+Enjeu\s+(\d+)[ \t]*:[ \t]*(\S.*)$/);
     if (m) {
       flushEnjeu();
       currentNum = m[1];
@@ -70,7 +70,7 @@ function parseSections(raw: string): DocSection[] {
     if (EXCLUDED_SECTIONS.has(num)) return;
 
     const cleanTitle = currentTitle.replace(/^\d+\.\s*/, "");
-    const md = buffer.join("\n").replace(/^\s*---\s*$/gm, "").trim();
+    const md = buffer.join("\n").replace(/^[ \t]*---[ \t]*$/gm, "").trim();
 
     if (num === "3") {
       sections.push(...splitEnjeux(md));
@@ -87,7 +87,7 @@ function parseSections(raw: string): DocSection[] {
   };
 
   for (const line of lines) {
-    const m = line.match(/^##\s+(.+)$/);
+    const m = line.match(/^##\s+(\S.*)$/);
     if (m) {
       flush();
       currentTitle = m[1].trim();
