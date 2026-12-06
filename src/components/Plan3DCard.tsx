@@ -13,7 +13,7 @@ interface Plan3DCardProps {
   slopePct: number | null;
   aspectDeg: number | null;
   choice: UnifiedRecommendation;
-  onStripsChange: (strips: FeatureCollection | null) => void;
+  onStripsChange?: (strips: FeatureCollection | null) => void;
 }
 
 export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, choice, onStripsChange }: Plan3DCardProps) {
@@ -32,7 +32,7 @@ export default function Plan3DCard({ geometry, parcelHa, slopePct, aspectDeg, ch
   const fiche = useMemo(() => implantation(choice, spec, mixed, areas, parcelHa), [choice, spec, mixed, areas, parcelHa]);
 
   useEffect(() => {
-    onStripsChange(plan);
+    onStripsChange?.(plan);
   }, [plan, onStripsChange]);
 
   const single = choice.kind === "simple";
