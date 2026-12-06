@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { Box, Check, Layers2, Loader2, Map as MapIcon, Maximize2, Minimize2, Orbit, Pause, Pencil, Satellite, X } from "lucide-react";
+import { Box, Check, Loader2, Map as MapIcon, Maximize2, Minimize2, Orbit, Pause, Pencil, Satellite, X } from "lucide-react";
 import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
@@ -169,8 +169,6 @@ export interface MapTarget {
 interface SearchMapProps {
   target: MapTarget;
   selectedParcels: RpgFeature[];
-  multiMode: boolean;
-  onToggleMultiMode: () => void;
   onSelectParcel: (parcel: RpgFeature) => void;
   onCreateCustomParcel: (parcel: RpgFeature) => void;
   /** Plan de culture mixte à afficher en 3D sur la parcelle (hauteur réelle des plantes, exagérée) */
@@ -180,8 +178,6 @@ interface SearchMapProps {
 export default function SearchMap({
   target,
   selectedParcels,
-  multiMode,
-  onToggleMultiMode,
   onSelectParcel,
   onCreateCustomParcel,
   strips,
@@ -912,10 +908,10 @@ export default function SearchMap({
                     aria-checked={mode === v}
                     className={mode === v ? "active" : ""}
                     onClick={() => changeMode(v)}
-                    title={VIEW_LABELS[v]}
+                    title={`Vue ${VIEW_LABELS[v]}`}
+                    aria-label={`Vue ${VIEW_LABELS[v]}`}
                   >
-                    <Icon size={14} />
-                    <span>{VIEW_LABELS[v]}</span>
+                    <Icon size={15} />
                   </button>
                 );
               })}
@@ -923,17 +919,18 @@ export default function SearchMap({
             {zoom >= 12 && (
               <button
                 type="button"
-                className={`map-float-btn${touring ? " is-on" : ""}`}
+                className={`map-float-btn map-float-icon-btn${touring ? " is-on" : ""}`}
                 onClick={toggleTour}
-                title={touring ? "Arrêter la rotation" : "Tourner autour du centre de la carte"}
+                title={touring ? "Arrêter la rotation" : "Visite 3D : tourner autour du centre de la carte"}
+                aria-label={touring ? "Arrêter la rotation" : "Visite 3D"}
+                aria-pressed={touring}
               >
-                {touring ? <Pause size={14} /> : <Orbit size={14} />}
-                <span>{touring ? "Arrêter" : "Visite 3D"}</span>
+                {touring ? <Pause size={15} /> : <Orbit size={15} />}
               </button>
             )}
             <button
               type="button"
-              className={`map-float-btn ${drawMode ? "is-active" : ""}`}
+              className={`map-float-btn map-float-icon-btn ${drawMode ? "is-active" : ""}`}
               onClick={() => {
                 if (drawMode) cancelDraft();
                 else {
@@ -942,33 +939,20 @@ export default function SearchMap({
                 }
               }}
               title="Tracer une parcelle manuellement"
+              aria-label="Tracer une parcelle manuellement"
               aria-pressed={drawMode}
             >
-              <Pencil size={14} />
-              <span>Tracer</span>
+              <Pencil size={15} />
             </button>
             <button
               type="button"
-              className={`map-float-btn ${multiMode ? "is-active" : ""}`}
-              onClick={onToggleMultiMode}
-              title="Sélectionner plusieurs parcelles (îlot / exploitation)"
-              aria-pressed={multiMode}
-            >
-              <Layers2 size={14} />
-              <span>
-                Multi{selectedParcels.length > 1 ? ` (${selectedParcels.length})` : ""}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="map-float-btn"
+              className="map-float-btn map-float-icon-btn"
               onClick={toggleExpand}
               title={isExpanded ? "Réduire la carte" : "Agrandir la carte"}
               aria-label={isExpanded ? "Réduire la carte" : "Agrandir la carte"}
               aria-pressed={isExpanded}
             >
-              {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              <span>{isExpanded ? "Réduire" : "Plein écran"}</span>
+              {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
             {drawMode && (
               <>
