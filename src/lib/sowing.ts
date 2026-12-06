@@ -27,7 +27,7 @@ export const SOWING: Record<string, SowingRef> = {
   millet: kg(15, 2),
   quinoa: kg(8, 1.5),
   // Légumineuses à graines
-  feverole: kg(200, 6),
+  feverole: kg(130, 6), // 20 à 25 grains/m² en limon, PMG 525 g : 105 à 130 kg/ha (Terres Inovia)
   pois: kg(200, 4),
   lentille: kg(100, 3),
   soja: kg(110, 3.5),

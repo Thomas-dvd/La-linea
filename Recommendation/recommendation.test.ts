@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyRotationPenalties,
   buildMultiYearRotation,
   rotationPenaltyFromHistory,
   rotationReturnPenalty,
@@ -604,7 +603,7 @@ describe("rotation : délais de retour et classement", () => {
     const afterWheat = withHistory([{ year: 2025, code_cultu: "BTH", label: "Blé tendre" }]);
     const afterSunflower = withHistory([{ year: 2025, code_cultu: "TRN", label: "Tournesol" }]);
     const rank = (p: ParcelProfile) => {
-      const res = applyRotationPenalties(recommendCrops(p, "rendement"), p);
+      const res = recommendCrops(p, "rendement");
       const i = res.top_associations.findIndex((a) => a.id === "ble_feverole");
       return { i: i < 0 ? Infinity : i, assoc: res.top_associations[i] };
     };
@@ -636,7 +635,9 @@ describe("rotation : délais de retour et classement", () => {
       { year: 2024, code_cultu: "BTH", label: "Blé tendre" },
       { year: 2023, code_cultu: "BTH", label: "Blé tendre" },
     ]);
-    const recs = recommendCrops(profile, "rendement");
+    // Associations à base de blé prises sur une parcelle sans historique : sur celle-ci, le
+    // moteur les écarte déjà du classement à cause des délais de retour.
+    const recs = recommendCrops(withHistory([]), "rendement");
     const onlyWheat = { ...recs, top_associations: recs.top_associations.filter((a) => a.species[0].id === "ble_tendre") };
     const plan = buildMultiYearRotation(profile, onlyWheat, 3);
     expect(plan.steps[0].bcae7Compliant).toBe(false);

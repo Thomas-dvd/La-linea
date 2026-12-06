@@ -5,6 +5,7 @@
 import plantsData from "./data/plants.json";
 import associationsData from "./data/associations.json";
 import { scorePlant } from "./suitability";
+import { rotationReturnPenalty } from "./rotation";
 import type {
   AssociationRecommendation,
   AssociationRule,
@@ -120,6 +121,7 @@ interface AssociationContext {
   slopePct: number;
   isHydromorphic: boolean;
   summerDeficit: number;
+  profile: ParcelProfile;
 }
 
 /** Association notée, avec les valeurs brutes qui servent à départager les ex æquo. */
@@ -286,10 +288,14 @@ function scoreAssociation(
   rawScore = applyTypologyAdjustments(rawScore, specs, rule, ctx);
   rawScore = applyDroughtPenalty(rawScore, specs, ctx);
 
+  // Délais de retour (même espèce, légumineuses, pailles après maïs) lus dans l'historique RPG
+  const rot = rotationReturnPenalty(specs.map((s) => s.id), ctx.profile);
+  rawScore -= rot.penalty;
+
   const isNiche = NICHE_ASSOCIATION_IDS.has(rule.id);
   if (!ctx.includeNiche && isNiche) return null;
 
-  const warnings = [...new Set(indivScores.flatMap((s) => s.warnings))];
+  const warnings = [...new Set([...rot.warnings, ...indivScores.flatMap((s) => s.warnings)])];
   if (isNiche) {
     warnings.push("Filière de niche : sécuriser le débouché (contrat, collecte locale) avant de semer");
   }
@@ -362,6 +368,7 @@ export function recommendCrops(
     slopePct: profile.relief_and_environment.slope_pct ?? 0,
     isHydromorphic: Boolean(profile.soil.drainage.hydromorphic),
     summerDeficit: profile.climate.evapotranspiration.summer_deficit_mm ?? 0,
+    profile,
   };
 
   const scoredList: ScoredAssociation[] = [];

@@ -8,7 +8,6 @@ export {
   buildMultiYearRotation,
   rotationReturnPenalty,
   rotationPenaltyFromHistory,
-  applyRotationPenalties,
   type RotationPlan,
   type RotationStep,
   type RotationPenalty,

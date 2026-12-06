@@ -19,6 +19,7 @@ import {
   type DetectedRegion,
 } from "../src/lib/data/subsidies";
 import type { ParcelGeometry } from "../src/lib/types";
+import { libelleDrainage } from "../Soildata/soil";
 
 export interface ReportPdfInput {
   profile: ParcelProfile;
@@ -371,7 +372,7 @@ function soilRows(profile: ParcelProfile): [string, string][] {
       "Argile / Limon / Sable",
       `${fmt(soil.texture.clay_pct, "%")} / ${fmt(soil.texture.silt_pct, "%")} / ${fmt(soil.texture.sand_pct, "%")}`,
     ],
-    ["Drainage", fmt(soil.drainage.class)],
+    ["Drainage", fmt(libelleDrainage(soil.drainage.class))],
     ["Reserve utile (RU)", fmt(soil.drainage.available_water_capacity_mm, " mm")],
     ["Pierrosite", fmt(soil.depth_and_stoniness.coarse_fragments_pct, " %")],
     ["Matiere organique", fmt(soil.fertility.organic_matter_pct, " %")],

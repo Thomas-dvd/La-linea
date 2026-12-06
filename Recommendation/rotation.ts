@@ -182,22 +182,6 @@ export function rotationReturnPenalty(speciesIds: string[], profile: ParcelProfi
   return rotationPenaltyFromHistory(speciesIds, speciesHistoryFromProfile(profile));
 }
 
-/**
- * Applique la pénalité de retour à un résultat déjà classé et le reclasse. Repli tant que le
- * matcher ne l'applique pas lui-même dans la notation (voir `rotationReturnPenalty`).
- */
-export function applyRotationPenalties(result: RecommendationResult, profile: ParcelProfile): RecommendationResult {
-  const history = speciesHistoryFromProfile(profile);
-  const top = result.top_associations
-    .map((a) => {
-      const { penalty, warnings } = rotationPenaltyFromHistory(a.species.map((s) => s.id), history);
-      if (penalty === 0) return a;
-      return { ...a, score: Math.max(0, a.score - penalty), warnings: [...new Set([...warnings, ...a.warnings])] };
-    })
-    .sort((a, b) => b.score - a.score);
-  return { ...result, top_associations: top };
-}
-
 /* ------------------------------------------------------------------------------------------------
  * Plan pluriannuel
  * ---------------------------------------------------------------------------------------------- */
