@@ -2,7 +2,7 @@
  * Page « Informations » : sol, climat, relief et historique de la parcelle, modifiables à la main
  * (une analyse de sol de l'exploitant, par exemple). Contient aussi le résumé d'un îlot de parcelles.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
 import { aspectLabel, avertissementSecours, textureClass } from "../../Soildata";
@@ -158,6 +158,58 @@ interface EditDraft {
   frostDays: string;
   altitudeM: string;
   slopePct: string;
+}
+
+/** Brouillon en cours de saisie et son setter ; `null` hors mode édition. */
+interface Edition {
+  draft: EditDraft;
+  setDraft: (next: EditDraft) => void;
+}
+
+/** Champs numériques du brouillon (tous sauf la classe de drainage). */
+type ChampNumerique = Exclude<keyof EditDraft, "drainageClass">;
+
+interface ProprietesChampNombre {
+  edition: Edition | null;
+  champ: ChampNumerique;
+  step: string;
+  min?: number;
+  max?: number;
+  "aria-label": string;
+  placeholder?: string;
+  /** Valeur affichée hors édition. */
+  children: ReactNode;
+}
+
+/** Valeur en lecture, ou champ numérique du brouillon en mode édition. */
+function ChampNombre({ edition, champ, step, min, max, placeholder, children, ...rest }: Readonly<ProprietesChampNombre>) {
+  if (!edition) return <>{children}</>;
+  const { draft, setDraft } = edition;
+  return (
+    <input
+      type="number"
+      className="kv-input"
+      step={step}
+      min={min}
+      max={max}
+      value={draft[champ]}
+      onChange={(e) => setDraft({ ...draft, [champ]: e.target.value })}
+      aria-label={rest["aria-label"]}
+      placeholder={placeholder}
+    />
+  );
+}
+
+/** Explication repliable sous un groupe de données, avec son bouton « En savoir plus ». */
+function AideDepliable({ ouvert, onBasculer, children }: Readonly<{ ouvert: boolean; onBasculer: () => void; children: ReactNode }>) {
+  return (
+    <>
+      {ouvert && <p className="gain-details">{children}</p>}
+      <button type="button" className="gain-more-btn" style={{ marginTop: 8 }} onClick={onBasculer} aria-expanded={ouvert}>
+        {ouvert ? "Réduire" : "En savoir plus"}
+      </button>
+    </>
+  );
 }
 
 /** Libellé affiché quand une donnée manque. */
@@ -360,6 +412,7 @@ export default function ParcelCard({
     setDraft(null);
   };
 
+  const edition: Edition | null = editing && draft ? { draft, setDraft } : null;
   const soil = profile?.soil;
   const climate = profile?.climate;
   const relief = profile?.relief_and_environment;
@@ -488,59 +541,25 @@ export default function ParcelCard({
               <div>
                 <dt>pH</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="0.1"
-                      min={3.5}
-                      max={9.5}
-                      value={draft.ph}
-                      onChange={(e) => setDraft({ ...draft, ph: e.target.value })}
-                      aria-label="pH"
-                    />
-                  ) : (
-                    fmt(soil?.ph, 2)
-                  )}
+                  <ChampNombre edition={edition} champ="ph" step="0.1" min={3.5} max={9.5} aria-label="pH">
+                    {fmt(soil?.ph, 2)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>Matière organique (%)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="0.1"
-                      min={0}
-                      max={40}
-                      value={draft.organicMatterPct}
-                      onChange={(e) =>
-                        setDraft({ ...draft, organicMatterPct: e.target.value })
-                      }
-                      aria-label="Matière organique (%)"
-                    />
-                  ) : (
-                    siDefini(soil?.fertility.organic_matter_pct, (v) => `${fmt(v, 1)} %`)
-                  )}
+                  <ChampNombre edition={edition} champ="organicMatterPct" step="0.1" min={0} max={40} aria-label="Matière organique (%)">
+                    {siDefini(soil?.fertility.organic_matter_pct, (v) => `${fmt(v, 1)} %`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>CEC (cmol/kg)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="0.5"
-                      min={0}
-                      value={draft.cec}
-                      onChange={(e) => setDraft({ ...draft, cec: e.target.value })}
-                      aria-label="CEC"
-                    />
-                  ) : (
-                    siDefini(soil?.fertility.cec_cmol_kg, (v) => `${fmt(v, 1)} cmol/kg`)
-                  )}
+                  <ChampNombre edition={edition} champ="cec" step="0.5" min={0} aria-label="CEC">
+                    {siDefini(soil?.fertility.cec_cmol_kg, (v) => `${fmt(v, 1)} cmol/kg`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
@@ -570,56 +589,23 @@ export default function ParcelCard({
               <div>
                 <dt>Réserve utile (mm)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="5"
-                      min={10}
-                      max={350}
-                      value={draft.awcMm}
-                      onChange={(e) => setDraft({ ...draft, awcMm: e.target.value })}
-                      aria-label="Réserve utile (mm)"
-                    />
-                  ) : (
-                    siDefini(soil?.drainage.available_water_capacity_mm, (v) => `${fmt(v, 0)} mm`)
-                  )}
+                  <ChampNombre edition={edition} champ="awcMm" step="5" min={10} max={350} aria-label="Réserve utile (mm)">
+                    {siDefini(soil?.drainage.available_water_capacity_mm, (v) => `${fmt(v, 0)} mm`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>Cailloux (%)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="1"
-                      min={0}
-                      max={100}
-                      value={draft.coarsePct}
-                      onChange={(e) => setDraft({ ...draft, coarsePct: e.target.value })}
-                      aria-label="Cailloux (%)"
-                    />
-                  ) : (
-                    siDefini(soil?.depth_and_stoniness.coarse_fragments_pct, (v) => `${fmt(v, 0)} %`)
-                  )}
+                  <ChampNombre edition={edition} champ="coarsePct" step="1" min={0} max={100} aria-label="Cailloux (%)">
+                    {siDefini(soil?.depth_and_stoniness.coarse_fragments_pct, (v) => `${fmt(v, 0)} %`)}
+                  </ChampNombre>
                 </dd>
               </div>
             </dl>
-            {expandedHelp.soil && (
-              <p className="gain-details">
-                La texture, le pH et la matière organique conditionnent la vie microbienne et la disponibilité des nutriments. Une réserve utile (RU) élevée et un bon drainage sécurisent la résilience face aux sécheresses ou aux excès d'eau.
-              </p>
-            )}
-            <button
-              type="button"
-              className="gain-more-btn"
-              style={{ marginTop: 8 }}
-              onClick={() => toggleHelp("soil")}
-              aria-expanded={Boolean(expandedHelp.soil)}
-            >
-              {expandedHelp.soil ? "Réduire" : "En savoir plus"}
-            </button>
+            <AideDepliable ouvert={Boolean(expandedHelp.soil)} onBasculer={() => toggleHelp("soil")}>
+              La texture, le pH et la matière organique conditionnent la vie microbienne et la disponibilité des nutriments. Une réserve utile (RU) élevée et un bon drainage sécurisent la résilience face aux sécheresses ou aux excès d'eau.
+            </AideDepliable>
           </div>
 
           <div className="soil-group">
@@ -628,18 +614,9 @@ export default function ParcelCard({
               <div>
                 <dt>Température moyenne (°C)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="0.1"
-                      value={draft.meanTempC}
-                      onChange={(e) => setDraft({ ...draft, meanTempC: e.target.value })}
-                      aria-label="Température moyenne"
-                    />
-                  ) : (
-                    siDefini(climate?.temperatures.annual_mean_c, (v) => `${fmt(v, 1)} °C`)
-                  )}
+                  <ChampNombre edition={edition} champ="meanTempC" step="0.1" aria-label="Température moyenne">
+                    {siDefini(climate?.temperatures.annual_mean_c, (v) => `${fmt(v, 1)} °C`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
@@ -653,76 +630,33 @@ export default function ParcelCard({
               <div>
                 <dt>Précipitations / an (mm)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="10"
-                      min={0}
-                      value={draft.annualRainMm}
-                      onChange={(e) => setDraft({ ...draft, annualRainMm: e.target.value })}
-                      aria-label="Précipitations annuelles"
-                    />
-                  ) : (
-                    siDefini(climate?.precipitation.annual_mm, (v) => `${fmt(v, 0)} mm`)
-                  )}
+                  <ChampNombre edition={edition} champ="annualRainMm" step="10" min={0} aria-label="Précipitations annuelles">
+                    {siDefini(climate?.precipitation.annual_mm, (v) => `${fmt(v, 0)} mm`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>ETP annuelle (mm)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="10"
-                      min={0}
-                      value={draft.annualEtpMm}
-                      onChange={(e) => setDraft({ ...draft, annualEtpMm: e.target.value })}
-                      aria-label="ETP annuelle"
-                    />
-                  ) : (
-                    texteEtp(climate)
-                  )}
+                  <ChampNombre edition={edition} champ="annualEtpMm" step="10" min={0} aria-label="ETP annuelle">
+                    {texteEtp(climate)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>Déficit estival (mm)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="5"
-                      min={0}
-                      value={draft.summerDeficitMm}
-                      onChange={(e) =>
-                        setDraft({ ...draft, summerDeficitMm: e.target.value })
-                      }
-                      aria-label="Déficit estival"
-                    />
-                  ) : (
-                    siDefini(climate?.evapotranspiration.summer_deficit_mm, (v) => `${fmt(v, 0)} mm`)
-                  )}
+                  <ChampNombre edition={edition} champ="summerDeficitMm" step="5" min={0} aria-label="Déficit estival">
+                    {siDefini(climate?.evapotranspiration.summer_deficit_mm, (v) => `${fmt(v, 0)} mm`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>Jours de gel / an</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="1"
-                      min={0}
-                      max={365}
-                      value={draft.frostDays}
-                      onChange={(e) => setDraft({ ...draft, frostDays: e.target.value })}
-                      aria-label="Jours de gel"
-                    />
-                  ) : (
-                    fmt(climate?.frost.frost_days_per_year, 0)
-                  )}
+                  <ChampNombre edition={edition} champ="frostDays" step="1" min={0} max={365} aria-label="Jours de gel">
+                    {fmt(climate?.frost.frost_days_per_year, 0)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
@@ -742,20 +676,9 @@ export default function ParcelCard({
                 </dd>
               </div>
             </dl>
-            {expandedHelp.climate && (
-              <p className="gain-details">
-                L'ETP (évapotranspiration potentielle) et le déficit estival mesurent la demande en eau des cultures. Associer plusieurs espèces permet de mieux couvrir le sol, de limiter l'évaporation directe et de répartir le risque climatique.
-              </p>
-            )}
-            <button
-              type="button"
-              className="gain-more-btn"
-              style={{ marginTop: 8 }}
-              onClick={() => toggleHelp("climate")}
-              aria-expanded={Boolean(expandedHelp.climate)}
-            >
-              {expandedHelp.climate ? "Réduire" : "En savoir plus"}
-            </button>
+            <AideDepliable ouvert={Boolean(expandedHelp.climate)} onBasculer={() => toggleHelp("climate")}>
+              L'ETP (évapotranspiration potentielle) et le déficit estival mesurent la demande en eau des cultures. Associer plusieurs espèces permet de mieux couvrir le sol, de limiter l'évaporation directe et de répartir le risque climatique.
+            </AideDepliable>
           </div>
 
           <div className="soil-group">
@@ -764,36 +687,17 @@ export default function ParcelCard({
               <div>
                 <dt>Altitude (m)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="1"
-                      value={draft.altitudeM}
-                      onChange={(e) => setDraft({ ...draft, altitudeM: e.target.value })}
-                      aria-label="Altitude"
-                    />
-                  ) : (
-                    siDefini(relief?.altitude_m, (v) => `${fmt(v, 0)} m`)
-                  )}
+                  <ChampNombre edition={edition} champ="altitudeM" step="1" aria-label="Altitude">
+                    {siDefini(relief?.altitude_m, (v) => `${fmt(v, 0)} m`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>
                 <dt>Pente (%)</dt>
                 <dd>
-                  {editing && draft ? (
-                    <input
-                      type="number"
-                      className="kv-input"
-                      step="0.5"
-                      min={0}
-                      value={draft.slopePct}
-                      onChange={(e) => setDraft({ ...draft, slopePct: e.target.value })}
-                      aria-label="Pente"
-                    />
-                  ) : (
-                    siDefini(relief?.slope_pct, (v) => `${fmt(v, 1)} %`)
-                  )}
+                  <ChampNombre edition={edition} champ="slopePct" step="0.5" min={0} aria-label="Pente">
+                    {siDefini(relief?.slope_pct, (v) => `${fmt(v, 1)} %`)}
+                  </ChampNombre>
                 </dd>
               </div>
               <div>

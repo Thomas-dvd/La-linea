@@ -166,13 +166,16 @@ const ZERO_ECONOMIE = (lerMoyen: number, h: Hypotheses): Economie => ({
   zone: null,
 });
 
+/** La valeur si elle est finie, sinon la valeur de repli. */
+const finiOu = (x: number, repli: number): number => (Number.isFinite(x) ? x : repli);
+
 /** Tous les montants doivent être finis : sinon l'écran afficherait « NaN € ». */
 const fini = (e: Economie): Economie =>
   [e.margeActuelleHa, e.margeMixteHa, e.gainHa, e.engraisEconomiseHa, e.phytosEconomiseHa, e.azoteEviteKgHa, e.co2eEviteKgHa].every(
     Number.isFinite,
   )
     ? e
-    : ZERO_ECONOMIE(Number.isFinite(e.lerMoyen) ? e.lerMoyen : 1, { ...HYPOTHESES_DEFAUT, profitHa: Number.isFinite(e.margeActuelleHa) ? e.margeActuelleHa : HYPOTHESES_DEFAUT.profitHa });
+    : ZERO_ECONOMIE(finiOu(e.lerMoyen, 1), { ...HYPOTHESES_DEFAUT, profitHa: finiOu(e.margeActuelleHa, HYPOTHESES_DEFAUT.profitHa) });
 
 /**
  * Bilan économique d'une association, aligné sur le comparatif :
@@ -191,7 +194,7 @@ export function economie(
 function economieBrute(assoc: AssociationRecommendation, h: Hypotheses, profile: ParcelProfile | null): Economie {
   const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
   // Une association compte au moins deux espèces : sinon il n'y a ni mélange ni gain à chiffrer
-  if (assoc.species.length < 2 || !Number.isFinite(lerMoyen)) return ZERO_ECONOMIE(Number.isFinite(lerMoyen) ? lerMoyen : 1, h);
+  if (assoc.species.length < 2 || !Number.isFinite(lerMoyen)) return ZERO_ECONOMIE(finiOu(lerMoyen, 1), h);
   // Maraîchage : chiffré seulement avec le profil et des références par légume, jamais avec le repère du blé
   if (estAssociationMaraichere(assoc) && (!profile || !estChiffrable(assoc))) {
     return { ...ZERO_ECONOMIE(lerMoyen, h), nonChiffre: true };
@@ -217,54 +220,75 @@ function economieBrute(assoc: AssociationRecommendation, h: Hypotheses, profile:
     };
   }
 
-  if (profile) {
-    const econ = estimateAssociationEconomics(assoc, profile, 1);
-    if (estCouvert(assoc)) {
-      // Couvert non récolté, semé en interculture : la culture principale reste, le couvert coûte ses semences
-      const semences = Math.round(econ.costs.seedsEurHa);
-      return {
-        lerMoyen,
-        cultureSeule: null,
-        azoteDoseKgHa: AZOTE_REF_KG_HA,
-        margeActuelleHa: h.profitHa,
-        margeMixteHa: h.profitHa - semences,
-        gainHa: -semences,
-        engraisEconomiseHa: 0,
-        phytosEconomiseHa: 0,
-        tauxAzote: 0,
-        tauxPhytos: 0,
-        azoteEviteKgHa: 0,
-        co2eEviteKgHa: 0,
-        rendementQha: null,
-        zone: econ.agresteZone,
-      };
-    }
-    const tauxAzote = econ.nSavingRatePct / 100;
-    const azoteDoseKgHa = doseAzote(assoc, econ.pureBaselineCosts.fertilizerEurHa);
-    const azoteEviteKgHa = azoteEvite(assoc, tauxAzote, azoteDoseKgHa);
-    // Base : la culture principale seule sur ce champ, chiffrée par le même moteur ; repère par défaut sinon
-    const seule = cultureSeule(assoc, profile, econ);
-    const margeActuelleHa = seule ? seule.margeHa : h.profitHa;
-    const margeMixteHa = Math.round(econ.grossMarginEurHa);
+  if (profile) return economieAvecProfil(assoc, h, profile, lerMoyen);
+  return economieSansProfil(assoc, h, lerMoyen);
+}
+
+/** Bilan chiffré par le moteur Recommendation, avec le profil de la parcelle. */
+function economieAvecProfil(assoc: AssociationRecommendation, h: Hypotheses, profile: ParcelProfile, lerMoyen: number): Economie {
+  const econ = estimateAssociationEconomics(assoc, profile, 1);
+  if (estCouvert(assoc)) {
+    // Couvert non récolté, semé en interculture : la culture principale reste, le couvert coûte ses semences
+    const semences = Math.round(econ.costs.seedsEurHa);
     return {
       lerMoyen,
-      cultureSeule: seule,
-      azoteDoseKgHa,
-      margeActuelleHa,
-      margeMixteHa,
-      gainHa: margeMixteHa - margeActuelleHa,
-      // économies par rapport à la culture principale seule, telle que le moteur la chiffre
-      engraisEconomiseHa: Math.round(econ.pureBaselineCosts.fertilizerEurHa - econ.costs.fertilizerEurHa),
-      phytosEconomiseHa: Math.round(econ.pureBaselineCosts.phytoEurHa - econ.costs.phytoEurHa),
-      tauxAzote,
-      tauxPhytos: econ.pSavingRatePct / 100,
-      azoteEviteKgHa,
-      co2eEviteKgHa: Math.round(azoteEviteKgHa * CO2E_PAR_KG_N),
-      rendementQha: econ.totalYieldQha,
+      cultureSeule: null,
+      azoteDoseKgHa: AZOTE_REF_KG_HA,
+      margeActuelleHa: h.profitHa,
+      margeMixteHa: h.profitHa - semences,
+      gainHa: -semences,
+      engraisEconomiseHa: 0,
+      phytosEconomiseHa: 0,
+      tauxAzote: 0,
+      tauxPhytos: 0,
+      azoteEviteKgHa: 0,
+      co2eEviteKgHa: 0,
+      rendementQha: null,
       zone: econ.agresteZone,
     };
   }
+  const tauxAzote = econ.nSavingRatePct / 100;
+  const azoteDoseKgHa = doseAzote(assoc, econ.pureBaselineCosts.fertilizerEurHa);
+  const azoteEviteKgHa = azoteEvite(assoc, tauxAzote, azoteDoseKgHa);
+  // Base : la culture principale seule sur ce champ, chiffrée par le même moteur ; repère par défaut sinon
+  const seule = cultureSeule(assoc, profile, econ);
+  const margeActuelleHa = seule ? seule.margeHa : h.profitHa;
+  const margeMixteHa = Math.round(econ.grossMarginEurHa);
+  return {
+    lerMoyen,
+    cultureSeule: seule,
+    azoteDoseKgHa,
+    margeActuelleHa,
+    margeMixteHa,
+    gainHa: margeMixteHa - margeActuelleHa,
+    // économies par rapport à la culture principale seule, telle que le moteur la chiffre
+    engraisEconomiseHa: Math.round(econ.pureBaselineCosts.fertilizerEurHa - econ.costs.fertilizerEurHa),
+    phytosEconomiseHa: Math.round(econ.pureBaselineCosts.phytoEurHa - econ.costs.phytoEurHa),
+    tauxAzote,
+    tauxPhytos: econ.pSavingRatePct / 100,
+    azoteEviteKgHa,
+    co2eEviteKgHa: Math.round(azoteEviteKgHa * CO2E_PAR_KG_N),
+    rendementQha: econ.totalYieldQha,
+    zone: econ.agresteZone,
+  };
+}
 
+/** Part d'engrais économisée sans profil (0 sans légumineuse ; forfait pour le colza ; plafond 31 %). */
+function tauxAzoteSansProfil(assoc: AssociationRecommendation, h: Hypotheses, avecFixatrice: boolean, principaleId: string | undefined): number {
+  if (!avecFixatrice) return 0;
+  if (principaleId === "colza") return Math.min(0.31, 38 / h.engraisHa);
+  return Math.min(0.31, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.31);
+}
+
+/** Part de phytos économisée sans profil (0 pour une seule famille ; 10 % pour le colza ; plafond 50 %). */
+function tauxPhytosSansProfil(assoc: AssociationRecommendation, uneFamille: boolean, principaleId: string | undefined): number {
+  if (uneFamille) return 0;
+  if (principaleId === "colza") return 0.1;
+  return Math.min(0.5, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
+}
+
+/** Bilan sans profil de parcelle : ordre de grandeur à partir des hypothèses. */
+function economieSansProfil(assoc: AssociationRecommendation, h: Hypotheses, lerMoyen: number): Economie {
   // Sans profil : ordre de grandeur. Le LER porte sur la récolte : le gain de produit vaut (LER − 1) fois le
   // produit de la culture seule, approché par marge + engrais + phytos. Un LER < 1 donne une perte.
   // mêmes règles que le moteur : au plus −31 % du poste engrais (−38 % d'azote, fermes DEPHY), rien sans légumineuse
@@ -273,16 +297,8 @@ function economieBrute(assoc: AssociationRecommendation, h: Hypotheses, profile:
   const avecFixatrice = assoc.species.some((sp, i) => i !== ip && PLANT_BY_ID.get(sp.id)?.nitrogen_fixer);
   const uneFamille = new Set(assoc.species.map((sp) => PLANT_BY_ID.get(sp.id)?.botanical_family)).size <= 1;
   // colza associé : 30 kg N/ha (≈ 38 €) et environ 10 % de phytos (Terres Inovia, fermes DEPHY)
-  const tauxAzote = !avecFixatrice
-    ? 0
-    : principaleId === "colza"
-      ? Math.min(0.31, 38 / h.engraisHa)
-      : Math.min(0.31, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.31);
-  const tauxPhytos = uneFamille
-    ? 0
-    : principaleId === "colza"
-      ? 0.1
-      : Math.min(0.5, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
+  const tauxAzote = tauxAzoteSansProfil(assoc, h, avecFixatrice, principaleId);
+  const tauxPhytos = tauxPhytosSansProfil(assoc, uneFamille, principaleId);
   const engraisEconomiseHa = Math.round(h.engraisHa * tauxAzote);
   const phytosEconomiseHa = Math.round(h.phytosHa * tauxPhytos);
   const gainRendementHa = Math.round((h.profitHa + h.engraisHa + h.phytosHa) * (lerMoyen - 1));
@@ -476,21 +492,17 @@ export interface Decision {
   questions: { question: string; aide: string }[];
 }
 
-export function decision(
+/** Points forts de l'association : marge, azote, sécheresse, ravageurs, couvert, puis raisons du moteur (5 au plus). */
+function pointsForts(
   assoc: AssociationRecommendation,
   eco: Economie,
   res: Resilience | null,
   parcelHa: number,
-): Decision {
-  if (!Number.isFinite(parcelHa) || parcelHa < 0) parcelHa = 0;
-  // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
-  const ip = principalIndex(assoc);
-  const ordre = [assoc.species[ip], ...assoc.species.filter((_, i) => i !== ip)].filter(Boolean);
-  const plants = ordre.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
-  const couvert = estCouvert(assoc);
+  plants: PlantSpec[],
+  couvert: boolean,
+): string[] {
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
   const ecartSec = seche ? seche.mixte - seche.mono : 0;
-
   const pour: string[] = [];
   if (eco.gainHa > 0) pour.push(`Marge estimée en hausse de ${Math.round(eco.gainHa)} €/ha, soit ${Math.round(eco.gainHa * parcelHa).toLocaleString("fr-FR")} €/an sur la parcelle.`);
   if (eco.azoteEviteKgHa >= 10)
@@ -504,7 +516,15 @@ export function decision(
     if (plants.some((p) => p.nitrogen_fixer)) pour.push("La légumineuse du couvert laisse de l'azote à la culture suivante.");
   }
   for (const r of assoc.reasons.slice(0, 2)) if (pour.length < 5) pour.push(r);
+  return pour;
+}
 
+/** Points de vigilance, et le mode de culture retenu (bandes alternées ou récolte en mélange à trier). */
+function pointsVigilance(
+  assoc: AssociationRecommendation,
+  plants: PlantSpec[],
+  couvert: boolean,
+): { vigilance: string[]; bandes: boolean; recolteSeparee: boolean } {
   const vigilance: string[] = [...new Set(assoc.warnings)].slice(0, 3);
   // Bandes alternées : chaque bande se sème et se récolte à part, sans tri
   const spec = planSpec({ kind: "mixte", score: assoc.score, item: assoc });
@@ -516,7 +536,16 @@ export function decision(
   if (!couvert && !bandes && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
   if (bandes) vigilance.push("Bandes déclarées en inter-rangs (CID ou CIT) : pas d'aide couplée sur cette parcelle.");
   if (assoc.score < 60) vigilance.push(`Score d'adaptation à la parcelle moyen (${assoc.score}/100).`);
+  return { vigilance, bandes, recolteSeparee };
+}
 
+/** Questions pratiques à poser à l'agriculteur avant de se lancer. */
+function questionsPratiques(
+  parcelHa: number,
+  couvert: boolean,
+  bandes: boolean,
+  recolteSeparee: boolean,
+): Decision["questions"] {
   const questions: Decision["questions"] = [];
   if (recolteSeparee)
     questions.push({
@@ -550,6 +579,27 @@ export function decision(
       question: "Pouvez-vous le semer juste après la récolte ?",
       aide: "Le couvert se sème en interculture, dès la moisson, pour fleurir avant l'hiver ; il ne se récolte pas.",
     });
+  return questions;
+}
+
+export function decision(
+  assoc: AssociationRecommendation,
+  eco: Economie,
+  res: Resilience | null,
+  parcelHa: number,
+): Decision {
+  if (!Number.isFinite(parcelHa) || parcelHa < 0) parcelHa = 0;
+  // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
+  const ip = principalIndex(assoc);
+  const ordre = [assoc.species[ip], ...assoc.species.filter((_, i) => i !== ip)].filter(Boolean);
+  const plants = ordre.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
+  const couvert = estCouvert(assoc);
+  const seche = res?.annees.find((a) => a.annee === "tres_seche");
+  const ecartSec = seche ? seche.mixte - seche.mono : 0;
+
+  const pour = pointsForts(assoc, eco, res, parcelHa, plants, couvert);
+  const { vigilance, bandes, recolteSeparee } = pointsVigilance(assoc, plants, couvert);
+  const questions = questionsPratiques(parcelHa, couvert, bandes, recolteSeparee);
 
   const verdict = verdictAssociation(assoc.score, couvert, eco, ecartSec);
   const titre = (couvert ? TITRES_COUVERT : TITRES_CULTURE)[verdict];

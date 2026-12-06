@@ -15,10 +15,24 @@ interface SoilGridsResponse {
 const PROPS = ["phh2o", "clay", "sand", "silt", "soc", "nitrogen", "bdod", "cec", "cfvo"] as const;
 const DEPTHS = ["0-5cm", "5-15cm", "15-30cm"];
 
+/** Sols très argileux (argile ≥ 40 %) : la fraction dominante après l'argile précise la classe. */
+function classeArgileuse(sand: number, silt: number): string {
+  if (silt >= 40) return "Argile limoneuse";
+  if (sand >= 45) return "Argile sableuse";
+  return "Argile";
+}
+
+/** Sols argileux moyens (27 % ≤ argile < 40 %) : le sable l'emporte sur le limon pour nommer la classe. */
+function classeLimonArgileuse(sand: number, silt: number): string {
+  if (sand > 45) return "Argile sableuse";
+  if (silt >= 40) return "Limon argileux fin";
+  return "Limon argileux";
+}
+
 /** Classe texturale USDA simplifiée (triangle des textures). */
 export function textureClass(clay: number, sand: number, silt: number): string {
-  if (clay >= 40) return silt >= 40 ? "Argile limoneuse" : sand >= 45 ? "Argile sableuse" : "Argile";
-  if (clay >= 27) return sand > 45 ? "Argile sableuse" : silt >= 40 ? "Limon argileux fin" : "Limon argileux";
+  if (clay >= 40) return classeArgileuse(sand, silt);
+  if (clay >= 27) return classeLimonArgileuse(sand, silt);
   if (clay >= 20 && sand > 45) return "Limon sablo-argileux";
   if (silt >= 80 && clay < 12) return "Limon fin";
   if (silt >= 50) return "Limon";
@@ -75,6 +89,13 @@ function extractLayerMean(data: SoilGridsResponse, name: string): number | null 
   return w ? sum / w : null;
 }
 
+/** Drainage estimé par la texture : sableux = filtrant, très argileux = hydromorphe, sinon modéré. */
+function classeDrainage(sand: number, clay: number): ExtendedSoilProfile["drainageClass"] {
+  if (sand >= 65) return "filtrant";
+  if (clay >= 40) return "hydromorphe";
+  return "modere";
+}
+
 export async function fetchSoil(lon: number, lat: number, delaiMs = SOILGRIDS_DELAI_MS): Promise<ExtendedSoilProfile> {
   const echeance = Date.now() + delaiMs;
   const restant = () => {
@@ -105,8 +126,7 @@ export async function fetchSoil(lon: number, lat: number, delaiMs = SOILGRIDS_DE
   const cfvo = get("cfvo");
   const coarseFragmentsPct = cfvo != null ? Math.round(cfvo * 10) / 10 : null;
   const organicMatterPct = Math.round(socGkg * 0.1724 * 100) / 100;
-  const drainageClass: "filtrant" | "modere" | "hydromorphe" =
-    sand >= 65 ? "filtrant" : clay >= 40 ? "hydromorphe" : "modere";
+  const drainageClass = classeDrainage(sand, clay);
   // Réserve utile (RU) estimée sur 1 m de sol à partir de la texture (mm/m, ordre de grandeur FAO-56 / Jamagne)
   // Limon : ~180–200 mm/m, Argile : ~150 mm/m, Sable : ~80 mm/m, réduite par la pierrosité.
   const awcPerM = 1.9 * silt + 1.45 * clay + 0.75 * sand;

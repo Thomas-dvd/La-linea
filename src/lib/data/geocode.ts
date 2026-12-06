@@ -19,9 +19,16 @@ interface GeoplateformeResponse {
   }[];
 }
 
+// Un nombre décimal signé, avec point ou virgule décimale (ex. « -43,33 »).
+const NOMBRE = String.raw`-?\d+(?:[.,]\d+)?`;
+// Séparateur non vide : espaces, puis au plus une virgule ou un point-virgule, puis espaces.
+const SEPARATEUR = String.raw`(?=[\s,;])\s*[,;]?\s*`;
+// Deux nombres séparés : latitude puis longitude.
+const COORDONNEES = new RegExp(`^(${NOMBRE})${SEPARATEUR}(${NOMBRE})$`);
+
 /** Parse "43.33, 1.96" ou "43.33 1.96" (lat, lon) ou format DMS simple. */
 export function parseCoordinates(q: string): { lat: number; lon: number } | null {
-  const m = /^(-?\d+(?:[.,]\d+)?)(?:\s+(?:[,;]\s*)?|[,;]\s*)(-?\d+(?:[.,]\d+)?)$/.exec(q.trim());
+  const m = COORDONNEES.exec(q.trim());
   if (!m) return null;
   const a = Number.parseFloat(m[1].replace(",", "."));
   const b = Number.parseFloat(m[2].replace(",", "."));

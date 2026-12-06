@@ -29,6 +29,8 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
   const [deplie, setDeplie] = useState(false);
   const minuterie = useRef<number | null>(null);
   const boutonRef = useRef<HTMLButtonElement | null>(null);
+  /** Conteneur du bouton et du menu : sert à retrouver les entrées et à détecter la sortie du focus */
+  const conteneurRef = useRef<HTMLDivElement | null>(null);
   const avecMenu = associations.length > 0;
 
   const annulerFermeture = () => {
@@ -56,7 +58,8 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
     boutonRef.current?.focus();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  /** Clavier sur le bouton et dans le menu (éléments interactifs, pas sur le conteneur) */
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (!avecMenu) return;
     if (e.key === "Escape") {
       if (!ouvert) return;
@@ -68,7 +71,7 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
     }
     // Ouvrir avant de déplacer le focus : une entrée encore masquée ne peut pas le recevoir
     if (!ouvert && (e.key === "ArrowDown" || e.key === "ArrowUp")) flushSync(ouvrir);
-    deplacerFocus(e, itemsDuMenu(e.currentTarget));
+    if (conteneurRef.current) deplacerFocus(e, itemsDuMenu(conteneurRef.current));
   };
 
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
@@ -77,10 +80,10 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
 
   return (
     <div
+      ref={conteneurRef}
       className={`main-assoc-wrap ${ouvert ? "is-open" : ""}`}
       onMouseEnter={ouvrir}
       onMouseLeave={fermerApresDelai}
-      onKeyDown={onKeyDown}
       onBlur={onBlur}
     >
       <button
@@ -88,6 +91,7 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
         type="button"
         className="main-assoc"
         onClick={() => (ouvert ? fermer() : ouvrir())}
+        onKeyDown={onKeyDown}
         aria-haspopup={avecMenu ? "menu" : undefined}
         aria-expanded={avecMenu ? ouvert : undefined}
       >
@@ -96,7 +100,12 @@ export default function MenuAssociation({ choisie, associations, onChoisir }: Re
         {avecMenu && <ChevronDown size={14} className="main-assoc-chevron" aria-hidden="true" />}
       </button>
       {avecMenu && (
-        <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
+        <div
+          className="main-assoc-menu"
+          role="menu"
+          aria-label="Recommandations de cultures mixtes"
+          onKeyDown={onKeyDown}
+        >
           <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
           {(deplie ? associations : associations.slice(0, NB_REPLIE)).map((a) => (
             <button

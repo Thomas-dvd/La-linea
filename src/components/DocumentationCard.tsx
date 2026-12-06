@@ -115,198 +115,238 @@ function renderMermaidDiagram(code: string, key: number) {
   );
 }
 
+/** Bloc lu à partir de la ligne `i` : son rendu (`null` si rien à afficher) et la ligne suivante. */
+interface BlocLu {
+  node: ReactNode;
+  suite: number;
+}
+
+type LecteurBloc = (lines: string[], i: number, key: number) => BlocLu | null;
+
+/** Retire la numérotation (1.1., 2.3., etc.) d'un titre. */
+const sansNumero = (titre: string) => titre.replace(/^\d+(?:\.\d+)*\.\s*/, "");
+
+/** Bloc Mermaid entre ```mermaid et ``` */
+const lireMermaid: LecteurBloc = (lines, i, key) => {
+  if (!lines[i].trim().startsWith("```mermaid")) return null;
+  const codeLines: string[] = [];
+  let j = i + 1;
+  while (j < lines.length && !lines[j].trim().startsWith("```")) {
+    codeLines.push(lines[j]);
+    j++;
+  }
+  return { node: renderMermaidDiagram(codeLines.join("\n"), key), suite: j + 1 };
+};
+
+/** Titres ### et #### (sans numérotation) */
+const lireTitre: LecteurBloc = (lines, i, key) => {
+  const trimmed = lines[i].trim();
+  const h3 = /^###\s+(\S.*)$/.exec(trimmed);
+  if (h3)
+    return {
+      node: (
+        <h3 key={key} className="doc-h3">
+          {renderInline(sansNumero(h3[1]))}
+        </h3>
+      ),
+      suite: i + 1,
+    };
+  const h4 = /^####\s+(\S.*)$/.exec(trimmed);
+  if (h4)
+    return {
+      node: (
+        <h4 key={key} className="doc-h4">
+          {renderInline(sansNumero(h4[1]))}
+        </h4>
+      ),
+      suite: i + 1,
+    };
+  return null;
+};
+
+/** Callouts > [!IMPORTANT] ou > [!NOTE] */
+const lireCallout: LecteurBloc = (lines, i, key) => {
+  if (!lines[i].trim().startsWith(">")) return null;
+  const quoteLines: string[] = [];
+  let j = i;
+  while (j < lines.length && lines[j].trim().startsWith(">")) {
+    quoteLines.push(lines[j].trim().replace(/^>\s?/, ""));
+    j++;
+  }
+  const first = quoteLines[0] ?? "";
+  const isImportant = first.includes("[!IMPORTANT]");
+  const isNote = first.includes("[!NOTE]");
+  const bodyLines = isImportant || isNote ? quoteLines.slice(1) : quoteLines;
+  return {
+    node: (
+      <div key={key} className={`doc-callout ${isImportant ? "is-important" : "is-note"}`}>
+        {isImportant ? <AlertCircle size={16} /> : <Info size={16} />}
+        <div>
+          {bodyLines.map((ql, qIdx) => (
+            <p key={qIdx}>{renderInline(ql)}</p>
+          ))}
+        </div>
+      </div>
+    ),
+    suite: j,
+  };
+};
+
+/** Cellules d'une ligne de tableau, sans les barres de bord. */
+const parseRow = (row: string) =>
+  row
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+
+/** Tableau Markdown GFM */
+const lireTableau: LecteurBloc = (lines, i, key) => {
+  if (!lines[i].trim().startsWith("|") || i + 1 >= lines.length || !lines[i + 1].trim().startsWith("|")) return null;
+  const tableLines: string[] = [];
+  let j = i;
+  while (j < lines.length && lines[j].trim().startsWith("|")) {
+    tableLines.push(lines[j].trim());
+    j++;
+  }
+  const headers = parseRow(tableLines[0]);
+  const dataRows = tableLines.slice(2).map(parseRow);
+  return {
+    node: (
+      <div key={key} className="doc-table-wrap">
+        <table className="doc-table">
+          <thead>
+            <tr>
+              {headers.map((h, hIdx) => (
+                <th key={hIdx}>{renderInline(h)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {dataRows.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx}>{renderInline(cell)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ),
+    suite: j,
+  };
+};
+
+const PUCE = /^\s*\*\s+/;
+const NUMERO = /^\d+\.\s+/;
+
+/** Liste à puces (* ) avec sous-puces éventuelles */
+const lirePuces: LecteurBloc = (lines, i, key) => {
+  if (!PUCE.test(lines[i])) return null;
+  const items: { text: string; sub: string[] }[] = [];
+  let j = i;
+  while (j < lines.length && PUCE.test(lines[j])) {
+    const cur = lines[j];
+    const isIndented = /^\s{2,}\*\s+/.test(cur);
+    const content = cur.replace(PUCE, "");
+    if (isIndented && items.length > 0) {
+      items[items.length - 1].sub.push(content);
+    } else {
+      items.push({ text: content, sub: [] });
+    }
+    j++;
+  }
+  return {
+    node: (
+      <ul key={key} className="doc-list">
+        {items.map((it, idx) => (
+          <li key={idx}>
+            {renderInline(it.text)}
+            {it.sub.length > 0 && (
+              <ul className="doc-sublist">
+                {it.sub.map((s, sIdx) => (
+                  <li key={sIdx}>{renderInline(s)}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    ),
+    suite: j,
+  };
+};
+
+/** Liste numérotée (1. ) */
+const lireNumerotee: LecteurBloc = (lines, i, key) => {
+  if (!NUMERO.test(lines[i].trim())) return null;
+  const items: string[] = [];
+  let j = i;
+  while (j < lines.length && NUMERO.test(lines[j].trim())) {
+    items.push(lines[j].trim().replace(NUMERO, ""));
+    j++;
+  }
+  return {
+    node: (
+      <ol key={key} className="doc-list is-ordered">
+        {items.map((it, idx) => (
+          <li key={idx}>{renderInline(it)}</li>
+        ))}
+      </ol>
+    ),
+    suite: j,
+  };
+};
+
+/** Vrai si la ligne poursuit un paragraphe (aucun autre type de bloc ne commence). */
+function continueParagraphe(line: string): boolean {
+  const t = line.trim();
+  if (t === "" || t === "---") return false;
+  if (["#", ">", "|", "```"].some((debut) => t.startsWith(debut))) return false;
+  return !PUCE.test(line) && !NUMERO.test(t);
+}
+
+/** Paragraphe standard ; une ligne qui n'en démarre aucun est sautée. */
+function lireParagraphe(lines: string[], i: number, key: number): BlocLu {
+  const paraLines: string[] = [];
+  let j = i;
+  while (j < lines.length && continueParagraphe(lines[j])) {
+    paraLines.push(lines[j].trim());
+    j++;
+  }
+  if (!paraLines.length) return { node: null, suite: i + 1 };
+  return {
+    node: (
+      <p key={key} className="doc-p">
+        {renderInline(paraLines.join(" "))}
+      </p>
+    ),
+    suite: j,
+  };
+}
+
+const LECTEURS: LecteurBloc[] = [lireMermaid, lireTitre, lireCallout, lireTableau, lirePuces, lireNumerotee];
+
 function renderMarkdownBlocks(markdown: string): ReactNode[] {
   const lines = markdown.split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
-  let k = 0;
 
   while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
+    const trimmed = lines[i].trim();
     if (!trimmed || trimmed === "---") {
       i++;
       continue;
     }
-
-    // Bloc Mermaid
-    if (trimmed.startsWith("```mermaid")) {
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith("```")) {
-        codeLines.push(lines[i]);
-        i++;
-      }
-      i++;
-      blocks.push(renderMermaidDiagram(codeLines.join("\n"), k++));
-      continue;
+    const key = blocks.length;
+    let lu: BlocLu | null = null;
+    for (const lire of LECTEURS) {
+      lu ??= lire(lines, i, key);
     }
-
-    // Titres ### et #### (sans numérotation 1.1., 2.3., etc.)
-    const h3 = /^###\s+(\S.*)$/.exec(trimmed);
-    if (h3) {
-      blocks.push(
-        <h3 key={k++} className="doc-h3">
-          {renderInline(h3[1].replace(/^\d+(?:\.\d+)*\.\s*/, ""))}
-        </h3>,
-      );
-      i++;
-      continue;
-    }
-
-    const h4 = /^####\s+(\S.*)$/.exec(trimmed);
-    if (h4) {
-      blocks.push(
-        <h4 key={k++} className="doc-h4">
-          {renderInline(h4[1].replace(/^\d+(?:\.\d+)*\.\s*/, ""))}
-        </h4>,
-      );
-      i++;
-      continue;
-    }
-
-    // Callouts > [!IMPORTANT] ou > [!NOTE]
-    if (trimmed.startsWith(">")) {
-      const quoteLines: string[] = [];
-      while (i < lines.length && lines[i].trim().startsWith(">")) {
-        quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
-        i++;
-      }
-      const first = quoteLines[0] ?? "";
-      const isImportant = first.includes("[!IMPORTANT]");
-      const isNote = first.includes("[!NOTE]");
-      const bodyLines = isImportant || isNote ? quoteLines.slice(1) : quoteLines;
-      blocks.push(
-        <div key={k++} className={`doc-callout ${isImportant ? "is-important" : "is-note"}`}>
-          {isImportant ? <AlertCircle size={16} /> : <Info size={16} />}
-          <div>
-            {bodyLines.map((ql, qIdx) => (
-              <p key={qIdx}>{renderInline(ql)}</p>
-            ))}
-          </div>
-        </div>,
-      );
-      continue;
-    }
-
-    // Tableau Markdown GFM
-    if (trimmed.startsWith("|") && i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) {
-      const tableLines: string[] = [];
-      while (i < lines.length && lines[i].trim().startsWith("|")) {
-        tableLines.push(lines[i].trim());
-        i++;
-      }
-      const parseRow = (row: string) =>
-        row
-          .replace(/^\|/, "")
-          .replace(/\|$/, "")
-          .split("|")
-          .map((c) => c.trim());
-
-      const headers = parseRow(tableLines[0]);
-      const dataRows = tableLines.slice(2).map(parseRow);
-
-      blocks.push(
-        <div key={k++} className="doc-table-wrap">
-          <table className="doc-table">
-            <thead>
-              <tr>
-                {headers.map((h, hIdx) => (
-                  <th key={hIdx}>{renderInline(h)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {dataRows.map((row, rIdx) => (
-                <tr key={rIdx}>
-                  {row.map((cell, cIdx) => (
-                    <td key={cIdx}>{renderInline(cell)}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
-      );
-      continue;
-    }
-
-    // Liste à puces (* ) avec sous-puces éventuelles
-    if (/^\s*\*\s+/.test(line)) {
-      const items: { text: string; sub: string[] }[] = [];
-      while (i < lines.length && /^\s*\*\s+/.test(lines[i])) {
-        const cur = lines[i];
-        const isIndented = /^\s{2,}\*\s+/.test(cur);
-        const content = cur.replace(/^\s*\*\s+/, "");
-        if (isIndented && items.length > 0) {
-          items[items.length - 1].sub.push(content);
-        } else {
-          items.push({ text: content, sub: [] });
-        }
-        i++;
-      }
-      blocks.push(
-        <ul key={k++} className="doc-list">
-          {items.map((it, idx) => (
-            <li key={idx}>
-              {renderInline(it.text)}
-              {it.sub.length > 0 && (
-                <ul className="doc-sublist">
-                  {it.sub.map((s, sIdx) => (
-                    <li key={sIdx}>{renderInline(s)}</li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>,
-      );
-      continue;
-    }
-
-    // Liste numérotée (1. )
-    if (/^\d+\.\s+/.test(trimmed)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^\d+\.\s+/, ""));
-        i++;
-      }
-      blocks.push(
-        <ol key={k++} className="doc-list is-ordered">
-          {items.map((it, idx) => (
-            <li key={idx}>{renderInline(it)}</li>
-          ))}
-        </ol>,
-      );
-      continue;
-    }
-
-    // Paragraphe standard
-    const paraLines: string[] = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() !== "" &&
-      lines[i].trim() !== "---" &&
-      !lines[i].trim().startsWith("#") &&
-      !lines[i].trim().startsWith(">") &&
-      !lines[i].trim().startsWith("|") &&
-      !lines[i].trim().startsWith("```") &&
-      !/^\s*\*\s+/.test(lines[i]) &&
-      !/^\d+\.\s+/.test(lines[i].trim())
-    ) {
-      paraLines.push(lines[i].trim());
-      i++;
-    }
-    if (paraLines.length > 0) {
-      blocks.push(
-        <p key={k++} className="doc-p">
-          {renderInline(paraLines.join(" "))}
-        </p>,
-      );
-    } else {
-      i++;
-    }
+    lu ??= lireParagraphe(lines, i, key);
+    if (lu.node !== null) blocks.push(lu.node);
+    i = lu.suite;
   }
 
   return blocks;

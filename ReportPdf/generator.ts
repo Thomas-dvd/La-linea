@@ -94,6 +94,20 @@ export function contoursExterieurs(geometry: ParcelGeometry | null | undefined):
   return polygones.map((p) => p[0]).filter((ring): ring is number[][] => Array.isArray(ring) && ring.length >= 3);
 }
 
+/** Rectangle englobant de tous les contours (coordonnées extrêmes en X et en Y). */
+function emprise(rings: number[][][]): { minX: number; maxX: number; minY: number; maxY: number } {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const ring of rings) {
+    for (const [x, y] of ring) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return { minX, maxX, minY, maxY };
+}
+
 /** Silhouette de la parcelle, centrée et mise à l'échelle dans le cadre (nord en haut). */
 function drawPolygonSilhouette(
   doc: jsPDF,
@@ -118,15 +132,7 @@ function drawPolygonSilhouette(
   }
 
   // Cadrage commun à toutes les parties, pour qu'elles gardent leurs positions relatives
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const ring of rings) {
-    for (const [x, y] of ring) {
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-  }
+  const { minX, maxX, minY, maxY } = emprise(rings);
 
   const pad = 4;
   const spanX = Math.max(1e-7, maxX - minX);

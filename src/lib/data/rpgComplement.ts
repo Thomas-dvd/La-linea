@@ -23,6 +23,13 @@ const HISTORY_KEYS = [
   ["h18", 2018],
 ] as const;
 
+/** Liste des anneaux de polygones d'une géométrie (vide si ce n'est pas un polygone). */
+function partiesPolygone(g: Polygon | MultiPolygon): Polygon["coordinates"][] {
+  if (g.type === "Polygon") return [g.coordinates];
+  if (g.type === "MultiPolygon") return g.coordinates;
+  return [];
+}
+
 export function complementFeature(pieces: Pick<Feature, "geometry" | "properties">[]): RpgFeature | null {
   if (!pieces.length) return null;
   const p = pieces[0].properties as Record<string, string | number | undefined>;
@@ -30,7 +37,7 @@ export function complementFeature(pieces: Pick<Feature, "geometry" | "properties
   const seen = new Set<string>();
   for (const f of pieces) {
     const g = f.geometry as Polygon | MultiPolygon;
-    const parts = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    const parts = partiesPolygone(g);
     for (const part of parts) {
       const key = JSON.stringify(part[0]?.slice(0, 3));
       if (seen.has(key)) continue;
