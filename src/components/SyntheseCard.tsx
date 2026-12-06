@@ -17,9 +17,7 @@ import {
 } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
 import { ANNEES, aidesCulturesMixtes, decision, economie, resilience, type Annee } from "../lib/decision";
-import { implantation, monthsLabel } from "../lib/implantation";
-import { planSpec, type UnifiedRecommendation } from "../lib/plan3d";
-import { stripAreas } from "../lib/strips";
+import { ficheAssociation, monthsLabel } from "../lib/implantation";
 import { eur, fmt } from "../lib/geo";
 import { askAssistant } from "./Assistant";
 import "./SyntheseCard.css";
@@ -37,21 +35,11 @@ interface SyntheseCardProps {
 const ANNEE_ICONS: Record<Annee, typeof Sun> = { normale: CloudSun, seche: Sun, tres_seche: Droplets };
 
 export default function SyntheseCard({ assoc, profile, parcelHa, plan, onVoirPlan, onDownloadPdf }: SyntheseCardProps) {
-  const choice: UnifiedRecommendation = useMemo(() => ({ kind: "mixte", score: assoc.score, item: assoc }), [assoc]);
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa), [assoc, parcelHa]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const fiche = useMemo(() => {
-    const spec = planSpec(choice);
-    const mixed = spec.members.every((m) => m.defaultWidthM === 0);
-    const areas = mixed
-      ? {}
-      : plan?.features.length
-        ? stripAreas(plan as Parameters<typeof stripAreas>[0])
-        : Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
-    return implantation(choice, spec, mixed, areas, parcelHa);
-  }, [choice, parcelHa, plan]);
+  const fiche = useMemo(() => ficheAssociation(assoc, parcelHa, plan), [assoc, parcelHa, plan]);
 
   const [annee, setAnnee] = useState<Annee>("tres_seche");
   const [reponses, setReponses] = useState<Record<number, boolean | undefined>>({});

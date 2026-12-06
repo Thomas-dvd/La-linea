@@ -1,5 +1,8 @@
 import { buildTechnicalItinerary, PLANTS, type PlantSpec } from "../../Recommendation";
-import type { PlanSpec, UnifiedRecommendation } from "./plan3d";
+import type { FeatureCollection } from "geojson";
+import type { AssociationRecommendation } from "../../Recommendation";
+import { planSpec, type PlanSpec, type UnifiedRecommendation } from "./plan3d";
+import { stripAreas } from "./strips";
 import { plantsPerHa, SOWING } from "./sowing";
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -199,4 +202,20 @@ export function implantation(
     etapes,
     couvert,
   };
+}
+
+/**
+ * Fiche de semis d'une association pour la parcelle : surfaces réelles des bandes du plan quand il existe,
+ * sinon partage égal. Même calcul pour la Synthèse et le rapport PDF.
+ */
+export function ficheAssociation(assoc: AssociationRecommendation, parcelHa: number, plan?: FeatureCollection | null): Implantation {
+  const choice: UnifiedRecommendation = { kind: "mixte", score: assoc.score, item: assoc };
+  const spec = planSpec(choice);
+  const mixed = spec.members.every((m) => m.defaultWidthM === 0);
+  const areas = mixed
+    ? {}
+    : plan?.features.length
+      ? stripAreas(plan as Parameters<typeof stripAreas>[0])
+      : Object.fromEntries(spec.members.map((m) => [m.name, parcelHa / spec.members.length]));
+  return implantation(choice, spec, mixed, areas, parcelHa);
 }

@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
 import { recommendCrops, type ParcelProfile, type RecommendationResult } from "../Recommendation";
-import { downloadReportPdf } from "../ReportPdf";
+import { buildReportPdf } from "../ReportPdf";
+import { addDecisionPage } from "./lib/decisionPdf";
 import { areaHa, centroidOf } from "./lib/geo";
 import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import { detectParcelRegion } from "./lib/data/subsidies";
@@ -374,13 +375,29 @@ export default function App() {
       ]);
       const recs = recommendation ?? recommendCrops(activeProfile);
       if (!recommendation) setRecommendation(recs);
-      downloadReportPdf({
+      const doc = buildReportPdf({
         profile: activeProfile,
         recommendations: recs,
         geometry: activeParcel.geometry,
         surfaceHa: parcelHa,
         detectedRegion,
       });
+      // Page « Votre décision » en tête : l'association retenue, comme dans l'onglet Synthèse
+      const assoc = planChoice?.kind === "mixte" ? planChoice.item : recs.top_associations[0];
+      if (assoc) {
+        addDecisionPage(doc, {
+          assoc,
+          profile: activeProfile,
+          parcelHa,
+          plan: planChoice?.kind === "mixte" && planChoice.item.id === assoc.id ? defaultStrips : null,
+          terresArablesHa: Math.max(savedHa, parcelHa),
+          lieu: detectedRegion
+            ? `${detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : ""}${detectedRegion.regionName}`
+            : null,
+        });
+      }
+      const safeId = (activeProfile.parcel.id_parc ?? "parcelle").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
+      doc.save(`rapport_terra_${safeId}.pdf`);
     } catch (err) {
       console.error("Erreur lors de l'export PDF :", err);
     } finally {
