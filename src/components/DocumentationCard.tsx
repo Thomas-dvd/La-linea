@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { AlertCircle, BookOpen, Info } from "lucide-react";
 import type { DocSection } from "../lib/docSections";
+import { decouperInline, decouperItalique } from "../lib/markdownInline";
 
 interface DocumentationCardProps {
   section: DocSection;
@@ -31,56 +32,23 @@ function cleanLatexChemistry(text: string): string {
 
 /** Rendu inline léger : liens [texte](url), gras **...**, italique *...* et formules. */
 function renderInline(raw: string): ReactNode[] {
-  const text = cleanLatexChemistry(raw);
-  const out: ReactNode[] = [];
-  // Les liens d'abord : une étoile mal appariée autour d'un lien ne doit pas l'avaler dans un italique
-  const linkRe = /\[([^\]\n]{1,300})\]\((https?:\/\/[^)\s]{1,500})\)/g;
-  let lastIdx = 0;
-  let key = 0;
-  for (const match of text.matchAll(linkRe)) {
-    const idx = match.index ?? 0;
-    if (idx > lastIdx) out.push(...renderEmphase(text.slice(lastIdx, idx), () => key++));
-    out.push(
-      <a key={key++} href={match[2]} target="_blank" rel="noopener noreferrer" className="doc-link">
-        {renderInlineSimple(match[1])}
-      </a>,
-    );
-    lastIdx = idx + match[0].length;
-  }
-  if (lastIdx < text.length) out.push(...renderEmphase(text.slice(lastIdx), () => key++));
-  return out;
+  return decouperInline(cleanLatexChemistry(raw)).map((m, key) => {
+    if (m.type === "lien") {
+      return (
+        <a key={key} href={m.url} target="_blank" rel="noopener noreferrer" className="doc-link">
+          {renderInlineSimple(m.texte)}
+        </a>
+      );
+    }
+    if (m.type === "gras") return <strong key={key}>{renderInlineSimple(m.texte)}</strong>;
+    if (m.type === "italique") return <em key={key}>{m.texte}</em>;
+    return m.texte;
+  });
 }
 
-/** Gras **...** et italique *...* d'un morceau de texte sans lien. */
-function renderEmphase(text: string, cle: () => number): ReactNode[] {
-  const out: ReactNode[] = [];
-  // Longueurs bornées : une étoile orpheline ne fait plus rescanner toute la ligne à chaque position
-  const tokenRe = /\*\*([^*\n]{1,300})\*\*|\*([^*\n]{1,300})\*/g;
-  let lastIdx = 0;
-  for (const match of text.matchAll(tokenRe)) {
-    const idx = match.index ?? 0;
-    if (idx > lastIdx) out.push(text.slice(lastIdx, idx));
-    if (match[1]) out.push(<strong key={cle()}>{renderInlineSimple(match[1])}</strong>);
-    else if (match[2]) out.push(<em key={cle()}>{match[2]}</em>);
-    lastIdx = idx + match[0].length;
-  }
-  if (lastIdx < text.length) out.push(text.slice(lastIdx));
-  return out;
-}
-
+/** Italique *...* seul (texte d'un lien ou d'un passage en gras). */
 function renderInlineSimple(text: string): ReactNode[] {
-  const parts: ReactNode[] = [];
-  const re = /\*([^*]+)\*/g;
-  let last = 0;
-  let k = 0;
-  for (const m of text.matchAll(re)) {
-    const idx = m.index ?? 0;
-    if (idx > last) parts.push(text.slice(last, idx));
-    parts.push(<em key={k++}>{m[1]}</em>);
-    last = idx + m[0].length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return parts;
+  return decouperItalique(text).map((m, key) => (m.type === "italique" ? <em key={key}>{m.texte}</em> : m.texte));
 }
 
 function renderMermaidDiagram(code: string, key: number) {
