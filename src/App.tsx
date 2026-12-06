@@ -551,9 +551,11 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
     );
   }
 
+  // Accueil plein écran ouvert tant qu'aucune parcelle n'est choisie
+  const accueilOuvert = showOnboarding && !activeParcel;
   return (
     <>
-      {showOnboarding && !activeParcel && (
+      {accueilOuvert && (
         <Onboarding
           v1={variant === "complet"}
           titre={variant === "complet" ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
@@ -577,7 +579,7 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
       {/* Accueil plein écran (dialogue modal) : l'application derrière ne doit pas recevoir le focus clavier */}
       <div
         className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}
-        inert={showOnboarding && !activeParcel ? true : undefined}
+        inert={accueilOuvert ? true : undefined}
       >
         <BarreLaterale
           v1={v1}
@@ -661,7 +663,7 @@ export default function App({ variant = "complet" }: { variant?: Variante }) {
           handleRemoveSaved={handleRemoveSaved}
         />
       </div>
-      {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
+      {!accueilOuvert && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
       {DEMO && v1 && (
         <Suspense fallback={null}>
           <LecteurDemo
