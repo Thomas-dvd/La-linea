@@ -156,6 +156,8 @@ interface SearchMapProps {
   drawRequest?: number;
   /** Vue inclinée sur la parcelle (V5, avant / après) : la caméra bascule en 3D puis revient à plat */
   vue3d?: boolean;
+  /** Largeur (px) cachée à droite par un panneau posé sur la carte (V6) : le cadrage l'évite */
+  masqueDroite?: number;
 }
 
 export default function SearchMap({
@@ -166,7 +168,11 @@ export default function SearchMap({
   strips,
   drawRequest = 0,
   vue3d = false,
+  masqueDroite = 0,
 }: SearchMapProps) {
+  const masqueRef = useRef(masqueDroite);
+  masqueRef.current = masqueDroite;
+  const marges = (base: number) => ({ top: base, bottom: base, left: base, right: base + masqueRef.current });
   const slotRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -196,7 +202,7 @@ export default function SearchMap({
         [w, so],
         [e, n],
       ],
-      { padding: 80, maxZoom: 17.5, pitch: pitch ?? m.getPitch(), bearing: m.getBearing(), duration: 800 },
+      { padding: marges(80), maxZoom: 17.5, pitch: pitch ?? m.getPitch(), bearing: m.getBearing(), duration: 800 },
     );
   };
   const [ready, setReady] = useState(false);
@@ -643,7 +649,7 @@ export default function SearchMap({
         [e, n],
       ],
       {
-        padding: 70,
+        padding: marges(70),
         maxZoom: 17.2,
         pitch: vue3d ? 62 : 0,
         bearing: vue3d ? m.getBearing() - 28 : 0,

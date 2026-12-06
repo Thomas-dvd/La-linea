@@ -33,7 +33,7 @@ function devApi(): Plugin {
   };
 }
 
-/** En développement, adresses courtes vers les versions de l'interface : /v1 à /v5 et /versions. */
+/** En développement, adresses courtes vers les versions de l'interface : /v1 à /v10 et /versions. */
 const VERSIONS: Record<string, string> = {
   "/versions": "/versions.html",
   "/v1": "/index.html",
@@ -41,6 +41,11 @@ const VERSIONS: Record<string, string> = {
   "/v3": "/fiche.html",
   "/v4": "/v4.html",
   "/v5": "/v5.html",
+  "/v6": "/v6.html",
+  "/v7": "/v7.html",
+  "/v8": "/v8.html",
+  "/v9": "/v9.html",
+  "/v10": "/v10.html",
 };
 function devVersions(): Plugin {
   return {

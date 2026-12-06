@@ -62,7 +62,7 @@ import DocumentationCard from "./components/DocumentationCard";
 import Assistant, { askAssistant } from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
-import Parcours, { type EtapeParcours } from "./components/Parcours";
+import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
@@ -237,11 +237,13 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" | "v5" }) {
+export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" | ModeParcours }) {
   const agri = variant === "agriculteur";
   const v4 = variant === "v4";
   // V5 : un seul parcours (verdict, champ, duel, fiche, saison), sans menu
-  const v5 = variant === "v5";
+  // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
+  const v5 = variant === "v5" || variant === "v6" || variant === "v7" || variant === "v8" || variant === "v9" || variant === "v10";
+  const modeParcours: ModeParcours = v5 ? (variant as ModeParcours) : "v5";
   const ficheMode = variant === "fiche" || v4 || v5;
   const [v5Etape, setV5Etape] = useState<EtapeParcours>("verdict");
   const [v5Apres, setV5Apres] = useState(true);
@@ -1095,6 +1097,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         v4Page
       ) : (
         <Parcours
+          mode={modeParcours}
           etape={v5Etape}
           onEtape={allerEtapeV5}
           apres={v5Apres}
@@ -1136,7 +1139,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             }}
           />
         )}
-        <div className={`s2${v4 || v5 ? " v4" : ""}${v5 ? " v5" : ""}`}>
+        <div className={`s2${v4 || v5 ? " v4" : ""}${v5 ? ` v5 pv-${modeParcours}` : ""}`}>
           <header className="s2-top">
             <div className="s2-brand">
               <img src={terraLogo} alt="Terra" className="s2-logo-terra" />
@@ -1244,6 +1247,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                           : mapStrips
                     }
                     vue3d={v5 && v5Etape === "champ"}
+                    masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
                     drawRequest={drawRequest}
                   />
                 </section>

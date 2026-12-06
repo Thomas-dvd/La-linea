@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Printer } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarCheck, Check, FileText, Gauge, Map as MapIcon, Printer, Scale } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";
 import { estimateAssociationEconomics } from "../../Recommendation/economics";
 import {
@@ -61,6 +61,17 @@ const ANNEES_DUEL: { id: Annee; label: string }[] = [
   { id: "tres_seche", label: "Très sèche (type 2022)" },
 ];
 
+/** Fait défiler la seule colonne de contenu jusqu'à un élément (scrollIntoView décalerait aussi la page entière) */
+function defilerVers(el: HTMLElement | null | undefined, marge = 56) {
+  const page = document.querySelector<HTMLElement>(".s2-page");
+  if (!el || !page) return;
+  const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const haut = el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - marge;
+  // Sur téléphone, c'est la page qui défile (la colonne n'a pas sa propre barre)
+  if (page.scrollHeight > page.clientHeight + 1) page.scrollTo({ top: haut, behavior: calme ? "auto" : "smooth" });
+  else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - marge, behavior: calme ? "auto" : "smooth" });
+}
+
 const nf = (n: number, d = 0) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
 const signe = (n: number) => (n >= 0 ? "+" : "−");
 const euros = (n: number) => `${signe(n)}${nf(Math.abs(n))} €`;
@@ -97,7 +108,27 @@ function Compteur({ valeur, suffixe = "", decimales = 0 }: { valeur: number; suf
   );
 }
 
+/** Les six interfaces du parcours : mêmes fonctions, présentation différente */
+export type ModeParcours = "v5" | "v6" | "v7" | "v8" | "v9" | "v10";
+
+const ICONES: Record<EtapeParcours, typeof Gauge> = {
+  verdict: Gauge,
+  champ: MapIcon,
+  duel: Scale,
+  fiche: FileText,
+  saison: CalendarCheck,
+};
+
+/** V7 : ce que l'agriculteur répond pour passer à la suite, et ce que TERRA dit en ouvrant chaque étape */
+const REPONSES: Record<Exclude<EtapeParcours, "verdict">, (ref: string) => string> = {
+  champ: () => "Montrez-le-moi sur mon champ",
+  duel: (ref) => `Et face à ${ref} seul, combien je gagne ?`,
+  fiche: () => "Préparez-moi la fiche pour la coop",
+  saison: () => "Je me lance : on fait comment ?",
+};
+
 interface ParcoursProps {
+  mode?: ModeParcours;
   etape: EtapeParcours;
   onEtape: (e: EtapeParcours) => void;
   /** Sur mon champ : le mélange est dessiné (après) ou non (avant) */
@@ -116,6 +147,7 @@ interface ParcoursProps {
 }
 
 export default function Parcours({
+  mode = "v5",
   etape,
   onEtape,
   apres,
@@ -143,10 +175,12 @@ export default function Parcours({
   const niveau = NIVEAU[dec.verdict];
   const lienDebouche = dec.questions.some((q) => q.question.includes("débouché"));
   const [debouche, setDebouche] = useState<"oui" | "nsp" | "non" | null>(null);
+  const vigilance = useMemo(() => enClair(dec.vigilance), [dec.vigilance]);
 
   // Quand décider : un mois avant le premier semis
   const premierSemis = fiche.rows.flatMap((r) => r.semis).sort((a, b) => a - b)[0];
   const moisDecision = premierSemis ? ((premierSemis - 2 + 12) % 12) + 1 : null;
+  const seche = res?.annees.find((a) => a.annee === "tres_seche");
 
   const idx = ETAPES.findIndex((e) => e.id === etape);
   const suivante = ETAPES[idx + 1];
@@ -156,264 +190,592 @@ export default function Parcours({
     requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
   };
 
-  return (
-    <div className="pc">
-      <nav className="pc-steps" aria-label="Étapes">
-        <ol>
-          {ETAPES.map((e, i) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                className={`${e.id === etape ? "is-on" : ""} ${i < idx ? "is-done" : ""}`}
-                aria-current={e.id === etape ? "step" : undefined}
-                onClick={() => aller(e.id)}
-              >
-                <span className="pc-step-n" aria-hidden="true">
-                  {i < idx ? <Check size={12} /> : i + 1}
-                </span>
-                <span className="pc-step-l">{e.label}</span>
-                {e.id === "saison" && suiviEnCours && <span className="pc-live" aria-label="suivi en cours" />}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
+  /* ---------------- Les blocs, communs à toutes les interfaces ---------------- */
 
-      {etape === "verdict" && (
-        <section className="pc-sec" aria-labelledby="pc-verdict-titre">
+  const titreVerdict = couvert
+    ? "Semez un couvert :"
+    : dec.verdict === "recommande"
+      ? "Semez"
+      : dec.verdict === "tester"
+        ? "Essayez sur une bande :"
+        : "Plutôt pas ici :";
+
+  const blocGain = !couvert && (
+    <div className="pc-gain">
+      <strong className={eco.gainHa >= 0 ? "" : "is-neg"}>{euros(eco.gainHa)}</strong>
+      <span>
+        par hectare et par an, par rapport à {refBas} seul.
+        <br />
+        Soit <b>{euros(eco.gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
+      </span>
+    </div>
+  );
+
+  const blocPour = (
+    <div className="pc-card">
+      <h3>{dec.verdict === "recommande" ? "Pourquoi ça marche ici" : "Ce qui joue en sa faveur"}</h3>
+      <ul className="pc-list">
+        {dec.pour.slice(0, 3).map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+        {eco.lerMoyen > 1.02 && (
+          <li>1 ha en mélange produit autant que {nf(eco.lerMoyen, 2)} ha des mêmes cultures semées séparément.</li>
+        )}
+      </ul>
+    </div>
+  );
+
+  const blocAvant = (
+    <div className="pc-card">
+      <h3>À savoir avant</h3>
+      <ul className="pc-list pc-list-warn">
+        {vigilance.slice(0, 2).map((v) => (
+          <li key={v}>{v}</li>
+        ))}
+        {moisDecision && (
+          <li>
+            Semis en {moisLabel([premierSemis])} : décidez et commandez les semences d'ici{" "}
+            <b>{moisLabel([moisDecision])}</b>.
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+
+  const blocDebouche = lienDebouche && (
+    <div className="pc-card pc-ask">
+      <h3>Votre coopérative collecte-t-elle ce mélange&nbsp;?</h3>
+      <div className="pc-choice" role="group" aria-label="Débouché du mélange">
+        {(
+          [
+            ["oui", "Oui"],
+            ["nsp", "Je ne sais pas"],
+            ["non", "Non"],
+          ] as const
+        ).map(([v, l]) => (
+          <button key={v} type="button" aria-pressed={debouche === v} onClick={() => setDebouche(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {debouche && (
+        <p className="pc-answer" role="status">
+          {debouche === "oui"
+            ? "Parfait : demandez-lui le prix du mélange trié et la date de livraison, puis lancez-vous."
+            : debouche === "nsp"
+              ? "Posez la question avant de commander les semences : c'est le premier frein des cultures mixtes. La question est sur votre fiche."
+              : "Sans collecte, gardez le mélange pour vos animaux, faites-le trier à façon, ou choisissez un mélange en bandes que l'on récolte séparément."}
+        </p>
+      )}
+    </div>
+  );
+
+  const blocAlternatives = alternatives.length > 1 && (
+    <p className="pc-alts">
+      Autres mélanges possibles :{" "}
+      {alternatives
+        .filter((a) => a.id !== assoc.id)
+        .map((a) => (
+          <button key={a.id} type="button" onClick={() => onChoose(a)}>
+            {a.name}
+          </button>
+        ))}
+    </p>
+  );
+
+  const badge = (
+    <div className={`pc-verdict pc-verdict-${dec.verdict}`}>
+      <span className="pc-badge">{niveau.label}</span>
+      <span>{niveau.phrase}</span>
+    </div>
+  );
+
+  const secVerdict = (titre = true) => (
+    <section className="pc-sec pc-sec-verdict" aria-label="Le verdict">
+      {titre && (
+        <>
           <span className="pc-kicker">
             Votre champ · {nf(parcelHa, 2)} ha{commune ? ` · ${commune}` : ""}
           </span>
-          <h1 id="pc-verdict-titre" className="pc-h1">
-            {couvert
-              ? "Semez un couvert :"
-              : dec.verdict === "recommande"
-                ? "Semez"
-                : dec.verdict === "tester"
-                  ? "Essayez sur une bande :"
-                  : "Plutôt pas ici :"}{" "}
-            <em>{assoc.name}</em>
-          </h1>
-          <div className={`pc-verdict pc-verdict-${dec.verdict}`}>
-            <span className="pc-badge">{niveau.label}</span>
-            <span>{niveau.phrase}</span>
-          </div>
-
-          {!couvert && (
-            <div className="pc-gain">
-              <strong className={eco.gainHa >= 0 ? "" : "is-neg"}>{euros(eco.gainHa)}</strong>
-              <span>
-                par hectare et par an, par rapport à {refBas} seul.
-                <br />
-                Soit <b>{euros(eco.gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
-              </span>
-            </div>
-          )}
-
-          <div className="pc-grid">
-            <div className="pc-card">
-              <h2>{dec.verdict === "recommande" ? "Pourquoi ça marche ici" : "Ce qui joue en sa faveur"}</h2>
-              <ul className="pc-list">
-                {dec.pour.slice(0, 3).map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-                {eco.lerMoyen > 1.02 && (
-                  <li>
-                    1 ha en mélange produit autant que {nf(eco.lerMoyen, 2)} ha des mêmes cultures semées séparément.
-                  </li>
-                )}
-              </ul>
-            </div>
-            <div className="pc-card">
-              <h2>À savoir avant</h2>
-              <ul className="pc-list pc-list-warn">
-                {enClair(dec.vigilance).slice(0, 2).map((v) => (
-                  <li key={v}>{v}</li>
-                ))}
-                {moisDecision && (
-                  <li>
-                    Semis en {moisLabel([premierSemis])} : décidez et commandez les semences d'ici{" "}
-                    <b>{moisLabel([moisDecision])}</b>.
-                  </li>
-                )}
-              </ul>
-            </div>
-          </div>
-
-          {lienDebouche && (
-            <div className="pc-card pc-ask">
-              <h2>Votre coopérative collecte-t-elle ce mélange&nbsp;?</h2>
-              <div className="pc-choice" role="group" aria-label="Débouché du mélange">
-                {(
-                  [
-                    ["oui", "Oui"],
-                    ["nsp", "Je ne sais pas"],
-                    ["non", "Non"],
-                  ] as const
-                ).map(([v, l]) => (
-                  <button key={v} type="button" aria-pressed={debouche === v} onClick={() => setDebouche(v)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-              {debouche && (
-                <p className="pc-answer" role="status">
-                  {debouche === "oui"
-                    ? "Parfait : demandez-lui le prix du mélange trié et la date de livraison, puis lancez-vous."
-                    : debouche === "nsp"
-                      ? "Posez la question avant de commander les semences : c'est le premier frein des cultures mixtes. La question est sur votre fiche."
-                      : "Sans collecte, gardez le mélange pour vos animaux, faites-le trier à façon, ou choisissez un mélange en bandes que l'on récolte séparément."}
-                </p>
-              )}
-            </div>
-          )}
-
-          {alternatives.length > 1 && (
-            <p className="pc-alts">
-              Autres mélanges possibles :{" "}
-              {alternatives
-                .filter((a) => a.id !== assoc.id)
-                .map((a) => (
-                  <button key={a.id} type="button" onClick={() => onChoose(a)}>
-                    {a.name}
-                  </button>
-                ))}
-            </p>
-          )}
-        </section>
+          <h2 className="pc-h1">
+            {titreVerdict} <em>{assoc.name}</em>
+          </h2>
+        </>
       )}
+      {badge}
+      {blocGain}
+      <div className="pc-grid">
+        {blocPour}
+        {blocAvant}
+      </div>
+      {blocDebouche}
+      {blocAlternatives}
+    </section>
+  );
 
-      {etape === "champ" && (
-        <section className="pc-sec" aria-labelledby="pc-champ-titre">
+  const choisirVue = (v: boolean) => {
+    if (etape !== "champ") onEtape("champ");
+    onApres(v);
+  };
+
+  const secChamp = (titre = true) => (
+    <section className="pc-sec pc-sec-champ" aria-label="Sur mon champ">
+      {titre && (
+        <>
           <span className="pc-kicker">Avant / après</span>
-          <h1 id="pc-champ-titre" className="pc-h1">
+          <h2 className="pc-h1">
             Votre champ, <em>{apres ? "avec le mélange" : `en ${refBas} seul`}</em>
-          </h1>
-          <div className="pc-switch" role="radiogroup" aria-label="Afficher le champ">
-            <button type="button" role="radio" aria-checked={!apres} onClick={() => onApres(false)}>
-              Aujourd'hui : {refBas} seul
-            </button>
-            <button type="button" role="radio" aria-checked={apres} onClick={() => onApres(true)}>
-              Avec {assoc.name}
-            </button>
-          </div>
-          <p className="pc-muted">
-            {apres
-              ? "La carte montre le mélange semé sur votre parcelle, en 3D (hauteur des plantes exagérée)."
-              : "Cliquez sur « Avec le mélange » pour le voir pousser sur votre parcelle."}
-          </p>
-
-          <div className="pc-counters">
-            <div className="pc-counter">
-              <span>Marge par hectare</span>
-              <strong>
-                <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />
-              </strong>
-            </div>
-            <div className="pc-counter">
-              <span>Azote à acheter</span>
-              <strong>
-                <Compteur valeur={apres ? AZOTE_REF_KG_HA - eco.azoteEviteKgHa : AZOTE_REF_KG_HA} suffixe=" kg/ha" />
-              </strong>
-            </div>
-            {res && (
-              <div className="pc-counter">
-                <span>Récolte en année très sèche</span>
-                <strong>
-                  <Compteur
-                    valeur={(apres ? res.annees.find((a) => a.annee === "tres_seche")?.mixte : res.annees.find((a) => a.annee === "tres_seche")?.mono) ?? 0}
-                    suffixe=" %"
-                  />
-                </strong>
-              </div>
-            )}
-          </div>
-
-          {apres && (
-            <ul className="pc-legend" aria-label="Légende">
-              {fiche.rows.map((r) => (
-                <li key={r.id}>
-                  <span style={{ background: r.color }} aria-hidden="true" />
-                  {r.name}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          </h2>
+        </>
       )}
-
-      {etape === "duel" && (
-        <Duel
-          assoc={assoc}
-          econ={econ}
-          res={res}
-          reference={reference}
-          refId={res?.reference.id ?? assoc.species[0]?.id ?? ""}
-          parcelHa={parcelHa}
-          aidesEur={aides.eur}
-          couvert={couvert}
-        />
-      )}
-
-      {etape === "fiche" && (
-        <section className="pc-sec" aria-labelledby="pc-fiche-titre">
-          <div className="pc-fiche-head">
-            <div>
-              <span className="pc-kicker">Pour vous et votre conseiller</span>
-              <h1 id="pc-fiche-titre" className="pc-h1">
-                Votre fiche, prête à imprimer
-              </h1>
-            </div>
-            <button type="button" className="pc-cta" onClick={() => window.print()}>
-              <Printer size={18} /> Imprimer
-            </button>
+      <div className="pc-switch" role="radiogroup" aria-label="Afficher le champ">
+        <button type="button" role="radio" aria-checked={!apres} onClick={() => choisirVue(false)}>
+          Aujourd'hui : {refBas} seul
+        </button>
+        <button type="button" role="radio" aria-checked={apres} onClick={() => choisirVue(true)}>
+          Avec {assoc.name}
+        </button>
+      </div>
+      <p className="pc-muted">
+        {apres
+          ? "La carte montre le mélange semé sur votre parcelle, en 3D (hauteur des plantes exagérée)."
+          : "Passez sur « Avec le mélange » pour le voir pousser sur votre parcelle."}
+      </p>
+      <div className="pc-counters">
+        <div className="pc-counter">
+          <span>Marge par hectare</span>
+          <strong>
+            <Compteur valeur={apres ? eco.margeMixteHa : eco.margeActuelleHa} suffixe=" €" />
+          </strong>
+        </div>
+        <div className="pc-counter">
+          <span>Azote à acheter</span>
+          <strong>
+            <Compteur valeur={apres ? AZOTE_REF_KG_HA - eco.azoteEviteKgHa : AZOTE_REF_KG_HA} suffixe=" kg/ha" />
+          </strong>
+        </div>
+        {seche && (
+          <div className="pc-counter">
+            <span>Récolte en année très sèche</span>
+            <strong>
+              <Compteur valeur={apres ? seche.mixte : seche.mono} suffixe=" %" />
+            </strong>
           </div>
-          <FicheA4
-            assoc={assoc}
-            profile={profile}
-            parcelHa={parcelHa}
-            commune={commune}
-            parcelleId={parcelleId}
-            niveau={niveau.label}
-            gainHa={couvert ? null : eco.gainHa}
-            reference={refBas}
-            questions={dec.questions}
-            vigilance={enClair(dec.vigilance)}
-            rows={fiche.rows}
-            totalKg={fiche.totalKg}
-          />
-        </section>
+        )}
+      </div>
+      {apres && (
+        <ul className="pc-legend" aria-label="Légende">
+          {fiche.rows.map((r) => (
+            <li key={r.id}>
+              <span style={{ background: r.color }} aria-hidden="true" />
+              {r.name}
+            </li>
+          ))}
+        </ul>
       )}
+    </section>
+  );
 
-      {etape === "saison" && <div className="pc-sec">{saison}</div>}
+  const secDuel = (titre = true) => (
+    <Duel
+      titre={titre}
+      assoc={assoc}
+      econ={econ}
+      res={res}
+      reference={reference}
+      refId={res?.reference.id ?? assoc.species[0]?.id ?? ""}
+      parcelHa={parcelHa}
+      aidesEur={aides.eur}
+      couvert={couvert}
+    />
+  );
 
-      <div className="pc-nav">
-        {precedente ? (
-          <button type="button" className="pc-back" onClick={() => aller(precedente.id)}>
-            <ArrowLeft size={16} /> {precedente.label}
-          </button>
+  const ficheA4 = (
+    <FicheA4
+      assoc={assoc}
+      profile={profile}
+      parcelHa={parcelHa}
+      commune={commune}
+      parcelleId={parcelleId}
+      niveau={niveau.label}
+      gainHa={couvert ? null : eco.gainHa}
+      reference={refBas}
+      questions={dec.questions}
+      vigilance={vigilance}
+      rows={fiche.rows}
+      totalKg={fiche.totalKg}
+    />
+  );
+  const boutonImprimer = (
+    <button type="button" className="pc-cta" onClick={() => window.print()}>
+      <Printer size={18} /> Imprimer
+    </button>
+  );
+
+  const secFiche = (titre = true) => (
+    <section className="pc-sec pc-sec-fiche" aria-label="Ma fiche">
+      <div className="pc-fiche-head">
+        {titre ? (
+          <div>
+            <span className="pc-kicker">Pour vous et votre conseiller</span>
+            <h2 className="pc-h1">Votre fiche, prête à imprimer</h2>
+          </div>
         ) : (
           <span />
         )}
-        {suivante && (
-          <button type="button" className="pc-cta" onClick={() => aller(suivante.id)}>
-            {etape === "verdict" ? "Voir sur mon champ" : suivante.label} <ArrowRight size={18} />
-          </button>
-        )}
+        {boutonImprimer}
       </div>
+      {ficheA4}
+    </section>
+  );
 
-      <p className="pc-expert">
-        Conseiller ou curieux ? <a href="./">Version complète</a> : sol détaillé, rotation, plan de la ferme, sources.
-      </p>
+  const secSaison = () => <div className="pc-sec pc-sec-saison">{saison}</div>;
+
+  const BLOCS: Record<EtapeParcours, (titre?: boolean) => ReactNode> = {
+    verdict: secVerdict,
+    champ: secChamp,
+    duel: secDuel,
+    fiche: secFiche,
+    saison: secSaison,
+  };
+
+  const expert = (
+    <p className="pc-expert">
+      Conseiller ou curieux ? <a href="./">Version complète</a> : sol détaillé, rotation, plan de la ferme, sources.
+    </p>
+  );
+
+  const navBas = (
+    <div className="pc-nav">
+      {precedente ? (
+        <button type="button" className="pc-back" onClick={() => aller(precedente.id)}>
+          <ArrowLeft size={16} /> {precedente.label}
+        </button>
+      ) : (
+        <span />
+      )}
+      {suivante && (
+        <button type="button" className="pc-cta" onClick={() => aller(suivante.id)}>
+          {etape === "verdict" ? "Voir sur mon champ" : suivante.label} <ArrowRight size={18} />
+        </button>
+      )}
+    </div>
+  );
+
+  /* ---------------- Les interfaces ---------------- */
+
+  if (mode === "v7")
+    return (
+      <Conversation
+        etape={etape}
+        onEtape={onEtape}
+        blocs={BLOCS}
+        intro={`Bonjour ! J'ai regardé votre champ de ${nf(parcelHa, 1)} ha${commune ? ` à ${commune}` : ""} : son sol, son climat, son relief. Voici ce que je vous conseille.`}
+        verdictTitre={`${titreVerdict} ${assoc.name}`}
+        refBas={refBas}
+        expert={expert}
+      />
+    );
+
+  if (mode === "v8") return <Recit etape={etape} onEtape={onEtape} blocs={BLOCS} titreVerdict={titreVerdict} assoc={assoc} expert={expert} />;
+
+  if (mode === "v9")
+    return (
+      <div className="pc pc-v9">
+        <header className="pc-v9-head">
+          <div>
+            <span className="pc-kicker">
+              Parcelle {parcelleId} · {nf(parcelHa, 2)} ha{commune ? ` · ${commune}` : ""}
+            </span>
+            <h2 className="pc-h1">
+              {titreVerdict} <em>{assoc.name}</em>
+            </h2>
+          </div>
+          {badge}
+        </header>
+        <div className="pc-v9-grid">
+          <div className="pc-tile pc-tile-gain">
+            <h3 className="pc-tile-h">
+              <Gauge size={15} /> Le verdict
+            </h3>
+            {blocGain}
+            {blocPour}
+            {blocAvant}
+            {blocDebouche}
+            {blocAlternatives}
+          </div>
+          <div className="pc-tile pc-tile-champ">
+            <h3 className="pc-tile-h">
+              <MapIcon size={15} /> Sur le champ
+            </h3>
+            {secChamp(false)}
+          </div>
+          <div className="pc-tile pc-tile-duel">
+            <h3 className="pc-tile-h">
+              <Scale size={15} /> Le duel
+            </h3>
+            {secDuel(false)}
+          </div>
+          <div className="pc-tile pc-tile-fiche">
+            <h3 className="pc-tile-h">
+              <FileText size={15} /> La fiche
+              {boutonImprimer}
+            </h3>
+            <div className="pc-a4-mini">{ficheA4}</div>
+          </div>
+          <div className="pc-tile pc-tile-saison">
+            <h3 className="pc-tile-h">
+              <CalendarCheck size={15} /> La saison
+            </h3>
+            {secSaison()}
+          </div>
+        </div>
+        {expert}
+      </div>
+    );
+
+  if (mode === "v10")
+    return (
+      <div className="pc pc-v10">
+        <header className="pc-v10-bar">
+          <span>{ETAPES[idx].label}</span>
+          <small>
+            {assoc.name} · {nf(parcelHa, 1)} ha
+          </small>
+        </header>
+        <div className="pc-v10-screen" key={etape}>
+          {BLOCS[etape]()}
+          {etape === "verdict" && (
+            <button type="button" className="pc-cta pc-v10-go" onClick={() => aller("champ")}>
+              Voir sur mon champ <ArrowRight size={18} />
+            </button>
+          )}
+          {etape === "saison" && expert}
+        </div>
+        <nav className="pc-tabbar" aria-label="Sections">
+          {ETAPES.map((e) => {
+            const Icone = ICONES[e.id];
+            return (
+              <button
+                key={e.id}
+                type="button"
+                aria-current={e.id === etape ? "page" : undefined}
+                className={e.id === etape ? "is-on" : ""}
+                onClick={() => aller(e.id)}
+              >
+                <Icone size={21} strokeWidth={e.id === etape ? 2.3 : 1.8} />
+                <span>{e.label}</span>
+                {e.id === "saison" && suiviEnCours && <i className="pc-live" aria-label="suivi en cours" />}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    );
+
+  // V5 (et V6, carte immersive : même déroulé, dans un panneau posé sur la carte)
+  return (
+    <div className={`pc pc-${mode}`}>
+      <nav className="pc-steps" aria-label="Étapes">
+        <ol>
+          {ETAPES.map((e, i) => {
+            const Icone = ICONES[e.id];
+            return (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  className={`${e.id === etape ? "is-on" : ""} ${i < idx ? "is-done" : ""}`}
+                  aria-current={e.id === etape ? "step" : undefined}
+                  onClick={() => aller(e.id)}
+                >
+                  <span className="pc-step-n" aria-hidden="true">
+                    {mode === "v6" ? <Icone size={14} /> : i < idx ? <Check size={12} /> : i + 1}
+                  </span>
+                  <span className="pc-step-l">{e.label}</span>
+                  {e.id === "saison" && suiviEnCours && <span className="pc-live" aria-label="suivi en cours" />}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      <div key={etape}>{BLOCS[etape]()}</div>
+      {navBas}
+      {expert}
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* V7 : la conversation, une étape après l'autre                        */
+/* ------------------------------------------------------------------ */
+
+const DIT_TERRA: Record<EtapeParcours, string> = {
+  verdict: "",
+  champ: "Le voici sur la carte : d'abord tel qu'il est aujourd'hui, puis avec le mélange.",
+  duel: "Faisons le calcul euro par euro. Bougez le prix ou le type d'année pour voir qui gagne.",
+  fiche: "Voici votre fiche : à imprimer, ou à montrer à votre coopérative.",
+  saison: "Je vous accompagne toute la saison : quoi faire et quand, avec la météo de la semaine.",
+};
+
+function Conversation({
+  etape,
+  onEtape,
+  blocs,
+  intro,
+  verdictTitre,
+  refBas,
+  expert,
+}: {
+  etape: EtapeParcours;
+  onEtape: (e: EtapeParcours) => void;
+  blocs: Record<EtapeParcours, (titre?: boolean) => ReactNode>;
+  intro: string;
+  verdictTitre: string;
+  refBas: string;
+  expert: ReactNode;
+}) {
+  // Le fil : les étapes déjà ouvertes, dans l'ordre (une étape choisie ailleurs s'y ajoute)
+  const [fil, setFil] = useState<EtapeParcours[]>(() => (etape === "verdict" ? ["verdict"] : ["verdict", etape]));
+  const finRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setFil((f) => (f.includes(etape) ? f : [...f, etape]));
+  }, [etape]);
+  useEffect(() => {
+    if (fil.length < 2) return;
+    requestAnimationFrame(() => defilerVers(finRef.current, 16));
+  }, [fil.length]);
+  const restantes = ETAPES.filter((e) => e.id !== "verdict" && !fil.includes(e.id)).map((e) => e.id) as Exclude<
+    EtapeParcours,
+    "verdict"
+  >[];
+
+  return (
+    <div className="pc pc-v7" aria-live="polite">
+      {fil.map((e, i) => (
+        <div key={e} className="pc-turn" ref={i === fil.length - 1 ? finRef : undefined}>
+          {e !== "verdict" && (
+            <p className="pc-msg pc-msg-me">{REPONSES[e](refBas)}</p>
+          )}
+          <div className="pc-msg pc-msg-terra">
+            <span className="pc-avatar" aria-hidden="true">
+              T
+            </span>
+            <div className="pc-msg-body">
+              <p className="pc-msg-text">
+                {e === "verdict" ? (
+                  <>
+                    {intro} <strong>{verdictTitre}</strong>
+                  </>
+                ) : (
+                  DIT_TERRA[e]
+                )}
+              </p>
+              <div className="pc-msg-card">{blocs[e](false)}</div>
+            </div>
+          </div>
+        </div>
+      ))}
+      {restantes.length > 0 && (
+        <div className="pc-replies" role="group" aria-label="Votre réponse">
+          {restantes.map((e, i) => (
+            <button key={e} type="button" className={i === 0 ? "is-next" : ""} onClick={() => onEtape(e)}>
+              {REPONSES[e](refBas)}
+            </button>
+          ))}
+        </div>
+      )}
+      {expert}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* V8 : le récit, une seule page ; la carte suit la lecture             */
+/* ------------------------------------------------------------------ */
+
+function Recit({
+  etape,
+  onEtape,
+  blocs,
+  titreVerdict,
+  assoc,
+  expert,
+}: {
+  etape: EtapeParcours;
+  onEtape: (e: EtapeParcours) => void;
+  blocs: Record<EtapeParcours, (titre?: boolean) => ReactNode>;
+  titreVerdict: string;
+  assoc: AssociationRecommendation;
+  expert: ReactNode;
+}) {
+  const refs = useRef<Partial<Record<EtapeParcours, HTMLElement | null>>>({});
+  const onEtapeRef = useRef(onEtape);
+  onEtapeRef.current = onEtape;
+  const etapeRef = useRef(etape);
+  etapeRef.current = etape;
+  useEffect(() => {
+    // Sur téléphone la page entière défile : on observe alors par rapport à la fenêtre
+    const root = window.matchMedia?.("(max-width: 900px)").matches ? null : document.querySelector(".s2-page");
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          const id = (en.target as HTMLElement).dataset.etape as EtapeParcours | undefined;
+          if (en.isIntersecting && id && id !== etapeRef.current) onEtapeRef.current(id);
+        }
+      },
+      { root, rootMargin: "-45% 0px -50% 0px" },
+    );
+    Object.values(refs.current).forEach((el) => el && obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+  const TITRES: Record<EtapeParcours, ReactNode> = {
+    verdict: (
+      <>
+        {titreVerdict} <em>{assoc.name}</em>
+      </>
+    ),
+    champ: "Voyez-le pousser sur votre champ",
+    duel: "Le calcul, euro par euro",
+    fiche: "La fiche pour votre coopérative",
+    saison: "Et toute la saison, on vous suit",
+  };
+  const aller = (e: EtapeParcours) => defilerVers(refs.current[e], 50);
+  return (
+    <div className="pc pc-v8">
+      <nav className="pc-v8-progress" aria-label="Chapitres">
+        {ETAPES.map((e, i) => (
+          <button key={e.id} type="button" className={e.id === etape ? "is-on" : ""} onClick={() => aller(e.id)} aria-current={e.id === etape ? "true" : undefined}>
+            <span>{String(i + 1).padStart(2, "0")}</span> {e.label}
+          </button>
+        ))}
+      </nav>
+      {ETAPES.map((e, i) => (
+        <article
+          key={e.id}
+          className="pc-chap"
+          data-etape={e.id}
+          ref={(el) => {
+            refs.current[e.id] = el;
+          }}
+        >
+          <span className="pc-chap-n">Chapitre {i + 1}</span>
+          <h2 className="pc-chap-h">{TITRES[e.id]}</h2>
+          {blocs[e.id](false)}
+        </article>
+      ))}
+      {expert}
+    </div>
+  );
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Le duel : la culture seule contre le mélange, euro par euro          */
 /* ------------------------------------------------------------------ */
 
 function Duel({
+  titre = true,
   assoc,
   econ,
   res,
@@ -423,6 +785,7 @@ function Duel({
   aidesEur,
   couvert,
 }: {
+  titre?: boolean;
   assoc: AssociationRecommendation;
   econ: ReturnType<typeof estimateAssociationEconomics> | null;
   res: ReturnType<typeof resilience>;
@@ -441,7 +804,7 @@ function Duel({
   if (couvert || !econ || !refBreak)
     return (
       <section className="pc-sec">
-        <h1 className="pc-h1">Le duel</h1>
+        {titre && <h2 className="pc-h1">Le duel</h2>}
         <p className="pc-muted">
           {couvert
             ? "Un couvert ne se vend pas : il se juge sur le sol et la culture suivante, pas sur la marge."
@@ -475,11 +838,15 @@ function Duel({
   const gagne = ecart >= 0;
 
   return (
-    <section className="pc-sec" aria-labelledby="pc-duel-titre">
-      <span className="pc-kicker">Le duel</span>
-      <h1 id="pc-duel-titre" className="pc-h1">
-        {reference} seul <span className="pc-vs">contre</span> <em>{assoc.name}</em>
-      </h1>
+    <section className="pc-sec pc-sec-duel" aria-label="Le duel">
+      {titre && (
+        <>
+          <span className="pc-kicker">Le duel</span>
+          <h2 className="pc-h1">
+            {reference} seul <span className="pc-vs">contre</span> <em>{assoc.name}</em>
+          </h2>
+        </>
+      )}
 
       <div className={`pc-winner ${gagne ? "is-mix" : "is-pure"}`} role="status">
         {gagne ? (
