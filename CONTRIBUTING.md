@@ -24,13 +24,16 @@ bun --bun vitest run
 bun --bun vite build
 ```
 
-La CI (`.github/workflows/ci.yml`) relance types, tests et build sur chaque PR et sur `main`.
+La suite compte 283 tests. La CI (`.github/workflows/ci.yml`) relance types, tests et build sur chaque PR
+et sur `main`.
 
 ## Branches et PR
 
 - `main` = production. On n'y pousse jamais directement.
 - Une branche par sujet, créée depuis `main` : `feat/…`, `fix/…`, `docs/…`, `opti/…`.
-- PR petite et ciblée, description en français : quoi, pourquoi, comment tester.
+- PR petite et ciblée, description en français : quoi, pourquoi, comment tester (le modèle
+  `.github/PULL_REQUEST_TEMPLATE.md` se remplit tout seul). Les issues ont leurs modèles dans
+  `.github/ISSUE_TEMPLATE/`.
 - Attendre la CI verte et une relecture.
 - Fusionner par un commit de fusion :
 
@@ -58,12 +61,17 @@ La CI (`.github/workflows/ci.yml`) relance types, tests et build sur chaque PR e
 
 | Dossier | Contenu | Règle |
 |---|---|---|
-| `Recommendation/` | moteur agronomique et économique | fonctions pures, testées, aucune requête réseau ; ne pas modifier sans accord de l'équipe |
+| `Recommendation/` | moteur agronomique et économique | fonctions pures et nommées, testées, aucune requête réseau ; ne pas modifier sans accord de l'équipe |
 | `Soildata/` | profil de la parcelle | toujours un repli en cas d'échec d'une source ; ne pas modifier sans accord de l'équipe |
 | `src/lib/` | décision, aides, implantation, suivi, PDF | fonctions pures et testées quand c'est possible |
 | `src/lib/data/` | connecteurs aux données publiques | source citée et repli en cas d'échec |
-| `src/components/` | écrans | textes simples |
-| `api/` | fonctions serverless Vercel | secrets uniquement par variables d'environnement, entrées validées et bornées |
+| `src/hooks/` | état de l'application, un hook par sujet | pas de rendu ; voir [docs/architecture.md](docs/architecture.md#organisation-du-code-front) |
+| `src/components/app/` | squelette des écrans (barre latérale, contenu, panneau de la carte, second site) | `App.tsx` assemble, ne calcule pas |
+| `src/components/carte/` | modules de la carte MapLibre | un module par rôle (style, couches, événements, chargement) |
+| `src/components/parcours/` | étapes du parcours (verdict, duel, fiche A4) | textes simples |
+| `src/components/` | autres écrans et cartes | textes simples |
+| `src/demo/` | démos jouées seules | logique de lecture dans `moteur.ts`, testée |
+| `api/` | fonctions serverless Vercel, tests dans `api/_tests/` | secrets uniquement par variables d'environnement, entrées validées et bornées |
 | `docs/` | documentation | à jour avec le code (voir [docs/README.md](docs/README.md)) |
 
 Un nouveau service appelé par le navigateur doit être ajouté à la CSP de `vercel.json`
@@ -75,3 +83,4 @@ Un nouveau service appelé par le navigateur doit être ajouté à la CSP de `ve
   git.
 - Une clé exposée par erreur se révoque immédiatement, puis se remplace.
 - Une variable préfixée `VITE_` finit dans le code du navigateur : jamais de secret dedans.
+- Signaler une faille : voir [SECURITY.md](SECURITY.md).
