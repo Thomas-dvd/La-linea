@@ -412,7 +412,11 @@ describe("Recommendation engine (Programme 2)", () => {
   it("estimates real yield (q/ha) and gross margin from FAO-33 water balance, Agreste and prices", () => {
     const profile = makeProfile();
     const recs = recommendCrops(profile, "rendement");
-    const cerealLegume = recs.top_associations.find((a) => a.id === "ble_feverole") ?? recs.top_associations[0];
+    // Association céréale + légumineuse récoltée en mélange (donc triée) : blé + féverole, sinon orge + pois
+    const cerealLegume =
+      recs.top_associations.find((a) => a.id === "ble_feverole") ??
+      recs.top_associations.find((a) => a.id === "orge_pois")!;
+    expect(cerealLegume).toBeDefined();
     const econ = estimateAssociationEconomics(cerealLegume, profile, 12.2);
 
     expect(econ.totalYieldQha).toBeGreaterThan(20);
