@@ -143,7 +143,9 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
   const enPause = lecture.pauseDepuis !== null;
   const attente = lecture.pretDepuis === null && maintenant - lecture.debut > 1500;
   const intro = etape.action.type === "intro" && !lecture.termine;
-  const legendeMasquee = lecture.pretDepuis === null && etape.action.type === "page";
+  // Sur mobile, la conclusion de l'écran Sécheresse tombe en bas de l'écran : la légende passe en haut
+  const enHaut = etape.action.type === "page" && etape.action.page === "synthese";
+  const legendeMasquee = lecture.pretDepuis === null && etape.action.type === "page" && etape.action.page === "info";
   const fin = lecture.termine || etape.action.type === "fin";
   const accueil = import.meta.env.BASE_URL;
 
@@ -165,8 +167,8 @@ export default function LecteurDemo({ id, pilote }: { id: string; pilote: Pilote
         </div>
       )}
       {!intro && !fin && (
-        <p className="demo-legende" key={lecture.index}>
-          {/* Une légende de page décrit ce que la page montre : elle attend que les données soient arrivées */}
+        <p className={`demo-legende${enHaut ? " demo-legende-haut" : ""}`} key={lecture.index}>
+          {/* La légende du profil décrit le sol et le climat : elle attend que les données soient arrivées */}
           {legendeMasquee ? <span className="demo-attente">Chargement des données…</span> : etape.legende}
           {!legendeMasquee && attente && <span className="demo-attente"> Chargement des données…</span>}
         </p>
