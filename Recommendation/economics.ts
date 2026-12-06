@@ -27,61 +27,102 @@ export interface CropEconomicRef {
 }
 
 /**
- * Références par espèce, culture pure, en conventionnel. Révisées le 2026-12-06, sources dans
- * docs/sources-moteur.md :
- * - rendements : moyennes nationales 2021-2025, Agreste SAA reprise par Eurostat (apro_cpsh1) ;
- * - prix : départ ferme ou organisme stockeur, HT, moyenne indicative 2024-2026 (cotations La Dépêche /
- *   Réussir, référentiels de prix CRIT DRAAF Grand Est 2025 et 2026, observatoire Terres Univia) ;
- * - charges : Terres Inovia (colza, campagne 2024-2025), chambre d'agriculture des Landes (tournesol, soja
+ * Références par espèce, culture pure, en conventionnel. Révisées le 2026-12-06, détail et liens dans
+ * docs/sources-moteur.md. Sur chaque ligne : R = rendement, P = prix, C = charges (semences, engrais, phytos).
+ * - R : moyennes nationales, Agreste SAA reprise par Eurostat (apro_cpsh1) ; « SAA 21-25 » = moyenne 2021-2025 ;
+ * - P : départ ferme ou organisme stockeur, HT, moyenne indicative 2024-2026 (cotations La Dépêche /
+ *   Réussir, référentiels de prix CRIT DRAAF Grand Est 2025 et 2026, observatoire Terres Univia, FranceAgriMer) ;
+ * - C : Terres Inovia (colza, campagne 2024-2025), chambre d'agriculture des Landes (tournesol, soja
  *   2025, triticale 2026), Agreste PKGC 2021 pour la dose d'azote du blé (166 kg N) au prix 2025 de l'azote.
- * Une valeur sans source trouvée est laissée telle quelle et signalée « non vérifiée ».
+ * « NV » = non vérifié : aucune source trouvée, valeur conservée ou prudente, à revalider.
  */
 const CROP_ECONOMICS: Record<string, CropEconomicRef> = {
+  // R SAA 21-25 69,5 ; P Pleinchamp 2025 (185 départ) ; C engrais : voir ENGRAIS_BLE ; phytos réseau Arvalis 2025 (fongicides 61) ; semences Réussir 2017
   ble_tendre: { baseYieldQha: 69, priceEurPerT: 185, seedCostEurHa: 95, fertCostEurHa: 250, phytoCostEurHa: 150, harvestedForGrain: true },
-  // charges non vérifiées
+  // R SAA 21-25 54,0 ; P Réussir 2025-2026 (252-300 rendu Port-La-Nouvelle) ; C NV
   ble_dur: { baseYieldQha: 54, priceEurPerT: 265, seedCostEurHa: 115, fertCostEurHa: 205, phytoCostEurHa: 150, harvestedForGrain: true },
-  // orge fourragère ; charges non vérifiées
+  // orge fourragère. R SAA 21-25 62,4 ; P CRIT Grand Est 2026 (escourgeon 165), Meurthe-et-Moselle 2025 (175) ; C NV
   orge: { baseYieldQha: 62, priceEurPerT: 170, seedCostEurHa: 85, fertCostEurHa: 185, phytoCostEurHa: 135, harvestedForGrain: true },
+  // R SAA 21-25 41,8 ; P CRIT Grand Est 2026 (155, plage 135-210) ; C NV
   avoine: { baseYieldQha: 42, priceEurPerT: 165, seedCostEurHa: 75, fertCostEurHa: 130, phytoCostEurHa: 80, harvestedForGrain: true },
-  // prix conventionnel non trouvé (seigle meunier non coté)
-  seigle: { baseYieldQha: 40, priceEurPerT: 195, seedCostEurHa: 80, fertCostEurHa: 135, phytoCostEurHa: 75, harvestedForGrain: true },
-  // rendement non publié à part (compté avec le blé tendre) ; 320 €/t est un niveau de prix bio
-  epeautre: { baseYieldQha: 46, priceEurPerT: 320, seedCostEurHa: 110, fertCostEurHa: 110, phytoCostEurHa: 60, harvestedForGrain: true },
+  // R SAA 21-25 40,3 ; P NV : seigle meunier « incoté » (Réussir, déc. 2025). Valeur prudente : prix du
+  // triticale (CRIT Grand Est 2026), débouché fourrager le plus proche (ancien 195 sans source) ; C NV
+  seigle: { baseYieldQha: 40, priceEurPerT: 160, seedCostEurHa: 80, fertCostEurHa: 135, phytoCostEurHa: 75, harvestedForGrain: true },
+  // R NV (compté avec le blé tendre dans la SAA) ; P NV : l'ancien 320 €/t était un prix bio (CRIT Grand Est 2026,
+  // épeautre bio 275-370). Valeur prudente : prix du blé tendre (Pleinchamp 2025) ; C NV
+  epeautre: { baseYieldQha: 46, priceEurPerT: 185, seedCostEurHa: 110, fertCostEurHa: 110, phytoCostEurHa: 60, harvestedForGrain: true },
+  // R SAA 21-25 48,7 ; P CRIT Grand Est 2026 (155 ; 140-200) ; C chambre d'agriculture des Landes 2026
   triticale: { baseYieldQha: 48, priceEurPerT: 160, seedCostEurHa: 120, fertCostEurHa: 260, phytoCostEurHa: 65, harvestedForGrain: true },
-  // maïs grain non irrigué, Agreste SAA 2024 et 2025 : 87 et 77 q/ha (le moteur raisonne en sec)
+  // maïs grain non irrigué. R Agreste SAA 2024 et 2025 : 87 et 77 (le moteur raisonne en sec) ; P moyenne
+  // 3 ans (FranceAgriMer 2025 : 165 ; Réussir nov. 2026 : 250 rendu Bordeaux) ; C NV
   mais: { baseYieldQha: 82, priceEurPerT: 190, seedCostEurHa: 185, fertCostEurHa: 225, phytoCostEurHa: 135, harvestedForGrain: true },
-  // prix non trouvé
+  // R SAA 21-25 48,2 ; P NV (pas de cotation publiée) ; C NV
   sorgho: { baseYieldQha: 48, priceEurPerT: 195, seedCostEurHa: 115, fertCostEurHa: 155, phytoCostEurHa: 90, harvestedForGrain: true },
-  // rendement et prix non trouvés
+  // R NV (agrégat « autres céréales » SAA 20-24 : 30,4) ; P NV ; C NV
   millet: { baseYieldQha: 34, priceEurPerT: 310, seedCostEurHa: 70, fertCostEurHa: 95, phytoCostEurHa: 50, harvestedForGrain: true },
+  // R Eurostat 2025 : 16,2 (une seule année) ; P NV en conventionnel (bio 510-710, CRIT 2026) ; C NV
   sarrasin: { baseYieldQha: 16, priceEurPerT: 580, seedCostEurHa: 75, fertCostEurHa: 50, phytoCostEurHa: 30, harvestedForGrain: true },
+  // R SAA 21-25 33,7 ; P moyenne 3 ans (FOB Moselle 480 au 1/12/2025, Réussir) ; C Terres Inovia, guide colza 2026
   colza: { baseYieldQha: 33, priceEurPerT: 480, seedCostEurHa: 65, fertCostEurHa: 300, phytoCostEurHa: 285, harvestedForGrain: true },
-  // tournesol linoléique
+  // tournesol linoléique. R SAA 21-25 22,7 ; P Réussir 2025-2026, CRIT 2026 ; C chambre d'agriculture des Landes 2025
   tournesol: { baseYieldQha: 23, priceEurPerT: 500, seedCostEurHa: 126, fertCostEurHa: 110, phytoCostEurHa: 148, harvestedForGrain: true },
+  // lin oléagineux. R SAA 20-24 17,1 ; P Réussir juin et sept. 2026 (650-710 départ Centre) ; C NV
   lin: { baseYieldQha: 17, priceEurPerT: 630, seedCostEurHa: 110, fertCostEurHa: 105, phytoCostEurHa: 95, harvestedForGrain: true },
-  cameline: { baseYieldQha: 16, priceEurPerT: 600, seedCostEurHa: 75, fertCostEurHa: 65, phytoCostEurHa: 45, harvestedForGrain: true },
-  // paille + chènevis ramenés à la tonne de paille (recette ≈ 1 400 €/ha, Chanvrière de l'Aube)
+  // R Terres Inovia, guide cameline 2021 : potentiel indicatif 14 q/ha en sec (le moteur raisonne en sec ;
+  // ancien 16) ; P prix contrat Saipol 2024 et 2025 (Réussir) ; C NV
+  cameline: { baseYieldQha: 14, priceEurPerT: 600, seedCostEurHa: 75, fertCostEurHa: 65, phytoCostEurHa: 45, harvestedForGrain: true },
+  // paille + chènevis ramenés à la tonne de paille : recette ≈ 1 400 €/ha pour 8 t de paille (Chanvrière de
+  // l'Aube, Réussir, non daté). R paille SAA 21-25 : 63,3, contre 75 retenu (écart NV) ; C NV
   chanvre: { baseYieldQha: 75, priceEurPerT: 175, seedCostEurHa: 145, fertCostEurHa: 95, phytoCostEurHa: 20, harvestedForGrain: true },
+  // R SAA 21-25 31,8 ; P Terres Univia 2023-24 (239-270), Réussir nov. 2026 ; C NV (engrais : P et K seulement)
   pois: { baseYieldQha: 31, priceEurPerT: 250, seedCostEurHa: 135, fertCostEurHa: 35, phytoCostEurHa: 120, harvestedForGrain: true },
+  // R SAA 21-25 25,2 ; P Terres Univia 2023-24 (263), Réussir déc. 2025 (222) ; C NV
   feverole: { baseYieldQha: 25, priceEurPerT: 250, seedCostEurHa: 125, fertCostEurHa: 30, phytoCostEurHa: 105, harvestedForGrain: true },
+  // R SAA 21-25 25,2 ; P Terres Univia 2023-24 (443-499), Réussir 2026 ; C chambre d'agriculture des Landes 2025 (sec)
   soja: { baseYieldQha: 25, priceEurPerT: 460, seedCostEurHa: 225, fertCostEurHa: 100, phytoCostEurHa: 95, harvestedForGrain: true },
-  // prix non trouvé
+  // R SAA 20-24 21,7 (lupin doux, toutes espèces) ; P NV ; C NV
   lupin_blanc: { baseYieldQha: 22, priceEurPerT: 320, seedCostEurHa: 120, fertCostEurHa: 30, phytoCostEurHa: 85, harvestedForGrain: true },
+  // R SAA 2024 et 2025 : 17 et 15 ; P Terres Univia 2023-24 (850), Max Havelaar 2025-26 (1 019) ; C NV
   lentille: { baseYieldQha: 14, priceEurPerT: 950, seedCostEurHa: 145, fertCostEurHa: 25, phytoCostEurHa: 70, harvestedForGrain: true },
+  // R SAA 2024 et 2025 : 19 et 16 ; P Terres Univia 2023-24 (729), Max Havelaar 2025-26 (769) ; C NV
   pois_chiche: { baseYieldQha: 17, priceEurPerT: 750, seedCostEurHa: 135, fertCostEurHa: 25, phytoCostEurHa: 75, harvestedForGrain: true },
-  // rendement et prix non trouvés en grain
-  vesce: { baseYieldQha: 42, priceEurPerT: 155, seedCostEurHa: 85, fertCostEurHa: 20, phytoCostEurHa: 45, harvestedForGrain: true },
-  // fourrages : q de matière sèche/ha et €/t MS (foin ; 90 €/t si livrée en déshydratation)
+  // vesce grain. R NV : aucune statistique Agreste ni référence Arvalis ou Terres Inovia trouvée en grain pur
+  // (recherche du 2026-12-06). L'ancien 42 q/ha dépassait la féverole (SAA 21-25 : 25,2). Valeur prudente :
+  // 15 q/ha, bas de la fourchette 15-25 relevée en recette, à confirmer. P NV (155 conservé, sous pois et
+  // féverole) ; C NV
+  vesce: { baseYieldQha: 15, priceEurPerT: 155, seedCostEurHa: 85, fertCostEurHa: 20, phytoCostEurHa: 45, harvestedForGrain: true },
+  // Fourrages : q de matière sèche/ha et €/t MS (foin ; 90 €/t si livrée en déshydratation, CRIT 2026).
+  // R luzerne déshydratée SAA 2024 et 2025 : 110 et 103 ; P plancher foin 140 €/t MS (chambre d'agriculture
+  // Pays de la Loire 2024) ; C NV
   luzerne: { baseYieldQha: 95, priceEurPerT: 150, seedCostEurHa: 120, fertCostEurHa: 40, phytoCostEurHa: 35, harvestedForGrain: true },
+  // R prairies artificielles NV ; P chambre d'agriculture Pays de la Loire 2024 ; C NV
   trefle_violet: { baseYieldQha: 85, priceEurPerT: 140, seedCostEurHa: 65, fertCostEurHa: 15, phytoCostEurHa: 20, harvestedForGrain: true },
   lotier: { baseYieldQha: 78, priceEurPerT: 140, seedCostEurHa: 65, fertCostEurHa: 15, phytoCostEurHa: 20, harvestedForGrain: true },
+  // non récoltés seuls : seules les semences comptent (NV)
   trefle_blanc: { baseYieldQha: 45, priceEurPerT: 135, seedCostEurHa: 65, fertCostEurHa: 15, phytoCostEurHa: 20, harvestedForGrain: false },
   trefle_incarnat: { baseYieldQha: 48, priceEurPerT: 130, seedCostEurHa: 60, fertCostEurHa: 15, phytoCostEurHa: 20, harvestedForGrain: false },
+  // R prairies temporaires SAA 2024 et 2025 : 88 et 69 q MS ; P chambre d'agriculture Pays de la Loire 2024 ; C NV
   ray_grass: { baseYieldQha: 80, priceEurPerT: 140, seedCostEurHa: 75, fertCostEurHa: 95, phytoCostEurHa: 30, harvestedForGrain: true },
   dactyle: { baseYieldQha: 80, priceEurPerT: 140, seedCostEurHa: 80, fertCostEurHa: 90, phytoCostEurHa: 25, harvestedForGrain: true },
+  // couverts non récoltés : seules les semences comptent (NV)
   phacelie: { baseYieldQha: 35, priceEurPerT: 90, seedCostEurHa: 55, fertCostEurHa: 10, phytoCostEurHa: 10, harvestedForGrain: false },
   moutarde: { baseYieldQha: 36, priceEurPerT: 90, seedCostEurHa: 45, fertCostEurHa: 15, phytoCostEurHa: 15, harvestedForGrain: false },
   moutarde_blanche: { baseYieldQha: 36, priceEurPerT: 90, seedCostEurHa: 45, fertCostEurHa: 15, phytoCostEurHa: 15, harvestedForGrain: false },
+};
+
+/**
+ * Betterave sucrière, seulement comme culture en place (référence « Actuel ») : elle n'entre dans aucune
+ * association. Rendement en q/ha de racines à 16 % de sucre.
+ * - R : Agreste, 80 t/ha en 2024 et 89 t/ha en 2025 (provisoire, cité par Terre-net 2025) ; 67,8 t/ha estimé
+ *   en 2026 (Terre-net). Valeur prudente : 80 t/ha.
+ * - P : CGB, 50 €/t en 2023-2024, 39,5 en 2024-2025, 30 à 35 attendus en 2025-2026 (La France Agricole 2025).
+ *   Valeur retenue : 35 €/t, haut de la fourchette 2025-2026.
+ * - C : NV pour la France (aucune référence ITB trouvée). Valeurs wallonnes provisoires 2024 (SPW, état de
+ *   l'agriculture wallonne, fiche C III b 5) : semences 370, engrais 357, phytos 468 €/ha, lues dans un
+ *   extrait de recherche, à confirmer sur la fiche.
+ */
+const BETTERAVE_SUCRIERE: CropEconomicRef = {
+  baseYieldQha: 800, priceEurPerT: 35, seedCostEurHa: 370, fertCostEurHa: 357, phytoCostEurHa: 468, harvestedForGrain: true,
 };
 
 /** Fourrages : dans une prairie, toutes les espèces fauchées sont récoltées, trèfle blanc compris. */
@@ -338,6 +379,22 @@ export interface AssociationEconomics {
     fertilizerEurHa: number;
     phytoEurHa: number;
   };
+  /**
+   * Baisse d'azote minéral (%) derrière nSavingRatePct (qui est en euros sur tout le poste engrais) :
+   * nSavingRatePct ≈ nitrogenReductionPct × part azote du poste (83 %). null pour le colza associé (baisse
+   * fixe de 30 kg N/ha) et sans légumineuse.
+   */
+  nitrogenReductionPct: number | null;
+  /** Part de l'azote dans le poste engrais de référence (%), le reste étant le phosphore et la potasse */
+  fertilizerNitrogenSharePct: number;
+  /** Référence « Actuel » retenue : culture en place au RPG si elle est chiffrable, sinon principale seule */
+  reference: ReferenceEconomique | null;
+  /** Libellé de cette référence, à afficher à côté de la marge actuelle */
+  referenceLabel: string;
+  /** Culture déclarée au RPG, chiffrée (null si absente ou sans référence économique) */
+  currentCropReference: ReferenceEconomique | null;
+  /** Ancienne référence : espèce principale de l'association cultivée seule (null pour un couvert) */
+  principalAloneReference: ReferenceEconomique | null;
 }
 
 /** Rendement de l'espèce cultivée seule sur la parcelle (q/ha ou q MS/ha), et rétention FAO-33 retenue. */
@@ -348,8 +405,9 @@ function rendementPur(
   zone: ZoneAgreste,
   individualScore: number,
   options: { irrigated?: boolean },
+  specEau: PlantSpec | undefined = spec,
 ): { pureYieldQha: number; waterRetentionPct: number } {
-  const wb = spec ? computeWaterBalance(profile, spec) : null;
+  const wb = specEau ? computeWaterBalance(profile, specEau) : null;
   const retention = options.irrigated
     ? 100
     : Math.max(40, Math.min(100, wb?.yield_retention_pct ?? RETENTION_TYPE_PCT));
@@ -422,6 +480,99 @@ export function estimatePureCropEconomics(
   };
 }
 
+/**
+ * Codes cultures RPG (nomenclature PAC, voir src/lib/data/rpgCodes.ts) chiffrables comme culture en place.
+ * Exclus faute de référence comparable : maïs ensilage (MIE), lin fibres (LIF), prairies, légumes.
+ * BTN (« Betterave non fourragère / Bette ») est supposé être de la betterave sucrière, cas des grandes
+ * cultures du nord de la France (hypothèse affichée dans le libellé).
+ */
+const RPG_VERS_REFERENCE: Record<string, { id: string; nom: string }> = {
+  BTH: { id: "ble_tendre", nom: "Blé tendre" },
+  BTP: { id: "ble_tendre", nom: "Blé tendre" },
+  BDH: { id: "ble_dur", nom: "Blé dur" },
+  BDP: { id: "ble_dur", nom: "Blé dur" },
+  ORH: { id: "orge", nom: "Orge" },
+  ORP: { id: "orge", nom: "Orge" },
+  AVH: { id: "avoine", nom: "Avoine" },
+  AVP: { id: "avoine", nom: "Avoine" },
+  SGH: { id: "seigle", nom: "Seigle" },
+  SGP: { id: "seigle", nom: "Seigle" },
+  TTH: { id: "triticale", nom: "Triticale" },
+  TTP: { id: "triticale", nom: "Triticale" },
+  EPE: { id: "epeautre", nom: "Épeautre" },
+  MIS: { id: "mais", nom: "Maïs grain" },
+  SOG: { id: "sorgho", nom: "Sorgho" },
+  SRS: { id: "sarrasin", nom: "Sarrasin" },
+  CZH: { id: "colza", nom: "Colza" },
+  CZP: { id: "colza", nom: "Colza" },
+  TRN: { id: "tournesol", nom: "Tournesol" },
+  SOJ: { id: "soja", nom: "Soja" },
+  LIH: { id: "lin", nom: "Lin oléagineux" },
+  LIP: { id: "lin", nom: "Lin oléagineux" },
+  CML: { id: "cameline", nom: "Cameline" },
+  CHV: { id: "chanvre", nom: "Chanvre" },
+  PHI: { id: "pois", nom: "Pois" },
+  PPR: { id: "pois", nom: "Pois" },
+  FVL: { id: "feverole", nom: "Féverole" },
+  LEC: { id: "lentille", nom: "Lentille" },
+  PCH: { id: "pois_chiche", nom: "Pois chiche" },
+  LDH: { id: "lupin_blanc", nom: "Lupin" },
+  LDP: { id: "lupin_blanc", nom: "Lupin" },
+  BTN: { id: "betterave_sucriere", nom: "Betterave sucrière (supposée)" },
+};
+
+/** Référence économique servant d'« Actuel » dans le Comparatif. */
+export interface ReferenceEconomique extends CultureSeuleMoteur {
+  /** culture déclarée au RPG, ou espèce principale de l'association cultivée seule */
+  kind: "culture_en_place" | "principale_seule";
+  /** Libellé à afficher, par exemple « Betterave sucrière (supposée) en place (RPG 2024) » ou « Orge en culture pure » */
+  referenceLabel: string;
+  /** Code culture RPG lu sur la parcelle (culture en place seulement) */
+  rpgCode: string | null;
+  /** Vrai si le rendement n'a pas pu être ajusté à la parcelle (eau, sol) : moyenne nationale brute */
+  rendementNonAjuste: boolean;
+}
+
+/**
+ * Culture déclarée au RPG sur la parcelle (dernière année connue), chiffrée avec les mêmes références et le
+ * même calcul de rendement que les espèces des associations. null si la parcelle n'a pas de déclaration ou
+ * si la culture n'a pas de référence économique.
+ */
+export function estimateCurrentCropEconomics(
+  profile: ParcelProfile,
+  options: { irrigated?: boolean } = {},
+): ReferenceEconomique | null {
+  const prev = profile.history?.previous_crop;
+  const code = prev?.code_cultu?.trim().toUpperCase() ?? "";
+  const cible = RPG_VERS_REFERENCE[code];
+  if (!cible) return null;
+  const ref = cible.id === "betterave_sucriere" ? BETTERAVE_SUCRIERE : CROP_ECONOMICS[cible.id];
+  if (!ref || !estStrictementPositif(ref.baseYieldQha) || !estStrictementPositif(ref.priceEurPerT)) return null;
+  const spec = PLANT_BY_ID.get(cible.id);
+  // Betterave sucrière : pas de fiche plante ni de ratio régional publié ici, moyenne nationale brute
+  const pureYieldQha = spec
+    ? rendementPur(spec, ref, profile, zoneAgreste(profile), 0, options).pureYieldQha
+    : ref.baseYieldQha;
+  const produitEurHa = Math.round((pureYieldQha / 10) * ref.priceEurPerT);
+  const chargesEurHa = ref.seedCostEurHa + ref.fertCostEurHa + ref.phytoCostEurHa;
+  const annee = prev?.year ? ` (RPG ${prev.year})` : " (RPG)";
+  return {
+    speciesId: cible.id,
+    pureYieldQha,
+    priceEurPerT: ref.priceEurPerT,
+    produitEurHa,
+    seedsEurHa: ref.seedCostEurHa,
+    fertilizerEurHa: ref.fertCostEurHa,
+    phytoEurHa: ref.phytoCostEurHa,
+    chargesEurHa,
+    margeBruteEurHa: produitEurHa - chargesEurHa,
+    kind: "culture_en_place",
+    referenceLabel: `${cible.nom} en place${annee}`,
+    rpgCode: code,
+    rendementNonAjuste: !spec,
+  };
+}
+
 /** Lentille associée à un tuteur : 66 % de son rendement seul (Viguier et al. 2018). */
 const LENTILLE_ASSOCIEE_RELATIF = 0.66;
 
@@ -436,6 +587,31 @@ const PASSAGE_SEMIS_EUR_HA = 50;
 /** Triage (€/t récoltée) : 20 €/t au nettoyeur-séparateur, 40 €/t s'il faut un trieur alvéolaire. */
 const TRIAGE_EUR_T = 20;
 const TRIAGE_ALVEOLAIRE_EUR_T = 40;
+
+/**
+ * Décomposition du poste engrais du blé tendre (250 €/ha) :
+ * - azote : 166 kg N/ha (Agreste PKGC 2021, dose minérale moyenne France) × 1,25 €/kg N (prix moyen 2025
+ *   retenu, NV ; les cotations de novembre 2026 sont plus hautes, ≈ 1,60 €/kg N : Pleinchamp, Agryco) = 207,5 €/ha ;
+ * - phosphore et potasse : le reste, 42,5 €/ha (NV ; ≈ 45 €/ha estimés dans docs/sources-moteur.md).
+ * La part azote vaut donc 83 % du poste. Elle est appliquée à toutes les céréales faute de dose publiée par
+ * culture (hypothèse).
+ */
+const DOSE_AZOTE_BLE_KG_HA = 166;
+const PRIX_AZOTE_EUR_KG = 1.25;
+const ENGRAIS_BLE_EUR_HA = 250;
+export const PART_AZOTE_POSTE_ENGRAIS = (DOSE_AZOTE_BLE_KG_HA * PRIX_AZOTE_EUR_KG) / ENGRAIS_BLE_EUR_HA;
+/** Baisse d'azote maximale d'une céréale associée à une légumineuse (fermes DEPHY, Yan et al. 2024) */
+export const AZOTE_BAISSE_MAX = 0.38;
+/** Baisse maximale du poste engrais en euros : 38 % de la part azote (83 %), soit ≈ 31,5 % */
+const ENGRAIS_BAISSE_MAX_EUR = AZOTE_BAISSE_MAX * PART_AZOTE_POSTE_ENGRAIS;
+/** Colza associé : dose d'azote de printemps réduite de 30 kg N/ha (Terres Inovia, essais 2011-2014) */
+const COLZA_ASSOCIE_N_EVITE_KG = 30;
+/**
+ * Baisse maximale des phytos d'une céréale associée : 45 %, milieu de la fourchette −40 à −50 % observée
+ * dans les fermes DEPHY (Yan, Munier-Jolain, Martin, Carozzi, Eur. J. Agron. 152, 2024). L'ancien plafond
+ * de 50 % prenait le haut de la fourchette.
+ */
+export const PHYTOS_BAISSE_MAX = 0.45;
 
 type CropRefValue = ReturnType<typeof cropRef>;
 
@@ -452,6 +628,22 @@ interface BreakdownInputs {
   lerMid: number;
   lerRecolte: number;
   lentilleTuteuree: boolean;
+  /** Espèce principale : sa date de récolte fixe la fin du cycle des compagnes récoltées avec elle */
+  principalSpec: PlantSpec | undefined;
+}
+
+/**
+ * Espèce vue par le bilan hydrique. Une compagne récoltée en grain avec la principale reste au champ jusqu'à
+ * la moisson commune : si ses mois de récolte (souvent des dates de fauche fourragère, vesce [5, 6]) finissent
+ * avant le premier mois de récolte de la principale, son cycle est prolongé jusqu'à ce mois. Sans cela, la
+ * vesce d'un méteil grain s'arrêtait en mai et échappait au déficit de juin et juillet (rétention 100 %).
+ */
+export function specPourBilanHydrique(spec: PlantSpec | undefined, principal: PlantSpec | undefined): PlantSpec | undefined {
+  if (!spec || !principal || spec.id === principal.id) return spec;
+  if (!spec.harvest_months.length || !principal.harvest_months.length) return spec;
+  const moissonCommune = Math.min(...principal.harvest_months);
+  if (Math.max(...spec.harvest_months) >= moissonCommune) return spec;
+  return { ...spec, harvest_months: [moissonCommune] };
 }
 
 /** Détail économique d'une espèce de l'association : rendement pur, rendement en mélange, produit. */
@@ -463,7 +655,8 @@ function speciesBreakdownFor(
   const spec = PLANT_BY_ID.get(s.id);
   const ref = d.refs[idx];
   const harvested = d.harvestedFlags[idx];
-  const { pureYieldQha, waterRetentionPct } = rendementPur(spec, ref, d.profile, d.zone, s.individual_score, d.options);
+  const specEau = harvested ? specPourBilanHydrique(spec, d.principalSpec) : spec;
+  const { pureYieldQha, waterRetentionPct } = rendementPur(spec, ref, d.profile, d.zone, s.individual_score, d.options, specEau);
 
   const share = harvested && d.harvestedWeightSum > 0 ? d.rawWeights[idx] / d.harvestedWeightSum : 0;
   // Rendement relatif (part du rendement seul). Lentille tuteurée : 0,66 mesuré (1,06 contre 1,61 t/ha,
@@ -495,30 +688,35 @@ function savingRates(
   iPrincipal: number,
   primaryRef: CropRefValue,
   couvert: boolean,
-): { nSavingRate: number; pSavingRate: number } {
+): { nSavingRate: number; pSavingRate: number; nReductionRate: number | null } {
   const primaryId = assoc.species[iPrincipal]?.id ?? "";
   const fixatrices = assoc.species.filter((sp, i) => i !== iPrincipal && PLANT_BY_ID.get(sp.id)?.nitrogen_fixer);
   const familles = new Set(assoc.species.map((s) => PLANT_BY_ID.get(s.id)?.botanical_family));
   const colzaAssocie = primaryId === "colza";
 
   // Engrais : rien sans légumineuse associée. Colza associé : −30 kg N/ha (Terres Inovia), soit ≈ 38 €/ha
-  // à 1,25 €/kg N. Céréale associée : jusqu'à −38 % d'azote (fermes DEPHY, Yan et al. 2024), appliqué à la
-  // part azote du poste (≈ 82 %, le phosphore et la potasse restent), soit au plus −31 % du poste.
+  // au prix 2025 de l'azote. Céréale associée : au plus −38 % d'azote (fermes DEPHY, Yan et al. 2024),
+  // appliqué à la seule part azote du poste (le phosphore et la potasse restent), soit au plus −31 % en euros.
   let nSavingRate = 0;
+  let nReductionRate: number | null = null;
   if (fixatrices.length > 0 && !couvert && primaryRef.fertCostEurHa > 0) {
-    nSavingRate = colzaAssocie
-      ? Math.min(0.31, 38 / primaryRef.fertCostEurHa)
-      : Math.min(0.31, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.31);
+    if (colzaAssocie) {
+      nSavingRate = Math.min(ENGRAIS_BAISSE_MAX_EUR, COLZA_ASSOCIE_N_EVITE_KG * PRIX_AZOTE_EUR_KG / primaryRef.fertCostEurHa);
+    } else {
+      nReductionRate = (assoc.synergy_breakdown.nitrogen_facilitation / 100) * AZOTE_BAISSE_MAX;
+      nSavingRate = Math.min(ENGRAIS_BAISSE_MAX_EUR, nReductionRate * PART_AZOTE_POSTE_ENGRAIS);
+    }
   }
-  // Phytos : −40 à −50 % en céréales associées (fermes DEPHY) ; colza associé non significatif hors
-  // herbicides (15 à 50 €/ha, Terres Inovia) ; rien pour un mélange d'une seule famille.
+  // Phytos : céréales associées −40 à −50 % (fermes DEPHY, Yan et al. 2024), plafond pris au milieu de la
+  // fourchette (45 %) ; colza associé non significatif selon DEPHY, 10 % retenus (économie d'herbicide de 15 à
+  // 50 €/ha, Terres Inovia) ; rien pour un mélange d'une seule famille.
   let pSavingRate = 0;
   if (familles.size > 1 && !couvert) {
     pSavingRate = colzaAssocie
       ? 0.1
-      : Math.min(0.5, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
+      : Math.min(PHYTOS_BAISSE_MAX, (assoc.synergy_breakdown.pest_protection / 100) * PHYTOS_BAISSE_MAX);
   }
-  return { nSavingRate, pSavingRate };
+  return { nSavingRate, pSavingRate, nReductionRate };
 }
 
 /**
@@ -642,7 +840,11 @@ export function estimateAssociationEconomics(
   const harvest = harvestShares(assoc, refs, rawWeights, couvert, lerMid);
   const { harvestedFlags, totalWeightSum } = harvest;
 
-  const breakdownInputs: BreakdownInputs = { profile, zone, options, refs, rawWeights, lerMid, lentilleTuteuree, ...harvest };
+  // Prairie et maraîchage : récoltes échelonnées, pas de moisson commune
+  const principalSpec = prairie || maraichage ? undefined : PLANT_BY_ID.get(assoc.species[iPrincipal]?.id ?? "");
+  const breakdownInputs: BreakdownInputs = {
+    profile, zone, options, refs, rawWeights, lerMid, lentilleTuteuree, principalSpec, ...harvest,
+  };
   const speciesBreakdown: SpeciesEconomicBreakdown[] = assoc.species.map((s, idx) =>
     speciesBreakdownFor(s, idx, breakdownInputs),
   );
@@ -671,6 +873,20 @@ export function estimateAssociationEconomics(
   const grossMarginEurHa = grossRevenueEurHa - totalOperationalEurHa;
   const grossMarginTotalEur = Math.round(grossMarginEurHa * (Number.isFinite(surfaceHa) ? surfaceHa : 0));
 
+  // Références « Actuel » : la culture en place si elle est chiffrable, sinon la principale seule
+  const seule = couvert || !harvestedFlags[iPrincipal] ? null : estimatePureCropEconomics(assoc, profile, iPrincipal, options);
+  const principalAloneReference: ReferenceEconomique | null = seule
+    ? {
+        ...seule,
+        kind: "principale_seule",
+        referenceLabel: `${assoc.species[iPrincipal].common_name} en culture pure`,
+        rpgCode: null,
+        rendementNonAjuste: false,
+      }
+    : null;
+  const currentCropReference = estimateCurrentCropEconomics(profile, options);
+  const reference = currentCropReference ?? principalAloneReference;
+
   return {
     associationId: assoc.id,
     associationName: assoc.name,
@@ -696,5 +912,11 @@ export function estimateAssociationEconomics(
       fertilizerEurHa: primaryRef.fertCostEurHa,
       phytoEurHa: primaryRef.phytoCostEurHa,
     },
+    nitrogenReductionPct: rates.nReductionRate === null ? null : Math.round(rates.nReductionRate * 100),
+    fertilizerNitrogenSharePct: Math.round(PART_AZOTE_POSTE_ENGRAIS * 100),
+    reference,
+    referenceLabel: reference?.referenceLabel ?? "Aucune référence chiffrable",
+    currentCropReference,
+    principalAloneReference,
   };
 }
