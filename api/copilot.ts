@@ -347,6 +347,7 @@ export default async function handler(req: Requete, res: Reponse) {
     abort.abort();
   }, MAX_RESPONSE_MS);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   try {
     const convo: ChatCompletionMessageParam[] = [{ role: "system", content: SYSTEM }, ...messages];
     const stream = await client.chat.completions.create(
@@ -355,7 +356,8 @@ export default async function handler(req: Requete, res: Reponse) {
     );
     for await (const chunk of stream) {
       const text = chunk.choices[0]?.delta?.content;
-      if (text) res.write(encoderSortie(text));
+      // Octets déjà encodés (entités), envoyés en texte brut : rien n'est interprété comme du HTML
+      if (text) res.write(Buffer.from(encoderSortie(text), "utf8"));
     }
     res.end();
   } catch (err) {

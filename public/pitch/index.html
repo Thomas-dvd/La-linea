@@ -6,19 +6,23 @@
 <!-- Base fixe : la page reste juste qu'on l'ouvre par /terra/pitch ou /terra/pitch/ -->
 <base href="/terra/pitch/">
 <title>TERRA · pitch</title>
+<meta name="description" content="Pitch TERRA : l'agriculture mixte accessible, par l'équipe La Linea.">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="pitch.css">
 </head>
-<body class="home">
-<main>
-  <img class="logo" src="img/terra-logo-horizontal.svg" alt="TERRA">
-  <h1>Pitch TERRA</h1>
-  <p class="lead">Vibe Coding Arena II · arène Tech for Good · équipe La Linea</p>
-  <nav class="choix">
-    <a href="1min"><div class="d">1 min</div><div class="t">Battle</div><div class="s">1 slide, 60 secondes</div></a>
-    <a href="5min"><div class="d">5 min</div><div class="t">Finale</div><div class="s">12 slides, démo live incluse</div></a>
-  </nav>
-  <p class="keys">← → ou espace : naviguer · clic : suivante · F : plein écran · N : notes · T : minuteur</p>
+<body>
+<main class="scene">
+  <img class="slide active" src="img/pitch-1.jpg" width="3840" height="2160"
+       alt="TERRA. 01, l'idée : l'agriculture mixte, moins de pesticides, plus de rendements, de résistance et de biodiversité. 02, le frein : promue depuis plus de 20 ans par la FAO, mais encore trop complexe et inaccessible. 03, TERRA : une simple adresse, topologie et climat analysés pour trouver les meilleures cultures, gains réels estimés.">
+  <img class="slide" src="img/pitch-2.jpg" width="3840" height="2160"
+       alt="TERRA. 01, données : sol et historique, composition du sol, vent, soleil, pluie, gel, cultures passées. 02, algorithme : environ 100 espèces et 50 combinaisons, recoupées avec les optimums de la FAO. 03, pérennité : gestion durable, adaptabilité au réchauffement climatique et aux sécheresses, exploitation pérenne.">
 </main>
+<nav class="commandes" aria-label="Navigation du pitch">
+  <button type="button" class="prec" aria-label="Slide précédente">‹</button>
+  <span class="compteur" aria-live="polite">1 / 2</span>
+  <button type="button" class="suiv" aria-label="Slide suivante">›</button>
+  <a class="pdf" href="terra-pitch.pdf">PDF</a>
+</nav>
+<script src="pitch.js"></script>
 </body>
 </html>

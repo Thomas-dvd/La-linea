@@ -33,6 +33,15 @@
       ]
     },
     {
+      "source": "/((?!api/|assets/|fonts/|images/|pitch|.*\\.[a-z0-9]+$).*)",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://www.helix-agence.fr/terra/>; rel=\"canonical\""
+        }
+      ]
+    },
+    {
       "source": "/((?!assets/|fonts/|images/|api/).*)",
       "headers": [
         {
@@ -97,14 +106,6 @@
       "destination": "/pitch/index.html"
     },
     {
-      "source": "/pitch/1min",
-      "destination": "/pitch/1min.html"
-    },
-    {
-      "source": "/pitch/5min",
-      "destination": "/pitch/5min.html"
-    },
-    {
       "source": "/((?!api/|assets/|fonts/|.*\\.[a-z0-9]+$).*)",
       "destination": "/index.html"
     }
@@ -116,13 +117,28 @@
       "permanent": true
     },
     {
+      "source": "/pitch/1min",
+      "destination": "/terra/pitch",
+      "permanent": true
+    },
+    {
+      "source": "/pitch/5min",
+      "destination": "/terra/pitch",
+      "permanent": true
+    },
+    {
       "source": "/pitch/1min.html",
-      "destination": "/terra/pitch/1min",
+      "destination": "/terra/pitch",
       "permanent": true
     },
     {
       "source": "/pitch/5min.html",
-      "destination": "/terra/pitch/5min",
+      "destination": "/terra/pitch",
+      "permanent": true
+    },
+    {
+      "source": "/pitch/1min-detail.html",
+      "destination": "/terra/pitch",
       "permanent": true
     }
   ]
