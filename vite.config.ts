@@ -69,7 +69,10 @@ function entreesBuild(): Record<string, string> | undefined {
 }
 
 export default defineConfig(({ mode, command }) => {
-  Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
+  // Variables des fichiers .env copiées une à une (noms de variable valides seulement), sans fusion d'objet
+  for (const [cle, valeur] of Object.entries(loadEnv(mode, process.cwd(), ""))) {
+    if (/^\w+$/.test(cle)) process.env[cle] = valeur;
+  }
   const input = entreesBuild();
   return {
     // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
