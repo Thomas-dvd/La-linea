@@ -1,3 +1,6 @@
+/**
+ * Outils géographiques (surface, centroïde, emprise, échantillonnage) et formats d'affichage courants.
+ */
 import turfArea from "@turf/area";
 import turfBbox from "@turf/bbox";
 import turfCentroid from "@turf/centroid";

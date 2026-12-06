@@ -1,3 +1,7 @@
+/**
+ * Page « Climat 2050 » : climat de la parcelle aujourd'hui et projeté (2040 ou 2050), et associations
+ * qui gagnent ou perdent leur place.
+ */
 import { useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Droplets, ThermometerSun, TrendingUp } from "lucide-react";
 import {

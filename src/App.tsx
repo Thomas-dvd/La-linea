@@ -1,3 +1,8 @@
+/**
+ * Application TERRA : recherche du champ sur la carte, chargement du profil de la parcelle (Soildata),
+ * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
+ * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
@@ -202,6 +207,17 @@ const ONBOARDING_KEY = "terra:onboarding-done:v1";
 
 const SAVED_STORAGE_KEY = CLE_PARCELLES_SAUVEES;
 
+/**
+ * Plan de semis en bandes de l'association retenue, pour la page « Votre décision » du rapport PDF :
+ * au-delà de 2 % de pente, les bandes suivent les courbes de niveau (perpendiculaires à la pente).
+ */
+function planEnBandes(parcel: RpgFeature, choice: UnifiedRecommendation, profile: ParcelProfile | null) {
+  const aspect = profile?.relief_and_environment.aspect_deg ?? null;
+  const slope = profile?.relief_and_environment.slope_pct ?? 0;
+  const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
+  return buildPlan(parcel.geometry, planSpec(choice), {}, bearing);
+}
+
 /** Parcelle pour laquelle le moteur ne retient aucune association */
 function AucuneAssociation({ suite = "" }: { suite?: string }) {
   return (
@@ -227,7 +243,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const agri = variant === "agriculteur";
   const v1 = variant === "complet";
   const v4 = variant === "v4";
-  // V5 : un seul parcours (verdict, champ, duel, fiche, saison), sans menu
   // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
   const v5 = variant === "v5" || variant === "v6" || variant === "v7" || variant === "v8" || variant === "v9" || variant === "v10";
   const modeParcours: ModeParcours = v5 ? (variant as ModeParcours) : "v5";
@@ -302,7 +317,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
 
-  // Dès que les prédictions sont prêtes, l'association n°1 est retenue (et dessinée sur la carte) ;
+  // Dès que les prédictions sont prêtes, l'association n°1 est retenue (sauf en version complète) ;
   // après un recalcul, l'association choisie est conservée si elle est toujours proposée.
   useEffect(() => {
     if (!recommendation) return;
@@ -558,7 +573,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           assoc,
           profile: activeProfile,
           parcelHa,
-          plan: planChoice?.kind === "mixte" && planChoice.item.id === assoc.id ? defaultStrips : null,
+          plan:
+            planChoice?.kind === "mixte" && planChoice.item.id === assoc.id
+              ? planEnBandes(activeParcel, planChoice, activeProfile)
+              : null,
           terresArablesHa: Math.max(savedHa, parcelHa),
           lieu: detectedRegion
             ? `${detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : ""}${detectedRegion.regionName}`
@@ -613,16 +631,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         : null;
   const savedHa = savedParcels.reduce((s, p) => s + p.surfaceHa, 0);
   const savedParcelFeatures = useMemo(() => savedParcels.map((p) => p.feature), [savedParcels]);
-
-  // Plan dessiné sur la carte : celui réglé dans l'onglet Prédictions, sinon le plan par défaut
-  // de l'association retenue (bandes perpendiculaires à la pente au-delà de 2 %)
-  const defaultStrips = useMemo(() => {
-    if (!planChoice || !activeParcel) return null;
-    const aspect = profile?.relief_and_environment.aspect_deg ?? null;
-    const slope = profile?.relief_and_environment.slope_pct ?? 0;
-    const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
-    return buildPlan(activeParcel.geometry, planSpec(planChoice), {}, bearing);
-  }, [planChoice, activeParcel, profile]);
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(

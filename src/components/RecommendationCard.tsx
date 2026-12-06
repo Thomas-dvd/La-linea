@@ -27,7 +27,7 @@ import {
 
 interface RecommendationCardProps {
   result: RecommendationResult;
-  /** Association retenue (onglet actif), aussi dessinée sur la parcelle ; aucune tant que rien n'est choisi */
+  /** Association retenue (onglet actif), reprise par les autres pages ; aucune tant que rien n'est choisi */
   selectedAssocId: string | null | undefined;
   onSelect: (assoc: AssociationRecommendation) => void;
 }
@@ -216,7 +216,7 @@ const NB_REPLIE = 4;
 
 /**
  * Onglets affichés et association sélectionnée. La sélection vient du parent (l'association retenue est
- * aussi dessinée sur la carte et reprise par les autres onglets) : on ne la recopie pas dans un état local,
+ * reprise par l'en-tête et les autres pages) : on ne la recopie pas dans un état local,
  * qui se désynchronisait le temps d'un rendu après un recalcul. Une association choisie au-delà des
  * quatre premières (depuis l'en-tête, ou un champ suivi) déplie la liste pour rester visible.
  */

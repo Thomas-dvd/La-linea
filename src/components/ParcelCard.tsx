@@ -1,3 +1,7 @@
+/**
+ * Page « Informations » : sol, climat, relief et historique de la parcelle, modifiables à la main
+ * (une analyse de sol de l'exploitant, par exemple). Contient aussi le résumé d'un îlot de parcelles.
+ */
 import { useEffect, useState } from "react";
 import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";

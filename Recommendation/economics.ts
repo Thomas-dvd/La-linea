@@ -1,3 +1,8 @@
+/**
+ * Économie d'une association : rendements attendus en culture pure et en mélange, produit brut, charges
+ * (semences, engrais, phytos, triage, semis en deux passages) et marge, rapportés à l'hectare et à la
+ * parcelle. Les références de prix et de rendement viennent des fiches plantes et d'Agreste.
+ */
 import { buildTechnicalItinerary } from "./itinerary";
 import { PLANTS } from "./matcher";
 import { scorePlant } from "./suitability";

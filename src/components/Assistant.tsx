@@ -1,3 +1,7 @@
+/**
+ * Assistant de questions-réponses sur la parcelle : panneau latéral qui envoie la question et le dossier
+ * de calculs TERRA au service /api/copilot et affiche la réponse au fil de l'eau.
+ */
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, MessageSquareText, RotateCcw, X } from "lucide-react";
 import "./Assistant.css";

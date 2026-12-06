@@ -1,3 +1,7 @@
+/**
+ * Types du moteur : profil de parcelle (tel que Soildata le construit), fiches plantes, règles
+ * d'association et résultats de recommandation.
+ */
 import type { buildParcelProfile } from "../Soildata/profile";
 
 export type ParcelProfile = Awaited<ReturnType<typeof buildParcelProfile>>;

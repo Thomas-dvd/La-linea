@@ -1,3 +1,7 @@
+/**
+ * Itinéraire technique d'une association : doses de semis de chaque espèce, compatibilité des récoltes,
+ * triage et désherbage mécanique.
+ */
 import { PLANTS } from "./matcher";
 import type { AssociationRecommendation, ParcelProfile, PlantSpec } from "./types";
 

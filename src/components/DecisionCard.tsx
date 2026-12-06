@@ -1,3 +1,7 @@
+/**
+ * Page « Ma recommandation » de la version agriculteur : verdict sur l'association retenue, gain
+ * attendu, alternatives et export du rapport.
+ */
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,

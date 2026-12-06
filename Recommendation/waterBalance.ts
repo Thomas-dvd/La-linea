@@ -1,3 +1,7 @@
+/**
+ * Bilan hydrique mensuel d'une culture sur la parcelle (méthode FAO-56) : besoins en eau, pluie
+ * efficace, déficit et perte de rendement attendue sans irrigation.
+ */
 import type { ParcelProfile, PlantSpec, WaterBalanceSummary } from "./types";
 
 const MONTHS_FR = [

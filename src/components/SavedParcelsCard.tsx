@@ -1,3 +1,6 @@
+/**
+ * Parcelles sauvegardées dans le navigateur : bouton d'enregistrement sous la carte et format stocké.
+ */
 import { Bookmark, Trash2 } from "lucide-react";
 import { centroidOf, surfaceParcelleHa } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";

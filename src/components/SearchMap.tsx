@@ -1,3 +1,7 @@
+/**
+ * Carte MapLibre : fonds IGN, parcelles RPG (IGN) et hors PAC (INRAE) chargées par cases selon la vue,
+ * sélection au clic, tracé manuel d'une parcelle et plein écran.
+ */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";

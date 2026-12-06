@@ -1,3 +1,8 @@
+/**
+ * Projection climatique d'une parcelle (horizons 2040 et 2050) : le profil est décalé selon les
+ * scénarios TRACC de Météo-France, puis le moteur reclasse les associations pour voir lesquelles
+ * gagnent ou perdent leur place.
+ */
 import { recommendCrops } from "./matcher";
 import type { AssociationRecommendation, ParcelProfile } from "./types";
 

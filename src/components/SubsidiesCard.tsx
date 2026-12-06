@@ -1,3 +1,6 @@
+/**
+ * Catalogue des aides européennes, nationales et régionales, filtré sur la région de la parcelle.
+ */
 import { useEffect, useState } from "react";
 import { ExternalLink, Landmark, Loader2, MapPin, X } from "lucide-react";
 import {

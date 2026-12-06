@@ -1,3 +1,6 @@
+/**
+ * Écran d'accueil plein écran : recherche du champ, exploration libre de la carte ou tracé à la main.
+ */
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Loader2, MapPin, Pencil, Search, Map as MapIcon } from "lucide-react";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";

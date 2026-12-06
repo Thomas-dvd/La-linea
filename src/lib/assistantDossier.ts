@@ -1,3 +1,6 @@
+/**
+ * Dossier de la parcelle affichée pour l'assistant (voir assistantDossier).
+ */
 import { estimateAssociationEconomics, type ParcelProfile, type RecommendationResult } from "../../Recommendation";
 import type { RpgFeature } from "./data/rpg";
 import { cropLabel } from "./data/rpg";

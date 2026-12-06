@@ -1,3 +1,8 @@
+/**
+ * Rapport PDF de la parcelle (jsPDF) : diagnostic du sol et du climat, associations recommandées,
+ * rotation, itinéraire technique, économie, projection climatique et aides. La police intégrée de
+ * jsPDF ne connaît pas tous les caractères : les textes passent par `safe`.
+ */
 import { jsPDF } from "jspdf";
 import {
   buildMultiYearRotation,

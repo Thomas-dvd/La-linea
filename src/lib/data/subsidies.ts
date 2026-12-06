@@ -1,3 +1,6 @@
+/**
+ * Catalogue des aides (Europe, France, régions) et détection de la région d'une parcelle.
+ */
 export type SubsidyScope = "europe" | "france" | "region";
 
 export interface SubsidyItem {

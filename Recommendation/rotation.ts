@@ -1,3 +1,7 @@
+/**
+ * Rotation pluriannuelle (3 à 5 ans) construite à partir des associations recommandées, en alternant
+ * les familles botaniques (coupure des maladies et des adventices) pour respecter la BCAE 7.
+ */
 import { PLANTS } from "./matcher";
 import type {
   AssociationRecommendation,

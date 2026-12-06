@@ -1,3 +1,6 @@
+/**
+ * Dossier scientifique (docs/) découpé en sections pour la page Documentation.
+ */
 import rawDoc from "../../docs/agriculture_mixte_dossier_complet.md?raw";
 
 export interface DocSection {

@@ -1,3 +1,6 @@
+/**
+ * Découpage d'une parcelle en bandes parallèles orientées (cultures en bandes), et surface de chaque bande.
+ */
 import intersect from "@turf/intersect";
 import { featureCollection, polygon as turfPolygon } from "@turf/helpers";
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson";

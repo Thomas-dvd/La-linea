@@ -1,3 +1,6 @@
+/**
+ * Recherche de lieu : coordonnées saisies telles quelles, sinon Géoplateforme IGN (adresses et communes).
+ */
 import { fetchJson } from "../../../Soildata/http";
 import { oublierReponse } from "../stockage";
 

@@ -1,3 +1,6 @@
+/**
+ * Parcours de démarrage affiché tant qu'aucune parcelle n'est choisie.
+ */
 import { Check } from "lucide-react";
 import "./GettingStarted.css";
 

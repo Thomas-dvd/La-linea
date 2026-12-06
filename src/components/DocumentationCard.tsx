@@ -1,3 +1,6 @@
+/**
+ * Page « Documentation » : une section du dossier scientifique (Markdown) mise en forme.
+ */
 import type { ReactNode } from "react";
 import { AlertCircle, BookOpen, Info } from "lucide-react";
 import type { DocSection } from "../lib/docSections";
