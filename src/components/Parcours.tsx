@@ -22,6 +22,16 @@ import { Compteur, nf } from "./parcours/outils";
 import { BlocAlternatives, BlocAvant, BlocDebouche, BlocGain, BlocPour, titreDuVerdict, type Debouche } from "./parcours/blocsVerdict";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
+/** Ajoute `debut` devant `texte` s'il est renseigné, sinon chaîne vide. */
+function prefixe(debut: string, texte: string | null | undefined): string {
+  return texte ? debut + texte : "";
+}
+
+/** Précision sur le mois du pic de déficit hydrique, si l'alerte l'indique. */
+function precisionPic(mois: string | undefined): string {
+  return prefixe(", surtout en ", mois && (MOIS_COURT[mois.toLowerCase()] ?? mois));
+}
+
 export type EtapeParcours = "verdict" | "champ" | "duel" | "fiche" | "saison";
 
 const ETAPES: { id: EtapeParcours; label: string }[] = [
@@ -50,7 +60,7 @@ function enClair(alertes: string[]): string[] {
   for (const a of alertes) {
     const eau = /^Déficit hydrique[^:(]*[:(]\s*(\d+)\s*mm(?:\s*\(pic\s+(\p{L}+)\.?\))?/u.exec(a);
     const texte = eau
-      ? `Il manque environ ${eau[1]} mm d'eau en été${eau[2] ? `, surtout en ${MOIS_COURT[eau[2].toLowerCase()] ?? eau[2]}` : ""} : un semis précoce ou l'irrigation limite la casse.`
+      ? `Il manque environ ${eau[1]} mm d'eau en été${precisionPic(eau[2])} : un semis précoce ou l'irrigation limite la casse.`
       : sansScore(a);
     const cle = eau ? "eau" : texte.slice(0, 40);
     if (vus.has(cle)) continue;
@@ -386,7 +396,7 @@ export default function Parcours({
         etape={etape}
         onEtape={onEtape}
         blocs={BLOCS}
-        intro={`Bonjour ! J'ai regardé votre champ de ${nf(parcelHa, 1)} ha${commune ? ` à ${commune}` : ""} : son sol, son climat, son relief. Voici ce que je vous conseille.`}
+        intro={`Bonjour ! J'ai regardé votre champ de ${nf(parcelHa, 1)} ha${prefixe(" à ", commune)} : son sol, son climat, son relief. Voici ce que je vous conseille.`}
         verdictTitre={`${titreVerdict} ${assoc.name}`}
         refBas={refBas}
         expert={expert}

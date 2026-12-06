@@ -86,8 +86,8 @@ export function useCreationCarte(o: OptionsCreation) {
       o.markerRef.current = null;
       o.setReady(false);
     };
-    // Initialisation unique au montage ; les déplacements suivants passent par flyTo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Initialisation unique au montage (dépendances omises volontairement) ;
+    // les déplacements suivants passent par flyTo.
   }, []);
 }
 
@@ -116,7 +116,7 @@ export function useChargementRpg(
     return () => {
       m.off("moveend", loadRpg);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Abonnement relancé seulement quand la carte devient prête : les refs et setters sont stables.
   }, [ready]);
 }
 

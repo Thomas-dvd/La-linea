@@ -46,6 +46,13 @@ const VERDICT: Record<Verdict, { label: string; className: string }> = {
 
 const eur = (n: number) => `${nombreFr(n, 0, "0")} €`;
 
+/** Ligne de détail de l'aide PAC : conditions et code de déclaration éventuel. */
+function libelleAide(montant: number, code: string | null | undefined): string {
+  const declaration = code ? `déclaration ${code}` : "";
+  if (montant > 0) return declaration ? `sous conditions · ${declaration}` : "sous conditions";
+  return declaration || "pas d'aide couplée pour ce mélange";
+}
+
 export default function DecisionCard({
   assoc,
   alternatives,
@@ -149,11 +156,7 @@ export default function DecisionCard({
           <small>Aide PAC possible</small>
           <strong>{aides.eur > 0 ? eur(aides.eur) : "Aucune"}<em>{aides.eur > 0 ? " /an" : ""}</em></strong>
           <span>
-            {aides.eur > 0
-              ? `sous conditions${aides.code ? ` · déclaration ${aides.code}` : ""}`
-              : aides.code
-                ? `déclaration ${aides.code}`
-                : "pas d'aide couplée pour ce mélange"}
+            {libelleAide(aides.eur, aides.code)}
           </span>
         </div>
         <div className="dc-kpi">

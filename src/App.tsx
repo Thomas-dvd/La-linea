@@ -36,7 +36,7 @@ import { profilMemorise, qualiteProfil, QUALITE_MAX, stabiliserProfil } from "./
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
-import { detectParcelRegion } from "./lib/data/subsidies";
+import { detectParcelRegion, type DetectedRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { MapTarget } from "./components/SearchMap";
 import type SearchMapComposant from "./components/SearchMap";
@@ -273,6 +273,22 @@ function planEnBandes(parcel: RpgFeature, choice: UnifiedRecommendation, profile
   return buildPlan(parcel.geometry, planSpec(choice), {}, bearing);
 }
 
+/** Lieu affiché dans le PDF : « Commune (dép.) - Région », ou la région seule. */
+function libelleLieu(region: DetectedRegion): string {
+  const commune = region.commune ? `${region.commune} (${region.departmentCode}) - ` : "";
+  return commune + region.regionName;
+}
+
+/** Surface en hectares au format français, deux décimales au plus. */
+function haFr(ha: number): string {
+  return ha.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+}
+
+/** Entoure `texte` de `avant` et `apres` s'il est renseigné, sinon chaîne vide. */
+function suffixe(texte: string | null | undefined, apres: string, avant = ""): string {
+  return texte ? avant + texte + apres : "";
+}
+
 const DEFAULT_TARGET: MapTarget = {
   label: "France",
   context: "",
@@ -344,7 +360,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       const premiere = (v5 ? top.find((a) => !estCouvert(a)) : undefined) ?? top[0];
       return { kind: "mixte", score: premiere.score, item: premiere };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Relancé seulement à chaque nouveau calcul : le choix courant ne doit pas être réécrit
+    // quand la parcelle active, les suivis ou le mode changent.
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -566,9 +583,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               ? planEnBandes(activeParcel, planChoice, activeProfile)
               : null,
           terresArablesHa: Math.max(savedHa, parcelHa),
-          lieu: detectedRegion
-            ? (detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : "") + detectedRegion.regionName
-            : null,
+          lieu: detectedRegion ? libelleLieu(detectedRegion) : null,
         });
       }
       const safeId = (activeProfile.parcel.id_parc ?? "parcelle").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
@@ -632,16 +647,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         : null,
     [activeParcel, parcelHa, profile, recommendation, chosenAssoc, savedHa],
   );
-  const assistantSujet = activeParcel
-    ? `${chosenAssoc ? chosenAssoc.name + " · " : ""}${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha`
-    : null;
+  const assistantSujet = activeParcel ? `${suffixe(chosenAssoc?.name, " · ")}${haFr(parcelHa)} ha` : null;
 
   let parcelTitle = "";
   if (selectedParcels.length > 1) parcelTitle = `Îlot de ${selectedParcels.length} parcelles`;
   else if (activeParcel) parcelTitle = (v1 ? cropLabelCourt : cropLabel)(activeParcel.properties.code_cultu);
-  const parcelSub = activeParcel
-    ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha` + (parcelCommuneState ? " · " + parcelCommuneState : "")
-    : "";
+  const parcelSub = activeParcel ? `${haFr(parcelHa)} ha` + suffixe(parcelCommuneState, "", " · ") : "";
 
   const nav = navigation(agri, ficheMode);
   const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
