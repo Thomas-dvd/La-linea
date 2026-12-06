@@ -241,7 +241,7 @@ export default function SearchMap({
       attributionControl: { compact: true },
     });
 
-    m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(
       new maplibregl.GeolocateControl({
         positionOptions: { enableHighAccuracy: true },
