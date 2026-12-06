@@ -58,6 +58,8 @@ export interface PlantSpec {
 export interface AssociationRule {
   id: string;
   name: string;
+  /** "interculture" : couvert non récolté (engrais vert, mellifère), absent pour une culture de rente. */
+  kind?: "interculture";
   species_ids: string[];
   roles: Record<string, string>;
   estimated_ler: { min: number; max: number };

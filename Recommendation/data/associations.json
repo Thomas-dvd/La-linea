@@ -314,6 +314,7 @@
   {
     "id": "sarrasin_phacelie_trefle",
     "name": "Couvert mellifère (Sarrasin + Phacélie + Trèfle incarnat)",
+    "kind": "interculture",
     "species_ids": ["sarrasin", "phacelie", "trefle_incarnat"],
     "roles": {
       "sarrasin": "implantation rapide & mobilisation du phosphore",

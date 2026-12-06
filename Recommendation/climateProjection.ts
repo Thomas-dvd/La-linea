@@ -131,6 +131,12 @@ export function projectParcelClimate(
 
   const baseEtp = profile.climate.evapotranspiration.annual_etp_mm ?? 850;
   const nextEtp = Math.round(baseEtp * cfg.etpFactor);
+  // L'ET0 mensuelle (Open-Meteo), lue en priorité par le bilan hydrique, doit suivre la même
+  // hausse que l'ETP annuelle : sinon la projection n'atteint pas le déficit FAO-56.
+  const baseMonthlyEt0 = (profile.climate.evapotranspiration as { monthly_et0_mm?: number[] }).monthly_et0_mm;
+  const nextMonthlyEt0 = Array.isArray(baseMonthlyEt0)
+    ? baseMonthlyEt0.map((v) => (v != null && Number.isFinite(v) ? Math.round(v * cfg.etpFactor * 10) / 10 : v))
+    : undefined;
   const baseSummerDeficit = profile.climate.evapotranspiration.summer_deficit_mm ?? 200;
   const summerEtpIncrease = Math.round(baseEtp * 0.43 * (cfg.etpFactor - 1));
   const oldSummerRain = profile.climate.precipitation.seasonal_mm.summer ?? summerRain;
@@ -185,6 +191,7 @@ export function projectParcelClimate(
       evapotranspiration: {
         ...profile.climate.evapotranspiration,
         annual_etp_mm: nextEtp,
+        ...(nextMonthlyEt0 ? { monthly_et0_mm: nextMonthlyEt0 } : {}),
         water_balance_mm: nextAnnualRain - nextEtp,
         summer_deficit_mm: nextSummerDeficit,
         drought_events_per_year:

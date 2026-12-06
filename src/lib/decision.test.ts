@@ -1,6 +1,6 @@
 import { estCouvert } from "./implantation";
 import { describe, expect, it } from "vitest";
-import { estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
+import { agresteRegionalFactor, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
 import { cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
@@ -112,15 +112,16 @@ describe("Aide à la décision", () => {
     expect(eco.co2eEviteKgHa).toBe(Math.round(eco.azoteEviteKgHa * 5.9));
   });
 
-  it("fait perdre plus de rendement à la monoculture qu'à l'association en année sèche", () => {
+  it("en année sèche, la monoculture baisse et l'association compense par ses espèces les plus tolérantes", () => {
     const res = resilience(beauce, assoc)!;
     expect(res).not.toBeNull();
     const [normale, , tresSeche] = res.annees;
     expect(normale.mono).toBe(100);
     expect(tresSeche.mono).toBeLessThanOrEqual(normale.mono);
-    expect(tresSeche.mixte).toBeGreaterThan(tresSeche.mono);
-    // L'association perd une part plus faible de son rendement que la monoculture
-    expect(1 - tresSeche.mixte / normale.mixte).toBeLessThanOrEqual(1 - tresSeche.mono / normale.mono);
+    // Compensation : l'association garde au moins le LER fois le maintien de l'espèce la plus touchée.
+    // Elle ne perd pas forcément moins que la monoculture : un pois associé souffre plus du sec qu'une orge.
+    const pire = Math.min(...tresSeche.especes.map((e) => e.maintien)) / 100;
+    expect(tresSeche.mixte / 100).toBeGreaterThanOrEqual(((assoc.estimated_ler.min + assoc.estimated_ler.max) / 2) * pire - 0.01);
   });
 
   it("rend un verdict argumenté", () => {
@@ -199,7 +200,8 @@ describe("Base du gain : la culture principale seule sur ce champ", () => {
     for (const a of assocs) {
       const eco = economie(a, undefined, beauce);
       const ids = a.species.map((s) => s.id);
-      if (fixatrice.has(ids[0]) || !ids.slice(1).some((id) => fixatrice.has(id))) {
+      const ip = principalIndex(a);
+      if (fixatrice.has(ids[ip]) || !ids.some((id, i) => i !== ip && fixatrice.has(id))) {
         expect(eco.azoteEviteKgHa).toBe(0);
       }
       expect(eco.co2eEviteKgHa).toBe(Math.round(eco.azoteEviteKgHa * 5.9));
@@ -258,5 +260,80 @@ describe("Gardes", () => {
     const zero = Object.fromEntries(Object.keys(modele.synergy_breakdown).map((k) => [k, 0])) as AssociationRecommendation["synergy_breakdown"];
     const eco = economie(avec({ synergy_breakdown: zero, estimated_ler: { ...modele.estimated_ler, min: 1, max: 1 } }));
     expect(eco.gainHa).toBeLessThan(0);
+  });
+});
+
+describe("Moteur : règles de chiffrage sourcées", () => {
+  const top = recommendCrops(beauce).top_associations;
+  const modele = top.find((a) => !estCouvert(a))!;
+  const sp = (id: string, role = "compagne") => ({ id, common_name: id, role, individual_score: 70 });
+  const assoc = (ids: [string, string?][], ler = 1.2) =>
+    ({ ...modele, id: ids.map((x) => x[0]).join("_"), name: ids.map((x) => x[0]).join(" + "), layout_suggestion: "rangs alternés", species: ids.map(([id, role]) => sp(id, role)), estimated_ler: { min: ler, max: ler } }) as AssociationRecommendation;
+
+  it("une plante de service n'est pas vendue", () => {
+    const e = estimateAssociationEconomics(assoc([["tomate", "principale"], ["basilic"]]), beauce, 1);
+    const basilic = e.speciesBreakdown.find((b) => b.speciesId === "basilic")!;
+    expect(basilic.harvested).toBe(false);
+    expect(basilic.revenueEurHa).toBe(0);
+  });
+
+  it("le LER ne gonfle pas une espèce récoltée seule au-delà de sa part", () => {
+    const a = assoc([["colza", "culture principale"], ["feverole", "compagne gélive"], ["trefle_blanc", "couvre-sol"]], 1.2);
+    const e = estimateAssociationEconomics(a, beauce, 1);
+    const colza = e.speciesBreakdown[0];
+    expect(colza.mixYieldQha).toBeLessThan(colza.pureYieldQha * 1.2);
+    expect(colza.mixYieldQha).toBeGreaterThanOrEqual(colza.pureYieldQha);
+    expect(e.costs.sortingEurHa).toBe(0);
+  });
+
+  it("aucune économie d'engrais sans légumineuse, et la marge brute exclut la mécanisation de base", () => {
+    const e = estimateAssociationEconomics(assoc([["ble_tendre", "principale"], ["orge", "compagne"]]), beauce, 1);
+    expect(e.nSavingRatePct).toBe(0);
+    expect([0, 50]).toContain(e.costs.mechanizationEurHa);
+    expect(e.grossMarginEurHa).toBe(e.grossRevenueEurHa - e.costs.totalOperationalEurHa);
+  });
+
+  it("un couvert d'interculture n'est pas récolté", () => {
+    const a = { ...assoc([["sarrasin", "implantation rapide"], ["phacelie"]]), name: "Couvert mellifère", kind: "interculture" } as AssociationRecommendation;
+    const e = estimateAssociationEconomics(a, beauce, 1);
+    expect(e.grossRevenueEurHa).toBe(0);
+  });
+
+  it("lentille associée : la lentille est l'espèce principale de comparaison", () => {
+    const a = assoc([["ble_tendre", "tuteur"], ["lentille", "légumineuse"]]);
+    expect(cultureSeule(a, beauce)?.espece).toBe("lentille");
+  });
+
+  it("zones Agreste : Perpignan en Méditerranée, Colmar en Alsace", () => {
+    const at = (lat: number, lon: number) =>
+      agresteRegionalFactor({ ...beauce, parcel: { ...beauce.parcel, lat, lon } }).zoneLabel;
+    expect(at(42.7, 2.9)).toMatch(/méditerranéen/);
+    expect(at(48.08, 7.36)).toMatch(/Alsace/);
+    expect(at(48.35, 1.55)).toMatch(/Bassin parisien/);
+  });
+
+  it("blé de Beauce dans la fourchette Agreste régionale (70 à 85 q/ha)", () => {
+    const e = estimateAssociationEconomics(assoc([["ble_tendre", "principale"], ["feverole"]]), beauce, 1);
+    expect(e.speciesBreakdown[0].pureYieldQha).toBeGreaterThanOrEqual(70);
+    expect(e.speciesBreakdown[0].pureYieldQha).toBeLessThanOrEqual(85);
+  });
+});
+
+describe("Maraîchage", () => {
+  const modele = recommendCrops(beauce).top_associations.find((a) => !estCouvert(a))!;
+  const assoc = (ids: string[]) =>
+    ({ ...modele, id: ids.join("_"), name: ids.join(" + "), species: ids.map((id) => ({ id, common_name: id, role: "culture", individual_score: 70 })) }) as AssociationRecommendation;
+  it("un légume sans référence n'est pas chiffré et n'est jamais « recommandé »", () => {
+    const a = assoc(["tomate", "basilic"]);
+    const eco = economie(a, undefined, beauce);
+    expect(eco.nonChiffre).toBe(true);
+    expect(eco.gainHa).toBe(0);
+    expect(decision({ ...a, score: 90 }, eco, null, 1).verdict).not.toBe("recommande");
+  });
+  it("carotte + poireau est chiffré avec les références des fiches légumes", () => {
+    const eco = economie(assoc(["carotte", "poireau"]), undefined, beauce);
+    expect(eco.nonChiffre).toBeFalsy();
+    expect(eco.cultureSeule?.espece).toBe("carotte");
+    expect(Number.isFinite(eco.gainHa)).toBe(true);
   });
 });

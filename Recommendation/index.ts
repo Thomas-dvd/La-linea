@@ -9,7 +9,15 @@ export {
 } from "./itinerary";
 export {
   estimateAssociationEconomics,
+  estimatePureCropEconomics,
+  estCouvertInterculture,
+  estAssociationMaraichere,
+  estChiffrable,
+  principalIndex,
+  partsSemees,
   agresteRegionalFactor,
+  RETENTION_TYPE_PCT,
+  type CultureSeuleMoteur,
   type AssociationEconomics,
   type SpeciesEconomicBreakdown,
 } from "./economics";

@@ -154,9 +154,15 @@ function getCycleMonths(plant: PlantSpec): number[] {
   let start = Math.min(...plant.sowing_months);
   let end = Math.max(...plant.harvest_months);
   if (plant.season === "hiver") {
-    start = Math.max(...plant.sowing_months);
+    // Culture d'hiver : le cycle commence au semis d'automne (ex. orge [10, 3] → octobre,
+    // le mois 3 correspondant à la variante de printemps), jamais au semis de printemps.
+    const autumnSowing = plant.sowing_months.filter((m) => m >= 8);
+    start = autumnSowing.length ? Math.max(...autumnSowing) : Math.max(...plant.sowing_months);
+    // Fin de cycle = PREMIER mois de récolte (blé [7, 8] → juillet) : la fourchette de récolte
+    // couvre les régions précoces et tardives, et prendre le dernier mois ajoutait un mois
+    // de déficit estival après maturité (Kc FAO-56 décalé d'un mois, rétention sous-estimée).
     const springHarvest = plant.harvest_months.filter((m) => m >= 5 && m <= 8);
-    end = springHarvest.length ? Math.max(...springHarvest) : Math.min(...plant.harvest_months);
+    end = springHarvest.length ? Math.min(...springHarvest) : Math.min(...plant.harvest_months);
   }
   const out: number[] = [];
   let m = start - 1;

@@ -11,6 +11,10 @@ import {
   scorePlant,
   type ParcelProfile,
 } from "./index";
+import { areIncompatible, ASSOCIATIONS } from "./matcher";
+import { growingSeasonMeanTemp } from "./suitability";
+import { projectParcelClimate } from "./climateProjection";
+import type { PlantSpec } from "./types";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -212,7 +216,9 @@ describe("Recommendation engine (Programme 2)", () => {
     });
     const res = recommendCrops(brittany, "rendement");
     const ids = res.top_associations.slice(0, 3).map((a) => a.id);
-    expect(ids[0]).toBe("ray_grass_trefle_violet");
+    // Prairie temporaire attendue en tête (le mélange lotier + ray-grass + trèfle, conçu pour les
+    // sols hydromorphes et acides, n'est plus exclu depuis la correction de areIncompatible)
+    expect(["ray_grass_trefle_violet", "lotier_ray_grass_trefle"]).toContain(ids[0]);
     expect(ids).not.toContain("trois_soeurs");
     expect(ids).not.toContain("ble_dur_pois_chiche");
   });
@@ -422,5 +428,154 @@ describe("Recommendation engine (Programme 2)", () => {
     expect(comp.climateDeltas.futureSummerDeficitMm).toBeGreaterThan(comp.climateDeltas.todaySummerDeficitMm);
     expect(comp.todayTop3).toHaveLength(3);
     expect(comp.futureTop3).toHaveLength(3);
+  });
+  describe("corrections agronomiques du moteur", () => {
+    const plant = (id: string) => PLANTS.find((p) => p.id === id)!;
+    const monthlyRain = [50, 45, 48, 52, 62, 55, 58, 50, 52, 62, 58, 58];
+    const withRain = (overrides: Partial<ParcelProfile> = {}) => {
+      const base = makeProfile(overrides);
+      return {
+        ...base,
+        climate: { ...base.climate, precipitation: { ...base.climate.precipitation, monthly_mm: monthlyRain } },
+      };
+    };
+
+    it("n'exclut pas une association de deux espèces de la même famille (règle de rotation, pas de co-culture)", () => {
+      expect(areIncompatible(plant("feverole"), plant("trefle_blanc"))).toBe(false);
+      expect(areIncompatible(plant("lotier"), plant("trefle_blanc"))).toBe(false);
+      expect(areIncompatible(plant("aubergine"), plant("poivron"))).toBe(false);
+      // les incompatibilités entre familles et par espèce restent actives
+      expect(areIncompatible(plant("pois"), plant("oignon"))).toBe(true);
+      expect(areIncompatible(plant("tomate"), plant("pomme_de_terre"))).toBe(true);
+
+      const afterMaize = makeProfile({
+        parcel: { ...makeProfile().parcel, surface_ha: 15, surface_m2: 150000 },
+        history: {
+          previous_crop: { year: 2024, code_cultu: "MIS", label: "Maïs", botanical_family: null, catch_crops: [] },
+          rotation_history: [],
+          local_sanitary_pressures: { pests: [], diseases: [] },
+        },
+      });
+      const ids = recommendCrops(afterMaize, "rendement").top_associations.map((a) => a.id);
+      expect(ids).toContain("colza_feverole_trefle");
+      // aucune paire incompatible dans les trois associations auparavant toujours écartées
+      for (const id of ["colza_feverole_trefle", "lotier_ray_grass_trefle", "aubergine_poivron_basilic"]) {
+        const specs = ASSOCIATIONS.find((a) => a.id === id)!.species_ids.map(plant);
+        for (let i = 0; i < specs.length; i++)
+          for (let j = i + 1; j < specs.length; j++) expect(areIncompatible(specs[i], specs[j])).toBe(false);
+      }
+    });
+
+    it("termine le cycle d'une culture d'hiver au premier mois de récolte et le démarre à l'automne", () => {
+      const profile = withRain();
+      const wheat = plant("ble_tendre"); // récolte [7, 8]
+      const wheatJuly: PlantSpec = { ...wheat, harvest_months: [7] };
+      expect(computeWaterBalance(profile, wheat)).toEqual(computeWaterBalance(profile, wheatJuly));
+      const wheatAugust: PlantSpec = { ...wheat, harvest_months: [8] };
+      expect(computeWaterBalance(profile, wheat)!.etc_mm).toBeLessThan(computeWaterBalance(profile, wheatAugust)!.etc_mm);
+
+      const barley = plant("orge"); // semis [10, 3] : l'orge d'hiver part en octobre
+      const barleyOct: PlantSpec = { ...barley, sowing_months: [10] };
+      const barleyMarch: PlantSpec = { ...barley, sowing_months: [3] };
+      expect(computeWaterBalance(profile, barley)).toEqual(computeWaterBalance(profile, barleyOct));
+      expect(computeWaterBalance(profile, barley)).not.toEqual(computeWaterBalance(profile, barleyMarch));
+    });
+
+    it("pénalise modérément une céréale après une céréale, fortement une famille sensible", () => {
+      const afterMaize = makeProfile({
+        history: {
+          previous_crop: { year: 2024, code_cultu: "MIS", label: "Maïs", botanical_family: null, catch_crops: [] },
+          rotation_history: [],
+          local_sanitary_pressures: { pests: [], diseases: [] },
+        },
+      });
+      const wheat = scorePlant(plant("ble_tendre"), afterMaize);
+      expect(wheat.subscores.rotation).toBe(85);
+      expect(wheat.warnings.some((w) => w.includes("Même famille"))).toBe(true);
+
+      const afterRapeseed = makeProfile({
+        history: {
+          previous_crop: { year: 2024, code_cultu: "CZH", label: "Colza d'hiver", botanical_family: null, catch_crops: [] },
+          rotation_history: [],
+          local_sanitary_pressures: { pests: [], diseases: [] },
+        },
+      });
+      expect(scorePlant(plant("colza"), afterRapeseed).subscores.rotation).toBe(55);
+      const afterPea = makeProfile({
+        history: {
+          previous_crop: { year: 2024, code_cultu: "POI", label: "Pois", botanical_family: null, catch_crops: [] },
+          rotation_history: [],
+          local_sanitary_pressures: { pests: [], diseases: [] },
+        },
+      });
+      expect(scorePlant(plant("feverole"), afterPea).subscores.rotation).toBe(55);
+    });
+
+    it("évalue la température d'une culture d'été sur le cœur de cycle, sans règle de gel d'hiver", () => {
+      // Profil alsacien : hiver froid (70 j de gel), été chaud
+      const temps = [0.5, 2.0, 6.0, 10.5, 15.0, 18.5, 20.5, 20.0, 15.5, 10.5, 5.0, 1.5];
+      const alsace = makeProfile({
+        climate: {
+          ...makeProfile().climate,
+          temperatures: { ...makeProfile().climate.temperatures, annual_mean_c: 10.5, monthly_mean_c: temps },
+          frost: { ...makeProfile().climate.frost, frost_days_per_year: 70, frost_free_days: 175 },
+        },
+      });
+      const maize = plant("mais"); // semis [4, 5], récolte [9, 10] → mai à septembre
+      const expected = Math.round(((15.0 + 18.5 + 20.5 + 20.0 + 15.5) / 5) * 10) / 10;
+      expect(growingSeasonMeanTemp(maize, temps, 10.5)).toBe(expected);
+      const s = scorePlant(maize, alsace, { irrigated: true });
+      expect(s.warnings.some((w) => w.includes("Saison trop courte"))).toBe(false);
+      expect(s.subscores.climate).toBeGreaterThanOrEqual(90);
+      // en climat réellement froid (montagne), la règle « saison trop fraîche » s'applique toujours
+      const coldTemps = temps.map((t) => t - 3);
+      const mountain = makeProfile({
+        climate: {
+          ...alsace.climate,
+          temperatures: { ...alsace.climate.temperatures, annual_mean_c: 7.5, monthly_mean_c: coldTemps },
+        },
+      });
+      const cold = scorePlant(maize, mountain, { irrigated: true });
+      expect(cold.warnings.some((w) => w.includes("Saison trop courte"))).toBe(true);
+    });
+
+    it("ne classe pas un couvert d'interculture en tête de l'objectif rendement", () => {
+      const cover = ASSOCIATIONS.find((a) => a.id === "sarrasin_phacelie_trefle")!;
+      expect(cover.kind).toBe("interculture");
+      const acidMaize = makeProfile({
+        parcel: { ...makeProfile().parcel, surface_ha: 12, surface_m2: 120000 },
+        soil: { ...makeProfile().soil, ph: 5.9 },
+        history: {
+          previous_crop: { year: 2024, code_cultu: "MIS", label: "Maïs", botanical_family: null, catch_crops: [] },
+          rotation_history: [],
+          local_sanitary_pressures: { pests: [], diseases: [] },
+        },
+      });
+      const scoreOf = (obj: "rendement" | "zero_intrant") =>
+        recommendCrops(acidMaize, obj).top_associations.find((a) => a.id === "sarrasin_phacelie_trefle")?.score ?? 0;
+      const top3 = recommendCrops(acidMaize, "rendement").top_associations.slice(0, 3).map((a) => a.id);
+      expect(top3).not.toContain("sarrasin_phacelie_trefle");
+      // les autres objectifs ne sont pas touchés par cette pénalité
+      expect(scoreOf("zero_intrant")).toBeGreaterThan(scoreOf("rendement") + 15);
+    });
+
+    it("applique la hausse d'ETP projetée à l'ET0 mensuelle utilisée par le bilan hydrique", () => {
+      const et0 = [10, 20, 45, 70, 100, 120, 135, 115, 75, 40, 15, 10];
+      const base = withRain();
+      const profile = {
+        ...base,
+        climate: {
+          ...base.climate,
+          evapotranspiration: { ...base.climate.evapotranspiration, monthly_et0_mm: et0 },
+        },
+      } as ParcelProfile;
+      const future = projectParcelClimate(profile, "2050");
+      const factor = future.climate.evapotranspiration.annual_etp_mm! / profile.climate.evapotranspiration.annual_etp_mm!;
+      const futureEt0 = (future.climate.evapotranspiration as { monthly_et0_mm?: number[] }).monthly_et0_mm!;
+      expect(futureEt0).toHaveLength(12);
+      futureEt0.forEach((v, i) => expect(v).toBeCloseTo(et0[i] * factor, 0));
+      const wheat = plant("ble_tendre");
+      expect(computeWaterBalance(future, wheat)!.etc_mm).toBeGreaterThan(computeWaterBalance(profile, wheat)!.etc_mm);
+    });
   });
 });

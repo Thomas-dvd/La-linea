@@ -1,6 +1,10 @@
 import {
   computeWaterBalance,
   estimateAssociationEconomics,
+  estimatePureCropEconomics,
+  estAssociationMaraichere,
+  estChiffrable,
+  principalIndex,
   PLANTS,
   type AssociationRecommendation,
   type ParcelProfile,
@@ -27,7 +31,7 @@ export interface Hypotheses {
 }
 
 /** Repères sans profil de parcelle. Engrais et phytos : ceux du blé tendre dans le moteur (economics.ts). */
-export const HYPOTHESES_DEFAUT: Hypotheses = { profitHa: 450, engraisHa: 210, phytosHa: 155 };
+export const HYPOTHESES_DEFAUT: Hypotheses = { profitHa: 450, engraisHa: 250, phytosHa: 150 };
 
 /** Dose d'azote minéral de référence sur une grande culture (kg N/ha). */
 export const AZOTE_REF_KG_HA = 160;
@@ -42,8 +46,15 @@ export const CO2E_PAR_KG_N = 5.9;
  * Ordre de grandeur des chiffrages du moteur en grandes cultures : 85 à 125 €/ha pour céréale + légumineuse.
  */
 const SURCOUT_SEMENCES_TRI_HA = 90;
-/** Coût engrais de référence du blé tendre dans le moteur (Recommendation/economics.ts), pour la dose d'azote. */
-const ENGRAIS_REF_BLE_EUR_HA = 210;
+/**
+ * Dose moyenne d'azote minéral par culture (kg N/ha), Agreste, enquête Pratiques culturales 2021 :
+ * blé tendre 166, colza 156. Autres céréales : repère du blé tendre.
+ */
+const DOSE_AZOTE_KG_HA: Record<string, number> = { ble_tendre: 166, ble_dur: 166, colza: 156 };
+/** Part de l'azote dans le poste engrais (le reste : phosphore, potasse), pour passer des € aux kg N. */
+const PART_AZOTE_ENGRAIS = 0.82;
+/** Colza associé à des légumineuses gélives : 30 kg N/ha de moins (Terres Inovia, essais 2011-2014). */
+const AZOTE_EVITE_COLZA_KG_HA = 30;
 /** Couvert non récolté, sans profil : semences seules (€/ha) */
 const SURCOUT_COUVERT_HA = 45;
 
@@ -66,6 +77,8 @@ export interface Economie {
   cultureSeule: CultureSeule | null;
   /** Azote minéral acheté par la culture principale seule (kg N/ha) */
   azoteDoseKgHa: number;
+  /** Vrai quand l'association n'a pas de référence économique fiable (légumes sans source) : rien n'est chiffré */
+  nonChiffre?: boolean;
   margeActuelleHa: number;
   margeMixteHa: number;
   gainHa: number;
@@ -81,55 +94,26 @@ export interface Economie {
   zone: string | null;
 }
 
-/** Dose de semis appliquée par le moteur dans un mélange (même règle que Recommendation/economics.ts). */
-function doseMelangeMoteur(s: AssociationRecommendation["species"][number]): number {
-  const spec = PLANT_BY_ID.get(s.id);
-  const role = s.role.toLowerCase();
-  const w =
-    role.includes("gélive") || role.includes("couvre-sol") || spec?.category === "couvert"
-      ? 0.25
-      : spec?.category === "cereale" || spec?.category === "oleagineux"
-        ? 0.6
-        : spec?.nitrogen_fixer
-          ? 0.45
-          : 0.5;
-  return clamp(w, 0.25, 0.85);
-}
-
 /**
- * Culture principale (première espèce) seule sur le même champ, chiffrée par le même moteur que le mélange :
- * même rendement (Agreste × bilan hydrique FAO-33 × sol), même prix, engrais et phytos pleins, semence à
- * pleine dose, un seul passage, sans tri. null si la principale n'est pas récoltée ou si un terme n'est pas fini.
+ * Culture principale seule sur le même champ (la lentille quand la céréale n'est qu'un tuteur), chiffrée
+ * par le même moteur que le mélange : même rendement, même prix, engrais et phytos pleins, semence à
+ * pleine dose, sans tri. null si la principale n'est pas récoltée ou si un terme n'est pas fini.
  */
 export function cultureSeule(
   assoc: AssociationRecommendation,
   profile: ParcelProfile,
   econ = estimateAssociationEconomics(assoc, profile, 1),
 ): CultureSeule | null {
-  const principale = assoc.species[0];
-  const b0 = econ.speciesBreakdown[0];
   // Un couvert ne se récolte pas : sa « culture seule » n'a pas de sens, le verdict compte ses semences
   if (estCouvert(assoc)) return null;
-  if (!principale || !b0 || !b0.harvested || !(b0.pureYieldQha > 0) || !(b0.priceEurPerT > 0)) return null;
-  const seule = estimateAssociationEconomics(
-    {
-      ...assoc,
-      id: `${assoc.id}__seule`,
-      species: [principale],
-      estimated_ler: { min: 1, max: 1 },
-      synergy_breakdown: { niche_complementarity: 0, nitrogen_facilitation: 0, pest_protection: 0, resilience: 0 },
-    },
-    profile,
-    1,
-  );
-  const semences = seule.costs.seedsEurHa / doseMelangeMoteur(principale);
-  const produitHa = Math.round((b0.pureYieldQha / 10) * b0.priceEurPerT);
-  const chargesHa = Math.round(
-    semences + econ.pureBaselineCosts.fertilizerEurHa + econ.pureBaselineCosts.phytoEurHa + seule.costs.mechanizationEurHa,
-  );
-  const margeHa = produitHa - chargesHa;
+  const i = principalIndex(assoc);
+  const b = econ.speciesBreakdown[i];
+  if (!b || !b.harvested) return null;
+  const seule = estimatePureCropEconomics(assoc, profile, i);
+  if (!seule) return null;
+  const { produitEurHa: produitHa, chargesEurHa: chargesHa, margeBruteEurHa: margeHa } = seule;
   if (![produitHa, chargesHa, margeHa].every(Number.isFinite)) return null;
-  return { espece: b0.commonName, rendementQha: b0.pureYieldQha, produitHa, chargesHa, margeHa };
+  return { espece: b.commonName, rendementQha: seule.pureYieldQha, produitHa, chargesHa, margeHa };
 }
 
 /**
@@ -138,20 +122,25 @@ export function cultureSeule(
  * le poste engrais de la principale (160 kg N/ha pour un blé tendre).
  */
 /**
- * Azote minéral qu'achèterait la culture principale seule (kg N/ha) : 160 kg pour le blé, au prorata de
- * l'engrais que le moteur lui compte pour les autres ; 0 pour une légumineuse. Sans profil : repère du blé.
+ * Azote minéral qu'achèterait la culture principale seule (kg N/ha) : dose Agreste par culture ; pour une
+ * culture sans dose publiée, au prorata de l'engrais que le moteur lui compte (blé = 166 kg pour 250 €) ;
+ * 0 pour une légumineuse. Sans profil : repère du blé.
  */
 export function doseAzote(assoc: AssociationRecommendation, engraisPrincipaleHa: number | null): number {
-  const principale = PLANT_BY_ID.get(assoc.species[0]?.id ?? "");
-  if (principale?.nitrogen_fixer) return 0;
+  const id = assoc.species[principalIndex(assoc)]?.id ?? "";
+  if (PLANT_BY_ID.get(id)?.nitrogen_fixer) return 0;
   if (engraisPrincipaleHa == null) return AZOTE_REF_KG_HA;
-  return Math.round(clamp((AZOTE_REF_KG_HA * Math.max(0, engraisPrincipaleHa)) / ENGRAIS_REF_BLE_EUR_HA, 0, 220));
+  if (DOSE_AZOTE_KG_HA[id] != null) return DOSE_AZOTE_KG_HA[id];
+  return Math.round(clamp((166 * Math.max(0, engraisPrincipaleHa)) / HYPOTHESES_DEFAUT.engraisHa, 0, 220));
 }
 
+/** Azote évité (kg N/ha) : taux d'économie du poste engrais ramené à sa part azote, ou repère du colza associé. */
 function azoteEvite(assoc: AssociationRecommendation, taux: number, dose: number): number {
-  const fixatriceAssociee = assoc.species.slice(1).some((s) => PLANT_BY_ID.get(s.id)?.nitrogen_fixer);
+  const ip = principalIndex(assoc);
+  const fixatriceAssociee = assoc.species.some((s, i) => i !== ip && PLANT_BY_ID.get(s.id)?.nitrogen_fixer);
   if (!fixatriceAssociee || !(taux > 0) || !(dose > 0)) return 0;
-  return Math.round(dose * taux);
+  if (assoc.species[ip]?.id === "colza") return Math.min(dose, AZOTE_EVITE_COLZA_KG_HA);
+  return Math.round(Math.min(dose, dose * (taux / PART_AZOTE_ENGRAIS)));
 }
 
 const ZERO_ECONOMIE = (lerMoyen: number, h: Hypotheses): Economie => ({
@@ -197,6 +186,10 @@ function economieBrute(assoc: AssociationRecommendation, h: Hypotheses, profile:
   const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
   // Une association compte au moins deux espèces : sinon il n'y a ni mélange ni gain à chiffrer
   if (assoc.species.length < 2 || !Number.isFinite(lerMoyen)) return ZERO_ECONOMIE(Number.isFinite(lerMoyen) ? lerMoyen : 1, h);
+  // Maraîchage : chiffré seulement avec le profil et des références par légume, jamais avec le repère du blé
+  if (estAssociationMaraichere(assoc) && (!profile || !estChiffrable(assoc))) {
+    return { ...ZERO_ECONOMIE(lerMoyen, h), nonChiffre: true };
+  }
 
   // Couvert sans profil : il ne se récolte pas, il coûte ses semences (forfait), sans gain de rendement
   if (!profile && estCouvert(assoc)) {
@@ -268,8 +261,22 @@ function economieBrute(assoc: AssociationRecommendation, h: Hypotheses, profile:
 
   // Sans profil : ordre de grandeur. Le LER porte sur la récolte : le gain de produit vaut (LER − 1) fois le
   // produit de la culture seule, approché par marge + engrais + phytos. Un LER < 1 donne une perte.
-  const tauxAzote = Math.min(0.62, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.6);
-  const tauxPhytos = Math.min(0.52, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
+  // mêmes règles que le moteur : au plus −31 % du poste engrais (−38 % d'azote, fermes DEPHY), rien sans légumineuse
+  const ip = principalIndex(assoc);
+  const principaleId = assoc.species[ip]?.id;
+  const avecFixatrice = assoc.species.some((sp, i) => i !== ip && PLANT_BY_ID.get(sp.id)?.nitrogen_fixer);
+  const uneFamille = new Set(assoc.species.map((sp) => PLANT_BY_ID.get(sp.id)?.botanical_family)).size <= 1;
+  // colza associé : 30 kg N/ha (≈ 38 €) et environ 10 % de phytos (Terres Inovia, fermes DEPHY)
+  const tauxAzote = !avecFixatrice
+    ? 0
+    : principaleId === "colza"
+      ? Math.min(0.31, 38 / h.engraisHa)
+      : Math.min(0.31, (assoc.synergy_breakdown.nitrogen_facilitation / 100) * 0.31);
+  const tauxPhytos = uneFamille
+    ? 0
+    : principaleId === "colza"
+      ? 0.1
+      : Math.min(0.5, (assoc.synergy_breakdown.pest_protection / 100) * 0.5);
   const engraisEconomiseHa = Math.round(h.engraisHa * tauxAzote);
   const phytosEconomiseHa = Math.round(h.phytosHa * tauxPhytos);
   const gainRendementHa = Math.round((h.profitHa + h.engraisHa + h.phytosHa) * (lerMoyen - 1));
@@ -367,7 +374,10 @@ export interface Resilience {
  * maintien de chaque espèce (compensation). Base 100 = monoculture en année normale.
  */
 export function resilience(profile: ParcelProfile, assoc: AssociationRecommendation): Resilience | null {
-  const plants = assoc.species.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
+  // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
+  const ip = principalIndex(assoc);
+  const ordre = [assoc.species[ip], ...assoc.species.filter((_, i) => i !== ip)].filter(Boolean);
+  const plants = ordre.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
   if (!plants.length) return null;
   const ref = plants[0];
   const lerMoyen = (assoc.estimated_ler.min + assoc.estimated_ler.max) / 2;
@@ -417,7 +427,10 @@ export function decision(
   parcelHa: number,
 ): Decision {
   if (!Number.isFinite(parcelHa) || parcelHa < 0) parcelHa = 0;
-  const plants = assoc.species.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
+  // L'espèce principale d'abord : c'est elle, seule, qui sert de monoculture de référence
+  const ip = principalIndex(assoc);
+  const ordre = [assoc.species[ip], ...assoc.species.filter((_, i) => i !== ip)].filter(Boolean);
+  const plants = ordre.map((s) => PLANT_BY_ID.get(s.id)).filter((p): p is PlantSpec => !!p);
   const couvert = estCouvert(assoc);
   const seche = res?.annees.find((a) => a.annee === "tres_seche");
   const ecartSec = seche ? seche.mixte - seche.mono : 0;
@@ -485,6 +498,8 @@ export function decision(
   let verdict: Verdict;
   // Un couvert ne se juge pas sur la marge : il ne se récolte pas, il coûte ses semences
   if (couvert) verdict = assoc.score >= 65 ? "recommande" : assoc.score >= 50 ? "tester" : "deconseille";
+  // sans chiffrage, rien ne permet de dire que l'association rapporte plus : au mieux « à tester »
+  else if (eco.nonChiffre) verdict = assoc.score >= 50 ? "tester" : "deconseille";
   else if (assoc.score >= 65 && eco.gainHa >= 0 && ecartSec >= 0) verdict = "recommande";
   else if (assoc.score >= 50) verdict = "tester";
   else verdict = "deconseille";
@@ -502,7 +517,9 @@ export function decision(
         : "Peu adapté à cette parcelle";
   const phrase = couvert
     ? `${assoc.name} est un couvert non récolté : il coûte ${Math.abs(Math.round(eco.gainHa))} €/ha de semences, sans récolte ni aide couplée, et sert le sol, ${plants.some((p) => p.nitrogen_fixer) ? "l'azote de la culture suivante " : ""}et les pollinisateurs.`
-    : verdict === "recommande"
+    : eco.nonChiffre && verdict === "tester"
+      ? `${assoc.name} convient à ce sol et à ce climat, mais sa marge n'est pas chiffrée : aucune référence économique fiable pour ces légumes en plein champ.`
+      : verdict === "recommande"
       ? `${assoc.name} s'adapte bien à ce sol et à ce climat, rapporte plus que la culture seule et résiste mieux à la sécheresse.`
       : verdict === "tester"
         ? `${assoc.name} a du potentiel ici, mais quelques points sont à vérifier : commencez par une bande pour comparer.`
@@ -519,6 +536,8 @@ export interface PalierExploitation {
   part: number;
   surfaceHa: number;
   gainMargeEur: number;
+  /** Marge non chiffrée (légumes sans référence) : le gain de marge vaut 0 et ne doit pas être affiché */
+  margeNonChiffree?: boolean;
   aidesEur: number;
   points: number;
   azoteEviteKg: number;
@@ -543,6 +562,7 @@ export function exploitation(
     part,
     surfaceHa,
     gainMargeEur: Math.round(eco.gainHa * surfaceHa),
+    ...(eco.nonChiffre ? { margeNonChiffree: true } : {}),
     aidesEur: Math.round(aides.eur),
     points: aides.points,
     azoteEviteKg: Math.round(eco.azoteEviteKgHa * surfaceHa),
