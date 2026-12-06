@@ -59,6 +59,8 @@ export interface AidesOptions {
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 
 const VEGETABLES = new Set(["legume_fruit", "legume_racine", "legume_feuille", "aromatique"]);
+/** Graminées prairiales (ray-grass, dactyle) : leur présence fait passer le mélange en MLG ou PTR. */
+const GRAMINEES_PRAIRIALES = new Set(["ray_grass", "dactyle"]);
 
 // Repères de montants (€/ha) et leurs sources
 // Écorégime : montants de la campagne 2026 (arrêté du 16 septembre 2026)
@@ -99,92 +101,152 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
   const ta = Math.max(Math.abs(saisie - parcelHa) < 0.01 ? parcelHa : saisie, parcelHa, 0.01);
   const part = parcelHa / ta;
 
-  const cereals = specs.filter((p) => p.category === "cereale" || p.category === "oleagineux");
+  const cereales = specs.filter((p) => p.category === "cereale");
+  const oleagineux = specs.filter((p) => p.category === "oleagineux");
   const grainLegumes = specs.filter((p) => p.category === "legumineuse");
   const forageLegumes = specs.filter((p) => p.category === "couvert" && p.nitrogen_fixer);
+  const graminees = specs.filter((p) => GRAMINEES_PRAIRIALES.has(p.id));
+  const autres = specs.filter((p) => p.category === "couvert" && !p.nitrogen_fixer && !GRAMINEES_PRAIRIALES.has(p.id));
   const vegetables = specs.filter((p) => VEGETABLES.has(p.category));
-  const legumineuses = [...grainLegumes, ...forageLegumes];
 
   // Mode d'implantation : couvert non récolté, bandes alternées ou mélange sur le rang
   const couvert = estCouvert(assoc);
   const spec = planSpec({ kind: "mixte", score: assoc.score, item: assoc });
-  const bandes = !couvert && spec.members.length > 1 && spec.members.some((m) => m.defaultWidthM > 0);
+  const bandes =
+    !couvert &&
+    !specs.some((p) => VEGETABLES.has(p.category)) &&
+    spec.members.length > 1 &&
+    spec.members.some((m) => m.defaultWidthM > 0);
 
-  // Part des légumineuses dans les semences du mélange, en poids (doses de la fiche de semis)
+  // Parts des légumineuses dans les semences du mélange, en poids (doses de la fiche de semis)
   const fiche = ficheAssociation(assoc, parcelHa);
-  const legIds = new Set(legumineuses.map((p) => p.id));
   const kgTotal = fiche.rows.reduce((t, r) => t + (r.kg ?? 0), 0);
-  const kgLeg = fiche.rows.filter((r) => legIds.has(r.id)).reduce((t, r) => t + (r.kg ?? 0), 0);
-  const partLegPoids = kgTotal > 0 ? kgLeg / kgTotal : 0;
+  const partPoids = (groupe: PlantSpec[]) => {
+    const ids = new Set(groupe.map((p) => p.id));
+    const kg = fiche.rows.filter((r) => ids.has(r.id)).reduce((t, r) => t + (r.kg ?? 0), 0);
+    return kgTotal > 0 ? kg / kgTotal : 0;
+  };
+  const partGraines = partPoids(grainLegumes);
+  const partFourrageres = partPoids(forageLegumes);
+  const partLeg = partGraines + partFourrageres;
+  const seulementLegumineuses = specs.length > 0 && grainLegumes.length + forageLegumes.length === specs.length;
 
-  // Type de mélange et code de déclaration (notice telepac 2025 « cultures et précisions »)
+  // Saison de semis pour les mélanges de céréales : hiver si le semis tombe d'août à décembre
+  const hiver = fiche.fenetreSemis.some((m) => m >= 8);
+
+  // Type de mélange, code et catégorie d'écorégime : notice telepac 2025 « cultures et précisions »
   let typeMelange: string;
   let codeTelepac: AidesResult["codeTelepac"] = null;
   let categorie: string;
   let bareme: string;
   let points: number;
+  /** Aide couplée ouverte par le code retenu (une seule aide couplée par surface) */
+  let aideCouplee: "graines" | "fourrageres" | null = null;
   const ptsLegumineuses = part >= 0.1 ? 3 : part >= 0.05 || parcelHa > 5 ? 2 : 0;
   const ptsAutres = paliers(part, [[0.05, 1], [0.1, 2], [0.25, 3], [0.5, 4], [0.75, 5]]);
+  const ptsPrairies = paliers(part, [[0.05, 2], [0.3, 3], [0.5, 4]]);
+  const LEG = "Protéagineux et légumineuses fourragères";
   const BAREME_LEG = "≥ 5 % des terres arables ou plus de 5 ha : 2 pts ; ≥ 10 % : 3 pts";
   const BAREME_AUTRES = "≥ 5 % des terres arables : 1 pt ; ≥ 10 % : 2 ; ≥ 25 % : 3 ; ≥ 50 % : 4 ; ≥ 75 % : 5";
-  const CPL = { code: "CPL", libelle: "Mélange sans prédominance de légumineuses" };
+  const BAREME_PRAIRIES = "≥ 5 % des terres arables : 2 pts ; ≥ 30 % : 3 ; ≥ 50 % : 4";
+  const CPL = {
+    code: "CPL",
+    libelle: "Mélange multi-espèces sans graminées prairiales et sans prédominance de légumineuses, précision 001 récolte en grains",
+  };
 
   if (couvert) {
     typeMelange = "Couvert non récolté (interculture ou jachère mellifère)";
     codeTelepac =
       specs.length >= 5
-        ? { code: "JAC", libelle: "Jachère, précision 002 « jachère mellifère, liste nationale pour l'écorégime »" }
+        ? {
+            code: "JAC",
+            libelle: "Jachère, précision 002 « jachère mellifère », si les espèces figurent sur la liste nationale",
+          }
         : null;
-    categorie = "Jachère ou couvert";
-    bareme = "Pas de points de diversification pour un couvert d'interculture ; une jachère mellifère compte comme élément favorable à la biodiversité (1 m² vaut 1,5 m²).";
-    points = 0;
-  } else if (bandes) {
-    typeMelange = "Cultures en bandes alternées";
-    codeTelepac =
-      spec.members.length >= 3
-        ? { code: "CIT", libelle: "Cultures en inter-rangs, 3 cultures" }
-        : { code: "CID", libelle: "Cultures en inter-rangs, 2 cultures (chacune plus de 25 % de la surface)" };
-    categorie = "Selon les cultures des bandes";
-    bareme = "Les points dépendent des cultures déclarées : à confirmer dans la notice écorégime.";
+    categorie = "Prairies temporaires et jachères (jachère cochée IAE seulement)";
+    bareme = `Un couvert d'interculture ne rapporte pas de point. Une jachère mellifère cochée IAE compte dans les prairies temporaires et jachères (${BAREME_PRAIRIES}) ou comme élément favorable à la biodiversité (1 m² vaut 1,5 m²).`;
     points = 0;
   } else if (vegetables.length) {
     typeMelange = "Association maraîchère";
     categorie = "Autres cultures";
     bareme = BAREME_AUTRES;
     points = ptsAutres;
-  } else if (forageLegumes.length && !grainLegumes.length && !cereals.length) {
-    const prepond = partLegPoids > 0.5 || forageLegumes.length === specs.length;
-    typeMelange = "Mélange fourrager à légumineuses";
-    codeTelepac = prepond
-      ? { code: "MLG", libelle: "Mélange de légumineuses prépondérantes et de graminées fourragères de 5 ans ou moins" }
-      : CPL;
-    categorie = prepond ? "Protéagineux et légumineuses fourragères" : "Autres cultures";
-    bareme = prepond ? BAREME_LEG : BAREME_AUTRES;
-    points = prepond ? ptsLegumineuses : ptsAutres;
-  } else if (forageLegumes.length && !grainLegumes.length) {
-    typeMelange = "Mélange céréale et légumineuse fourragère";
+  } else if (bandes) {
+    typeMelange = "Cultures en bandes alternées";
+    codeTelepac =
+      spec.members.length === 2
+        ? { code: "CID", libelle: "Cultures conduites en inter-rangs, 2 cultures représentant chacune plus de 25 %" }
+        : spec.members.length === 3
+          ? { code: "CIT", libelle: "Cultures conduites en inter-rangs, 3 cultures représentant chacune plus de 25 %" }
+          : null;
+    categorie = "Selon les cultures présentes";
+    bareme = "La notice classe ces parcelles « selon les cultures présentes » sans dire comment la surface se répartit : points à confirmer.";
+    points = 0;
+  } else if (graminees.length) {
+    // Mélange avec graminées prairiales (section 1.5 de la notice)
+    if (partLeg > 0.5) {
+      typeMelange = "Mélange de légumineuses prépondérantes et de graminées fourragères";
+      codeTelepac = {
+        code: "MLG",
+        libelle: "Mélange de légumineuses prépondérantes et de graminées fourragères de 5 ans ou moins, précision 001 implanté l'année de la demande",
+      };
+      categorie = LEG;
+      bareme = BAREME_LEG;
+      points = ptsLegumineuses;
+      aideCouplee = "fourrageres";
+    } else {
+      typeMelange = "Prairie temporaire ou mélange avec graminées";
+      codeTelepac = { code: "PTR", libelle: "Prairie temporaire de 5 ans ou moins et autre mélange avec graminées" };
+      categorie = "Prairies temporaires et jachères";
+      bareme = BAREME_PRAIRIES;
+      points = ptsPrairies;
+    }
+  } else if (seulementLegumineuses) {
+    typeMelange = "Mélange de légumineuses";
+    codeTelepac = { code: "MLF", libelle: "Mélange de légumineuses à graines ou fourragères pures" };
+    categorie = LEG;
+    bareme = BAREME_LEG;
+    points = ptsLegumineuses;
+    aideCouplee = grainLegumes.length ? "graines" : "fourrageres";
+  } else if (partLeg > 0.5 && partGraines >= partFourrageres) {
+    const p001 = cereales.length > 0 && !oleagineux.length && !autres.length && !forageLegumes.length;
+    typeMelange = "Mélange à légumineuses à graines prépondérantes";
+    codeTelepac = {
+      code: "MPC",
+      libelle: p001
+        ? "Mélange multi-espèces avec légumineuses à graines prépondérantes, précision 001 légumineuses à graines et céréales"
+        : "Mélange multi-espèces avec légumineuses à graines prépondérantes, précision 002 autre mélange avec céréales et/ou oléagineux",
+    };
+    categorie = LEG;
+    bareme = BAREME_LEG;
+    points = ptsLegumineuses;
+    if (p001) aideCouplee = "graines";
+  } else if (partLeg > 0.5) {
+    const p001 = cereales.length + oleagineux.length > 0 && !autres.length && !grainLegumes.length;
+    typeMelange = "Mélange à légumineuses fourragères prépondérantes";
     codeTelepac = {
       code: "MLC",
-      libelle: "Mélange de légumineuses fourragères prépondérantes et de céréales ou d'oléagineux",
+      libelle: p001
+        ? "Mélange multi-espèces avec légumineuses fourragères prépondérantes sans graminées prairiales, précision 001 avec céréales et/ou oléagineux uniquement"
+        : "Mélange multi-espèces avec légumineuses fourragères prépondérantes sans graminées prairiales, précision 002 autre mélange",
     };
-    if (partLegPoids <= 0.5) codeTelepac = CPL;
-    categorie = partLegPoids > 0.5 ? "Protéagineux et légumineuses fourragères" : "Autres cultures";
-    bareme = partLegPoids > 0.5 ? BAREME_LEG : BAREME_AUTRES;
-    points = partLegPoids > 0.5 ? ptsLegumineuses : ptsAutres;
-  } else if (grainLegumes.length) {
-    typeMelange = cereals.length ? "Mélange céréales et légumineuses à graines" : "Mélange de légumineuses à graines";
-    const prepond = partLegPoids > 0.5 || !cereals.length;
-    codeTelepac = prepond
-      ? { code: "MPC", libelle: "Mélange multi-espèces avec légumineuses à graines prépondérantes sans graminées prairiales" }
-      : CPL;
-    categorie = prepond ? "Protéagineux et légumineuses fourragères" : "Autres cultures";
-    bareme = prepond ? BAREME_LEG : BAREME_AUTRES;
-    points = prepond ? ptsLegumineuses : ptsAutres;
+    categorie = LEG;
+    bareme = BAREME_LEG;
+    points = ptsLegumineuses;
+    if (p001) aideCouplee = "fourrageres";
+  } else if (grainLegumes.length || forageLegumes.length || oleagineux.length || autres.length) {
+    typeMelange = "Mélange sans prédominance de légumineuses";
+    codeTelepac = CPL;
+    categorie = "Autres cultures";
+    bareme = BAREME_AUTRES;
+    points = ptsAutres;
   } else {
-    typeMelange = "Mélange de céréales";
-    codeTelepac = { code: "MCR", libelle: "Mélange de céréales ou pseudo-céréales d'hiver entre elles" };
-    categorie = "Céréales d'hiver";
-    bareme = "≥ 10 % des terres arables : 1 pt (céréales d'hiver et de printemps sont deux catégories distinctes)";
+    typeMelange = hiver ? "Mélange de céréales d'hiver" : "Mélange de céréales de printemps";
+    codeTelepac = hiver
+      ? { code: "MCR", libelle: "Mélange de céréales ou pseudo-céréales d'hiver entre elles" }
+      : { code: "MCS", libelle: "Mélange de céréales ou pseudo-céréales de printemps entre elles" };
+    categorie = hiver ? "Céréales d'hiver" : "Céréales de printemps";
+    bareme = "≥ 10 % des terres arables : 1 pt";
     points = part >= 0.1 ? 1 : 0;
   }
 
@@ -201,7 +263,7 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
       ? "En agriculture biologique, l'écorégime est versé au niveau spécifique bio."
       : points > 0
         ? `La parcelle compte dans la catégorie « ${categorie} » et rapporte ${points} point${points > 1 ? "s" : ""} sur les 4 (niveau de base) ou 5 (niveau supérieur) nécessaires.`
-        : `Seule, la parcelle ne franchit pas le seuil de la catégorie « ${categorie} » (${(part * 100).toFixed(1)} % des terres arables) : elle contribue avec le reste de l'assolement.`,
+        : `Seule, la parcelle n'apporte pas de point dans la catégorie « ${categorie} » (${(part * 100).toFixed(1)} % des terres arables) : elle contribue avec le reste de l'assolement.`,
     montant: opts.bio
       ? `${ECO_BIO_2026.toLocaleString("fr-FR")} €/ha (niveau bio, campagne 2026)`
       : `${ECO_BASE_2026.toLocaleString("fr-FR")} €/ha au niveau de base, ${ECO_SUP_2026.toLocaleString("fr-FR")} €/ha au niveau supérieur (campagne 2026), sur toutes les surfaces admissibles`,
@@ -212,24 +274,26 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
     conditions: [
       "4 points donnent le niveau de base, 5 points ou plus le niveau supérieur ; les points se cumulent sur tout l'assolement.",
       "Le niveau est accordé si les exigences de chaque type de surface (terres arables, prairies, cultures permanentes) sont respectées ; une catégorie de moins de 5 % de la surface est exonérée.",
-      "Une légumineuse prépondérante au semis fait passer un mélange dans la catégorie Légumineuses, la plus rémunératrice en points.",
+      "Des légumineuses prépondérantes au semis classent le mélange dans la catégorie « Protéagineux et légumineuses fourragères » (jusqu'à 3 points).",
     ],
     demarche: "Cocher l'écorégime et la voie choisie dans la déclaration PAC sur telepac (avant le 15 mai).",
     source: SRC_ECO,
   });
 
-  // 2 et 3. Aides couplées aux légumineuses : jamais pour un couvert non récolté (jachère) ni pour des
-  // cultures en inter-rangs (CID / CIT), exclues par la notice telepac.
-  const pctLeg = `${Math.round(partLegPoids * 100)} %`;
+  // 2 et 3. Aides couplées aux légumineuses : une seule par surface, et seulement pour les codes
+  // que l'annexe de la notice déclare éligibles (MPC 001, MLC 001, MLG 001, MLF).
+  const pct = (x: number) => `${Math.round(x * 100)} %`;
   const exclusion = couvert
     ? "Couvert non récolté : une jachère n'ouvre pas droit aux aides couplées, réservées aux cultures récoltées."
     : bandes
-      ? "Cultures en bandes déclarées en inter-rangs (CID / CIT) : la notice telepac les exclut des aides couplées."
+      ? "Cultures en bandes déclarées en inter-rangs (CID / CIT) : la notice telepac les exclut des aides couplées. Aucun texte ne dit si chaque bande peut être déclarée en parcelle séparée : à faire valider par la DDT(M). Semées en mélange sur le rang, les mêmes espèces se déclarent comme un mélange (MPC, MLC ou CPL selon les espèces)."
       : null;
+  const raisonCode = codeTelepac
+    ? `Déclaré en ${codeTelepac.code} (${codeTelepac.libelle}), ce mélange n'ouvre pas droit à cette aide : l'annexe de la notice la réserve à d'autres codes.`
+    : "Ce type de mélange n'ouvre pas droit à cette aide.";
 
   if (grainLegumes.length) {
-    const prepond = !cereals.length || partLegPoids > 0.5;
-    const elig: Eligibilite = exclusion || !prepond ? "non" : "possible";
+    const elig: Eligibilite = !exclusion && aideCouplee === "graines" ? "possible" : "non";
     aides.push({
       id: "couple-graines",
       titre: "Aide couplée aux légumineuses à graines",
@@ -237,15 +301,18 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
       eligibilite: elig,
       pourquoi:
         exclusion ??
-        (prepond
-          ? `${grainLegumes.map((p) => p.common_name).join(", ")} : ${cereals.length ? `les légumineuses font ${pctLeg} des semences en poids, au-dessus du seuil de 50 %. La notice ne précise pas si ce seuil se compte en poids ou en nombre de graines : en nombre, la part des légumineuses, aux graines plus lourdes, est plus faible. À confirmer avec le semencier.` : "légumineuses à graines récoltées en grain, éligibles."}`
-          : `Les légumineuses ne font que ${pctLeg} des semences en poids : il en faut plus de 50 % dans le mélange semé.`),
+        (elig === "possible"
+          ? `${grainLegumes.map((p) => p.common_name).join(", ")} récoltés en grain : ${seulementLegumineuses ? "mélange de légumineuses (MLF), éligible." : `les légumineuses à graines font ${pct(partGraines)} des semences en poids, au-dessus du seuil de 50 %. La notice ne dit pas si ce seuil se compte en poids ou en nombre de graines : en nombre, la part des légumineuses, aux graines plus lourdes, est plus faible. À confirmer avec le semencier.`}`
+          : partLeg <= 0.5 && !seulementLegumineuses
+            ? `Les légumineuses ne font que ${pct(partLeg)} des semences en poids : il en faut plus de 50 % du mélange semé.`
+            : raisonCode),
       montant: `${COUPLE_LEG_GRAINES_2025.toLocaleString("fr-FR")} €/ha (montant définitif de la campagne 2025, fixé chaque année)`,
       estimationEur: elig === "non" ? undefined : parcelHa * COUPLE_LEG_GRAINES_2025,
       estimationLabel: "pour cette parcelle, au montant 2025, si les conditions sont remplies",
       conditions: [
         "Récolte en graines, après le stade de maturité laiteuse.",
-        "En mélange avec des céréales : légumineuses à plus de 50 % du mélange de semences implanté (code MPC).",
+        "En mélange avec des céréales : légumineuses à graines à plus de 50 % du mélange de semences implanté (code MPC, précision 001).",
+        "Une même surface ne peut recevoir qu'une seule aide couplée.",
         "Garder les factures et étiquettes de semences pour justifier la composition du mélange.",
       ],
       demarche: "Demander l'aide couplée dans la déclaration PAC, sur les parcelles concernées.",
@@ -255,8 +322,7 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
 
   if (forageLegumes.length) {
     const rate = opts.montagne ? COUPLE_LEG_FOURRAGERES_MONTAGNE_2025 : COUPLE_LEG_FOURRAGERES_PLAINE_2025;
-    const prepond = partLegPoids > 0.5 || legumineuses.length === specs.length;
-    const elig: Eligibilite = exclusion || !prepond ? "non" : "possible";
+    const elig: Eligibilite = !exclusion && aideCouplee === "fourrageres" ? "possible" : "non";
     aides.push({
       id: "couple-fourrageres",
       titre: "Aide couplée aux légumineuses fourragères",
@@ -264,18 +330,23 @@ export function computeAides(assoc: AssociationRecommendation, parcelHa: number,
       eligibilite: elig,
       pourquoi:
         exclusion ??
-        (prepond
-          ? `${forageLegumes.map((p) => p.common_name).join(", ")} : éligible si les légumineuses dépassent 50 % du mélange semé, compté en nombre de graines (ici ${pctLeg} en poids, à confirmer avec le semencier), et si vous êtes éleveur ou sous contrat avec un éleveur.`
-          : `Les légumineuses ne font que ${pctLeg} des semences en poids, avec les doses de la fiche de semis : il en faut plus de 50 % du mélange semé, en nombre de graines. Un mélange plus riche en légumineuses peut le rendre éligible.`),
+        (elig === "possible"
+          ? `${forageLegumes.map((p) => p.common_name).join(", ")} : éligible si les légumineuses dépassent 50 % du mélange semé, compté en nombre de graines (ici ${pct(partLeg)} en poids, à confirmer avec le semencier), et si vous êtes éleveur ou sous contrat avec un éleveur.`
+          : aideCouplee === "graines"
+            ? "Une même surface ne peut recevoir qu'une seule aide couplée : ici, celle des légumineuses à graines."
+            : partLeg <= 0.5
+              ? `Les légumineuses ne font que ${pct(partLeg)} des semences en poids, avec les doses de la fiche de semis : il en faut plus de 50 % du mélange semé, en nombre de graines. Un mélange plus riche en légumineuses peut le rendre éligible.`
+              : raisonCode),
       montant: `${COUPLE_LEG_FOURRAGERES_PLAINE_2025.toLocaleString("fr-FR")} €/ha en plaine et piémont, ${COUPLE_LEG_FOURRAGERES_MONTAGNE_2025.toLocaleString("fr-FR")} €/ha en montagne (montants définitifs 2025)`,
       estimationEur: elig === "non" ? undefined : parcelHa * rate,
       estimationLabel: "pour cette parcelle, au montant 2025, si les conditions sont remplies",
       conditions: [
         "Légumineuses à plus de 50 % du mélange semé, en nombre de graines.",
         "Détenir au moins 5 UGB herbivores ou monogastriques, ou avoir un contrat direct de fourniture avec un éleveur.",
-        cereals.length
-          ? "Mélange avec céréales (code MLC) : récolte en plante entière."
-          : "Mélange avec graminées (code MLG) : éligible l'année du semis seulement.",
+        graminees.length
+          ? "Mélange avec graminées (code MLG) : éligible l'année du semis seulement."
+          : "Mélange avec céréales ou oléagineux uniquement (code MLC, précision 001).",
+        "Une même surface ne peut recevoir qu'une seule aide couplée.",
       ],
       demarche: "Demander l'aide couplée dans la déclaration PAC, avec le contrat éleveur le cas échéant.",
       source: SRC_MONTANTS_COUPLES,

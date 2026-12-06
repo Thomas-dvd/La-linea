@@ -78,4 +78,23 @@ describe("Aides pour la culture mixte", () => {
     const g = computeAides(byId("orge_pois"), 10, { terresArablesHa: 100 }).aides.find((a) => a.id === "couple-graines")!;
     expect(g.estimationEur).toBeCloseTo(10 * 138.04);
   });
+
+  it("classe un mélange avec graminée sans légumineuses prépondérantes en prairie temporaire (PTR)", () => {
+    const res = computeAides(byId("ray_grass_trefle_violet"), 10, { terresArablesHa: 100 });
+    expect(res.codeTelepac?.code).toBe("PTR");
+    expect(res.ecoRegime.categorie).toBe("Prairies temporaires et jachères");
+    expect(res.aides.find((a) => a.id === "couple-fourrageres")?.eligibilite).toBe("non");
+  });
+
+  it("propose MPC précision 001 pour légumineuses à graines et céréales", () => {
+    const res = computeAides(byId("orge_pois"), 10, { terresArablesHa: 100 });
+    expect(res.codeTelepac?.libelle).toMatch(/001/);
+  });
+
+  it("n'accorde jamais plus d'une aide couplée sur la même surface", () => {
+    for (const a of ASSOCIATIONS) {
+      const res = computeAides(byId(a.id), 10, { terresArablesHa: 100 });
+      expect(res.aides.filter((x) => x.id.startsWith("couple-") && x.eligibilite !== "non").length).toBeLessThanOrEqual(1);
+    }
+  });
 });

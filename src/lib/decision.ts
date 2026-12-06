@@ -278,12 +278,13 @@ export function decision(
   const vigilance: string[] = [...new Set(assoc.warnings)].slice(0, 3);
   // Bandes alternées : chaque bande se sème et se récolte à part, sans tri
   const spec = planSpec({ kind: "mixte", score: assoc.score, item: assoc });
-  const bandes = !couvert && spec.members.length > 1 && spec.members.some((m) => m.defaultWidthM > 0);
+  const maraichage = plants.some((p) => ["legume_fruit", "legume_racine", "legume_feuille", "aromatique"].includes(p.category));
+  const bandes = !couvert && !maraichage && spec.members.length > 1 && spec.members.some((m) => m.defaultWidthM > 0);
   const recolteSeparee = !couvert && !bandes && plants.length > 1 && plants.some((p) => p.category === "legumineuse");
   if (recolteSeparee) vigilance.push("Récolte en mélange : prévoir un tri des graines (trieur de la ferme, de la CUMA ou de la coopérative).");
   const maturites = new Set(plants.map((p) => Math.max(...(p.harvest_months.length ? p.harvest_months : [0]))));
   if (!couvert && !bandes && maturites.size > 1) vigilance.push("Les espèces ne mûrissent pas au même moment : régler la date de récolte sur la plus tardive.");
-  if (bandes) vigilance.push("Bandes déclarées en inter-rangs (CID) : pas d'aide couplée sur cette parcelle.");
+  if (bandes) vigilance.push("Bandes déclarées en inter-rangs (CID ou CIT) : pas d'aide couplée sur cette parcelle.");
   if (assoc.score < 60) vigilance.push(`Score d'adaptation à la parcelle moyen (${assoc.score}/100).`);
 
   const questions: Decision["questions"] = [];

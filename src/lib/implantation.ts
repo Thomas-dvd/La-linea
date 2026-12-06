@@ -194,7 +194,7 @@ export function implantation(
     );
     etapes.push(
       n >= 5
-        ? "En jachère mellifère (telepac : code JAC, précision 002) : couvert présent et non récolté ni pâturé du 15 avril au 15 octobre, sans produit phytosanitaire."
+        ? "En jachère mellifère (telepac : code JAC, précision 002), si les espèces figurent sur la liste nationale : couvert présent et non récolté ni pâturé du 15 avril au 15 octobre, sans produit phytosanitaire."
         : `En interculture, la culture principale garde son code telepac. Pour le déclarer en jachère mellifère (code JAC, précision 002), il faut au moins 5 espèces de la liste nationale : ce mélange en a ${n}.`,
     );
   } else if (mixed && n > 1) {
