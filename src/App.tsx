@@ -24,6 +24,9 @@ import {
   ArrowRight,
   ChevronRight,
   PanelLeftClose,
+  ChevronsLeft,
+  ChevronsRight,
+  Map as MapIcon,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
@@ -58,7 +61,7 @@ import DecisionCard from "./components/DecisionCard";
 import FicheCard from "./components/FicheCard";
 import SuiviSaison from "./components/SuiviSaison";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
-import { cropLabel } from "./lib/data/rpg";
+import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import DocumentationCard from "./components/DocumentationCard";
 import Assistant, { askAssistant } from "./components/Assistant";
@@ -241,6 +244,7 @@ const DEFAULT_TARGET: MapTarget = {
 
 export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" | ModeParcours }) {
   const agri = variant === "agriculteur";
+  const v1 = variant === "complet";
   const v4 = variant === "v4";
   // V5 : un seul parcours (verdict, champ, duel, fiche, saison), sans menu
   // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
@@ -355,6 +359,16 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [drawRequest, setDrawRequest] = useState(0);
   const [mapOpen, setMapOpen] = useState(true);
   const [navOpen, setNavOpen] = useState(!ficheMode);
+  // Sur téléphone, le menu est une barre d'onglets : il n'a pas d'état « réduit » (V1)
+  const [ecranEtroit, setEcranEtroit] = useState(() => window.matchMedia?.("(max-width: 760px)").matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 760px)");
+    if (!mq) return;
+    const suivre = () => setEcranEtroit(mq.matches);
+    mq.addEventListener("change", suivre);
+    return () => mq.removeEventListener("change", suivre);
+  }, []);
+  const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
   useEffect(() => {
     if (!showOnboarding) {
       try {
@@ -727,7 +741,9 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const parcelTitle = activeParcel
     ? selectedParcels.length > 1
       ? `Îlot de ${selectedParcels.length} parcelles`
-      : cropLabel(activeParcel.properties.code_cultu)
+      : v1
+        ? cropLabelCourt(activeParcel.properties.code_cultu)
+        : cropLabel(activeParcel.properties.code_cultu)
     : "";
   const parcelSub = activeParcel
     ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha${parcelCommuneState ? ` · ${parcelCommuneState}` : ""}`
@@ -1388,11 +1404,12 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         />
       )}
 
-      <div className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${navOpen ? "" : "is-nav-closed"}`}>
+      <div className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}>
         <aside className="app-sidebar" aria-label="Navigation">
           <div className="sb-brand">
             <div className="sb-brand-row">
               <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
+              {!v1 && (
               <button
                 type="button"
                 className="sb-toggle"
@@ -1403,6 +1420,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               >
                 {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
               </button>
+              )}
             </div>
             <a
               href="https://vca.euratechnologies.com/"
@@ -1507,6 +1525,19 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
               <span>{exportingPdf ? "Préparation…" : "Télécharger le PDF"}</span>
             </button>
+            {v1 && (
+              <button
+                type="button"
+                className="sb-collapse"
+                onClick={() => setNavOpen((v) => !v)}
+                title={navOpen ? "Réduire le menu" : "Agrandir le menu"}
+                aria-label={navOpen ? "Réduire le menu" : "Agrandir le menu"}
+                aria-expanded={navOpen}
+              >
+                {navOpen ? <ChevronsLeft size={16} /> : <ChevronsRight size={16} />}
+                <span>Réduire le menu</span>
+              </button>
+            )}
           </div>
         </aside>
 
@@ -1534,8 +1565,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                 aria-label={mapOpen ? "Masquer la carte" : "Afficher la carte"}
                 title={mapOpen ? "Masquer la carte" : "Afficher la carte"}
               >
-                {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-                <span>{mapOpen ? "Carte" : "Afficher la carte"}</span>
+                {v1 ? <MapIcon size={16} /> : mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+                <span>{v1 ? (mapOpen ? "Masquer la carte" : "Afficher la carte") : mapOpen ? "Carte" : "Afficher la carte"}</span>
               </button>
             </div>
           </header>
@@ -1671,7 +1702,31 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           </div>
         </main>
 
+        {v1 && !mapOpen && (
+          <button
+            type="button"
+            className="map-reopen"
+            onClick={() => setMapOpen(true)}
+            title="Afficher la carte"
+            aria-label="Afficher la carte"
+          >
+            <ChevronsLeft size={16} />
+            <MapIcon size={16} />
+            <span>Carte</span>
+          </button>
+        )}
         <section className="app-map" aria-label="Carte" aria-hidden={!mapOpen}>
+          {v1 ? (
+            <button
+              type="button"
+              className="map-edge"
+              onClick={() => setMapOpen(false)}
+              title="Masquer la carte"
+              aria-label="Masquer la carte"
+            >
+              <ChevronsRight size={16} />
+            </button>
+          ) : (
           <button
             type="button"
             className="map-collapse-btn"
@@ -1681,6 +1736,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           >
             <PanelRightClose size={16} />
           </button>
+          )}
           <div className="search-wrap" ref={searchBoxRef}>
                   <form className="search-bar" role="search" onSubmit={handleSubmit}>
                     {loading ? (
@@ -1741,6 +1797,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
           <section className="map-section" aria-label="Carte des parcelles">
                   <SearchMap
+                    labelsCourts={v1}
                     target={target}
                     selectedParcels={selectedParcels}
                     onSelectParcel={handleSelectParcel}

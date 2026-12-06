@@ -63,6 +63,14 @@ export function cropLabel(code?: string | null): string {
   if (!code) return "Non déclarée";
   return RPG_CROP_LABELS[code] ?? code;
 }
+/** Libellé court pour les titres et la carte : sans la précision entre parenthèses, coupé au premier « - » s'il reste long */
+export function cropLabelCourt(code?: string | null): string {
+  const long = cropLabel(code);
+  const sansParentheses = long.replace(/\s*\([^)]*\)/g, "").trim();
+  if (sansParentheses.length <= 32) return sansParentheses;
+  const tete = sansParentheses.split(" - ")[0].trim();
+  return tete.length <= 40 ? tete : `${tete.slice(0, 38).trimEnd()}…`;
+}
 export function groupLabel(code?: string | null): string {
   if (!code) return "n.d.";
   return RPG_GROUP_LABELS[code] ?? `Groupe ${code}`;

@@ -349,7 +349,7 @@ export default function ParcelCard({
       <div className="info-panel-head">
         <div>
           <div className="info-title-row">
-            <h2 className="reco-title">Informations · {title}</h2>
+            <h2 className="reco-title" title={title}>Informations · {title}</h2>
             {isEdited && !editing && <span className="edited-badge">Modifié</span>}
           </div>
           <p className="reco-sub">Données pédoclimatiques et historique de la parcelle</p>

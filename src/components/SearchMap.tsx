@@ -9,6 +9,7 @@ import {
   RPG_GROUP_COLORS,
   RPG_LATEST,
   cropLabel,
+  cropLabelCourt,
   type RpgFeature,
 } from "../lib/data/rpg";
 import {
@@ -158,6 +159,8 @@ interface SearchMapProps {
   vue3d?: boolean;
   /** Largeur (px) cachée à droite par un panneau posé sur la carte (V6) : le cadrage l'évite */
   masqueDroite?: number;
+  /** Étiquette de la parcelle sur la carte : nom de culture raccourci (V1) */
+  labelsCourts?: boolean;
 }
 
 export default function SearchMap({
@@ -169,6 +172,7 @@ export default function SearchMap({
   drawRequest = 0,
   vue3d = false,
   masqueDroite = 0,
+  labelsCourts = false,
 }: SearchMapProps) {
   const masqueRef = useRef(masqueDroite);
   masqueRef.current = masqueDroite;
@@ -683,7 +687,7 @@ export default function SearchMap({
         return {
           type: "Feature" as const,
           geometry: { type: "Point" as const, coordinates: labelPoint(p.geometry) },
-          properties: { label: `${cropLabel(p.properties.code_cultu)}\n${fmt(ha, 2)} ha` },
+          properties: { label: `${(labelsCourts ? cropLabelCourt : cropLabel)(p.properties.code_cultu)}\n${fmt(ha, 2)} ha` },
         };
       }),
     });
@@ -700,7 +704,7 @@ export default function SearchMap({
     };
     fitSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedParcels, ready]);
+  }, [selectedParcels, ready, labelsCourts]);
 
   // Synchroniser le tracé en cours + curseur croix
   useEffect(() => {
