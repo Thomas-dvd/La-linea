@@ -19,7 +19,10 @@ function devApi(): Plugin {
           const r = res as typeof res & { status: (n: number) => typeof r; json: (o: unknown) => void };
           r.status = (n: number) => { res.statusCode = n; return r; };
           r.json = (o: unknown) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(o)); };
-          await mod.default(Object.assign(req, { body: raw ? JSON.parse(raw) : undefined }), r);
+          // Seul le corps JSON est ajouté, sous la clé « body » (format Vercel) : rien d'autre n'est fusionné
+          const body: unknown = raw ? JSON.parse(raw) : undefined;
+          Object.defineProperty(req, "body", { value: body, enumerable: true, configurable: true });
+          await mod.default(req, r);
         } catch (e) {
           console.error(e);
           res.statusCode = 500;
