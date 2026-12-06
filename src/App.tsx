@@ -182,9 +182,38 @@ const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string 
   doc: { group: "Ressources", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
 };
 
+/** Pages qui montrent les résultats du moteur : les associations sont calculées avant de les ouvrir */
+const PAGES_AVEC_CALCUL: LeftPanel[] = [
+  "reco",
+  "decision",
+  "fiche",
+  "suivi",
+  "rotation",
+  "itinerary",
+  "climate",
+  "compare",
+  "synthese",
+  "exploitation",
+];
+
+/** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
+const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
+
 const ONBOARDING_KEY = "terra:onboarding-done:v1";
 
 const SAVED_STORAGE_KEY = CLE_PARCELLES_SAUVEES;
+
+/** Parcelle pour laquelle le moteur ne retient aucune association */
+function AucuneAssociation({ suite = "" }: { suite?: string }) {
+  return (
+    <div className="s2-loading">
+      <h2>Aucune culture mixte adaptée à ce champ</h2>
+      <p>
+        Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.{suite}
+      </p>
+    </div>
+  );
+}
 
 const DEFAULT_TARGET: MapTarget = {
   label: "France",
@@ -562,20 +591,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setActivePanel(panel);
     if (!activeParcel) return;
 
-    if (
-      (panel === "reco" ||
-        panel === "decision" ||
-        panel === "fiche" ||
-        panel === "suivi" ||
-        panel === "rotation" ||
-        panel === "itinerary" ||
-        panel === "climate" ||
-        panel === "compare" ||
-        panel === "synthese" ||
-        panel === "exploitation" ||
-        panel === "subsidies") &&
-      !recommendation
-    ) {
+    // Les aides PAC dépendent aussi de l'association retenue, donc du calcul
+    if ((PAGES_AVEC_CALCUL.includes(panel) || panel === "subsidies") && !recommendation) {
       setCalculating(true);
       try {
         const parcelId = String(activeParcel.properties.id_parcel);
@@ -666,17 +683,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
   const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
-  const needsReco =
-    activePanel === "reco" ||
-    activePanel === "decision" ||
-    activePanel === "fiche" ||
-    activePanel === "suivi" ||
-    activePanel === "rotation" ||
-    activePanel === "itinerary" ||
-    activePanel === "climate" ||
-    activePanel === "compare" ||
-    activePanel === "synthese" ||
-    activePanel === "exploitation";
+  const needsReco = PAGES_AVEC_CALCUL.includes(activePanel);
 
   // Association retenue : celle choisie dans les prédictions, sinon la n°1
   const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
@@ -980,10 +987,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         </ol>
       </div>
     ) : recommendation && !recommendation.top_associations.length ? (
-      <div className="s2-loading">
-        <h2>Aucune culture mixte adaptée à ce champ</h2>
-        <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA. Essayez un champ voisin.</p>
-      </div>
+      <AucuneAssociation suite=" Essayez un champ voisin." />
     ) : !recommendation || !chosenAssoc ? (
       <div className="s2-loading">
         <Loader2 size={22} className="spin" />
@@ -1280,10 +1284,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   </ol>
                 </div>
               ) : recommendation && !recommendation.top_associations.length ? (
-                <div className="s2-loading">
-                  <h2>Aucune culture mixte adaptée à ce champ</h2>
-                  <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.</p>
-                </div>
+                <AucuneAssociation />
               ) : !recommendation || !chosenAssoc ? (
                 <div className="s2-loading">
                   <Loader2 size={22} className="spin" />
@@ -1602,11 +1603,10 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
                       }
                     />
-                  ) : !activeParcel ? null : activePanel === "fiche" && recommendation && !recommendation.top_associations.length ? (
-                    <div className="s2-loading">
-                      <h2>Aucune culture mixte adaptée à ce champ</h2>
-                      <p>Le sol ou le climat de cette parcelle ne convient à aucune des associations connues de TERRA.</p>
-                    </div>
+                  ) : !activeParcel ? null : PAGES_ASSOCIATION.includes(activePanel) &&
+                    recommendation &&
+                    !recommendation.top_associations.length ? (
+                    <AucuneAssociation />
                   ) : activePanel === "fiche" && recommendation && chosenAssoc ? (
                     <FicheCard
                       key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
@@ -1652,6 +1652,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       <Loader2 size={18} className="spin" />
                       <span>Calcul agronomique en cours…</span>
                     </section>
+                  ) : PAGES_ASSOCIATION.includes(activePanel) && !chosenAssoc ? (
+                    // L'association choisie n'est plus proposée après une modification du profil
+                    <section className="block-card empty-left-card">
+                      <span>Choisissez d'abord une culture mixte dans Recommandations.</span>
+                    </section>
                   ) : activePanel === "suivi" ? (
                     suiviPanel()
                   ) : activePanel === "reco" && recommendation ? (
@@ -1690,7 +1695,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                       surfaceHa={parcelHa}
                       assoc={chosenAssoc}
                     />
-                  ) : (
+                  ) : activePanel === "subsidies" ? (
                     <>
                       {chosenAssoc && (
                         <AidesCard
@@ -1707,7 +1712,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         />
                       )}
                     </>
-                  )}
+                  ) : null}
               </>
             )}
           </div>
