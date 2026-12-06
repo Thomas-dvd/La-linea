@@ -39,7 +39,6 @@ interface FicheCardProps {
   alternatives: AssociationRecommendation[];
   profile: ParcelProfile | null;
   parcelHa: number;
-  terresArablesHa: number;
   commune: string | null;
   cultureActuelle: string;
   onChoose: (assoc: AssociationRecommendation) => void;
@@ -78,7 +77,6 @@ export default function FicheCard({
   alternatives,
   profile,
   parcelHa,
-  terresArablesHa,
   commune,
   cultureActuelle,
   onChoose,
@@ -92,7 +90,7 @@ export default function FicheCard({
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, terresArablesHa), [assoc, parcelHa, terresArablesHa]);
+  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, undefined, false), [assoc, parcelHa]);
   const fiche = useMemo(() => ficheAssociation(assoc, parcelHa), [assoc, parcelHa]);
   const [coches, setCoches] = useState<Set<number>>(new Set());
 

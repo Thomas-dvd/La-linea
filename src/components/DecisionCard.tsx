@@ -30,7 +30,6 @@ interface DecisionCardProps {
   alternatives: AssociationRecommendation[];
   profile: ParcelProfile | null;
   parcelHa: number;
-  terresArablesHa: number;
   onChoose: (assoc: AssociationRecommendation) => void;
   onExport: () => void;
   exporting: boolean;
@@ -58,7 +57,6 @@ export default function DecisionCard({
   alternatives,
   profile,
   parcelHa,
-  terresArablesHa,
   onChoose,
   onExport,
   exporting,
@@ -68,7 +66,7 @@ export default function DecisionCard({
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
   const dec = useMemo(() => decision(assoc, eco, res, parcelHa), [assoc, eco, res, parcelHa]);
-  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, terresArablesHa), [assoc, parcelHa, terresArablesHa]);
+  const aides = useMemo(() => aidesCulturesMixtes(assoc, parcelHa, undefined, false), [assoc, parcelHa]);
   const fiche = useMemo(() => ficheAssociation(assoc, parcelHa), [assoc, parcelHa]);
   const [coches, setCoches] = useState<Set<number>>(new Set());
 

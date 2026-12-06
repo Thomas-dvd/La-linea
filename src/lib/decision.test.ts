@@ -1,8 +1,10 @@
 // Tests unitaires de lib/decision.
+import { readFileSync } from "node:fs";
 import { estCouvert } from "./implantation";
+import { computeAides } from "./aides";
 import { describe, expect, it } from "vitest";
 import { agresteRegionalFactor, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
-import { baissesRelatives, comparaisonsMarge, conclusionSecheresse, cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience, type Resilience } from "./decision";
+import { aidesCulturesMixtes, baissesRelatives, comparaisonsMarge, conclusionSecheresse, cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, RESERVE_SURFACE_INCONNUE, resilience, type Resilience } from "./decision";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
   return {
@@ -426,5 +428,42 @@ describe("Comparatif : culture en place et culture principale seule", () => {
     for (const a of recommendCrops(betterave).top_associations.filter((x) => estCouvert(x))) {
       expect(comparaisonsMarge(estimateAssociationEconomics(a, betterave, 1), 1)).toEqual([]);
     }
+  });
+});
+
+describe("Écorégime hors de la carte Aides PAC : surface de l'exploitation non saisie", () => {
+  const assoc = recommendCrops(beauce).top_associations[0];
+
+  it("porte la même réserve que la carte quand la surface n'est pas saisie", () => {
+    const a = aidesCulturesMixtes(assoc, 10, 40, false);
+    expect(a.surfaceConnue).toBe(false);
+    expect(a.reservePoints).toBe(RESERVE_SURFACE_INCONNUE);
+    // Même calcul que la carte sans saisie : la parcelle tenue pour toute la surface
+    const carte = computeAides(assoc, 10, { terresArablesHa: 10, surfaceExploitationConnue: false });
+    expect(a.points).toBe(carte.ecoRegime.points);
+    expect(carte.ecoRegime.surfaceConnue).toBe(false);
+  });
+
+  it("ne tient pas une surface déduite (parcelles enregistrées) pour une saisie", () => {
+    const a40 = aidesCulturesMixtes(assoc, 10, 40, false);
+    const a400 = aidesCulturesMixtes(assoc, 10, 400, false);
+    expect(a400.points).toBe(a40.points);
+    expect(a400.reservePoints).toBe(a40.reservePoints);
+  });
+
+  it("garde les aides couplées, propres à la parcelle, quelle que soit la surface", () => {
+    expect(aidesCulturesMixtes(assoc, 10, 40, false).eur).toBe(aidesCulturesMixtes(assoc, 10, 40, true).eur);
+  });
+
+  it("retire la réserve quand la surface est saisie", () => {
+    const a = aidesCulturesMixtes(assoc, 10, 40, true);
+    expect(a.surfaceConnue).toBe(true);
+    expect(a.reservePoints).toBeNull();
+  });
+
+  it("reprend mot pour mot le texte de la carte Aides PAC, sans tiret cadratin", () => {
+    const carte = readFileSync(new URL("../components/AidesCard.tsx", import.meta.url), "utf8");
+    expect(carte).toContain(RESERVE_SURFACE_INCONNUE);
+    expect(RESERVE_SURFACE_INCONNUE).not.toContain("—");
   });
 });

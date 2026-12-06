@@ -119,6 +119,30 @@ describe("page Votre décision du rapport PDF", () => {
     if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, Buffer.from(doc.output("arraybuffer")));
   });
 
+  it("met la réserve de la carte Aides PAC sur les points d'écorégime si la surface n'est pas saisie", () => {
+    const doc = buildReportPdf({ profile: beauce, recommendations: recs, surfaceHa: 21.92 });
+    addDecisionPage(doc, { assoc, profile: beauce, parcelHa: 21.92, terresArablesHa: 80, lieu: "Beauce" });
+    // Les parenthèses sont échappées dans le flux PDF
+    const txt = doc.output().replace(/\\([()])/g, "$1");
+    expect(txt).toMatch(/Ecoregime : \d+ points? si cette parcelle était toute votre surface \(saisissez les terres arables de l'exploitation\)/);
+    // Aucun point présenté sans réserve dans les chiffres clés ni dans les paliers
+    expect(txt).not.toMatch(/points? d'ecoregime\)/);
+    // Paliers d'exploitation : la surface retenue est annoncée comme une hypothèse, points à confirmer
+    expect(txt).toContain("Terres arables de l'exploitation non saisies : 80,0 ha retenus par hypothese");
+    expect(txt).toContain("points d'ecoregime a");
+    expect(txt).not.toContain("de vos 80,0 ha de terres arables");
+  });
+
+  it("présente les points sans réserve quand l'agriculteur a saisi sa surface", () => {
+    const doc = buildReportPdf({ profile: beauce, recommendations: recs, surfaceHa: 21.92 });
+    addDecisionPage(doc, { assoc, profile: beauce, parcelHa: 21.92, terresArablesHa: 80, surfaceExploitationConnue: true, lieu: "Beauce" });
+    const txt = doc.output().replace(/\\([()])/g, "$1");
+    expect(txt).not.toContain("toute votre surface");
+    expect(txt).not.toContain("(hypothese)");
+    expect(txt).toMatch(/points? d'ecoregime\)/);
+    expect(txt).toContain("de vos 80,0 ha de terres arables");
+  });
+
   it("remplace les caractères absents de la police", () => {
     expect(pdfSafe("4\u202f932 € · CO₂e − 3 %")).toBe("4 932 EUR | CO2e - 3 %");
   });

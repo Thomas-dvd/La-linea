@@ -115,6 +115,8 @@ export function useExportPdf({
               ? planEnBandes(activeParcel, planChoice, activeProfile)
               : null,
           terresArablesHa: Math.max(savedHa, parcelHa),
+          // Somme des parcelles enregistrées : une hypothèse, pas une saisie (même réserve que la carte Aides PAC)
+          surfaceExploitationConnue: false,
           lieu: detectedRegion ? libelleLieu(detectedRegion) : null,
         });
       }

@@ -379,11 +379,34 @@ function economieSansProfil(assoc: AssociationRecommendation, h: Hypotheses, ler
 }
 
 /**
+ * Réserve affichée à côté des points d'écorégime quand les terres arables de l'exploitation ne sont pas
+ * saisies : même texte que la carte Aides PAC.
+ */
+export const RESERVE_SURFACE_INCONNUE =
+  "Si cette parcelle était toute votre surface (saisissez les terres arables de l'exploitation)";
+
+/**
  * Aides couplées possibles pour la culture mixte, en €/an pour la parcelle. Elles restent sous conditions
  * (composition des semences, élevage pour les fourragères) : jamais un montant acquis.
+ *
+ * Avec `surfaceExploitationConnue` à faux (surface de l'exploitation non saisie par l'agriculteur), les
+ * points d'écorégime sont calculés comme sur la carte Aides PAC : la parcelle tenue pour toute la surface,
+ * avec la réserve `RESERVE_SURFACE_INCONNUE`. Une surface déduite (somme des parcelles enregistrées) n'est
+ * pas une saisie et ne suffit pas.
  */
-export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: number, terresArablesHa?: number) {
-  const res = computeAides(assoc, parcelHa, { terresArablesHa });
+export function aidesCulturesMixtes(
+  assoc: AssociationRecommendation,
+  parcelHa: number,
+  terresArablesHa?: number,
+  surfaceExploitationConnue?: boolean,
+) {
+  const res = computeAides(
+    assoc,
+    parcelHa,
+    surfaceExploitationConnue === false
+      ? { terresArablesHa: parcelHa, surfaceExploitationConnue: false }
+      : { terresArablesHa, surfaceExploitationConnue },
+  );
   const couplees = res.aides.filter((a) => a.id.startsWith("couple-") && a.eligibilite !== "non" && a.estimationEur);
   return {
     /** Raison de l'exclusion des aides couplées, s'il y a des légumineuses mais aucune aide possible */
@@ -391,6 +414,10 @@ export function aidesCulturesMixtes(assoc: AssociationRecommendation, parcelHa: 
     eur: couplees.reduce((s, a) => s + (a.estimationEur ?? 0), 0),
     titres: couplees.map((a) => a.titre),
     points: res.ecoRegime.points,
+    /** Faux si les points supposent que la parcelle est toute l'exploitation */
+    surfaceConnue: res.ecoRegime.surfaceConnue,
+    /** Réserve à afficher avec les points, ou null si la surface de l'exploitation est connue */
+    reservePoints: res.ecoRegime.surfaceConnue ? null : RESERVE_SURFACE_INCONNUE,
     code: res.codeTelepac?.code ?? null,
   };
 }
