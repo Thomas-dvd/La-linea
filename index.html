@@ -3,12 +3,100 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="TERRA : diagnostic, optimisation et suivi de vos parcelles agricoles à partir de données ouvertes." />
+    <title>TERRA : cultures associées par parcelle, aide à la décision</title>
+    <meta name="description" content="TERRA, aide à la décision gratuite pour agriculteurs : quelles cultures associer sur votre parcelle, marge par hectare et aides PAC. Démos en Hauts-de-France." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <link rel="canonical" href="https://www.helix-agence.fr/terra/" />
     <link rel="icon" href="/favicon.svg" />
     <meta name="theme-color" content="#f6f6f4" />
-    <title>TERRA · Cultures mixtes, champ par champ</title>
+    <meta name="application-name" content="TERRA" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content="TERRA" />
+    <meta property="og:title" content="TERRA : quelles cultures associer sur votre parcelle, et pour quelle marge" />
+    <meta property="og:description" content="TERRA, aide à la décision gratuite pour agriculteurs : quelles cultures associer sur votre parcelle, marge par hectare et aides PAC. Démos en Hauts-de-France." />
+    <meta property="og:url" content="https://www.helix-agence.fr/terra/" />
+    <meta property="og:image" content="https://www.helix-agence.fr/terra/og-terra.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TERRA sur une parcelle de blé tendre à Bersée (Nord) : associations classées, blé tendre et féverole retenus" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TERRA : quelles cultures associer sur votre parcelle, et pour quelle marge" />
+    <meta name="twitter:description" content="TERRA, aide à la décision gratuite pour agriculteurs : quelles cultures associer sur votre parcelle, marge par hectare et aides PAC. Démos en Hauts-de-France." />
+    <meta name="twitter:image" content="https://www.helix-agence.fr/terra/og-terra.jpg" />
+    <meta name="twitter:image:alt" content="TERRA sur une parcelle de blé tendre à Bersée (Nord) : associations classées, blé tendre et féverole retenus" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "@id": "https://www.helix-agence.fr/terra/#app",
+        "name": "TERRA",
+        "url": "https://www.helix-agence.fr/terra/",
+        "description": "Application web gratuite d'aide à la décision qui indique à un agriculteur, parcelle par parcelle, s'il a intérêt à semer des cultures associées, lesquelles, et quelle marge il peut en attendre par hectare face à sa culture seule.",
+        "applicationCategory": "BusinessApplication",
+        "applicationSubCategory": "Aide à la décision agricole",
+        "operatingSystem": "Web",
+        "inLanguage": "fr",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "areaServed": {
+          "@type": "Country",
+          "name": "France"
+        },
+        "image": "https://www.helix-agence.fr/terra/og-terra.jpg",
+        "screenshot": "https://www.helix-agence.fr/terra/og-terra.jpg",
+        "featureList": [
+          "Classement des cultures associées pour la parcelle, avec leur LER",
+          "Marge par hectare face à la culture seule",
+          "Aides PAC",
+          "Bilan hydrique en année sèche",
+          "Climat 2050",
+          "Rotation conforme à la règle PAC",
+          "Itinéraire technique et suivi de saison",
+          "Rapport PDF à imprimer"
+        ],
+        "creator": {
+          "@type": "Organization",
+          "name": "La Linea",
+          "member": [
+            {
+              "@type": "Person",
+              "name": "Medhi Clabaut"
+            },
+            {
+              "@type": "Person",
+              "name": "Thomas"
+            },
+            {
+              "@type": "Person",
+              "name": "Rémy"
+            }
+          ]
+        },
+        "publisher": {
+          "@type": "Organization",
+          "@id": "https://www.helix-agence.fr/#organization",
+          "name": "Helix",
+          "url": "https://www.helix-agence.fr/fr/"
+        },
+        "mainEntityOfPage": "https://www.helix-agence.fr/fr/terra/",
+        "sameAs": [
+          "https://github.com/Thomas-dvd/La-linea"
+        ]
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      <h1>TERRA : cultures associées, parcelle par parcelle</h1>
+      <p>TERRA est une application web gratuite d'aide à la décision qui indique à un agriculteur, parcelle par parcelle, s'il a intérêt à semer des cultures associées, lesquelles, et quelle marge il peut en attendre par hectare. Elle s'appuie sur des données publiques : SoilGrids (ISRIC), Open-Meteo, NASA POWER, RPG et IGN, Agreste.</p>
+      <p>Activez JavaScript pour utiliser l'application, ou consultez la <a href="https://www.helix-agence.fr/fr/terra/">présentation de TERRA</a>, les démonstrations à <a href="https://www.helix-agence.fr/terra/demo1">Bersée</a>, <a href="https://www.helix-agence.fr/terra/demo2">Estrées-Deniécourt</a> et <a href="https://www.helix-agence.fr/terra/demo3">Cartignies</a>, et le <a href="https://github.com/Thomas-dvd/La-linea">code source</a>.</p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
