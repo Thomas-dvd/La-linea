@@ -289,8 +289,14 @@ function scoreAssociation(
   rawScore = applyTypologyAdjustments(rawScore, specs, rule, ctx);
   rawScore = applyDroughtPenalty(rawScore, specs, ctx);
 
-  // Délais de retour (même espèce, légumineuses, pailles après maïs) lus dans l'historique RPG
-  const rot = rotationReturnPenalty(specs.map((s) => s.id), ctx.profile);
+  // Délais de retour (même espèce, légumineuses, pailles après maïs) lus dans l'historique RPG.
+  // Les scores individuels permettent de ne pas recompter ce que la règle de famille du précédent
+  // (`suitability.ts`) a déjà retiré pour la même campagne.
+  const rot = rotationReturnPenalty(
+    specs.map((s) => s.id),
+    ctx.profile,
+    indivScores.map((s) => s.score),
+  );
   rawScore -= rot.penalty;
 
   const isNiche = NICHE_ASSOCIATION_IDS.has(rule.id);
