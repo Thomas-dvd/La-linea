@@ -804,6 +804,13 @@ function Recit({
 /* Le duel : la culture seule contre le mélange, euro par euro          */
 /* ------------------------------------------------------------------ */
 
+/** Début de phrase du verdict selon le type d'année choisi. */
+const EN_ANNEE: Record<Annee, string> = {
+  normale: "En année normale",
+  seche: "En année sèche",
+  tres_seche: "En année très sèche",
+};
+
 function Duel({
   titre = true,
   assoc,
@@ -886,12 +893,12 @@ function Duel({
       <div className={`pc-winner ${gagne ? "is-mix" : "is-pure"}`} role="status">
         {gagne ? (
           <>
-            {annee === "normale" ? "En année normale" : annee === "seche" ? "En année sèche" : "En année très sèche"}, le
+            {EN_ANNEE[annee]}, le
             mélange rapporte <strong>{nf(ecart)} €</strong> de plus sur ce champ.
           </>
         ) : (
           <>
-            {annee === "normale" ? "En année normale" : annee === "seche" ? "En année sèche" : "En année très sèche"},{" "}
+            {EN_ANNEE[annee]},{" "}
             {reference.toLowerCase()} seul reste devant de <strong>{nf(Math.abs(ecart))} €</strong> sur ce champ.
           </>
         )}

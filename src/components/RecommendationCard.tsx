@@ -66,6 +66,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
   const fixers = specs.filter((p) => p.nitrogen_fixer).map((p) => p.common_name);
   const families = [...new Set(specs.map((p) => p.botanical_family))];
   const rootDepths = [...new Set(specs.map((p) => p.root_depth))];
+  const pluriel = rootDepths.length > 1 ? "s" : "";
   const rootTypes = [...new Set(specs.map((p) => p.root_type))];
   const structuring = specs
     .filter((p) => p.soil_structuring && p.soil_structuring !== "faible")
@@ -156,7 +157,7 @@ function buildGainCards(assoc: AssociationRecommendation): GainCard[] {
       icon: Flower2,
       summary:
         families.length > 1
-          ? `Associe ${families.length} familles botaniques (${families.join(", ")}) et ${rootDepths.length} horizon${rootDepths.length > 1 ? "s" : ""} racinaire${rootDepths.length > 1 ? "s" : ""}, favorisant auxiliaires, pollinisateurs et vie microbienne.`
+          ? `Associe ${families.length} familles botaniques (${families.join(", ")}) et ${rootDepths.length} horizon${pluriel} racinaire${pluriel}, favorisant auxiliaires, pollinisateurs et vie microbienne.`
           : `Diversifie le couvert végétal sur la parcelle et stimule l'activité biologique du sol.`,
       details:
         `Multiplier les familles botaniques (${families.join(", ")}) crée des micro-habitats variés pour les insectes auxiliaires (carabes, syrphes, coccinelles) et offre des ressources florales étalées aux pollinisateurs. ` +

@@ -71,6 +71,12 @@ function messageGel(assoc: AssociationRecommendation): string {
 }
 
 const nf = (n: number, d = 0) => nombreFr(n, d, "0");
+/** Classe d'un jour de prévision : gel marqué d'abord, puis forte pluie. */
+function classeJour(tmin: number, pluie: number): string {
+  if (tmin <= -2) return "is-gel";
+  return pluie >= 15 ? "is-pluie" : "";
+}
+
 const jourCourt = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
 const jourLong = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long" });
@@ -218,7 +224,7 @@ export default function SuiviSaison({ suivi, assoc, profile, parcelHa, lat, lon,
               {jours.map((j) => {
                 const I = j.tmin <= -2 ? Snowflake : icone(j.code);
                 return (
-                  <li key={j.date} className={j.tmin <= -2 ? "is-gel" : j.pluie >= 15 ? "is-pluie" : ""}>
+                  <li key={j.date} className={classeJour(j.tmin, j.pluie)}>
                     <span className="ss-day">{jourCourt(j.date)}</span>
                     <I size={20} />
                     <span className="ss-temp">
