@@ -114,15 +114,21 @@ export function resetRateLimit() {
  */
 export function rateKey(ip: string): string {
   let a = ip.trim().toLowerCase();
-  if (a.startsWith("[")) a = a.slice(1, a.indexOf("]") > 0 ? a.indexOf("]") : undefined);
+  if (a.startsWith("[")) {
+    const fin = a.indexOf("]");
+    a = fin > 0 ? a.slice(1, fin) : a.slice(1);
+  }
   if (a.startsWith("::ffff:") && a.includes(".")) return a.slice(7);
   if (!a.includes(":")) return a.slice(0, 64);
   a = a.split("%")[0];
   // Développe « :: » pour retrouver les 4 premiers groupes
-  const [tete, queue] = a.split("::");
+  const morceaux = a.split("::");
+  const tete = morceaux[0];
+  const compresse = morceaux.length > 1;
+  const queue = morceaux[1] ?? "";
   const g1 = tete ? tete.split(":") : [];
-  const g2 = queue !== undefined && queue !== "" ? queue.split(":") : [];
-  const groupes = queue !== undefined ? [...g1, ...Array(Math.max(0, 8 - g1.length - g2.length)).fill("0"), ...g2] : g1;
+  const g2 = queue ? queue.split(":") : [];
+  const groupes = compresse ? [...g1, ...Array(Math.max(0, 8 - g1.length - g2.length)).fill("0"), ...g2] : g1;
   if (groupes.length < 4 || !groupes.slice(0, 4).every((g) => /^[0-9a-f]{1,4}$/.test(g))) return a.slice(0, 64);
   return `${groupes.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
@@ -140,7 +146,7 @@ const CONTROLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u
 
 /** Texte envoyé au modèle : sans caractères invisibles ni fausses balises <dossier> qui imiteraient le bloc de données. */
 export function nettoyerTexte(t: string): string {
-  return t.replace(CONTROLE, "").replace(/<\s*\/?\s*dossier\b[^>]*>/gi, "[dossier]");
+  return t.replace(CONTROLE, "").replace(/<\s*(?:\/\s*)?dossier\b[^>]*>/gi, "[dossier]");
 }
 
 /**
