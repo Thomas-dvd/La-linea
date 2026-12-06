@@ -152,7 +152,8 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
   doc.insertPage(1);
   doc.setPage(1);
   let pageEnCours = 1;
-  header(doc, `Synthese de la decision | ${dateStr} | ${nb(parcelHa, 2)} ha${lieu ? ` | ${lieu}` : ""}`);
+  const suffixeLieu = lieu ? " | " + lieu : "";
+  header(doc, `Synthese de la decision | ${dateStr} | ${nb(parcelHa, 2)} ha${suffixeLieu}`);
   footer(doc);
 
   /** Passe sur une page de suite si le bloc ne tient pas. */
@@ -202,7 +203,13 @@ export function addDecisionPage(doc: jsPDF, input: DecisionPageInput): void {
     {
       label: "Aide couplee possible",
       valeur: aides.eur > 0 ? `${euros(aides.eur)}/an` : "Aucune",
-      detail: `${aides.eur > 0 ? "Sous conditions | " : ""}${aides.code ? `code telepac ${aides.code} | ` : ""}${aides.points} point${aides.points > 1 ? "s" : ""} d'ecoregime`,
+      detail: [
+        aides.eur > 0 ? "Sous conditions" : null,
+        aides.code ? "code telepac " + aides.code : null,
+        `${aides.points} point${aides.points > 1 ? "s" : ""} d'ecoregime`,
+      ]
+        .filter(Boolean)
+        .join(" | "),
     },
     {
       label: "Azote mineral evite",

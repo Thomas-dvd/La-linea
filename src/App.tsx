@@ -646,7 +646,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               : null,
           terresArablesHa: Math.max(savedHa, parcelHa),
           lieu: detectedRegion
-            ? `${detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : ""}${detectedRegion.regionName}`
+            ? (detectedRegion.commune ? `${detectedRegion.commune} (${detectedRegion.departmentCode}) - ` : "") + detectedRegion.regionName
             : null,
         });
       }
@@ -732,7 +732,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         : cropLabel(activeParcel.properties.code_cultu)
     : "";
   const parcelSub = activeParcel
-    ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha${parcelCommuneState ? ` · ${parcelCommuneState}` : ""}`
+    ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha` + (parcelCommuneState ? " · " + parcelCommuneState : "")
     : "";
 
   const nav = agri
@@ -1156,7 +1156,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             }}
           />
         )}
-        <div className={`s2${v4 || v5 ? " v4" : ""}${v5 ? ` v5 pv-${modeParcours}` : ""}`}>
+        <div className={["s2", v4 || v5 ? "v4" : "", v5 ? "v5 pv-" + modeParcours : ""].filter(Boolean).join(" ")}>
           <header className="s2-top">
             <div className="s2-brand">
               <img src={terraLogo} alt="Terra" className="s2-logo-terra" />
