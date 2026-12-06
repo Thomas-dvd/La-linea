@@ -9,7 +9,6 @@ import {
   MapPin,
   Repeat,
   Scale,
-  Search,
   ChevronDown,
   FileText,
   Sparkles,
@@ -37,7 +36,6 @@ import { buildReportPdf } from "../ReportPdf";
 import { addDecisionPage } from "./lib/decisionPdf";
 import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
-import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
@@ -66,6 +64,7 @@ import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
 import MenuAssociation from "./components/MenuAssociation";
+import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
 import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
@@ -255,12 +254,11 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
   useEffect(() => enregistrerSuivis(suivis), [suivis]);
   const panelDepart: LeftPanel = agri ? "decision" : ficheMode ? "fiche" : "info";
-  const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
+  // Lieu cherché : la carte s'y rend
+  const recherche = useRecherche((lieu) =>
+    setTarget({ label: lieu.label, context: lieu.context, lon: lieu.lon, lat: lieu.lat }),
+  );
 
   // Sélection de parcelle + tracé manuel
   const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
@@ -373,7 +371,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   // Parcelles sauvegardées (localStorage)
   const [savedParcels, setSavedParcels] = useState<SavedParcel[]>(chargerParcellesSauvees);
 
-  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const profilePromiseRef = useRef<{ id: string; promise: Promise<ParcelProfile> } | null>(null);
 
   useEffect(() => {
@@ -384,85 +381,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   useEffect(() => {
     entretenirCache();
   }, []);
-
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 3) {
-      setSuggestions([]);
-      setError(null);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await geocode(trimmed);
-        if (!cancelled) {
-          setSuggestions(res);
-          setError(null);
-        }
-      } catch {
-        // Service de recherche en panne (502, délai dépassé) : le dire plutôt qu'une liste vide muette
-        if (!cancelled) {
-          setSuggestions([]);
-          setError("La recherche est indisponible pour le moment. Réessayez dans un instant.");
-        }
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
-
-  useEffect(() => {
-    function onPointerDown(e: MouseEvent) {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, []);
-
-  function selectResult(res: GeocodeResult) {
-    setQuery(res.label);
-    setDropdownOpen(false);
-    setError(null);
-    setTarget({
-      label: res.label,
-      context: res.context,
-      lon: res.lon,
-      lat: res.lat,
-    });
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-
-    if (suggestions.length > 0) {
-      selectResult(suggestions[0]);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await geocode(trimmed);
-      if (res.length > 0) {
-        selectResult(res[0]);
-      } else {
-        setError("Aucun lieu trouvé pour cette recherche.");
-      }
-    } catch {
-      setError("Impossible de contacter le service de recherche.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function applySelection(nextList: RpgFeature[]) {
     setSelectedParcels(nextList);
@@ -752,7 +670,8 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
   function focusSearch() {
     setMapOpen(true);
-    requestAnimationFrame(() => searchBoxRef.current?.querySelector("input")?.focus());
+    // La carte (et donc la barre) peut être repliée : on attend qu'elle soit affichée
+    requestAnimationFrame(recherche.focaliser);
   }
 
   const gettingStartedSteps = [
@@ -1142,7 +1061,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             }
             onPick={(r) => {
               setShowOnboarding(false);
-              selectResult(r);
+              recherche.choisir(r);
             }}
             onExplore={() => setShowOnboarding(false)}
             onDraw={() => {
@@ -1165,63 +1084,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               </a>
             </div>
             <div className="s2-search">
-              <div className="search-wrap" ref={searchBoxRef}>
-                  <form className="search-bar" role="search" onSubmit={handleSubmit}>
-                    {loading ? (
-                      <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <Search className="search-icon" size={17} strokeWidth={2} aria-hidden="true" />
-                    )}
-                    <input
-                      type="text"
-                      className="search-input"
-                      value={query}
-                      onFocus={() => setDropdownOpen(true)}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setDropdownOpen(true);
-                      }}
-                      placeholder="Rechercher une commune, une adresse ou des coordonnées…"
-                      aria-label="Rechercher une commune, une adresse ou des coordonnées"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        className="search-clear"
-                        onClick={() => {
-                          setQuery("");
-                          setSuggestions([]);
-                          setError(null);
-                        }}
-                        aria-label="Effacer la recherche"
-                      >
-                        <X size={16} strokeWidth={2} />
-                      </button>
-                    )}
-                  </form>
-
-                  {dropdownOpen && suggestions.length > 0 && (
-                    <ul className="search-dropdown">
-                      {suggestions.map((item, i) => (
-                        <li key={`${item.lon}-${item.lat}-${i}`}>
-                          <button
-                            type="button"
-                            className="search-option"
-                            onClick={() => selectResult(item)}
-                          >
-                            <MapPin size={15} className="option-icon" aria-hidden="true" />
-                            <span className="option-text">
-                              <strong>{item.label}</strong>
-                              {item.context && <small>{item.context}</small>}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {error && <p className="search-error">{error}</p>}
-                </div>
+              <BarreRecherche recherche={recherche} />
             </div>
             <div className="s2-actions">
               <button type="button" className="s2-ghost" onClick={() => askAssistant("")} aria-label="Poser une question">
@@ -1355,7 +1218,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           }
           onPick={(r) => {
             setShowOnboarding(false);
-            selectResult(r);
+            recherche.choisir(r);
           }}
           onExplore={() => setShowOnboarding(false)}
           onDraw={() => {
@@ -1760,63 +1623,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           >
             {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </button>
-          <div className="search-wrap" ref={searchBoxRef}>
-                  <form className="search-bar" role="search" onSubmit={handleSubmit}>
-                    {loading ? (
-                      <Loader2 className="search-icon spin" size={17} strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <Search className="search-icon" size={17} strokeWidth={2} aria-hidden="true" />
-                    )}
-                    <input
-                      type="text"
-                      className="search-input"
-                      value={query}
-                      onFocus={() => setDropdownOpen(true)}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setDropdownOpen(true);
-                      }}
-                      placeholder="Rechercher une commune, une adresse ou des coordonnées…"
-                      aria-label="Rechercher une commune, une adresse ou des coordonnées"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        className="search-clear"
-                        onClick={() => {
-                          setQuery("");
-                          setSuggestions([]);
-                          setError(null);
-                        }}
-                        aria-label="Effacer la recherche"
-                      >
-                        <X size={16} strokeWidth={2} />
-                      </button>
-                    )}
-                  </form>
-
-                  {dropdownOpen && suggestions.length > 0 && (
-                    <ul className="search-dropdown">
-                      {suggestions.map((item, i) => (
-                        <li key={`${item.lon}-${item.lat}-${i}`}>
-                          <button
-                            type="button"
-                            className="search-option"
-                            onClick={() => selectResult(item)}
-                          >
-                            <MapPin size={15} className="option-icon" aria-hidden="true" />
-                            <span className="option-text">
-                              <strong>{item.label}</strong>
-                              {item.context && <small>{item.context}</small>}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {error && <p className="search-error">{error}</p>}
-                </div>
+          <BarreRecherche recherche={recherche} />
 
           <section className="map-section" aria-label="Carte des parcelles">
                   <SearchMap
