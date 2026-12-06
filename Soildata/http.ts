@@ -93,6 +93,24 @@ function attenteAvantRelance(err: unknown, status: number | undefined, attempt: 
   return pas * (attempt + 1);
 }
 
+/**
+ * Après un échec : renvoie false si l'erreur est définitive (erreur client hors 429, relancer ne changerait rien),
+ * sinon attend le délai prévu quand une tentative reste disponible, puis renvoie true.
+ */
+async function preparerRelance(err: unknown, attempt: number, retries: number): Promise<boolean> {
+  const status = err instanceof HttpError ? err.status : undefined;
+  if (status && status < 500 && status !== 429) return false;
+  if (attempt < retries) await new Promise((r) => setTimeout(r, attenteAvantRelance(err, status, attempt)));
+  return true;
+}
+
+/** Erreur levée après la dernière tentative : HttpError d'origine, délai dépassé ou erreur réseau libellée. */
+function erreurFinale(lastErr: unknown, label: string): HttpError {
+  if (lastErr instanceof HttpError) return lastErr;
+  if (lastErr instanceof DOMException && lastErr.name === "AbortError") return new HttpError(`${label} : délai dépassé`);
+  return new HttpError(`${label} : ${(lastErr as Error)?.message ?? "erreur réseau"}`);
+}
+
 async function telecharger<T>(
   url: string,
   timeoutMs: number,
@@ -114,15 +132,10 @@ async function telecharger<T>(
       return data;
     } catch (err) {
       lastErr = err;
-      const status = err instanceof HttpError ? err.status : undefined;
-      // Erreur client (hors 429) : relancer ne changerait rien
-      if (status && status < 500 && status !== 429) break;
-      if (attempt < retries) await new Promise((r) => setTimeout(r, attenteAvantRelance(err, status, attempt)));
+      if (!(await preparerRelance(err, attempt, retries))) break;
     } finally {
       clearTimeout(timer);
     }
   }
-  if (lastErr instanceof HttpError) throw lastErr;
-  if (lastErr instanceof DOMException && lastErr.name === "AbortError") throw new HttpError(`${label} : délai dépassé`);
-  throw new HttpError(`${label} : ${(lastErr as Error)?.message ?? "erreur réseau"}`);
+  throw erreurFinale(lastErr, label);
 }
