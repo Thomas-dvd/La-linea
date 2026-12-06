@@ -15,6 +15,7 @@
   ],
   "rewrites": [
     { "source": "/terra/:path*", "destination": "/:path*" },
+    { "source": "/versions", "destination": "/versions.html" },
     { "source": "/((?!api/|assets/|fonts/|.*\\.[a-z0-9]+$).*)", "destination": "/index.html" }
   ]
 }

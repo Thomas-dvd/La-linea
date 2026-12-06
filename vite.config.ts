@@ -61,8 +61,16 @@ function devVersions(): Plugin {
   };
 }
 
+/** Build : la v1 seule, sauf si TERRA_VERSIONS=1 (projet de test) : toutes les versions et la page /versions.html. */
+function entreesBuild(): Record<string, string> | undefined {
+  if (process.env.TERRA_VERSIONS !== "1") return undefined;
+  const pages = [...new Set(Object.values(VERSIONS))].map((f) => f.slice(1));
+  return Object.fromEntries(pages.map((f) => [f.replace(/\.html$/, ""), f]));
+}
+
 export default defineConfig(({ mode, command }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
+  const input = entreesBuild();
   return {
     // En production, TERRA est servi sous www.helix-agence.fr/terra/ (réécriture Vercel côté Helix).
     base: command === "build" ? (process.env.TERRA_BASE ?? "/terra/") : "/",
@@ -77,7 +85,7 @@ export default defineConfig(({ mode, command }) => {
       },
     },
     optimizeDeps: { exclude: ["maplibre-gl"] },
-    build: { chunkSizeWarningLimit: 2500 },
+    build: { chunkSizeWarningLimit: 2500, ...(input ? { rollupOptions: { input } } : {}) },
     test: { environment: "node" },
   } as never;
 });
