@@ -118,7 +118,7 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
     growingRainMm: meanGr,
     annualEt0Mm: et0 / n,
     summerDeficitMm: Math.max(0, deficit / n),
-    meanTempC: tcount ? tsum / tcount : NaN,
+    meanTempC: tcount ? tsum / tcount : Number.NaN,
     gddWinterCrops: gddW / n,
     gddSummerCrops: gddS / n,
     frostDaysPerYear: frost / n,
@@ -136,7 +136,7 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
     windMeanSpeedKmh: windCount > 300 * n ? Math.round((windSum / windCount) * 10) / 10 : null,
     windMaxGustKmh: Number.isFinite(windMaxGust) ? Math.round(windMaxGust * 10) / 10 : null,
     windDominantDirDeg: dominantDir,
-    monthly: monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : NaN })),
+    monthly: monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : Number.NaN })),
     source,
   };
 }
@@ -149,7 +149,7 @@ async function fromOpenMeteo(lon: number, lat: number): Promise<ClimateSummary> 
   const d = await fetchJson<{ daily: Record<string, (number | null)[]> & { time: string[] } }>(url, {
     label: "Open-Meteo (ERA5)", timeoutMs: 45000, ttlMs: 1000 * 60 * 60 * 24 * 30,
   });
-  const n = (k: string) => (d.daily[k] ?? []).map((v) => (v == null ? NaN : v));
+  const n = (k: string) => (d.daily[k] ?? []).map((v) => (v == null ? Number.NaN : v));
   return summarizeClimate(
     {
       dates: d.daily.time,
@@ -188,7 +188,7 @@ async function fromNasaPower(lon: number, lat: number): Promise<ClimateSummary> 
   });
   const p = d.properties.parameter;
   const keys = Object.keys(p.T2M).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); // clés AAAAMMJJ : ordre chronologique
-  const clean = (v: number) => (v === -999 ? NaN : v);
+  const clean = (v: number) => (v === -999 ? Number.NaN : v);
   const dates = keys.map((k) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`);
   const tmax = keys.map((k) => clean(p.T2M_MAX[k]));
   const tmin = keys.map((k) => clean(p.T2M_MIN[k]));

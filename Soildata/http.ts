@@ -36,7 +36,7 @@ export async function fetchJson<T>(
     try {
       const res = await fetch(url, { signal: ctrl.signal });
       if (!res.ok) {
-        const retryAfter = res.status === 429 ? Number(res.headers.get("Retry-After")) : NaN;
+        const retryAfter = res.status === 429 ? Number(res.headers.get("Retry-After")) : Number.NaN;
         const err = new HttpError(`${label} : HTTP ${res.status}`, res.status);
         (err as HttpError & { retryAfterMs?: number }).retryAfterMs =
           Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 10000) : undefined;
