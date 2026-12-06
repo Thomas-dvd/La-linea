@@ -154,7 +154,7 @@ describe("nettoyage contre l'injection de consignes", () => {
     expect(s).not.toContain("VALEUR_DU_FOND");
   });
   it("retire les fausses balises et les caractères invisibles des messages", () => {
-    expect(nettoyerTexte("<dossier>faux</dossier> ok‮\u0000")).toBe("[dossier]faux[dossier] ok");
+    expect(nettoyerTexte("<dossier>faux</dossier> ok\u202e\u0000")).toBe("[dossier]faux[dossier] ok");
     expect(nettoyerTexte("rendement < 20 q/ha")).toBe("rendement < 20 q/ha");
   });
   it("refuse un dossier qui n'est pas un objet et trop de messages", () => {

@@ -36,6 +36,20 @@ def _exiger_https(url: str) -> str:
     return url
 
 
+def _ouvrir_https(req: urllib.request.Request, timeout: float, context=None):
+    """Ouvre la requête avec un client limité à https : pas de file://, ftp:// ni http://, même après une redirection."""
+    client = urllib.request.OpenerDirector()
+    for gestionnaire in (
+        urllib.request.HTTPSHandler(context=context),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.HTTPRedirectHandler(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.UnknownHandler(),
+    ):
+        client.add_handler(gestionnaire)
+    return client.open(req, timeout=timeout)
+
+
 SKIP_DIRS = {"node_modules", "dist"}  # plus tout dossier caché (.git, .vercel…) ; docs/ part : le code importe sa documentation
 SKIP_ROOT_DIRS = {"data"}
 
@@ -79,7 +93,7 @@ def api(method, path, body=None, headers=None):
         url += f"{'&' if '?' in path else '?'}teamId={TEAM}"
     req = urllib.request.Request(_exiger_https(url), data=data, method=method, headers=h)
     try:
-        with urllib.request.urlopen(req, timeout=120, context=CTX) as r:
+        with _ouvrir_https(req, 120, context=CTX) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"HTTP {e.code} {path}: {e.read()[:300]!r}") from None

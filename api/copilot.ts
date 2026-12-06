@@ -270,7 +270,9 @@ export default async function handler(req: Requete, res: Reponse) {
   // L'historique tronqué doit commencer par une question : le dossier s'y accroche
   const firstUser = parsed.messages.findIndex((m) => m.role === "user");
   const messages = parsed.messages.slice(firstUser);
-  messages[0] = { role: "user", content: `<dossier>\n${serialiserDossier(parsed.dossier)}\n</dossier>\n\n${messages[0].content}` };
+  // Bloc de données pour le modèle (texte brut, jamais rendu comme HTML)
+  const blocDossier = ["<dossier>", serialiserDossier(parsed.dossier), "</dossier>", "", messages[0].content].join("\n");
+  messages[0] = { role: "user", content: blocDossier };
 
   const client = new OpenAI({ apiKey, maxRetries: 1, timeout: PROVIDER_TIMEOUT_MS });
   // Onglet fermé : on arrête la génération (et la consommation) en cours
