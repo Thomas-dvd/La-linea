@@ -565,7 +565,7 @@
 .pc-a4-mini { max-height: 430px; overflow: hidden; border-radius: 6px; }
 .pc-a4-mini .pc-a4 { zoom: 0.62; }
 .pc-tile-saison > .pc-sec { max-height: 560px; overflow-y: auto; }
-.pc-tile-saison .v4-start h2 { font-size: 18px; }
+.pc-tile-saison .v4-start h2 { font-size: min(18px, 4.5cqi); }
 
 /* ---------- V10 : appli (cadre de téléphone sur ordinateur) ---------- */
 body:has(.pv-v10) { background: radial-gradient(circle at 30% 20%, #dfe9d6, #c9d6c1 60%, #b7c6ae); }
