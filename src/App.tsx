@@ -26,7 +26,6 @@ import type { ParcelGeometry } from "./lib/types";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
-import Plan3DCard from "./components/Plan3DCard";
 import AidesCard from "./components/AidesCard";
 import ComparatorCard from "./components/ComparatorCard";
 import SubsidiesCard from "./components/SubsidiesCard";
@@ -40,7 +39,7 @@ import DocumentationCard from "./components/DocumentationCard";
 import Assistant from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
-import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
+import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -131,9 +130,7 @@ export default function App() {
   const [calculating, setCalculating] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
-  const [strips, setStrips] = useState<FeatureCollection | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
-  const handleStripsChange = useCallback((fc: FeatureCollection | null) => setStrips(fc), []);
 
   // Dès que les prédictions sont prêtes, l'association n°1 est retenue (et dessinée sur la carte) ;
   // après un recalcul, l'association choisie est conservée si elle est toujours proposée.
@@ -250,8 +247,9 @@ export default function App() {
     setCalculating(false);
     setRecommendation(null);
     setPlanChoice(null);
-    setStrips(null);
     setActivePanel("info");
+    setEcoMenuOpen(false);
+    setClimateMenuOpen(false);
     profilePromiseRef.current = null;
 
     const combined = combineParcels(nextList);
@@ -467,11 +465,7 @@ export default function App() {
     const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
     return buildPlan(activeParcel.geometry, planSpec(planChoice), {}, bearing);
   }, [planChoice, activeParcel, profile]);
-  const mapStrips: FeatureCollection | null = planChoice
-    ? activePanel === "reco" && strips
-      ? strips
-      : defaultStrips
-    : null;
+  const mapStrips: FeatureCollection | null = planChoice ? defaultStrips : null;
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(
@@ -517,7 +511,6 @@ export default function App() {
                     type="button"
                     className={`rail-btn ${activePanel === "info" ? "is-active" : ""}`}
                     onClick={() => void openLeftPanel("info")}
-                    disabled={!activeParcel}
                   >
                     <Info size={16} />
                     <span>Informations</span>
@@ -581,10 +574,10 @@ export default function App() {
                         setEcoMenuOpen((v) => !v);
                       } else {
                         setEcoMenuOpen(true);
-                        void openLeftPanel(dataReady ? "compare" : "exploitation");
+                        void openLeftPanel("compare");
                       }
                     }}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                     aria-expanded={ecoMenuOpen}
                   >
                     {calculating &&
@@ -610,7 +603,7 @@ export default function App() {
                         type="button"
                         className={`rail-subbtn ${activePanel === "subsidies" ? "is-active" : ""}`}
                         onClick={() => void openLeftPanel("subsidies")}
-                        disabled={!dataReady}
+                        disabled={!dataReady || calculating}
                       >
                         Aides
                       </button>
@@ -618,7 +611,7 @@ export default function App() {
                         type="button"
                         className={`rail-subbtn ${activePanel === "exploitation" ? "is-active" : ""}`}
                         onClick={() => void openLeftPanel("exploitation")}
-                        disabled={!activeParcel || calculating}
+                        disabled={!dataReady || calculating}
                       >
                         Exploitation
                       </button>
@@ -636,7 +629,7 @@ export default function App() {
                         void openLeftPanel("synthese");
                       }
                     }}
-                    disabled={!activeParcel || calculating}
+                    disabled={!dataReady || calculating}
                     aria-expanded={climateMenuOpen}
                   >
                     {calculating && (activePanel === "synthese" || activePanel === "climate") ? (
@@ -653,7 +646,7 @@ export default function App() {
                         type="button"
                         className={`rail-subbtn ${activePanel === "synthese" ? "is-active" : ""}`}
                         onClick={() => void openLeftPanel("synthese")}
-                        disabled={!activeParcel || calculating}
+                        disabled={!dataReady || calculating}
                       >
                         Sécheresse
                       </button>
@@ -738,23 +731,10 @@ export default function App() {
                       <span>Calcul agronomique en cours…</span>
                     </section>
                   ) : activePanel === "reco" && recommendation ? (
-                    <>
-                      <RecommendationCard
-                        result={recommendation}
-                        onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
-                      />
-                      {planChoice && (
-                        <Plan3DCard
-                          key={`${activeParcel.properties.id_parcel}-${recommendationKey(planChoice)}`}
-                          geometry={activeParcel.geometry}
-                          parcelHa={parcelHa}
-                          slopePct={profile?.relief_and_environment.slope_pct ?? null}
-                          aspectDeg={profile?.relief_and_environment.aspect_deg ?? null}
-                          choice={planChoice}
-                          onStripsChange={handleStripsChange}
-                        />
-                      )}
-                    </>
+                    <RecommendationCard
+                      result={recommendation}
+                      onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
+                    />
                   ) : activePanel === "synthese" && recommendation && chosenAssoc ? (
                     <SyntheseCard
                       key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
