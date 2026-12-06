@@ -143,6 +143,7 @@ function ComparaisonsReference({ comparaisons }: Readonly<{ comparaisons: Compar
                 {fmt(c.margeRefHa, 0)} €/ha de marge brute
                 {c.rendementNonAjuste ? ", rendement moyen national non ajusté à cette parcelle" : ""}
               </small>
+              {c.note ? <small>{c.note}</small> : null}
             </span>
             <span className={`comp-refs-delta ${c.ecartHa >= 0 ? "is-pos" : "is-neg"}`}>{texteEcart(c)}</span>
           </li>

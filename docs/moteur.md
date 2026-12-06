@@ -175,7 +175,9 @@ marge brute du mélange = produit − (semences + engrais + phytos + triage + pa
 (`estimateAssociationEconomics`)
 
 **Culture seule de comparaison** (`estimatePureCropEconomics`) : l'espèce
-principale (la lentille si elle est tuteurée, sinon la première espèce, `principalIndex`), avec le
+principale (`principalIndex` : le rôle « culture principale » déclaré dans associations.json, sinon
+l'espèce semée à la plus forte part de sa dose pure, donc la lentille face à son tuteur et la céréale
+face à une légumineuse, à égalité la céréale puis la première espèce), avec le
 même rendement seul et le même prix, semences, engrais et phytos à pleine dose, sans triage.
 
 ## 6. Gain affiché

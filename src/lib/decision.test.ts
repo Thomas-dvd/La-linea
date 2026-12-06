@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { estCouvert } from "./implantation";
 import { computeAides } from "./aides";
 import { describe, expect, it } from "vitest";
-import { agresteRegionalFactor, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
+import { agresteRegionalFactor, ASSOCIATIONS, partsSemees, principalIndex, estimateAssociationEconomics, PLANTS, recommendCrops, type AssociationRecommendation, type ParcelProfile } from "../../Recommendation";
 import { aidesCulturesMixtes, baissesRelatives, comparaisonsMarge, conclusionSecheresse, cultureSeule, decision, economie, exploitation, HYPOTHESES_DEFAUT, RESERVE_SURFACE_INCONNUE, resilience, type Resilience } from "./decision";
 
 function makeProfile(overrides: Partial<ParcelProfile> = {}): ParcelProfile {
@@ -465,5 +465,161 @@ describe("Écorégime hors de la carte Aides PAC : surface de l'exploitation non
     const carte = readFileSync(new URL("../components/AidesCard.tsx", import.meta.url), "utf8");
     expect(carte).toContain(RESERVE_SURFACE_INCONNUE);
     expect(RESERVE_SURFACE_INCONNUE).not.toContain("—");
+  });
+});
+
+describe("Espèce principale et référence de comparaison, sur les 28 associations", () => {
+  const modele = recommendCrops(beauce).top_associations.find((a) => !estCouvert(a))!;
+  const nomDe = new Map(PLANTS.map((p) => [p.id, p.common_name]));
+  const depuisRegle = (r: (typeof ASSOCIATIONS)[number]) =>
+    ({
+      ...modele,
+      kind: (r as { kind?: string }).kind,
+      id: r.id,
+      name: r.name,
+      layout_suggestion: r.layout_suggestion,
+      estimated_ler: r.estimated_ler,
+      species: r.species_ids.map((id) => ({ id, common_name: nomDe.get(id) ?? id, role: r.roles[id] ?? "", individual_score: 70 })),
+    }) as AssociationRecommendation;
+  const parId = new Map(ASSOCIATIONS.map((r) => [r.id, depuisRegle(r)]));
+  const principale = (id: string) => {
+    const a = parId.get(id)!;
+    return a.species[principalIndex(a)].id;
+  };
+
+  // Rôle « culture principale » déclaré, sinon espèce semée à la plus forte part de sa dose (lentille à pleine
+  // dose face à un tuteur à 20 %, Viguier et al. 2018 ; céréale à 60 % face à une légumineuse à 45 %)
+  const ATTENDU: Record<string, string> = {
+    ble_feverole: "ble_tendre",
+    orge_pois: "orge",
+    colza_feverole_trefle: "colza",
+    avoine_vesce: "avoine",
+    ble_lentille: "lentille",
+    seigle_pois: "seigle",
+    tournesol_soja: "tournesol",
+    trois_soeurs: "mais",
+    tomate_basilic_oeillet: "tomate",
+    carotte_poireau: "carotte",
+    chou_laitue_trefle: "chou",
+    carotte_radis: "carotte",
+    ble_dur_pois_chiche: "ble_dur",
+    epeautre_lentille: "lentille",
+    sorgho_soja: "sorgho",
+    avoine_lupin: "avoine",
+    cameline_lentille: "lentille",
+    luzerne_dactyle: "luzerne",
+    ray_grass_trefle_violet: "ray_grass",
+    sarrasin_phacelie_trefle: "sarrasin",
+    chanvre_trefle_blanc: "chanvre",
+    aubergine_poivron_basilic: "aubergine",
+    courgette_haricot_capucine: "courgette",
+    fraise_bourrache_ail: "fraise",
+    betterave_oignon_laitue: "betterave",
+    panais_poireau_mache: "panais",
+    lotier_ray_grass_trefle: "ray_grass",
+    seigle_vesce: "seigle",
+  };
+
+  it("couvre les 28 associations du catalogue", () => {
+    expect(ASSOCIATIONS).toHaveLength(28);
+    expect(Object.keys(ATTENDU).sort()).toEqual(ASSOCIATIONS.map((r) => r.id).sort());
+  });
+
+  it.each(Object.entries(ATTENDU))("%s : principale %s", (id, attendu) => {
+    expect(principale(id)).toBe(attendu);
+  });
+
+  it("le rôle « culture principale » déclaré l'emporte, même face à une lentille", () => {
+    const a = {
+      ...parId.get("ble_lentille")!,
+      species: [
+        { id: "lentille", common_name: "Lentille", role: "légumineuse compagne", individual_score: 70 },
+        { id: "ble_tendre", common_name: "Blé tendre", role: "culture principale", individual_score: 70 },
+      ],
+    } as AssociationRecommendation;
+    expect(a.species[principalIndex(a)].id).toBe("ble_tendre");
+    // le mélange n'est alors plus chiffré comme une lentille tuteurée : le blé n'est plus semé à 20 %
+    expect(partsSemees(a)[1]).toBeGreaterThan(partsSemees(a)[0]);
+    expect(cultureSeule(a, beauce)?.speciesId).toBe("ble_tendre");
+  });
+
+  it("à part semée égale, la céréale passe avant les autres espèces", () => {
+    const a = {
+      ...parId.get("trois_soeurs")!,
+      species: [
+        { id: "haricot", common_name: "Haricot", role: "grimpante", individual_score: 70 },
+        { id: "mais", common_name: "Maïs", role: "tuteur vertical", individual_score: 70 },
+        { id: "courge", common_name: "Courge", role: "couvre-sol", individual_score: 70 },
+      ],
+    } as AssociationRecommendation;
+    expect(a.species[principalIndex(a)].id).toBe("mais");
+  });
+
+  const avec = (code: string | null, label: string | null) =>
+    makeProfile({
+      ...beauce,
+      history: {
+        ...beauce.history,
+        previous_crop: code
+          ? { year: 2024, code_cultu: code, label: label ?? code, botanical_family: null, catch_crops: [] }
+          : { year: null, code_cultu: null, label: null, botanical_family: null, catch_crops: [] },
+      },
+    });
+  const inconnue = avec(null, null);
+
+  const SEPT = ["ble_lentille", "epeautre_lentille", "cameline_lentille", "ble_feverole", "orge_pois", "colza_feverole_trefle", "tournesol_soja"];
+  it.each(SEPT)("%s : Décision, Comparatif, PDF et assistant partent de la même culture seule", (id) => {
+    const a = parId.get(id)!;
+    const econ = estimateAssociationEconomics(a, inconnue, 1);
+    const seule = cultureSeule(a, inconnue, econ);
+    const eco = economie(a, undefined, inconnue);
+    const ref = econ.principalAloneReference;
+    expect(ref?.speciesId).toBe(ATTENDU[id]);
+    expect(seule?.speciesId).toBe(ATTENDU[id]);
+    expect(seule?.margeHa).toBe(ref?.margeBruteEurHa);
+    expect(eco.cultureSeule?.margeHa).toBe(ref?.margeBruteEurHa);
+    expect(eco.margeActuelleHa).toBe(ref?.margeBruteEurHa);
+    // sans culture en place connue (parcelle de test), la référence retenue est la principale seule
+    expect(econ.reference).toEqual(ref);
+    const ligne = comparaisonsMarge(econ, 1).at(-1)!;
+    expect(ligne.kind).toBe("principale_seule");
+    expect(ligne.margeRefHa).toBe(Math.round(ref!.margeBruteEurHa));
+    expect(ligne.libelle).toBe(`${nomDe.get(ATTENDU[id])} en culture pure`);
+    expect(ligne.note).toBeUndefined();
+  });
+
+  it("blé tendre en place (BTH) : blé + lentille est d'abord comparé au blé, puis à la lentille seule", () => {
+    const comps = comparaisonsMarge(estimateAssociationEconomics(parId.get("ble_lentille")!, avec("BTH", "Blé tendre d'hiver"), 1), 1);
+    expect(comps.map((c) => c.libelle)).toEqual(["Blé tendre en place (RPG 2024)", "Lentille en culture pure"]);
+  });
+
+  describe("culture en place non chiffrable (pomme de terre, PTC)", () => {
+    const ptc = avec("PTC", "Pomme de terre de consommation");
+    const a = parId.get("ble_lentille")!;
+
+    it("le moteur le signale au lieu de comparer en silence à la principale seule", () => {
+      const econ = estimateAssociationEconomics(a, ptc, 1);
+      expect(econ.currentCropReference).toBeNull();
+      expect(econ.currentCropUnpricedLabel).toBe("Pomme de terre de consommation (RPG 2024)");
+      expect(econ.reference?.kind).toBe("principale_seule");
+    });
+
+    it("le Comparatif et le PDF l'écrivent sous la ligne de comparaison", () => {
+      const comps = comparaisonsMarge(estimateAssociationEconomics(a, ptc, 1), 1);
+      expect(comps).toHaveLength(1);
+      expect(comps[0].kind).toBe("principale_seule");
+      expect(comps[0].note).toMatch(/Pomme de terre de consommation \(RPG 2024\).*pas de référence économique/);
+    });
+
+    it("la Décision et l'assistant reçoivent la même précision", () => {
+      expect(economie(a, undefined, ptc).cultureSeule?.enPlaceNonChiffree).toBe("Pomme de terre de consommation (RPG 2024)");
+    });
+
+    it("aucune note quand la culture en place est chiffrée ou inconnue", () => {
+      const ble = estimateAssociationEconomics(a, avec("BTH", "Blé tendre d'hiver"), 1);
+      expect(ble.currentCropUnpricedLabel).toBeNull();
+      expect(comparaisonsMarge(ble, 1).every((c) => !c.note)).toBe(true);
+      expect(estimateAssociationEconomics(a, inconnue, 1).currentCropUnpricedLabel).toBeNull();
+    });
   });
 });
