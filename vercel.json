@@ -89,6 +89,22 @@
       "destination": "/versions.html"
     },
     {
+      "source": "/pitch",
+      "destination": "/pitch/index.html"
+    },
+    {
+      "source": "/pitch/",
+      "destination": "/pitch/index.html"
+    },
+    {
+      "source": "/pitch/1min",
+      "destination": "/pitch/1min.html"
+    },
+    {
+      "source": "/pitch/5min",
+      "destination": "/pitch/5min.html"
+    },
+    {
       "source": "/((?!api/|assets/|fonts/|.*\\.[a-z0-9]+$).*)",
       "destination": "/index.html"
     }
