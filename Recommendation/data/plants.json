@@ -5,7 +5,7 @@
     "scientific_name": "Triticum aestivum",
     "botanical_family": "Poaceae",
     "category": "cereale",
-    "root_depth": "moyenne",
+    "root_depth": "profonde",
     "root_type": "fasciculee",
     "habit": "haut",
     "height_cm": 90,
@@ -31,8 +31,8 @@
     "season": "hiver",
     "ecocrop": {
       "ph": {
-        "abs_min": 5.5,
-        "opt_min": 6.0,
+        "abs_min": 5.0,
+        "opt_min": 5.8,
         "opt_max": 8.0,
         "abs_max": 8.5
       },
@@ -50,7 +50,8 @@
         "abs_max": 1600.0
       },
       "preferred_textures": [
-        "equilibre"
+        "equilibre",
+        "lourd"
       ],
       "accepted_drainage": [
         "filtrant",
@@ -61,7 +62,7 @@
         "max": 250
       }
     },
-    "source": "FAO EcoCrop (code 2114) + traits agronomiques"
+    "source": "FAO EcoCrop (code 2114) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "orge",
@@ -69,7 +70,7 @@
     "scientific_name": "Hordeum vulgare",
     "botanical_family": "Poaceae",
     "category": "cereale",
-    "root_depth": "moyenne",
+    "root_depth": "profonde",
     "root_type": "fasciculee",
     "habit": "moyen",
     "height_cm": 80,
@@ -95,8 +96,8 @@
     "season": "hiver",
     "ecocrop": {
       "ph": {
-        "abs_min": 6.0,
-        "opt_min": 6.5,
+        "abs_min": 5.0,
+        "opt_min": 6.0,
         "opt_max": 8.1,
         "abs_max": 8.6
       },
@@ -114,7 +115,8 @@
         "abs_max": 2000.0
       },
       "preferred_textures": [
-        "equilibre"
+        "equilibre",
+        "lourd"
       ],
       "accepted_drainage": [
         "filtrant",
@@ -125,7 +127,7 @@
         "max": 240
       }
     },
-    "source": "FAO EcoCrop (code 1232) + traits agronomiques"
+    "source": "FAO EcoCrop (code 1232) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "avoine",
@@ -133,7 +135,7 @@
     "scientific_name": "Avena sativa",
     "botanical_family": "Poaceae",
     "category": "cereale",
-    "root_depth": "moyenne",
+    "root_depth": "profonde",
     "root_type": "fasciculee",
     "habit": "haut",
     "height_cm": 100,
@@ -193,7 +195,7 @@
         "max": 270
       }
     },
-    "source": "FAO EcoCrop (code 481) + traits agronomiques"
+    "source": "FAO EcoCrop (code 481) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "seigle",
@@ -678,7 +680,7 @@
     "scientific_name": "Cicer arietinum",
     "botanical_family": "Fabaceae",
     "category": "legumineuse",
-    "root_depth": "profonde",
+    "root_depth": "moyenne",
     "root_type": "pivotante",
     "habit": "bas",
     "height_cm": 50,
@@ -740,7 +742,7 @@
         "max": 180
       }
     },
-    "source": "FAO EcoCrop (code 2479) + traits agronomiques"
+    "source": "FAO EcoCrop (code 2479) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "luzerne",
@@ -1156,7 +1158,7 @@
     "scientific_name": "Linum usitatissimum",
     "botanical_family": "Linaceae",
     "category": "oleagineux",
-    "root_depth": "superficielle",
+    "root_depth": "profonde",
     "root_type": "pivotante",
     "habit": "moyen",
     "height_cm": 80,
@@ -1184,8 +1186,8 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.0,
-        "opt_max": 6.5,
-        "abs_max": 7.0
+        "opt_max": 7.0,
+        "abs_max": 8.0
       },
       "temp_c": {
         "abs_min": 5.0,
@@ -1213,7 +1215,7 @@
         "max": 180
       }
     },
-    "source": "FAO EcoCrop (code 7336) + traits agronomiques"
+    "source": "FAO EcoCrop (code 7336) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "pomme_de_terre",
@@ -2199,7 +2201,7 @@
     "scientific_name": "Triticum durum",
     "botanical_family": "Poaceae",
     "category": "cereale",
-    "root_depth": "moyenne",
+    "root_depth": "profonde",
     "root_type": "fasciculee",
     "habit": "moyen",
     "height_cm": 85,
@@ -2256,7 +2258,7 @@
         "max": 180
       }
     },
-    "source": "FAO EcoCrop (code 10582) + traits agronomiques"
+    "source": "FAO EcoCrop (code 10582) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "epeautre",
@@ -2368,8 +2370,8 @@
       "rain_mm": {
         "abs_min": 300.0,
         "opt_min": 400.0,
-        "opt_max": 600.0,
-        "abs_max": 700.0
+        "opt_max": 1000.0,
+        "abs_max": 3000.0
       },
       "preferred_textures": [
         "equilibre",
@@ -2384,7 +2386,7 @@
         "max": 300
       }
     },
-    "source": "FAO EcoCrop (code 48747) + traits agronomiques"
+    "source": "FAO EcoCrop (code 48747) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "millet",
@@ -3225,8 +3227,8 @@
       "ph": {
         "abs_min": 5.5,
         "opt_min": 6.0,
-        "opt_max": 7.0,
-        "abs_max": 7.5
+        "opt_max": 7.5,
+        "abs_max": 8.5
       },
       "temp_c": {
         "abs_min": 4.0,
@@ -3254,7 +3256,7 @@
         "max": 240
       }
     },
-    "source": "FAO EcoCrop (code 514) + traits agronomiques"
+    "source": "FAO EcoCrop (code 514) + traits agronomiques ; bornes révisées le 2026-12-06, sources dans docs/sources-moteur.md (Bornes des plantes)"
   },
   {
     "id": "navet",
