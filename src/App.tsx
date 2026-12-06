@@ -11,6 +11,8 @@ import {
   Repeat,
   Scale,
   Search,
+  ChevronDown,
+  Sparkles,
   Sprout,
   ThermometerSun,
   Tractor,
@@ -46,6 +48,7 @@ import SyntheseCard from "./components/SyntheseCard";
 import ExploitationCard from "./components/ExploitationCard";
 import Onboarding from "./components/Onboarding";
 import GettingStarted from "./components/GettingStarted";
+import DecisionCard from "./components/DecisionCard";
 import { cropLabel } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import DocumentationCard from "./components/DocumentationCard";
@@ -57,6 +60,7 @@ import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
 type LeftPanel =
+  | "decision"
   | "info"
   | "reco"
   | "rotation"
@@ -69,7 +73,9 @@ type LeftPanel =
   | "doc";
 
 /** Navigation de l'application : sections et pages */
-const NAV: { label: string; items: { id: LeftPanel; label: string; icon: LucideIcon }[] }[] = [
+type NavGroup = { label: string; collapsible?: boolean; items: { id: LeftPanel; label: string; icon: LucideIcon }[] };
+
+const NAV: NavGroup[] = [
   {
     label: "Ma parcelle",
     items: [
@@ -97,7 +103,48 @@ const NAV: { label: string; items: { id: LeftPanel; label: string; icon: LucideI
   { label: "Ressources", items: [{ id: "doc", label: "Documentation", icon: BookOpen }] },
 ];
 
+/** Version agriculteur : la réponse d'abord, le détail replié */
+const NAV_AGRI: NavGroup[] = [
+  {
+    label: "Mon champ",
+    items: [
+      { id: "decision", label: "Ma recommandation", icon: Sparkles },
+      { id: "subsidies", label: "Mes aides PAC", icon: Landmark },
+      { id: "itinerary", label: "Comment semer", icon: Wrench },
+    ],
+  },
+  {
+    label: "Pour aller plus loin",
+    collapsible: true,
+    items: [
+      { id: "reco", label: "Toutes les associations", icon: Sprout },
+      { id: "info", label: "Mon sol et mon climat", icon: LayoutGrid },
+      { id: "compare", label: "Comparer avec ma culture", icon: Scale },
+      { id: "synthese", label: "Année sèche", icon: Droplets },
+      { id: "exploitation", label: "Sur toute ma ferme", icon: Tractor },
+      { id: "rotation", label: "Rotation", icon: Repeat },
+      { id: "climate", label: "Climat 2050", icon: ThermometerSun },
+      { id: "doc", label: "Documentation", icon: BookOpen },
+    ],
+  },
+];
+
+const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string; sub: string }>> = {
+  decision: { group: "Mon champ", title: "Ma recommandation", sub: "" },
+  subsidies: { group: "Mon champ", title: "Mes aides PAC", sub: "" },
+  itinerary: { group: "Mon champ", title: "Comment semer", sub: "" },
+  reco: { group: "Pour aller plus loin", title: "Toutes les associations", sub: "" },
+  info: { group: "Pour aller plus loin", title: "Mon sol et mon climat", sub: "" },
+  compare: { group: "Pour aller plus loin", title: "Comparer avec ma culture", sub: "" },
+  synthese: { group: "Pour aller plus loin", title: "Année sèche", sub: "" },
+  exploitation: { group: "Pour aller plus loin", title: "Sur toute ma ferme", sub: "" },
+  rotation: { group: "Pour aller plus loin", title: "Rotation", sub: "" },
+  climate: { group: "Pour aller plus loin", title: "Climat 2050", sub: "" },
+  doc: { group: "Pour aller plus loin", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
+};
+
 const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
+  decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
   info: { group: "Ma parcelle", title: "Vue d'ensemble", sub: "Sol, climat et relief de votre parcelle." },
   reco: { group: "Ma parcelle", title: "Cultures mixtes", sub: "Les associations de cultures adaptées à votre parcelle." },
   rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
@@ -166,7 +213,8 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App() {
+export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" }) {
+  const agri = variant === "agriculteur";
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -220,7 +268,14 @@ export default function App() {
       return { kind: "mixte", score: item.score, item };
     });
   }, [recommendation]);
-  const [activePanel, setActivePanel] = useState<LeftPanel>("info");
+  const [activePanel, setActivePanel] = useState<LeftPanel>(agri ? "decision" : "info");
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  // Version agriculteur : les associations se calculent dès que le profil de la parcelle est prêt
+  useEffect(() => {
+    if (!agri || !profile || recommendation) return;
+    setRecommendation(recommendCrops(profile));
+  }, [agri, profile, recommendation]);
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return !sessionStorage.getItem(ONBOARDING_KEY);
@@ -340,7 +395,7 @@ export default function App() {
     setRecommendation(null);
     setPlanChoice(null);
     setStrips(null);
-    setActivePanel("info");
+    setActivePanel(agri ? "decision" : "info");
     profilePromiseRef.current = null;
 
     const combined = combineParcels(nextList);
@@ -437,6 +492,7 @@ export default function App() {
 
     if (
       (panel === "reco" ||
+        panel === "decision" ||
         panel === "rotation" ||
         panel === "itinerary" ||
         panel === "climate" ||
@@ -530,6 +586,7 @@ export default function App() {
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
   const needsReco =
     activePanel === "reco" ||
+    activePanel === "decision" ||
     activePanel === "rotation" ||
     activePanel === "itinerary" ||
     activePanel === "climate" ||
@@ -585,9 +642,12 @@ export default function App() {
     ? `${parcelHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha${parcelCommuneState ? ` · ${parcelCommuneState}` : ""}`
     : "";
 
+  const nav = agri ? NAV_AGRI : NAV;
+  const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
+
   function isDisabled(id: LeftPanel): boolean {
     if (id === "doc") return false;
-    if (id === "info") return !activeParcel;
+    if (id === "info" || id === "decision") return !activeParcel;
     if (id === "subsidies") return !dataReady;
     if (id === "exploitation" || id === "synthese") return !activeParcel || calculating;
     return !dataReady || calculating;
@@ -686,10 +746,24 @@ export default function App() {
           </button>
 
           <nav className="sb-nav">
-            {NAV.map((group) => (
+            {nav.map((group) => {
+              const showItems = !group.collapsible || moreOpen || group.items.some((i) => i.id === activePanel);
+              return (
               <div className="sb-group" key={group.label}>
-                <span className="sb-group-label">{group.label}</span>
-                {group.items.map((item) => {
+                {group.collapsible ? (
+                  <button
+                    type="button"
+                    className={`sb-group-label sb-group-toggle ${showItems ? "is-open" : ""}`}
+                    onClick={() => setMoreOpen((v) => !v)}
+                    aria-expanded={showItems}
+                  >
+                    {group.label}
+                    <ChevronDown size={13} />
+                  </button>
+                ) : (
+                  <span className="sb-group-label">{group.label}</span>
+                )}
+                {showItems && group.items.map((item) => {
                   const Icon = item.icon;
                   const disabled = isDisabled(item.id);
                   const active = activePanel === item.id;
@@ -724,7 +798,8 @@ export default function App() {
                   );
                 })}
               </div>
-            ))}
+              );
+            })}
           </nav>
 
           <div className="sb-foot">
@@ -753,10 +828,10 @@ export default function App() {
         <main className="app-main">
           <header className="main-head">
             <div className="main-head-text">
-              <span className="main-eyebrow">{PANEL_META[activePanel].group}</span>
-              <h1 className="main-title">{PANEL_META[activePanel].title}</h1>
+              <span className="main-eyebrow">{meta.group}</span>
+              <h1 className="main-title">{meta.title}</h1>
               <p className="main-sub">
-                {activePanel === "doc" || !activeParcel ? PANEL_META[activePanel].sub : `${parcelTitle} · ${parcelSub}`}
+                {activePanel === "doc" || !activeParcel ? meta.sub : `${parcelTitle} · ${parcelSub}`}
               </p>
             </div>
             <div className="main-head-actions">
@@ -791,7 +866,21 @@ export default function App() {
                         DOC_SECTIONS.find((s) => s.id === activeDocId) ?? DOC_SECTIONS[0]
                       }
                     />
-                  ) : !activeParcel ? null : activePanel === "info" ? (
+                  ) : !activeParcel ? null : activePanel === "decision" && recommendation && chosenAssoc ? (
+                    <DecisionCard
+                      key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+                      assoc={chosenAssoc}
+                      alternatives={recommendation.top_associations.slice(0, 3)}
+                      profile={profile}
+                      parcelHa={parcelHa}
+                      terresArablesHa={Math.max(savedHa, parcelHa)}
+                      onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                      onExport={() => void handleExportPdf()}
+                      exporting={exportingPdf}
+                      exportReady={dataReady}
+                      onMore={() => void openLeftPanel("reco")}
+                    />
+                  ) : activePanel === "info" ? (
                     <ParcelCard
                       parcel={activeParcel}
                       profile={profile}
@@ -875,6 +964,15 @@ export default function App() {
         </main>
 
         <section className="app-map" aria-label="Carte" aria-hidden={!mapOpen}>
+          <button
+            type="button"
+            className="map-collapse-btn"
+            onClick={() => setMapOpen(false)}
+            title="Replier la carte"
+            aria-label="Replier la carte"
+          >
+            <PanelRightClose size={16} />
+          </button>
           <div className="search-wrap" ref={searchBoxRef}>
                   <form className="search-bar" role="search" onSubmit={handleSubmit}>
                     {loading ? (

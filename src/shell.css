@@ -993,3 +993,65 @@
     max-height: 150px;
   }
 }
+
+/* Bouton de repli posé sur la carte */
+.map-collapse-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 21;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(255 254 250 / 94%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-pop);
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+
+.map-collapse-btn:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.app-map .search-wrap {
+  right: 72px;
+}
+
+.app-map:has(.map-card.is-expanded) .map-collapse-btn {
+  display: none;
+}
+
+/* Groupe repliable du menu (« Pour aller plus loin ») */
+.sb-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sb-group-toggle:hover {
+  color: var(--ink);
+}
+
+.sb-group-toggle svg {
+  transition: transform 200ms var(--ease);
+}
+
+.sb-group-toggle.is-open svg {
+  transform: rotate(180deg);
+}
+
+.is-nav-closed .sb-group-toggle {
+  display: none;
+}
