@@ -8,7 +8,6 @@ import {
   fetchRpgInBbox,
   RPG_GROUP_COLORS,
   RPG_LATEST,
-  cropLabel,
   type RpgFeature,
 } from "../lib/data/rpg";
 import {
@@ -20,7 +19,7 @@ import {
 import union from "@turf/union";
 import { featureCollection } from "@turf/helpers";
 import type { Feature, MultiPolygon, Polygon } from "geojson";
-import { areaHa, bboxOf, centroidOf, fmt } from "../lib/geo";
+import { areaHa, bboxOf } from "../lib/geo";
 
 maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 
@@ -117,15 +116,6 @@ function mergeParts(f: RpgFeature): RpgFeature {
   }
 }
 
-/** Point d'étiquette : le centroïde s'il tombe dans la parcelle, sinon le centre de la plus grande partie. */
-function labelPoint(g: RpgFeature["geometry"]): [number, number] {
-  if (g.type === "Polygon") return centroidOf(g);
-  const largest = [...g.coordinates].sort(
-    (a, b) => areaHa({ type: "Polygon", coordinates: b }) - areaHa({ type: "Polygon", coordinates: a }),
-  )[0];
-  return centroidOf({ type: "Polygon", coordinates: largest });
-}
-
 /** Applique un type de vue : fond et relief. */
 function applyMode(m: maplibregl.Map, mode: ViewMode) {
   m.setLayoutProperty("plan", "visibility", mode === "plan" ? "visible" : "none");
@@ -135,6 +125,8 @@ function applyMode(m: maplibregl.Map, mode: ViewMode) {
 
 const CELL = 0.02;
 const MIN_RPG_ZOOM = 13.6;
+const DEFAULT_PITCH = 45;
+const MAX_PITCH = 45;
 
 export interface MapTarget {
   label: string;
@@ -150,14 +142,13 @@ interface SearchMapProps {
   selectedParcels: RpgFeature[];
   onSelectParcel: (parcel: RpgFeature) => void;
   onCreateCustomParcel: (parcel: RpgFeature) => void;
-  /** Plan de culture mixte à afficher en 3D sur la parcelle (hauteur réelle des plantes, exagérée) */
-  strips?: GeoJSON.FeatureCollection | null;
   /** Incrémenté depuis l'extérieur (accueil) pour ouvrir le mode tracé */
   drawRequest?: number;
-  /** Vue inclinée sur la parcelle (V5, avant / après) : la caméra bascule en 3D puis revient à plat */
-  vue3d?: boolean;
   /** Largeur (px) cachée à droite par un panneau posé sur la carte (V6) : le cadrage l'évite */
   masqueDroite?: number;
+  /** Props optionnelles conservées pour compatibilité avec App.tsx */
+  strips?: GeoJSON.FeatureCollection | null;
+  vue3d?: boolean;
 }
 
 export default function SearchMap({
@@ -165,9 +156,7 @@ export default function SearchMap({
   selectedParcels,
   onSelectParcel,
   onCreateCustomParcel,
-  strips,
   drawRequest = 0,
-  vue3d = false,
   masqueDroite = 0,
 }: SearchMapProps) {
   const masqueRef = useRef(masqueDroite);
@@ -188,22 +177,27 @@ export default function SearchMap({
   const [mode, setMode] = useState<ViewMode>("satellite");
   const modeRef = useRef<ViewMode>("satellite");
   modeRef.current = mode;
-  const hadStripsRef = useRef(false);
-  const vue3dRef = useRef(false);
   const selectedGeomRef = useRef<RpgFeature["geometry"] | null>(null);
 
-  /** Cadre toute la parcelle sélectionnée à l'écran, en gardant l'inclinaison de la vue. */
+  /** Cadre et centre la parcelle sélectionnée à l'écran, en conservant l'inclinaison. */
   const fitSelection = (pitch?: number) => {
     const m = mapRef.current;
     const g = selectedGeomRef.current;
     if (!m || !g) return;
     const [w, so, e, n] = bboxOf(g);
+    const currentPitch = m.getPitch();
     m.fitBounds(
       [
         [w, so],
         [e, n],
       ],
-      { padding: marges(80), maxZoom: 17.5, pitch: pitch ?? m.getPitch(), bearing: m.getBearing(), duration: 800 },
+      {
+        padding: marges(80),
+        maxZoom: 17.5,
+        pitch: Math.min(MAX_PITCH, pitch ?? (currentPitch > 0 ? currentPitch : DEFAULT_PITCH)),
+        bearing: m.getBearing(),
+        duration: 800,
+      },
     );
   };
   const [ready, setReady] = useState(false);
@@ -235,12 +229,12 @@ export default function SearchMap({
       style: BASE_STYLE,
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
-      pitch: 0,
-      maxPitch: 75,
+      pitch: DEFAULT_PITCH,
+      maxPitch: MAX_PITCH,
       attributionControl: { compact: true },
     });
 
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
     m.addControl(
       new maplibregl.GeolocateControl({
         positionOptions: { enableHighAccuracy: true },
@@ -262,22 +256,19 @@ export default function SearchMap({
     m.on("load", () => {
       applyMode(m, modeRef.current);
 
-      // Remplissage par groupe de culture ; plus marqué au survol
+      // Remplissage léger par groupe de culture ; un peu plus marqué au survol
       const hover: maplibregl.ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
       const fillOpacity: maplibregl.ExpressionSpecification = [
         "interpolate", ["linear"], ["zoom"],
-        MIN_RPG_ZOOM, ["case", hover, 0.6, 0.3],
-        17, ["case", hover, 0.65, 0.42],
+        MIN_RPG_ZOOM, ["case", hover, 0.32, 0.14],
+        17, ["case", hover, 0.38, 0.2],
       ];
-      // Contours nets : liseré sombre sous un trait blanc, épaisseur selon le zoom
-      const casingWidth: maplibregl.ExpressionSpecification = [
-        "interpolate", ["linear"], ["zoom"], MIN_RPG_ZOOM, 2, 16, 3.2, 18, 4.5,
-      ];
+      // Contours noirs nets, épaisseur selon le zoom
       const lineWidth: maplibregl.ExpressionSpecification = [
         "interpolate", ["linear"], ["zoom"],
-        MIN_RPG_ZOOM, ["case", hover, 2, 0.8],
-        16, ["case", hover, 3, 1.4],
-        18, ["case", hover, 4, 2.2],
+        MIN_RPG_ZOOM, ["case", hover, 2.2, 1.1],
+        16, ["case", hover, 3, 1.6],
+        18, ["case", hover, 3.8, 2.2],
       ];
 
       // 1. Parcelles hors PAC en ligne (tuiles vectorielles PMTiles INRAE 2023)
@@ -303,15 +294,6 @@ export default function SearchMap({
         },
       });
       m.addLayer({
-        id: "rpgc-casing",
-        type: "line",
-        source: "rpgc",
-        "source-layer": RPGC_SOURCE_LAYER,
-        minzoom: MIN_RPG_ZOOM - 0.5,
-        layout: { "line-join": "round" },
-        paint: { "line-color": "#141715", "line-width": casingWidth, "line-opacity": 0.35 },
-      });
-      m.addLayer({
         id: "rpgc-line",
         type: "line",
         source: "rpgc",
@@ -319,9 +301,9 @@ export default function SearchMap({
         minzoom: MIN_RPG_ZOOM - 0.5,
         layout: { "line-join": "round" },
         paint: {
-          "line-color": "#FFFFFF",
+          "line-color": "#111111",
           "line-width": lineWidth,
-          "line-opacity": 0.95,
+          "line-opacity": 0.9,
           "line-dasharray": [2, 1.5],
         },
       });
@@ -347,85 +329,43 @@ export default function SearchMap({
         },
       });
       m.addLayer({
-        id: "rpg-casing",
-        type: "line",
-        source: "rpg",
-        minzoom: MIN_RPG_ZOOM - 0.5,
-        layout: { "line-join": "round" },
-        paint: { "line-color": "#141715", "line-width": casingWidth, "line-opacity": 0.35 },
-      });
-      m.addLayer({
         id: "rpg-line",
         type: "line",
         source: "rpg",
         minzoom: MIN_RPG_ZOOM - 0.5,
         layout: { "line-join": "round" },
-        paint: { "line-color": "#FFFFFF", "line-width": lineWidth, "line-opacity": 0.95 },
+        paint: { "line-color": "#111111", "line-width": lineWidth, "line-opacity": 0.9 },
       });
 
-      // 3. Parcelles sélectionnées : polygones remplis, contour épais et étiquette
+      // 3. Parcelles sélectionnées : contour doré épais + volume surélevé en 3D
       m.addSource("sel-rpg", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
-      });
-      m.addSource("sel-label", {
-        type: "geojson",
-        data: { type: "FeatureCollection", features: [] },
-      });
-      m.addLayer({
-        id: "sel-rpg-fill",
-        type: "fill",
-        source: "sel-rpg",
-        paint: { "fill-color": "#1DA57C", "fill-opacity": 0.38 },
       });
       m.addLayer({
         id: "sel-rpg-casing",
         type: "line",
         source: "sel-rpg",
-        layout: { "line-join": "round" },
-        paint: { "line-color": "#0b3d2a", "line-width": 7, "line-opacity": 0.55, "line-blur": 1 },
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#6b4a06", "line-width": 8.5, "line-opacity": 0.55, "line-blur": 1.2 },
       });
       m.addLayer({
         id: "sel-rpg-line",
         type: "line",
         source: "sel-rpg",
-        layout: { "line-join": "round" },
-        paint: { "line-color": "#3ddc97", "line-width": 3.5 },
-      });
-
-      // 4. Plan de culture mixte (bandes ou mélange) en volume
-      m.addSource("strips", {
-        type: "geojson",
-        data: { type: "FeatureCollection", features: [] },
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#eab308", "line-width": 4.8 },
       });
       m.addLayer({
-        id: "strips-3d",
+        id: "sel-rpg-extrusion",
         type: "fill-extrusion",
-        source: "strips",
+        source: "sel-rpg",
         paint: {
-          "fill-extrusion-color": ["get", "color"],
-          "fill-extrusion-height": ["*", ["get", "heightM"], 4],
-          "fill-extrusion-opacity": 0.92,
-        },
-      });
-
-      // Étiquette au-dessus des volumes
-      m.addLayer({
-        id: "sel-label",
-        type: "symbol",
-        source: "sel-label",
-        layout: {
-          "text-field": ["get", "label"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 13,
-          "text-allow-overlap": true,
-          "text-ignore-placement": true,
-          "text-max-width": 14,
-        },
-        paint: {
-          "text-color": "#141715",
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 2,
+          "fill-extrusion-color": "#eab308",
+          "fill-extrusion-height": 14,
+          "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": 0.45,
+          "fill-extrusion-vertical-gradient": true,
         },
       });
 
@@ -616,48 +556,12 @@ export default function SearchMap({
     m.flyTo({
       center: [target.lon, target.lat],
       zoom: target.zoom ?? 14.5,
-      pitch: 0,
+      pitch: DEFAULT_PITCH,
+      padding: marges(0),
       duration: 900,
       essential: true,
     });
   }, [target.lon, target.lat, target.zoom, target.hideMarker]);
-
-  useEffect(() => {
-    const m = mapRef.current;
-    if (!m || !ready) return;
-    const has = !!strips?.features.length;
-    void (m.getSource("strips") as GeoJSONSource).setData(strips ?? { type: "FeatureCollection", features: [] });
-    m.setLayoutProperty("sel-rpg-fill", "visibility", has ? "none" : "visible");
-    // En vue 3D, c'est l'effet de la vue 3D qui cadre : ne pas couper son animation
-    if (has && !hadStripsRef.current && selectedGeomRef.current && !vue3dRef.current) {
-      fitSelection();
-    }
-    hadStripsRef.current = has;
-  }, [strips, ready]);
-
-  // Vue 3D demandée de l'extérieur : on cadre la parcelle, incliné et légèrement tourné
-  useEffect(() => {
-    const m = mapRef.current;
-    if (!m || !ready || vue3d === vue3dRef.current) return;
-    vue3dRef.current = vue3d;
-    const g = selectedGeomRef.current;
-    if (!g) return;
-    const [w, so, e, n] = bboxOf(g);
-    const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    m.fitBounds(
-      [
-        [w, so],
-        [e, n],
-      ],
-      {
-        padding: marges(70),
-        maxZoom: 17.2,
-        pitch: vue3d ? 62 : 0,
-        bearing: vue3d ? m.getBearing() - 28 : 0,
-        duration: calme ? 0 : 1800,
-      },
-    );
-  }, [vue3d, ready]);
 
   const changeMode = (next: ViewMode) => {
     const m = mapRef.current;
@@ -675,17 +579,6 @@ export default function SearchMap({
     void src.setData({
       type: "FeatureCollection",
       features: selectedParcels,
-    });
-    void (m.getSource("sel-label") as GeoJSONSource | undefined)?.setData({
-      type: "FeatureCollection",
-      features: selectedParcels.map((p) => {
-        const ha = p.properties.surf_parc > 0 ? p.properties.surf_parc : areaHa(p.geometry);
-        return {
-          type: "Feature" as const,
-          geometry: { type: "Point" as const, coordinates: labelPoint(p.geometry) },
-          properties: { label: `${cropLabel(p.properties.code_cultu)}\n${fmt(ha, 2)} ha` },
-        };
-      }),
     });
     // Cadrage sur l'ensemble de la sélection
     if (!selectedParcels.length) {

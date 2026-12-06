@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FeatureCollection } from "geojson";
 import {
   BookOpen,
   Droplets,
@@ -26,7 +25,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
-  PanelRightOpen,
   type LucideIcon,
 } from "lucide-react";
 import { buildParcelProfile } from "../Soildata";
@@ -43,7 +41,6 @@ import type { ParcelGeometry } from "./lib/types";
 import SearchMap, { type MapTarget } from "./components/SearchMap";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
-import Plan3DCard from "./components/Plan3DCard";
 import AidesCard from "./components/AidesCard";
 import ComparatorCard from "./components/ComparatorCard";
 import SubsidiesCard from "./components/SubsidiesCard";
@@ -66,7 +63,7 @@ import { assistantDossier } from "./lib/assistantDossier";
 import { DOC_SECTIONS } from "./lib/docSections";
 import Parcours, { type EtapeParcours, type ModeParcours } from "./components/Parcours";
 import { estCouvert } from "./lib/implantation";
-import { buildPlan, planSpec, recommendationKey, type UnifiedRecommendation } from "./lib/plan3d";
+import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
@@ -314,9 +311,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const [calculating, setCalculating] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [recommendation, setRecommendation] = useState<RecommendationResult | null>(null);
-  const [strips, setStrips] = useState<FeatureCollection | null>(null);
   const [planChoice, setPlanChoice] = useState<UnifiedRecommendation | null>(null);
-  const handleStripsChange = useCallback((fc: FeatureCollection | null) => setStrips(fc), []);
 
   // Dès que les prédictions sont prêtes, l'association n°1 est retenue (et dessinée sur la carte) ;
   // après un recalcul, l'association choisie est conservée si elle est toujours proposée.
@@ -464,7 +459,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setCalculating(false);
     setRecommendation(null);
     setPlanChoice(null);
-    setStrips(null);
     setActivePanel(panelDepart);
     profilePromiseRef.current = null;
 
@@ -699,11 +693,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     const bearing = aspect != null && slope > 2 ? (aspect + 90) % 180 : 0;
     return buildPlan(activeParcel.geometry, planSpec(planChoice), {}, bearing);
   }, [planChoice, activeParcel, profile]);
-  const mapStrips: FeatureCollection | null = planChoice
-    ? activePanel === "reco" && strips
-      ? strips
-      : defaultStrips
-    : null;
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(
@@ -900,17 +889,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
               result={recommendation}
               onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
             />
-            {planChoice && (
-              <Plan3DCard
-                key={`${activeParcel.properties.id_parcel}-${recommendationKey(planChoice)}`}
-                geometry={activeParcel.geometry}
-                parcelHa={parcelHa}
-                slopePct={profile.relief_and_environment.slope_pct ?? null}
-                aspectDeg={profile.relief_and_environment.aspect_deg ?? null}
-                choice={planChoice}
-                onStripsChange={handleStripsChange}
-              />
-            )}
           </>
         );
       if (id === "itinerary") return <ItineraryCard profile={profile} result={recommendation} />;
@@ -1260,16 +1238,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     selectedParcels={selectedParcels}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
-                    strips={
-                      v5
-                        ? v5Etape === "champ" && !v5Apres
-                          ? null
-                          : mapStrips
-                        : v4 && detailTab === "cultures" && strips
-                          ? strips
-                          : mapStrips
-                    }
-                    vue3d={v5 && v5Etape === "champ"}
                     masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
                     drawRequest={drawRequest}
                   />
@@ -1392,7 +1360,18 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         <aside className="app-sidebar" aria-label="Navigation">
           <div className="sb-brand">
             <div className="sb-brand-row">
-              <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
+              <div className="sb-logos">
+                <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
+                <a
+                  href="https://vca.euratechnologies.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sb-logo-linea-link"
+                  title="Vibe Coding Arena II, EuraTechnologies Lille"
+                >
+                  <img src={byLaLineaLogo} alt="by La Linea" className="sb-logo-linea" />
+                </a>
+              </div>
               <button
                 type="button"
                 className="sb-toggle"
@@ -1404,31 +1383,58 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                 {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
               </button>
             </div>
-            <a
-              href="https://vca.euratechnologies.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="sb-logo-linea-link"
-              title="Vibe Coding Arena II, EuraTechnologies Lille"
-            >
-              <img src={byLaLineaLogo} alt="by La Linea" className="sb-logo-linea" />
-            </a>
           </div>
 
-          <button
-            type="button"
-            className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
-            onClick={() => (activeParcel ? void openLeftPanel("info") : focusSearch())}
-            title={activeParcel ? `${parcelTitle} · ${parcelSub}` : "Aucune parcelle"}
-          >
-            <span className="sb-parcel-icon" aria-hidden="true">
-              <MapPin size={15} />
-            </span>
-            <span className="sb-parcel-text">
-              <strong>{activeParcel ? parcelTitle : "Aucune parcelle"}</strong>
-              <small>{activeParcel ? parcelSub : "Cherchez ou cliquez sur la carte"}</small>
-            </span>
-          </button>
+          <div className="sb-parcel-wrap">
+            <button
+              type="button"
+              className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
+              onClick={() => (activeParcel ? void openLeftPanel("info") : focusSearch())}
+              title={activeParcel ? `${parcelTitle} · ${parcelSub}` : "Aucune parcelle"}
+            >
+              <span className="sb-parcel-icon" aria-hidden="true">
+                <MapPin size={15} />
+              </span>
+              <span className="sb-parcel-text">
+                <strong>{activeParcel ? parcelTitle : "Aucune parcelle"}</strong>
+                <small>{activeParcel ? parcelSub : "Cherchez ou cliquez sur la carte"}</small>
+              </span>
+              {savedParcels.length > 0 && (
+                <ChevronDown size={14} className="sb-parcel-chevron" aria-hidden="true" />
+              )}
+            </button>
+
+            {savedParcels.length > 0 && (
+              <div className="sb-parcel-menu" role="menu" aria-label="Parcelles sauvegardées">
+                <span className="sb-parcel-menu-head">Parcelles sauvegardées</span>
+                {savedParcels.map((item) => {
+                  const isActive = activeParcel && String(activeParcel.properties.id_parcel) === item.id;
+                  return (
+                    <div key={item.id} className={`sb-parcel-menu-row ${isActive ? "is-active" : ""}`}>
+                      <button
+                        type="button"
+                        className="sb-parcel-menu-item"
+                        role="menuitem"
+                        onClick={() => handleSelectSaved(item)}
+                      >
+                        <strong>{item.label}</strong>
+                        <small>{item.surfaceHa.toFixed(2).replace(".", ",")} ha</small>
+                      </button>
+                      <button
+                        type="button"
+                        className="sb-parcel-menu-remove"
+                        onClick={() => handleRemoveSaved(item.id)}
+                        aria-label={`Supprimer ${item.label}`}
+                        title="Supprimer"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <nav className="sb-nav">
             {nav.map((group) => {
@@ -1513,30 +1519,40 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
         <main className="app-main">
           <header className="main-head">
             <div className="main-head-text">
-              <span className="main-eyebrow">{meta.group}</span>
               <h1 className="main-title">{meta.title}</h1>
-              <p className="main-sub">
-                {activePanel === "doc" || !activeParcel ? meta.sub : `${parcelTitle} · ${parcelSub}`}
-              </p>
             </div>
             <div className="main-head-actions">
               {activeParcel && chosenAssoc && activePanel !== "doc" && (
-                <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
-                  <Sprout size={15} />
-                  <span>{chosenAssoc.name}</span>
-                </button>
+                <div className="main-assoc-wrap">
+                  <button type="button" className="main-assoc" onClick={() => void openLeftPanel("reco")}>
+                    <Sprout size={15} />
+                    <span>{chosenAssoc.name}</span>
+                    {recommendation && recommendation.top_associations.length > 0 && (
+                      <ChevronDown size={14} className="main-assoc-chevron" aria-hidden="true" />
+                    )}
+                  </button>
+                  {recommendation && recommendation.top_associations.length > 0 && (
+                    <div className="main-assoc-menu" role="menu" aria-label="Recommandations de cultures mixtes">
+                      <span className="main-assoc-menu-head">Cultures mixtes recommandées</span>
+                      {recommendation.top_associations.slice(0, 3).map((a) => {
+                        const isActive = a.id === chosenAssoc.id;
+                        return (
+                          <button
+                            key={a.id}
+                            type="button"
+                            role="menuitem"
+                            className={`main-assoc-menu-item ${isActive ? "is-active" : ""}`}
+                            onClick={() => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+                          >
+                            <strong>{a.name}</strong>
+                            <small>{Math.round(a.score)} %</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
-              <button
-                type="button"
-                className="main-map-toggle"
-                onClick={() => setMapOpen((v) => !v)}
-                aria-pressed={!mapOpen}
-                aria-label={mapOpen ? "Masquer la carte" : "Afficher la carte"}
-                title={mapOpen ? "Masquer la carte" : "Afficher la carte"}
-              >
-                {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-                <span>{mapOpen ? "Carte" : "Afficher la carte"}</span>
-              </button>
             </div>
           </header>
 
@@ -1609,17 +1625,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                         result={recommendation}
                         onSelect={(assoc) => setPlanChoice({ kind: "mixte", score: assoc.score, item: assoc })}
                       />
-                      {planChoice && (
-                        <Plan3DCard
-                          key={`${activeParcel.properties.id_parcel}-${recommendationKey(planChoice)}`}
-                          geometry={activeParcel.geometry}
-                          parcelHa={parcelHa}
-                          slopePct={profile?.relief_and_environment.slope_pct ?? null}
-                          aspectDeg={profile?.relief_and_environment.aspect_deg ?? null}
-                          choice={planChoice}
-                          onStripsChange={handleStripsChange}
-                        />
-                      )}
                     </>
                   ) : activePanel === "synthese" && recommendation && chosenAssoc ? (
                     <SyntheseCard
@@ -1745,7 +1750,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     selectedParcels={selectedParcels}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
-                    strips={mapStrips}
                     drawRequest={drawRequest}
                   />
                 </section>
@@ -1764,8 +1768,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                   saved={savedParcels}
                   currentParcel={activeParcel}
                   onSaveCurrent={handleSaveCurrent}
-                  onSelectSaved={handleSelectSaved}
-                  onRemoveSaved={handleRemoveSaved}
                 />
           </div>
         </section>
