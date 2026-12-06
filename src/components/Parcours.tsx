@@ -1,3 +1,7 @@
+/**
+ * Parcours guidé de l'exploitant : verdict, champ, duel économique, fiche imprimable et suivi de
+ * saison, une étape à la fois (variantes d'affichage v5 et v6).
+ */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CalendarCheck, Check, FileText, Gauge, Map as MapIcon, Printer, Scale } from "lucide-react";
 import type { AssociationRecommendation, ParcelProfile } from "../../Recommendation";

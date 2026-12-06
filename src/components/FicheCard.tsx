@@ -1,3 +1,7 @@
+/**
+ * Fiche de l'association choisie : verdict, chiffres clés (marge, aides, sécheresse, carbone),
+ * export PDF et accès aux pages de détail.
+ */
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
