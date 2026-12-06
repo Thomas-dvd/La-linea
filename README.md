@@ -217,5 +217,11 @@ Sources du chiffrage : [docs/sources-moteur.md](docs/sources-moteur.md) ; source
 
 ## Équipe
 
-Projet porté par Medhi, Thomas et Rémy, avec [Helix](https://www.helix-agence.fr), pendant le hackathon
+| | Rôle |
+|---|---|
+| [Medhi Clabaut](https://www.linkedin.com/in/medhi-clabaut/) | plateforme, moteur, intégration, déploiement |
+| [Thomas Daviaud](https://www.linkedin.com/in/thomas-daviaud/) | moteur de recommandation, données sol et climat, rapport PDF |
+| [Rémy Jain](https://www.linkedin.com/in/remy-jain/) | design et interface |
+
+Projet porté avec [Helix](https://www.helix-agence.fr) pendant le hackathon
 Vibe Coding Arena II (La Linea, décembre 2026). Pour contribuer : [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -129,6 +129,7 @@ ul.big li::before { content: ""; position: absolute; left: 0; top: 0.42em; width
 
 /* Équipe */
 .team .card h3 { font-size: 52px; }
+.team .card h3 a { color: inherit; text-decoration: none; }
 .team .role { font-size: 24px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage); margin-top: 10px; }
 
 /* Photo de fond légère */
