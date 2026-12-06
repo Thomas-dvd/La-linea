@@ -114,15 +114,18 @@ const CROP_ECONOMICS: Record<string, CropEconomicRef> = {
  * Betterave sucrière, seulement comme culture en place (référence « Actuel ») : elle n'entre dans aucune
  * association. Rendement en q/ha de racines à 16 % de sucre.
  * - R : Agreste, 80 t/ha en 2024 et 89 t/ha en 2025 (provisoire, cité par Terre-net 2025) ; 67,8 t/ha estimé
- *   en 2026 (Terre-net). Valeur prudente : 80 t/ha.
+ *   en 2026 (Terre-net). Valeur prudente : 80 t/ha, celle aussi retenue par l'ARTB pour 2024 (80 t à 16°/ha).
  * - P : CGB, 50 €/t en 2023-2024, 39,5 en 2024-2025, 30 à 35 attendus en 2025-2026 (La France Agricole 2025).
  *   Valeur retenue : 35 €/t, haut de la fourchette 2025-2026.
- * - C : NV pour la France (aucune référence ITB trouvée). Valeurs wallonnes provisoires 2024 (SPW, état de
- *   l'agriculture wallonne, fiche C III b 5) : semences 370, engrais 357, phytos 468 €/ha, lues dans un
- *   extrait de recherche, à confirmer sur la fiche.
+ * - C : ARTB avec Pluriagri, « Le coût de production betteravier français 2022 et prévision 2023 et 2024 »
+ *   (sources CER, Pluriagri, ITB), annexe 5, estimation France 2024 : semences 364, engrais 430, produits
+ *   phytosanitaires 432 €/ha (réel 2022 : 312, 429, 324). Hors irrigation (20 €/ha en moyenne, 11 % de la sole).
+ *   https://www.artb-france.com/wp-content/uploads/2026/03/Cot_de_production_betteraves_France_2022_et_prvison_2023_et_2024_-_FINAL.pdf
+ *   Ce sont des projections, pas des constats ; elles remplacent les valeurs wallonnes 2024 (SPW, fiche
+ *   EAW C III b 5 : 369, 357, 468 €/ha), du même ordre.
  */
 const BETTERAVE_SUCRIERE: CropEconomicRef = {
-  baseYieldQha: 800, priceEurPerT: 35, seedCostEurHa: 370, fertCostEurHa: 357, phytoCostEurHa: 468, harvestedForGrain: true,
+  baseYieldQha: 800, priceEurPerT: 35, seedCostEurHa: 364, fertCostEurHa: 430, phytoCostEurHa: 432, harvestedForGrain: true,
 };
 
 /** Fourrages : dans une prairie, toutes les espèces fauchées sont récoltées, trèfle blanc compris. */
@@ -483,8 +486,10 @@ export function estimatePureCropEconomics(
 /**
  * Codes cultures RPG (nomenclature PAC, voir src/lib/data/rpgCodes.ts) chiffrables comme culture en place.
  * Exclus faute de référence comparable : maïs ensilage (MIE), lin fibres (LIF), prairies, légumes.
- * BTN (« Betterave non fourragère / Bette ») est supposé être de la betterave sucrière, cas des grandes
- * cultures du nord de la France (hypothèse affichée dans le libellé).
+ * BTN (« Betterave non fourragère / Bette », libellé officiel, la fourragère étant BVF : liste etalab
+ * https://github.com/etalab/api-rpg/blob/master/codes/CULTURE.csv) couvre aussi la betterave potagère et la
+ * bette. Il est supposé être de la betterave sucrière, cas des grandes cultures du nord de la France
+ * (hypothèse affichée dans le libellé).
  */
 const RPG_VERS_REFERENCE: Record<string, { id: string; nom: string }> = {
   BTH: { id: "ble_tendre", nom: "Blé tendre" },
