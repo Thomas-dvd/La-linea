@@ -86,10 +86,15 @@ const CROP_ECONOMICS: Record<string, CropEconomicRef> = {
   lentille: { baseYieldQha: 14, priceEurPerT: 950, seedCostEurHa: 145, fertCostEurHa: 25, phytoCostEurHa: 70, harvestedForGrain: true },
   // R SAA 2024 et 2025 : 19 et 16 ; P Terres Univia 2023-24 (729), Max Havelaar 2025-26 (769) ; C NV
   pois_chiche: { baseYieldQha: 17, priceEurPerT: 750, seedCostEurHa: 135, fertCostEurHa: 25, phytoCostEurHa: 75, harvestedForGrain: true },
-  // vesce grain. R NV : aucune statistique Agreste ni référence Arvalis ou Terres Inovia trouvée en grain pur
-  // (recherche du 2026-12-06). L'ancien 42 q/ha dépassait la féverole (SAA 21-25 : 25,2). Valeur prudente :
-  // 15 q/ha, bas de la fourchette 15-25 relevée en recette, à confirmer. P NV (155 conservé, sous pois et
-  // féverole) ; C NV
+  // vesce grain. R : pas de statistique Agreste ni de référence Arvalis ou Terres Inovia en grain pur ; repère
+  // d'essai : Böhm (Thünen, Trenthorst, bio, semis de printemps, microparcelles 2011-2013), vesce pure 17,2 à
+  // 33,8 q/ha selon la variété contre 29,1 pour la féverole du même essai, soit 0,59 à 1,16 fois la féverole
+  // (https://orgprints.org/id/document/83714). Bas du rapport × féverole SAA 21-25 (25,2) = 14,9 : 15 q/ha
+  // retenus en borne basse, car la vesce verse et ne se cultive en pratique qu'associée (même source). Plus
+  // haut rendement de 14 accessions à Novi Sad (Serbie, 2005-2006) : 22 q/ha (Mikić et al., N. Z. J. Agric.
+  // Res. 56, 2013, https://agris.fao.org/search/en/records/65dfb10ab766d82b1802d7de). P NV : aucune cotation
+  // de vesce grain trouvée (La Dépêche, Réussir) ; 155 conservé, proche des céréales fourragères, le grain
+  // étant vendu ou autoconsommé en mélange ; C NV
   vesce: { baseYieldQha: 15, priceEurPerT: 155, seedCostEurHa: 85, fertCostEurHa: 20, phytoCostEurHa: 45, harvestedForGrain: true },
   // Fourrages : q de matière sèche/ha et €/t MS (foin ; 90 €/t si livrée en déshydratation, CRIT 2026).
   // R luzerne déshydratée SAA 2024 et 2025 : 110 et 103 ; P plancher foin 140 €/t MS (chambre d'agriculture
