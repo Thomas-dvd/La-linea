@@ -3,72 +3,48 @@
  * calcul des associations (moteur) et pages de résultats. Une seule application sert toutes les
  * versions de l'interface (`variant`) : complète, agriculteur, fiche et parcours V4 à V10.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType } from "react";
-import {
-  BookOpen,
-  Droplets,
-  FileDown,
-  Landmark,
-  LayoutGrid,
-  Loader2,
-  MapPin,
-  Repeat,
-  Scale,
-  ChevronDown,
-  FileText,
-  Sparkles,
-  Sprout,
-  ThermometerSun,
-  Tractor,
-  Wrench,
-  X,
-  MessageSquareText,
-  CalendarCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-  type LucideIcon,
-} from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { entretenirCache } from "./lib/stockage";
 import { recommendCrops, type AssociationRecommendation, type ParcelProfile, type RecommendationResult } from "../Recommendation";
-import { centroidOf, surfaceParcelleHa } from "./lib/geo";
 import { combinerParcelles } from "./lib/ilot";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { MapTarget } from "./components/SearchMap";
 import type SearchMapComposant from "./components/SearchMap";
 // Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
 import "maplibre-gl/dist/maplibre-gl.css";
-import { ParcelSummaryCard } from "./components/ParcelCard";
-import SavedParcelsCard, { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
+// Modules rendus par les sous-composants de components/app, importés ici à leur place d'origine :
+// l'ordre de chargement de leurs feuilles de style (cascade CSS) ne change pas
+import "./components/ParcelCard";
+import { toSavedParcel, type SavedParcel } from "./components/SavedParcelsCard";
 import Onboarding from "./components/Onboarding";
-import GettingStarted from "./components/GettingStarted";
+import "./components/GettingStarted";
 import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
-import { cropLabel, cropLabelCourt } from "./lib/data/rpg";
-import Assistant, { askAssistant } from "./components/Assistant";
+import Assistant from "./components/Assistant";
 import { assistantDossier } from "./lib/assistantDossier";
-import Parcours, { type ModeParcours } from "./components/Parcours";
+import "./components/Parcours";
+import type { ModeParcours } from "./components/Parcours";
 import { useMenuDeroulant } from "./components/menuDeroulant";
-import MenuAssociation from "./components/MenuAssociation";
-import BarreRecherche, { useRecherche } from "./components/BarreRecherche";
+import "./components/MenuAssociation";
+import { useRecherche } from "./components/BarreRecherche";
 import { routeDemo } from "./demo/moteur";
 import { estCouvert } from "./lib/implantation";
 import type { UnifiedRecommendation } from "./lib/plan3d";
 import type { ContexteApp, LeftPanel } from "./components/app/contexteApp";
 import { rendreSuivi } from "./components/app/SuiviPanneau";
-import { rendreDetailSite } from "./components/app/DetailSite";
-import { rendrePageSite, rendrePageV4, type OngletDetail, type OngletV4 } from "./components/app/PageSite";
+import type { OngletDetail, OngletV4 } from "./components/app/PageSite";
+import SiteFiche from "./components/app/SiteFiche";
+import ContenuPrincipal from "./components/app/ContenuPrincipal";
+import PanneauCarte from "./components/app/PanneauCarte";
 import { rendreContenuPanneau } from "./components/app/ContenuPanneau";
+import BarreLaterale from "./components/app/BarreLaterale";
 import { useEtapeParcours } from "./hooks/useEtapeParcours";
-import { useCommuneParcelle } from "./hooks/useCommuneParcelle";
 import { useAccueil } from "./hooks/useAccueil";
-import { useEcranEtroit } from "./hooks/useEcranEtroit";
 import { useParcellesSauvees } from "./hooks/useParcellesSauvees";
 import { useChargementDiffere } from "./hooks/useChargementDiffere";
 import { useProfilParcelle } from "./hooks/useProfilParcelle";
+import { useNavigationApp } from "./hooks/useNavigationApp";
+import { haFr, useParcelleActive } from "./hooks/useParcelleActive";
 import { useExportPdf } from "./hooks/useExportPdf";
-import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
-import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
 
 /**
  * Carte (MapLibre, la plus grosse dépendance) dans un fichier à part : l'interface s'affiche sans l'attendre.
@@ -78,12 +54,6 @@ import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
  * apparaît dès que son code est prêt.
  */
 type ProprietesCarte = ComponentProps<typeof SearchMapComposant>;
-/** Libellé du bouton PDF selon l'état de l'export. */
-function libelleBoutonPdf(enCours: boolean, echec: unknown): string {
-  if (enCours) return "Préparation…";
-  return echec ? "Échec du PDF, réessayer" : "Télécharger le PDF";
-}
-
 let carteChargee: ComponentType<ProprietesCarte> | null = null;
 const moduleCarte = import("./components/SearchMap").then((m) => (carteChargee = m.default));
 moduleCarte.catch((err) => console.error("Chargement de la carte impossible :", err));
@@ -124,109 +94,6 @@ const LecteurDemo = lazy(() => import("./demo/LecteurDemo"));
 const DEMO = routeDemo(window.location.pathname, import.meta.env.BASE_URL);
 const DocumentationComplete = lazy(() => chargerDoc().then((m) => ({ default: m.DocumentationComplete })));
 
-/** Navigation de l'application : sections et pages */
-type NavGroup = { label: string; collapsible?: boolean; items: { id: LeftPanel; label: string; icon: LucideIcon }[] };
-
-const NAV: NavGroup[] = [
-  {
-    label: "Ma parcelle",
-    items: [
-      { id: "fiche", label: "Fiche parcelle", icon: FileText },
-      { id: "info", label: "Informations", icon: LayoutGrid },
-      { id: "reco", label: "Recommandations", icon: Sprout },
-    ],
-  },
-  {
-    label: "Organisation",
-    items: [
-      { id: "rotation", label: "Rotation", icon: Repeat },
-      { id: "itinerary", label: "Itinéraire", icon: Wrench },
-      { id: "suivi", label: "Suivi de saison", icon: CalendarCheck },
-    ],
-  },
-  {
-    label: "Économie",
-    items: [
-      { id: "compare", label: "Comparatif", icon: Scale },
-      { id: "subsidies", label: "Aides PAC", icon: Landmark },
-      { id: "exploitation", label: "Exploitation", icon: Tractor },
-    ],
-  },
-  {
-    label: "Climat",
-    items: [
-      { id: "synthese", label: "Sécheresse", icon: Droplets },
-      { id: "climate", label: "Climat 2050", icon: ThermometerSun },
-    ],
-  },
-  { label: "Ressources", items: [{ id: "doc", label: "Documentation", icon: BookOpen }] },
-];
-
-/** Version agriculteur : la réponse d'abord, le détail replié */
-const NAV_AGRI: NavGroup[] = [
-  {
-    label: "Mon champ",
-    items: [
-      { id: "decision", label: "Ma recommandation", icon: Sparkles },
-      { id: "subsidies", label: "Mes aides PAC", icon: Landmark },
-      { id: "itinerary", label: "Comment semer", icon: Wrench },
-      { id: "suivi", label: "Suivi de ma saison", icon: CalendarCheck },
-    ],
-  },
-  {
-    label: "Pour aller plus loin",
-    collapsible: true,
-    items: [
-      { id: "reco", label: "Toutes les associations", icon: Sprout },
-      { id: "info", label: "Mon sol et mon climat", icon: LayoutGrid },
-      { id: "compare", label: "Comparer avec ma culture", icon: Scale },
-      { id: "synthese", label: "Année sèche", icon: Droplets },
-      { id: "exploitation", label: "Sur toute ma ferme", icon: Tractor },
-      { id: "rotation", label: "Rotation", icon: Repeat },
-      { id: "climate", label: "Climat 2050", icon: ThermometerSun },
-      { id: "doc", label: "Documentation", icon: BookOpen },
-    ],
-  },
-];
-
-/** Menu de la version : agriculteur, second site (avec la fiche) ou complète (sans la fiche) */
-function navigation(agri: boolean, ficheMode: boolean): NavGroup[] {
-  if (agri) return NAV_AGRI;
-  if (ficheMode) return NAV;
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "fiche") }));
-}
-
-const PANEL_META_AGRI: Partial<Record<LeftPanel, { group: string; title: string; sub: string }>> = {
-  decision: { group: "Mon champ", title: "Ma recommandation", sub: "" },
-  subsidies: { group: "Mon champ", title: "Mes aides PAC", sub: "" },
-  itinerary: { group: "Mon champ", title: "Comment semer", sub: "" },
-  suivi: { group: "Mon champ", title: "Suivi de ma saison", sub: "" },
-  reco: { group: "Pour aller plus loin", title: "Toutes les associations", sub: "" },
-  info: { group: "Pour aller plus loin", title: "Mon sol et mon climat", sub: "" },
-  compare: { group: "Pour aller plus loin", title: "Comparer avec ma culture", sub: "" },
-  synthese: { group: "Pour aller plus loin", title: "Année sèche", sub: "" },
-  exploitation: { group: "Pour aller plus loin", title: "Sur toute ma ferme", sub: "" },
-  rotation: { group: "Pour aller plus loin", title: "Rotation", sub: "" },
-  climate: { group: "Pour aller plus loin", title: "Climat 2050", sub: "" },
-  doc: { group: "Pour aller plus loin", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
-};
-
-const PANEL_META: Record<LeftPanel, { group: string; title: string; sub: string }> = {
-  decision: { group: "Mon champ", title: "Ma recommandation", sub: "La meilleure association pour votre champ, en un coup d'œil." },
-  fiche: { group: "Ma parcelle", title: "Fiche parcelle", sub: "L'essentiel de votre parcelle, en un coup d'œil." },
-  info: { group: "Ma parcelle", title: "Informations", sub: "Données pédoclimatiques et historique de la parcelle" },
-  suivi: { group: "Ma parcelle", title: "Suivi de saison", sub: "Quoi faire et quand sur ce champ, toute la saison." },
-  reco: { group: "Ma parcelle", title: "Recommandations", sub: "Les associations de cultures adaptées à votre parcelle." },
-  rotation: { group: "Ma parcelle", title: "Rotation", sub: "Un enchaînement de cultures sur 3 à 5 ans." },
-  itinerary: { group: "Ma parcelle", title: "Itinéraire technique", sub: "Semis, doses et désherbage." },
-  compare: { group: "Économie", title: "Comparatif", sub: "Votre culture actuelle face à la culture mixte." },
-  subsidies: { group: "Économie", title: "Aides PAC", sub: "Écorégime, aides couplées et dispositifs régionaux." },
-  exploitation: { group: "Économie", title: "Exploitation", sub: "L'effet à l'échelle de toute la ferme." },
-  synthese: { group: "Climat", title: "Sécheresse", sub: "Comment l'association tient une année sèche." },
-  climate: { group: "Climat", title: "Climat 2050", sub: "Projection du climat de la parcelle." },
-  doc: { group: "Ressources", title: "Documentation", sub: "Méthodes, données et sources utilisées par TERRA." },
-};
-
 /** Pages qui montrent les résultats du moteur : les associations sont calculées avant de les ouvrir */
 const PAGES_AVEC_CALCUL: LeftPanel[] = [
   "reco",
@@ -244,14 +111,31 @@ const PAGES_AVEC_CALCUL: LeftPanel[] = [
 /** Pages construites autour de l'association retenue : sans elle, il n'y a rien à y montrer */
 const PAGES_ASSOCIATION: LeftPanel[] = ["decision", "fiche", "suivi", "synthese", "exploitation"];
 
-/** Surface en hectares au format français, deux décimales au plus. */
-function haFr(ha: number): string {
-  return ha.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-}
-
 /** Entoure `texte` de `avant` et `apres` s'il est renseigné, sinon chaîne vide. */
 function suffixe(texte: string | null | undefined, apres: string, avant = ""): string {
   return texte ? avant + texte + apres : "";
+}
+
+/** Version de l'interface demandée */
+type Variante = "complet" | "agriculteur" | "fiche" | "v4" | ModeParcours;
+
+/** Drapeaux de la version : complète (V1), agriculteur, fiche, V4, parcours V5 à V10 */
+function lireVariante(variant: Variante) {
+  const agri = variant === "agriculteur";
+  const v4 = variant === "v4";
+  // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
+  const v5 = ["v5", "v6", "v7", "v8", "v9", "v10"].includes(variant);
+  const ficheMode = variant === "fiche" || v4 || v5;
+  return {
+    agri,
+    v1: variant === "complet",
+    v4,
+    v5,
+    modeParcours: (v5 ? variant : "v5") as ModeParcours,
+    ficheMode,
+    // Une association est retenue d'office (la n°1) sauf en version complète
+    preselection: agri || ficheMode,
+  };
 }
 
 const DEFAULT_TARGET: MapTarget = {
@@ -263,22 +147,33 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" | ModeParcours }) {
-  const agri = variant === "agriculteur";
-  const v1 = variant === "complet";
-  const v4 = variant === "v4";
-  // V5 à V10 : le même parcours (verdict, champ, duel, fiche, saison) sous six interfaces différentes
-  const v5 = variant === "v5" || variant === "v6" || variant === "v7" || variant === "v8" || variant === "v9" || variant === "v10";
-  const modeParcours: ModeParcours = v5 ? (variant as ModeParcours) : "v5";
-  const ficheMode = variant === "fiche" || v4 || v5;
+export default function App({ variant = "complet" }: { variant?: Variante }) {
+  const { agri, v1, v4, v5, modeParcours, ficheMode, preselection } = lireVariante(variant);
+  const {
+    panelDepart,
+    activePanel,
+    setActivePanel,
+    moreOpen,
+    setMoreOpen,
+    mapOpen,
+    setMapOpen,
+    mapPeek,
+    setMapPeek,
+    navOpen,
+    setNavOpen,
+    navPeek,
+    setNavPeek,
+    menuReduit,
+    activeDocId,
+    setActiveDocId,
+    nav,
+    meta,
+  } = useNavigationApp({ agri, ficheMode, v1 });
   // V4 : onglet Diagnostic ou Suivi, onglet de détail, et champs suivis (stockés dans le navigateur)
   const [v4Tab, setV4Tab] = useState<OngletV4>("diagnostic");
   const [detailTab, setDetailTab] = useState<OngletDetail | null>(null);
   const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
   useEffect(() => enregistrerSuivis(suivis), [suivis]);
-  let panelDepart: LeftPanel = "info";
-  if (agri) panelDepart = "decision";
-  else if (ficheMode) panelDepart = "fiche";
   const [target, setTarget] = useState<MapTarget>(DEFAULT_TARGET);
   // Lieu cherché : la carte s'y rend
   const recherche = useRecherche((lieu) =>
@@ -286,14 +181,20 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   );
 
   // Sélection de parcelle + tracé manuel
-  const [selectedParcels, setSelectedParcels] = useState<RpgFeature[]>([]);
-
-  const activeParcel = useMemo(() => combinerParcelles(selectedParcels), [selectedParcels]);
+  const {
+    selectedParcels,
+    setSelectedParcels,
+    activeParcel,
+    parcelCommuneState,
+    parcelHa,
+    parcelCoords,
+    parcelId,
+    parcelTitle,
+    parcelSub,
+  } = useParcelleActive(v1);
   // V5 à V10 : étape du parcours, repartie du verdict à chaque nouveau champ
   const parcours = useEtapeParcours(activeParcel);
 
-  // Commune de la parcelle, pour l'en-tête
-  const parcelCommuneState = useCommuneParcelle(activeParcel);
 
   const {
     profile,
@@ -331,8 +232,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     // Relancé seulement à chaque nouveau calcul : le choix courant ne doit pas être réécrit
     // quand la parcelle active, les suivis ou le mode changent.
   }, [recommendation]);
-  const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
-  const [moreOpen, setMoreOpen] = useState(false);
   // Menus de l'en-tête : utilisables au clavier et au toucher, pas seulement au survol
   const menuParcelles = useMenuDeroulant();
 
@@ -346,15 +245,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   }, [agri, ficheMode, v5, profile, profileLoading, recommendation, activePanel]);
   const [showOnboarding, setShowOnboarding] = useAccueil();
   const [drawRequest, setDrawRequest] = useState(0);
-  const [mapOpen, setMapOpen] = useState(true);
-  const [mapPeek, setMapPeek] = useState(false);
-  const [navOpen, setNavOpen] = useState(!ficheMode);
-  // Sur téléphone, le menu est une barre d'onglets : il n'a pas d'état « réduit » (V1)
-  const ecranEtroit = useEcranEtroit();
-  const menuReduit = !navOpen && !(variant === "complet" && ecranEtroit);
-  const [navPeek, setNavPeek] = useState(false);
-  // Nul tant qu'aucune section n'est choisie : la première est affichée
-  const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
   // Parcelles sauvegardées (localStorage)
   const { savedParcels, setSavedParcels, savedHa, savedParcelFeatures } = useParcellesSauvees();
@@ -462,8 +352,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     setSavedParcels((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const parcelHa = activeParcel ? surfaceParcelleHa(activeParcel) : 0;
-  const parcelCoords = activeParcel ? centroidOf(activeParcel.geometry) : null;
   const dataReady = Boolean(activeParcel && profile && !profileLoading);
   const { exportingPdf, pdfError, setPdfError, handleExportPdf } = useExportPdf({
     activeParcel,
@@ -484,7 +372,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   const hasChosenAssoc = Boolean(planChoice?.kind === "mixte");
   let chosenAssoc: AssociationRecommendation | null = null;
   if (planChoice?.kind === "mixte") chosenAssoc = planChoice.item;
-  else if (agri || ficheMode || v5) chosenAssoc = recommendation?.top_associations[0] ?? null;
+  else if (preselection) chosenAssoc = recommendation?.top_associations[0] ?? null;
 
   // Dossier transmis à l'assistant : tous les calculs TERRA de la parcelle affichée
   const getDossier = useCallback(
@@ -503,13 +391,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   );
   const assistantSujet = activeParcel ? `${suffixe(chosenAssoc?.name, " · ")}${haFr(parcelHa)} ha` : null;
 
-  let parcelTitle = "";
-  if (selectedParcels.length > 1) parcelTitle = `Îlot de ${selectedParcels.length} parcelles`;
-  else if (activeParcel) parcelTitle = (v1 ? cropLabelCourt : cropLabel)(activeParcel.properties.code_cultu);
-  const parcelSub = activeParcel ? `${haFr(parcelHa)} ha` + suffixe(parcelCommuneState, "", " · ") : "";
 
-  const nav = navigation(agri, ficheMode);
-  const meta = (agri ? PANEL_META_AGRI[activePanel] : undefined) ?? PANEL_META[activePanel];
 
   function isDisabled(id: LeftPanel): boolean {
     if (id === "doc" || id === "info") return false;
@@ -554,7 +436,6 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
   ];
 
   // Suivi de saison (toutes les versions) : le champ suivi, l'association retenue au départ du suivi
-  const parcelId = activeParcel ? String(activeParcel.properties.id_parcel) : null;
   const suiviCourant = parcelId ? (suivis[parcelId] ?? null) : null;
   // L'association du suivi : celle enregistrée au départ, même si le classement a changé depuis
   const suiviAssoc = suiviCourant
@@ -627,177 +508,54 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
 
   // Second site : la parcelle à gauche, la fiche à droite, le détail en volets
   if (ficheMode) {
-    const DETAILS_SITE: { id: LeftPanel; label: string; desc: string }[] = [
-      { id: "suivi", label: "Suivre ma culture mixte", desc: "Quoi faire et quand sur ce champ, toute la saison" },
-      { id: "info", label: "Sol, climat et relief", desc: "Les données de votre parcelle" },
-      { id: "reco", label: "Toutes les associations", desc: "Les propositions et leur plan sur le champ" },
-      { id: "itinerary", label: "Comment semer et conduire", desc: "Doses, récolte, désherbage" },
-      { id: "compare", label: "Comparer avec ma culture", desc: "Rendements, prix et charges" },
-      { id: "subsidies", label: "Aides PAC", desc: "Écorégime, aides couplées, aides de la région" },
-      { id: "exploitation", label: "Sur toute ma ferme", desc: "Si vous passez une part de la ferme en culture mixte" },
-      { id: "rotation", label: "Rotation", desc: "L'enchaînement sur 3 à 5 ans" },
-      { id: "climate", label: "Climat 2050", desc: "Projection du climat de la parcelle" },
-      { id: "doc", label: "Méthodes et sources", desc: "Comment TERRA calcule" },
-    ];
-    const detailContent = (id: LeftPanel) =>
-      rendreDetailSite(
-        id,
-        ctx,
-        <Suspense fallback={null}>
-          <DocumentationComplete />
-        </Suspense>,
-      );
-    const openDetail = (id: LeftPanel) => {
-      setActivePanel(id);
-      requestAnimationFrame(() =>
-        document.getElementById(`s2-detail-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
-    };
-
-    const DETAIL_TABS: { id: OngletDetail; label: string; panels: LeftPanel[] }[] = [
-      { id: "sol", label: "Sol et climat", panels: ["info", "climate"] },
-      { id: "cultures", label: "Autres associations", panels: ["reco"] },
-      { id: "semis", label: "Semis et conduite", panels: ["itinerary", "rotation"] },
-      { id: "argent", label: "Argent et PAC", panels: ["compare", "subsidies", "exploitation"] },
-      { id: "sources", label: "Sources", panels: ["doc"] },
-    ];
-    const pageToTab = (page: LeftPanel): OngletDetail =>
-      DETAIL_TABS.find((t) => t.panels.includes(page))?.id ?? "sol";
-    const ouvrirDetail = (tab: OngletDetail) => {
-      setDetailTab(tab);
-      requestAnimationFrame(() =>
-        document.getElementById("v4-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
-    };
-    const pageV4 = () =>
-      rendrePageV4({
-        ctx,
-        champsSuivis,
-        ouvrirSuivi,
-        v4Tab,
-        setV4Tab,
-        detailTab,
-        setDetailTab,
-        detailTabs: DETAIL_TABS,
-        ouvrirDetail,
-        pageToTab,
-        detailContent,
-      });
-    const parcoursV5 = (parcel: RpgFeature, reco: RecommendationResult, assoc: AssociationRecommendation) => (
-      <Parcours
-        key={assoc.id}
-        mode={modeParcours}
-        etape={parcours.etape}
-        onEtape={parcours.allerEtape}
-        apres={parcours.apres}
-        onApres={parcours.choisirApres}
-        assoc={assoc}
-        alternatives={reco.top_associations.slice(0, 3)}
+    return (
+      <SiteFiche
+        ctx={ctx}
+        v4={v4}
+        v5={v5}
+        modeParcours={modeParcours}
+        activePanel={activePanel}
+        setActivePanel={setActivePanel}
+        v4Tab={v4Tab}
+        setV4Tab={setV4Tab}
+        detailTab={detailTab}
+        setDetailTab={setDetailTab}
+        champsSuivis={champsSuivis}
+        ouvrirSuivi={ouvrirSuivi}
+        suiviCourant={suiviCourant}
+        suiviPanel={suiviPanel}
+        parcours={parcours}
         profile={profile}
         parcelHa={parcelHa}
-        terresArablesHa={Math.max(savedHa, parcelHa)}
-        commune={parcelCommuneState}
-        parcelleId={String(parcel.properties.id_parcel)}
-        onChoose={ctx.choisir}
-        saison={suiviPanel()}
-        suiviEnCours={!!suiviCourant}
+        savedHa={savedHa}
+        parcelCommuneState={parcelCommuneState}
+        activeParcel={activeParcel}
+        showOnboarding={showOnboarding}
+        setShowOnboarding={setShowOnboarding}
+        recherche={recherche}
+        drawRequest={drawRequest}
+        setDrawRequest={setDrawRequest}
+        dataReady={dataReady}
+        exportingPdf={exportingPdf}
+        handleExportPdf={handleExportPdf}
+        target={target}
+        selectedParcels={selectedParcels}
+        savedParcelFeatures={savedParcelFeatures}
+        handleSelectParcel={handleSelectParcel}
+        handleCreateCustomParcel={handleCreateCustomParcel}
+        getDossier={getDossier}
+        assistantSujet={assistantSujet}
+        SearchMap={SearchMap}
+        DocumentationComplete={DocumentationComplete}
       />
-    );
-
-    return (
-      <>
-        {showOnboarding && !activeParcel && (
-          <Onboarding
-            titre={v4 || v5 ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
-            sousTitre={
-              v4 || v5
-                ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous y gagnez, puis vous accompagne toute la saison."
-                : undefined
-            }
-            onPick={(r) => {
-              setShowOnboarding(false);
-              recherche.choisir(r);
-            }}
-            onExplore={() => setShowOnboarding(false)}
-            onDraw={() => {
-              setShowOnboarding(false);
-              setDrawRequest((n) => n + 1);
-            }}
-          />
-        )}
-        <div className={["s2", v4 || v5 ? "v4" : "", v5 ? "v5 pv-" + modeParcours : ""].filter(Boolean).join(" ")}>
-          <header className="s2-top">
-            <div className="s2-brand">
-              <img src={terraLogo} alt="Terra" className="s2-logo-terra" />
-              <a
-                href="https://vca.euratechnologies.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Vibe Coding Arena II, EuraTechnologies Lille"
-              >
-                <img src={byLaLineaLogo} alt="by La Linea" className="s2-logo-linea" />
-              </a>
-            </div>
-            <div className="s2-search">
-              <BarreRecherche recherche={recherche} />
-            </div>
-            <div className="s2-actions">
-              <button type="button" className="s2-ghost" onClick={() => askAssistant("")} aria-label="Poser une question">
-                <MessageSquareText size={16} />
-                <span>Poser une question</span>
-              </button>
-              <button
-                type="button"
-                className="s2-primary"
-                aria-label="Télécharger le rapport PDF"
-                onClick={() => void handleExportPdf()}
-                disabled={!dataReady || exportingPdf}
-              >
-                {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
-                <span>Rapport PDF</span>
-              </button>
-            </div>
-          </header>
-
-          <div className="s2-body">
-            <section className="s2-map app-map" aria-label="Carte">
-              <section className="map-section" aria-label="Carte des parcelles">
-                  <SearchMap
-                    target={target}
-                    selectedParcels={selectedParcels}
-                    savedParcels={savedParcelFeatures}
-                    onSelectParcel={handleSelectParcel}
-                    onCreateCustomParcel={handleCreateCustomParcel}
-                    masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
-                    drawRequest={drawRequest}
-                  />
-                </section>
-            </section>
-
-            <main className="s2-page">
-              {rendrePageSite({
-                ctx,
-                v4,
-                v5,
-                pageV4,
-                parcours: parcoursV5,
-                detailsSite: DETAILS_SITE,
-                activePanel,
-                setActivePanel,
-                openDetail,
-                detailContent,
-              })}
-            </main>
-          </div>
-        </div>
-        {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
-      </>
     );
   }
 
+  // Accueil plein écran ouvert tant qu'aucune parcelle n'est choisie
+  const accueilOuvert = showOnboarding && !activeParcel;
   return (
     <>
-      {showOnboarding && !activeParcel && (
+      {accueilOuvert && (
         <Onboarding
           v1={variant === "complet"}
           titre={variant === "complet" ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
@@ -821,318 +579,91 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       {/* Accueil plein écran (dialogue modal) : l'application derrière ne doit pas recevoir le focus clavier */}
       <div
         className={`app-shell ${mapOpen ? "" : "is-map-closed"} ${menuReduit ? "is-nav-closed" : ""} ${v1 ? "is-v1" : ""}`}
-        inert={showOnboarding && !activeParcel ? true : undefined}
+        inert={accueilOuvert ? true : undefined}
       >
-        {menuReduit && (
-          <>
-            <div
-              className="sb-edge-trigger"
-              onMouseEnter={() => setNavPeek(true)}
-              aria-hidden="true"
+        <BarreLaterale
+          v1={v1}
+          menuReduit={menuReduit}
+          navOpen={navOpen}
+          setNavOpen={setNavOpen}
+          navPeek={navPeek}
+          setNavPeek={setNavPeek}
+          activeParcel={activeParcel}
+          savedParcels={savedParcels}
+          menuParcelles={menuParcelles}
+          parcelTitle={parcelTitle}
+          parcelSub={parcelSub}
+          openLeftPanel={(panel) => void openLeftPanel(panel)}
+          focusSearch={focusSearch}
+          handleSelectSaved={handleSelectSaved}
+          handleRemoveSaved={handleRemoveSaved}
+          nav={nav}
+          moreOpen={moreOpen}
+          setMoreOpen={setMoreOpen}
+          activePanel={activePanel}
+          isDisabled={isDisabled}
+          calculating={calculating}
+          navDocumentation={
+            <Suspense fallback={null}>
+              <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
+            </Suspense>
+          }
+          dataReady={dataReady}
+          exportingPdf={exportingPdf}
+          pdfError={pdfError}
+          exporter={() => void handleExportPdf()}
+        />
+
+        <ContenuPrincipal
+          titre={meta.title}
+          activeParcel={activeParcel}
+          chosenAssoc={chosenAssoc}
+          activePanel={activePanel}
+          recommendation={recommendation}
+          choisir={ctx.choisir}
+          gettingStartedSteps={gettingStartedSteps}
+          rendreContenu={() =>
+            rendreContenuPanneau({
+              ctx,
+              activePanel,
+              needsReco,
+              pageAssociation: PAGES_ASSOCIATION.includes(activePanel),
+              documentation: (
+                <Suspense fallback={null}>
+                  <DocumentationSection activeId={activeDocId} />
+                </Suspense>
+              ),
+              openLeftPanel: (page) => void openLeftPanel(page),
+            })
+          }
+        />
+
+        <PanneauCarte
+          mapOpen={mapOpen}
+          setMapOpen={setMapOpen}
+          mapPeek={mapPeek}
+          setMapPeek={setMapPeek}
+          recherche={recherche}
+          carte={
+            <SearchMap
+              target={target}
+              selectedParcels={selectedParcels}
+              savedParcels={savedParcelFeatures}
+              onSelectParcel={handleSelectParcel}
+              onCreateCustomParcel={handleCreateCustomParcel}
+              drawRequest={drawRequest}
             />
-            {!navPeek && (
-              <button
-                type="button"
-                className="sb-reopen-btn"
-                onClick={() => {
-                  setNavOpen(true);
-                  setNavPeek(false);
-                }}
-                title="Ré-ancrer le menu"
-                aria-label="Ré-ancrer le menu"
-              >
-                <PanelLeftOpen size={16} />
-              </button>
-            )}
-          </>
-        )}
-        <aside
-          className={`app-sidebar ${!navOpen && navPeek ? "is-peek" : ""}`}
-          aria-label="Navigation"
-          onMouseLeave={() => setNavPeek(false)}
-        >
-          <div className="sb-brand">
-            <div className="sb-brand-row">
-              <div className="sb-logos">
-                <img src={terraLogo} alt="Terra" className="sb-logo-terra" />
-                <a
-                  href="https://vca.euratechnologies.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sb-logo-linea-link"
-                  title="Vibe Coding Arena II, EuraTechnologies Lille"
-                >
-                  <img src={byLaLineaLogo} alt="by La Linea" className="sb-logo-linea" />
-                </a>
-              </div>
-              <button
-                type="button"
-                className="sb-toggle"
-                onClick={() => {
-                  setNavOpen((v) => !v);
-                  setNavPeek(false);
-                }}
-                title={navOpen ? "Replier le menu" : "Épingler le menu"}
-                aria-label={navOpen ? "Replier le menu" : "Épingler le menu"}
-                aria-expanded={navOpen}
-              >
-                {navOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-              </button>
-            </div>
-          </div>
-
-          {(!v1 || activeParcel || savedParcels.length > 0) && (
-          <div className="sb-parcel-wrap" {...(savedParcels.length > 0 ? menuParcelles.conteneur : {})}>
-            <button
-              type="button"
-              className={`sb-parcel ${activeParcel ? "" : "is-empty"}`}
-              onClick={(e) => {
-                if (savedParcels.length > 0) menuParcelles.ouvrirAuClic(e);
-                if (activeParcel) void openLeftPanel("info");
-                else focusSearch();
-              }}
-              title={activeParcel ? `${parcelTitle} · ${parcelSub}` : "Aucune parcelle"}
-              aria-haspopup={savedParcels.length > 0 ? "menu" : undefined}
-              aria-expanded={savedParcels.length > 0 ? menuParcelles.ouvert : undefined}
-            >
-              <span className="sb-parcel-icon" aria-hidden="true">
-                <MapPin size={15} />
-              </span>
-              <span className="sb-parcel-text">
-                <strong>{activeParcel ? parcelTitle : "Aucune parcelle"}</strong>
-                <small>{activeParcel ? parcelSub : "Cherchez ou cliquez sur la carte"}</small>
-              </span>
-              {savedParcels.length > 0 && (
-                <ChevronDown size={14} className="sb-parcel-chevron" aria-hidden="true" />
-              )}
-            </button>
-
-            {savedParcels.length > 0 && (
-              <div className="sb-parcel-menu" role="menu" aria-label="Parcelles sauvegardées">
-                <span className="sb-parcel-menu-head">Parcelles sauvegardées</span>
-                {savedParcels.map((item) => {
-                  const isActive = activeParcel && String(activeParcel.properties.id_parcel) === item.id;
-                  return (
-                    <div key={item.id} className={`sb-parcel-menu-row ${isActive ? "is-active" : ""}`}>
-                      <button
-                        type="button"
-                        className="sb-parcel-menu-item"
-                        role="menuitem"
-                        aria-current={isActive ? "true" : undefined}
-                        onClick={() => {
-                          handleSelectSaved(item);
-                          menuParcelles.fermer();
-                        }}
-                      >
-                        <strong>{item.label}</strong>
-                        <small>{item.surfaceHa.toFixed(2).replace(".", ",")} ha</small>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="sb-parcel-menu-remove"
-                        onClick={() => handleRemoveSaved(item.id)}
-                        aria-label={`Supprimer ${item.label}`}
-                        title="Supprimer"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          )}
-
-          <nav className="sb-nav">
-            {nav.map((group) => {
-              const showItems = !group.collapsible || moreOpen || group.items.some((i) => i.id === activePanel);
-              return (
-              <div className="sb-group" key={group.label}>
-                {group.collapsible ? (
-                  <button
-                    type="button"
-                    className={`sb-group-label sb-group-toggle ${showItems ? "is-open" : ""}`}
-                    onClick={() => setMoreOpen((v) => !v)}
-                    aria-expanded={showItems}
-                  >
-                    {group.label}
-                    <ChevronDown size={13} />
-                  </button>
-                ) : (
-                  <span className="sb-group-label">{group.label}</span>
-                )}
-                {showItems && group.items.map((item) => {
-                  const Icon = item.icon;
-                  const disabled = isDisabled(item.id);
-                  const active = activePanel === item.id;
-                  return (
-                    <div key={item.id}>
-                      <button
-                        type="button"
-                        className={`sb-item ${active ? "is-active" : ""}`}
-                        onClick={() => void openLeftPanel(item.id)}
-                        disabled={disabled}
-                        aria-current={active ? "page" : undefined}
-                        title={item.label}
-                      >
-                        {calculating && active ? <Loader2 size={16} className="spin" /> : <Icon size={16} />}
-                        <span>{item.label}</span>
-                      </button>
-                      {item.id === "doc" && active && (
-                        <Suspense fallback={null}>
-                          <DocumentationNav activeId={activeDocId} onSelect={setActiveDocId} />
-                        </Suspense>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              );
-            })}
-          </nav>
-
-          <div className="sb-foot">
-            <button
-              type="button"
-              className="sb-item sb-assistant"
-              onClick={() => askAssistant("")}
-              title="Poser une question sur la parcelle"
-            >
-              <MessageSquareText size={16} />
-              <span>Assistant</span>
-            </button>
-            {(!v1 || activeParcel) && (
-            <button
-              type="button"
-              className="sb-pdf"
-              onClick={() => void handleExportPdf()}
-              disabled={!dataReady || exportingPdf}
-              title={pdfError ? "Le rapport n'a pas pu être créé. Cliquez pour réessayer." : "Télécharger le rapport PDF"}
-            >
-              {exportingPdf ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}
-              <span aria-live="polite">
-                {libelleBoutonPdf(exportingPdf, pdfError)}
-              </span>
-            </button>
-            )}
-          </div>
-        </aside>
-
-        <main className="app-main">
-          <header className="main-head">
-            <div className="main-head-text">
-              <h1 className="main-title">{meta.title}</h1>
-            </div>
-            <div className="main-head-actions">
-              {activeParcel && chosenAssoc && activePanel !== "doc" && activePanel !== "info" && activePanel !== "reco" && (
-                <MenuAssociation
-                  choisie={chosenAssoc}
-                  associations={recommendation?.top_associations ?? []}
-                  onChoisir={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
-                />
-              )}
-            </div>
-          </header>
-
-          <div className="left-content">
-            {!activeParcel && activePanel !== "doc" ? (
-              <GettingStarted steps={gettingStartedSteps} />
-            ) : (
-              <>
-                  {rendreContenuPanneau({
-                    ctx,
-                    activePanel,
-                    needsReco,
-                    pageAssociation: PAGES_ASSOCIATION.includes(activePanel),
-                    documentation: (
-                      <Suspense fallback={null}>
-                        <DocumentationSection activeId={activeDocId} />
-                      </Suspense>
-                    ),
-                    openLeftPanel: (page) => void openLeftPanel(page),
-                  })}
-              </>
-            )}
-          </div>
-        </main>
-
-        {!mapOpen && (
-          <>
-            <div
-              className="map-edge-trigger"
-              onMouseEnter={() => setMapPeek(true)}
-              aria-hidden="true"
-            />
-            {!mapPeek && (
-              <button
-                type="button"
-                className="map-reopen-btn"
-                onClick={() => {
-                  setMapOpen(true);
-                  setMapPeek(false);
-                }}
-                title="Ré-ancrer la carte"
-                aria-label="Ré-ancrer la carte"
-              >
-                <PanelRightOpen size={16} />
-              </button>
-            )}
-          </>
-        )}
-
-        <section
-          className={`app-map ${!mapOpen && mapPeek ? "is-peek" : ""}`}
-          aria-label="Carte"
-          aria-hidden={!mapOpen && !mapPeek}
-          onMouseLeave={() => setMapPeek(false)}
-        >
-          <button
-            type="button"
-            className="map-collapse-btn"
-            onClick={() => {
-              setMapOpen((v) => !v);
-              setMapPeek(false);
-            }}
-            title={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
-            aria-label={mapOpen ? "Replier la carte" : "Ré-ancrer la carte"}
-          >
-            {mapOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </button>
-          <BarreRecherche recherche={recherche} />
-
-          <section className="map-section" aria-label="Carte des parcelles">
-                  <SearchMap
-                    target={target}
-                    selectedParcels={selectedParcels}
-                    savedParcels={savedParcelFeatures}
-                    onSelectParcel={handleSelectParcel}
-                    onCreateCustomParcel={handleCreateCustomParcel}
-                    drawRequest={drawRequest}
-                  />
-                </section>
-
-          <div className="map-below">
-            {activeParcel && selectedParcels.length > 1 && (
-                  <ParcelSummaryCard
-                    parcel={activeParcel}
-                    parcels={selectedParcels}
-                    onRemoveParcel={handleRemoveParcel}
-                    onClearParcels={handleClearParcels}
-                  />
-                )}
-
-                <SavedParcelsCard
-                  saved={savedParcels}
-                  currentParcel={activeParcel}
-                  onSaveCurrent={handleSaveCurrent}
-                  onRemoveSaved={handleRemoveSaved}
-                />
-          </div>
-        </section>
+          }
+          activeParcel={activeParcel}
+          selectedParcels={selectedParcels}
+          handleRemoveParcel={handleRemoveParcel}
+          handleClearParcels={handleClearParcels}
+          savedParcels={savedParcels}
+          handleSaveCurrent={handleSaveCurrent}
+          handleRemoveSaved={handleRemoveSaved}
+        />
       </div>
-      {!(showOnboarding && !activeParcel) && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
+      {!accueilOuvert && <Assistant getDossier={getDossier} sujet={assistantSujet} />}
       {DEMO && v1 && (
         <Suspense fallback={null}>
           <LecteurDemo
