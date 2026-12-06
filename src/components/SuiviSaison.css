@@ -172,13 +172,16 @@
 
 /* Écran « lancer le suivi » */
 .v4-start {
-  max-width: 560px;
+  max-width: 640px;
+  container-type: inline-size; /* le titre se cale sur la largeur du bloc */
   margin: 6vh auto 0;
   display: grid;
   gap: 14px;
   justify-items: start;
 }
 .v4-start h2 { margin: 0; font: 700 30px/1.1 var(--font); letter-spacing: -0.02em; color: var(--ink); }
+/* Titre sur une seule ligne : la taille suit la largeur disponible, 30 px au plus */
+.v4-start h2 { white-space: nowrap; font-size: min(30px, 4.5cqi); }
 .v4-start p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ink-2); }
 .v4-start small { color: var(--muted); font-size: 13px; }
 
