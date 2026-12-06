@@ -4,7 +4,7 @@
  * `useRecherche` porte l'état (saisie, suggestions, erreurs) et reste dans App : l'accueil choisit aussi un
  * lieu et doit remplir la même barre. `BarreRecherche` n'en est que l'affichage.
  */
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { prechaufferConnexions } from "../lib/prechauffage";
 import { Loader2, MapPin, Search, X } from "lucide-react";
 import { geocode, type GeocodeResult } from "../lib/data/geocode";
@@ -89,7 +89,7 @@ export function useRecherche(onChoisir: (lieu: GeocodeResult) => void) {
     onChoisir(lieu);
   }
 
-  async function valider(e: FormEvent) {
+  async function valider(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const texte = saisie.trim();
     if (!texte) return;
