@@ -1,12 +1,12 @@
 {
-  "_comment": "À fusionner dans le vercel.json du site Helix : en-têtes propres à /terra (CSP élargie pour la carte) et réécritures vers le projet Vercel TERRA. La règle CSP générale du site doit exclure /terra : source \"/((?!terra).*)\".",
+  "_comment": "À fusionner dans le vercel.json du site Helix : en-têtes propres à /terra (même CSP stricte que le vercel.json de TERRA : la règle Helix remplace celle du projet TERRA, elle doit donc lister exactement les mêmes hôtes) et réécritures vers le projet Vercel TERRA. La règle CSP générale du site doit exclure /terra : source \"/((?!terra).*)\".",
   "headers": [
     {
       "source": "/terra(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss://*.supabase.co; form-action 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://cdn.wikifarmer.com; connect-src 'self' https://data.geopf.fr https://apicarto.ign.fr https://geo.api.gouv.fr https://api.open-meteo.com https://archive-api.open-meteo.com https://power.larc.nasa.gov https://rest.isric.org https://demotiles.maplibre.org https://s3.amazonaws.com/elevation-tiles-prod/ https://*.public.blob.vercel-storage.com; upgrade-insecure-requests"
         },
         {
           "key": "X-Frame-Options",
@@ -26,7 +26,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(self), interest-cohort=()"
+          "value": "camera=(), microphone=(), payment=(), usb=(), geolocation=(self), interest-cohort=()"
         },
         {
           "key": "X-DNS-Prefetch-Control",
