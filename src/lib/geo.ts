@@ -41,8 +41,3 @@ export const eur = (n: number | null | undefined) => {
   const r = arrondi(n, 0);
   return r == null ? "n.d." : r.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 };
-export const doyToDate = (doy: number | null) => {
-  if (doy == null) return "n.d.";
-  const d = new Date(Date.UTC(2023, 0, doy));
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
-};

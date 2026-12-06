@@ -147,9 +147,6 @@ interface SearchMapProps {
   drawRequest?: number;
   /** Largeur (px) cachée à droite par un panneau posé sur la carte (V6) : le cadrage l'évite */
   masqueDroite?: number;
-  /** Props optionnelles conservées pour compatibilité avec App.tsx */
-  strips?: GeoJSON.FeatureCollection | null;
-  vue3d?: boolean;
 }
 
 export default function SearchMap({

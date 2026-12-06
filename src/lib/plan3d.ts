@@ -16,8 +16,6 @@ export type UnifiedRecommendation =
   | { kind: "mixte"; score: number; item: AssociationRecommendation }
   | { kind: "simple"; score: number; item: CropScore };
 
-export const recommendationKey = (r: UnifiedRecommendation) => `${r.kind}-${r.item.id}`;
-
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
 
 const CATEGORY_COLORS: Record<string, string> = {
