@@ -48,39 +48,45 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     scope: "europe",
     title: "Aide couplée légumineuses à graines & mélanges céréales-protéagineux",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "~138 €/ha/an (montant 2025)",
-    perHaEur: [138, 138],
+    // Montant : arrêté du 5 juin 2026 modifiant l'arrêté du 24 février 2026 (aides couplées végétales 2025).
+    // Conditions : notice telepac 2025 des aides couplées végétales.
+    amountLabel: "138,04 €/ha/an, montant indicatif (définitif 2025)",
+    perHaEur: [138.04, 138.04],
     mixedCropLink:
-      "Couvre les associations céréales + protéagineux (pois, féverole, lupin, soja, lentille, pois chiche) récoltées en grain.",
+      "Couvre les associations céréales + protéagineux (pois, féverole, lupin, soja, lentille, pois chiche) récoltées en grains (code MPC précision 001).",
     conditions:
-      "Part de protéagineux > 50 % du mélange implanté, éligible l'année du semis, récolte après maturité laiteuse (déclaration Telepac).",
-    url: "https://www.telepac.agriculture.gouv.fr/",
-    urlLabel: "Portail Telepac",
+      "Protéagineux à plus de 50 % du mélange de semences implanté, récolte en graines après le stade de maturité laiteuse ; une seule aide couplée par surface.",
+    url: "https://www1.telepac.agriculture.gouv.fr/telepac/pdf/tas/2025/Dossier-PAC-2025_notice_aides-couplees.pdf",
+    urlLabel: "Notice telepac 2025 aides couplées",
   },
   {
     id: "pac-couplee-fourrageres",
     scope: "europe",
     title: "Aide couplée légumineuses fourragères & méteils",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "~141 €/ha/an en plaine (montant 2025) · plus en montagne",
-    perHaEur: [141, 141],
+    // Montants : arrêté du 5 juin 2026 (aides couplées végétales 2025). Conditions : notice telepac 2025.
+    amountLabel: "141,01 €/ha/an en plaine et piémont · 154 €/ha en montagne, montants indicatifs (définitifs 2025)",
+    perHaEur: [141.01, 154],
     mixedCropLink:
-      "Soutient les méteils et mélanges légumineuses (trèfle, luzerne, vesce, pois fourrager) + céréales ou graminées.",
+      "Soutient les méteils et mélanges légumineuses (trèfle, luzerne, vesce, pois fourrager) + céréales ou graminées (codes MLC précision 001, MLG l'année du semis).",
     conditions:
-      "Mélange où les légumineuses sont prépondérantes (plus de 50 % en nombre de graines) ; réservé aux éleveurs (≥ 5 UGB herbivores ou monogastriques) ou via contrat direct avec un éleveur.",
-    url: "https://agriculture.gouv.fr/la-pac-2023-2027-en-un-coup-doeil",
-    urlLabel: "PAC 2023–2027",
+      "Légumineuses fourragères à au moins 50 % des semences à l'implantation, en nombre de graines ; mélange avec graminées éligible l'année du semis seulement ; réservé aux éleveurs (≥ 5 UGB herbivores ou monogastriques) ou via contrat direct avec un éleveur.",
+    url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054237685",
+    urlLabel: "Montants 2025 (Légifrance)",
   },
   {
     id: "pac-ecoregime",
     scope: "europe",
     title: "Écorégime : Voie des pratiques (diversification des cultures)",
     operator: "PAC 2023–2027 (1er pilier · FEAGA)",
-    amountLabel: "45–47 €/ha (base) · 62–64 €/ha (supérieur) · 93–110 €/ha (AB), sur toute l'exploitation",
+    // Montants 2026 : arrêté du 16 septembre 2026 (provisoires). 2025 : arrêté du 25 novembre 2025.
+    // Barème : instruction DGPE/SDPAC/2026-438, p. 7-8. Bonus haies : notice telepac 2025 aides découplées.
+    amountLabel:
+      "Montants indicatifs 2026 (provisoires) : 45,46 €/ha (base) · 62,05 €/ha (supérieur) · 110 €/ha (bio) ; 2025 : 46,34 · 63,39 · 93,39 €/ha ; sur toute l'exploitation",
     mixedCropLink:
-      "Les cultures associées et fixatrices d'azote rapportent des points clés dans le barème de diversification des terres arables (et +20 €/ha en bonus haies).",
+      "Les légumineuses (et les mélanges où elles sont prépondérantes) rapportent 2 points dès 5 % des terres arables ou plus de 5 ha, 3 points dès 10 %. Il faut 4 points pour le niveau de base, 5 pour le supérieur, sur tout l'assolement.",
     conditions:
-      "Versé sur l'ensemble de la SAU de l'exploitation selon le nombre de points atteints (ou via certification HVE / AB).",
+      "Versé sur l'ensemble des surfaces admissibles selon le nombre de points atteints (ou via certification HVE / AB). Bonus haies de 20 €/ha seulement avec au moins 6 % de haies et le Label Haie.",
     url: "https://agriculture.gouv.fr/tout-savoir-sur-lecoregime",
     urlLabel: "Barème Écorégime",
   },
@@ -105,10 +111,11 @@ export const EUROPEAN_SUBSIDIES: SubsidyItem[] = [
     amountLabel: "Condition d'accès aux aides PAC",
     mixedCropLink:
       "L'intégration de cultures associées et secondaires facilite le respect des exigences annuelles et pluriannuelles de rotation sur terres arables.",
+    // Fiche technique conditionnalité 2025, BCAE 7
     conditions:
-      "Applicable aux exploitations de plus de 10 ha de terres arables (hors exemptions bio ou forte part de prairies).",
-    url: "https://agriculture.gouv.fr/la-conditionnalite-des-aides-pac",
-    urlLabel: "Règles BCAE",
+      "Au choix : rotation (35 % des terres arables cultivées changent de culture chaque année, plus un critère pluriannuel) ou diversification (2 cultures de 10 à 30 ha, 3 au-delà). Exemptés : 10 ha de terres arables ou moins, exploitation entièrement bio, ou plus de 75 % en herbe, légumineuses ou jachère.",
+    url: "https://isis.telepac.agriculture.gouv.fr/telepac/pdf/conditionnalite/2025/technique/Conditionnalite-2025_fiche-technique_BCAE7_rotation.pdf",
+    urlLabel: "Fiche BCAE 7 2025",
   },
 ];
 

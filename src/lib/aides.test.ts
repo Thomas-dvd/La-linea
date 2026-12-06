@@ -1,7 +1,18 @@
 // Tests unitaires de lib/aides.
 import { describe, expect, it } from "vitest";
 import { ASSOCIATIONS, PLANTS, type AssociationRecommendation } from "../../Recommendation";
-import { computeAides } from "./aides";
+import {
+  computeAides,
+  ECO_2024,
+  ECO_2025,
+  ECO_2026,
+  pointsAutresCultures,
+  pointsCereales,
+  pointsLegumineuses,
+  pointsPrairies,
+  POINTS_NIVEAU_BASE,
+  POINTS_NIVEAU_SUPERIEUR,
+} from "./aides";
 
 const asRecommendation = (a: (typeof ASSOCIATIONS)[number]): AssociationRecommendation => ({
   id: a.id,
@@ -105,5 +116,78 @@ describe("Aides : indépendantes de la taille de la parcelle", () => {
     const petit = computeAides(byId(id), 0.05, { terresArablesHa: 100 });
     const grand = computeAides(byId(id), 50, { terresArablesHa: 100 });
     expect(petit.codeTelepac?.code ?? null).toBe(grand.codeTelepac?.code ?? null);
+  });
+});
+
+// Barème de la voie des pratiques : instruction DGPE/SDPAC/2026-438, p. 7-8
+describe("Écorégime : barème des points sur les terres arables", () => {
+  it("légumineuses : 2 points dès 5 % des terres arables ou plus de 5 ha, 3 points dès 10 %", () => {
+    expect(pointsLegumineuses(0.049, 1)).toBe(0);
+    expect(pointsLegumineuses(0.05, 1)).toBe(2);
+    expect(pointsLegumineuses(0.099, 1)).toBe(2);
+    expect(pointsLegumineuses(0.1, 1)).toBe(3);
+    // Moins de 5 % mais plus de 5 ha : 2 points
+    expect(pointsLegumineuses(0.03, 6)).toBe(2);
+    expect(pointsLegumineuses(0.03, 5)).toBe(0);
+  });
+
+  it("prairies temporaires et jachères IAE : 2 points dès 5 %, 3 dès 30 %, 4 dès 50 %", () => {
+    expect(pointsPrairies(0.04)).toBe(0);
+    expect(pointsPrairies(0.05)).toBe(2);
+    expect(pointsPrairies(0.3)).toBe(3);
+    expect(pointsPrairies(0.5)).toBe(4);
+  });
+
+  it("autres cultures : 1 à 5 points aux paliers 5, 10, 25, 50 et 75 %", () => {
+    expect([0.04, 0.05, 0.1, 0.25, 0.5, 0.75].map(pointsAutresCultures)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it("céréales : 1 point dès 10 %", () => {
+    expect(pointsCereales(0.09)).toBe(0);
+    expect(pointsCereales(0.1)).toBe(1);
+  });
+
+  it("4 points pour le niveau de base, 5 pour le niveau supérieur", () => {
+    expect(POINTS_NIVEAU_BASE).toBe(4);
+    expect(POINTS_NIVEAU_SUPERIEUR).toBe(5);
+  });
+
+  it("reprend les montants publiés par arrêté pour 2024, 2025 et 2026", () => {
+    expect(ECO_2024).toEqual({ base: 48.35, sup: 66.17, bio: 96.17 });
+    expect(ECO_2025).toEqual({ base: 46.34, sup: 63.39, bio: 93.39 });
+    expect(ECO_2026).toEqual({ base: 45.46, sup: 62.05, bio: 110 });
+  });
+});
+
+describe("Écorégime : surface de toute l'exploitation", () => {
+  it("sans surface d'exploitation, présente les points comme une hypothèse", () => {
+    const res = computeAides(byId("orge_pois"), 10);
+    expect(res.ecoRegime.surfaceConnue).toBe(false);
+    const eco = res.aides.find((a) => a.id === "ecoregime")!;
+    expect(eco.pourquoi).toMatch(/si cette parcelle était toute votre surface/i);
+    expect(eco.pourquoi).toMatch(/il en faut 4 pour le niveau de base, 5 pour le niveau supérieur/);
+    expect(eco.estimationLabel).toMatch(/si cette parcelle était toute votre surface/);
+    expect(eco.eligibilite).toBe("possible");
+  });
+
+  it("avec la surface de l'exploitation, calcule la part réelle des terres arables", () => {
+    const res = computeAides(byId("orge_pois"), 10, { terresArablesHa: 200 });
+    expect(res.ecoRegime.surfaceConnue).toBe(true);
+    expect(res.ecoRegime.partTerresArables).toBeCloseTo(0.05);
+    expect(res.ecoRegime.points).toBe(2);
+    expect(res.aides.find((a) => a.id === "ecoregime")!.pourquoi).not.toMatch(/si cette parcelle/i);
+  });
+
+  it("accepte une surface confirmée égale à la parcelle", () => {
+    const res = computeAides(byId("orge_pois"), 10, { terresArablesHa: 10, surfaceExploitationConnue: true });
+    expect(res.ecoRegime.surfaceConnue).toBe(true);
+  });
+
+  it("marque les montants comme indicatifs avec leur année", () => {
+    const res = computeAides(byId("orge_pois"), 10, { terresArablesHa: 100 });
+    for (const a of res.aides.filter((x) => x.montant)) {
+      expect(a.montant).toMatch(/indicatif/);
+      expect(a.montant).toMatch(/202[456]/);
+    }
   });
 });
