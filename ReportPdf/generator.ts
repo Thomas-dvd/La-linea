@@ -12,12 +12,12 @@ import {
   type ParcelProfile,
   type RecommendationResult,
 } from "../Recommendation";
-import {
-  EUROPEAN_SUBSIDIES,
-  NATIONAL_SUBSIDIES,
-  REGIONAL_SUBSIDIES,
-  type DetectedRegion,
-} from "../src/lib/data/subsidies";
+import type { DetectedRegion } from "../src/lib/data/subsidies";
+import { AIDES_ANNEE_MONTANTS, AIDES_CAMPAGNE, computeAides, type Eligibilite } from "../src/lib/aides";
+import { comparaisonsMarge, cultureSeule, HYPOTHESES_DEFAUT } from "../src/lib/decision";
+import { pdfSafe, uneLigne } from "../src/lib/decisionPdf";
+import { nombreFr } from "../src/lib/format";
+import { seul } from "../src/lib/secheresse";
 import type { ParcelGeometry } from "../src/lib/types";
 import { libelleDrainage } from "../Soildata/soil";
 import { libellesSemis } from "../src/lib/itineraireAffichage";
@@ -28,6 +28,11 @@ export interface ReportPdfInput {
   geometry?: ParcelGeometry | null;
   surfaceHa?: number | null;
   detectedRegion?: DetectedRegion | null;
+  /**
+   * Association retenue à l'écran (comparatif, aides) ; à défaut la n° 1 du classement. Sans elle,
+   * le comparatif et les aides du PDF portent sur la n° 1 même si l'agriculteur en a choisi une autre.
+   */
+  association?: RecommendationResult["top_associations"][number] | null;
 }
 
 const OBJECTIVE_LABELS: Record<string, string> = {
@@ -65,25 +70,27 @@ function fmt(val: number | string | null | undefined, suffix = ""): string {
   return `${val}${suffix}`;
 }
 
-/** Normalise les caractères spéciaux non supportés par la police Helvetica intégrée de jsPDF. */
+/** Nombre arrondi à `d` décimales, à la française et comme à l'écran (« 13,8 », pas « 13.8 »). */
+function num(n: number | null | undefined, d = 0): string {
+  return nombreFr(n, d, "-", d);
+}
+
+/**
+ * Normalise les caractères absents de la police Helvetica intégrée de jsPDF (même règle que la page
+ * « Votre décision ») : les accents latins passent, le reste est remplacé ou désaccentué.
+ */
 function safe(text: string): string {
-  return text
-    .replaceAll("\u202f", " ")
-    .replaceAll("\u00a0", " ")
-    .replaceAll("–", "-")
-    .replaceAll("\u2014", "-")
-    .replaceAll("’", "'")
-    .replaceAll("«", '"')
-    .replaceAll("»", '"')
-    .replaceAll("œ", "oe")
-    .replaceAll("Œ", "OE")
-    .replaceAll("→", "->")
-    .replaceAll("↔", "<->")
-    .replaceAll("≥", ">=")
-    .replaceAll("≤", "<=")
-    .replaceAll("≈", "~")
-    .replaceAll("€", "EUR")
-    .replaceAll("·", "|");
+  return pdfSafe(text.replaceAll("↔", "<->"));
+}
+
+/** Texte limité à `max` lignes de largeur `w` ; la dernière se termine par « ... » si le texte est coupé. */
+function clampLines(doc: jsPDF, text: string, w: number, max: number): string[] {
+  const lines = doc.splitTextToSize(safe(text), w) as string[];
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  // La suite ne tient pas sur la dernière ligne gardée : uneLigne la coupe et ajoute « ... »
+  kept[max - 1] = uneLigne(doc, `${kept[max - 1]} ${lines.slice(max).join(" ")}`, w);
+  return kept;
 }
 
 /**
@@ -194,7 +201,7 @@ function drawFooter(doc: jsPDF) {
     287.5,
   );
   doc.text(
-    safe("Outil d'aide a la decision agronomique - a valider sur le terrain avec un conseiller ou une analyse de terre."),
+    safe("Outil d'aide à la décision agronomique, résultats estimés et indicatifs : à valider sur le terrain avec un conseiller ou une analyse de terre."),
     14,
     291.5,
   );
@@ -228,9 +235,11 @@ function drawKvList(
     doc.setTextColor(...C_MUTED);
     doc.text(safe(k), x, cy);
 
+    // Valeur longue (commune, libellé de culture) : coupée avec « ... » avant de chevaucher le libellé
+    const labelW = doc.getTextWidth(safe(k));
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...C_TEXT);
-    doc.text(safe(v), x + width, cy, { align: "right" });
+    doc.text(uneLigne(doc, v, Math.max(20, width - labelW - 3)), x + width, cy, { align: "right" });
 
     doc.setDrawColor(235, 238, 236);
     doc.line(x, cy + 1.5, x + width, cy + 1.5);
@@ -264,6 +273,8 @@ interface ReportContext {
   /** Surface retenue pour les calculs : celle de la carte si elle est valide, sinon celle du profil. */
   effectiveHa: number;
   dateStr: string;
+  /** Association du comparatif économique et des aides : celle retenue à l'écran, sinon la n° 1 */
+  association: Association | undefined;
 }
 
 type Association = RecommendationResult["top_associations"][number];
@@ -284,7 +295,7 @@ function regionLabel(profile: ParcelProfile, detectedRegion: DetectedRegion | nu
 function bioLabel(bio: boolean | null | undefined): string {
   if (bio === true) return "Oui";
   if (bio === false) return "Non";
-  return "Non renseigne";
+  return "Non renseigné";
 }
 
 /** Mention du besoin en eau FAO-56 d'une association (vide si inconnu). */
@@ -332,7 +343,7 @@ function drawParcelCard(
       ["Localisation / GPS", regionLabel(profile, detectedRegion)],
       ["Surface", `${fmt(effectiveHa, " ha")} (${fmt(Math.round(effectiveHa * 10000), " m2")})`],
       ["Agriculture Biologique", bioLabel(profile.parcel.bio)],
-      ["Objectif selectionne", objLabel],
+      ["Objectif sélectionné", objLabel],
     ],
     19,
     y + 13.5,
@@ -350,6 +361,8 @@ function drawSiteConstraints(ctx: ReportContext, y: number): number {
   if (recommendations.site_constraints.length === 0) return y;
   doc.setFillColor(...C_WARN_BG);
   doc.setDrawColor(...C_WARN_BORDER);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
   const constraintText = safe("Points d'attention : " + recommendations.site_constraints.join("  |  "));
   const lines = doc.splitTextToSize(constraintText, 174);
   const boxH = Math.max(10, lines.length * 4.5 + 5);
@@ -374,13 +387,13 @@ function soilRows(profile: ParcelProfile): [string, string][] {
       `${fmt(soil.texture.clay_pct, "%")} / ${fmt(soil.texture.silt_pct, "%")} / ${fmt(soil.texture.sand_pct, "%")}`,
     ],
     ["Drainage", fmt(libelleDrainage(soil.drainage.class))],
-    ["Reserve utile (RU)", fmt(soil.drainage.available_water_capacity_mm, " mm")],
-    ["Pierrosite", fmt(soil.depth_and_stoniness.coarse_fragments_pct, " %")],
-    ["Matiere organique", fmt(soil.fertility.organic_matter_pct, " %")],
+    ["Réserve utile (RU)", fmt(soil.drainage.available_water_capacity_mm, " mm")],
+    ["Pierrosité", fmt(soil.depth_and_stoniness.coarse_fragments_pct, " %")],
+    ["Matière organique", fmt(soil.fertility.organic_matter_pct, " %")],
     ["Carbone organique", fmt(soil.fertility.organic_carbon_g_kg, " g/kg")],
     ["Azote total (N)", fmt(soil.fertility.nitrogen_g_kg, " g/kg")],
     ["CEC", fmt(soil.fertility.cec_cmol_kg, " cmol/kg")],
-    ["Densite apparente", fmt(soil.compaction.bulk_density_g_cm3, " g/cm3")],
+    ["Densité apparente", fmt(soil.compaction.bulk_density_g_cm3, " g/cm3")],
   ];
 }
 
@@ -388,15 +401,15 @@ function climateRows(profile: ParcelProfile): [string, string][] {
   const { temperatures: t, frost, precipitation, evapotranspiration: etp, sunshine, wind } = profile.climate;
   const seas = precipitation.seasonal_mm;
   return [
-    ["Temperature moyenne", fmt(t.annual_mean_c, " C")],
-    ["Extremes min / max", `${fmt(t.min_extreme_c, " C")} / ${fmt(t.max_extreme_c, " C")}`],
-    ["Degres-jours ete / hiver", `${fmt(t.growing_degree_days_base10)} / ${fmt(t.gdd_winter_crops)}`],
-    ["Jours chauds (> 32 C)", fmt(t.heat_days_per_year, " j/an")],
+    ["Température moyenne", fmt(t.annual_mean_c, " °C")],
+    ["Extrêmes min / max", `${fmt(t.min_extreme_c, " °C")} / ${fmt(t.max_extreme_c, " °C")}`],
+    ["Degrés-jours été / hiver", `${fmt(t.growing_degree_days_base10)} / ${fmt(t.gdd_winter_crops)}`],
+    ["Jours chauds (> 32 °C)", fmt(t.heat_days_per_year, " j/an")],
     ["Jours de gel / saison sans gel", `${fmt(frost.frost_days_per_year, " j")} / ${fmt(frost.frost_free_days, " j")}`],
-    ["Pluviometrie annuelle", fmt(precipitation.annual_mm, " mm")],
+    ["Pluviométrie annuelle", fmt(precipitation.annual_mm, " mm")],
     ["Pluie Pr/Et/Au/Hi", `${fmt(seas.spring)}/${fmt(seas.summer)}/${fmt(seas.autumn)}/${fmt(seas.winter)} mm`],
     ["ETP annuelle / Bilan", `${fmt(etp.annual_etp_mm, " mm")} / ${fmt(etp.water_balance_mm, " mm")}`],
-    ["Deficit estival / Seq. seche", `${fmt(etp.summer_deficit_mm, " mm")} / ${fmt(etp.max_consecutive_dry_days, " j")}`],
+    ["Déficit estival / Séq. sèche", `${fmt(etp.summer_deficit_mm, " mm")} / ${fmt(etp.max_consecutive_dry_days, " j")}`],
     ["Ensoleillement / Rayonnement", `${fmt(sunshine.annual_hours, " h")} / ${fmt(sunshine.solar_radiation_mj_m2_day, " MJ")}`],
     ["Vent moyen / rafales", `${fmt(wind.mean_speed_kmh)} / ${fmt(wind.max_gust_kmh, " km/h")}`],
   ];
@@ -423,7 +436,7 @@ function drawReliefAndHistory(ctx: ReportContext, y: number): void {
     doc,
     [
       ["Altitude moyenne", fmt(relief.altitude_m, " m")],
-      ["Pente calculee", fmt(relief.slope_pct, " %")],
+      ["Pente calculée", fmt(relief.slope_pct, " %")],
       ["Exposition (azimut)", fmt(relief.aspect_deg, " deg")],
     ],
     14,
@@ -435,8 +448,8 @@ function drawReliefAndHistory(ctx: ReportContext, y: number): void {
   const history = profile.history.rotation_history;
   const histRows: [string, string][] =
     history.length > 0
-      ? history.slice(0, 4).map((h) => [String(h.year), `${h.label} (${h.code_cultu})`])
-      : [["Rotation PAC", "Aucun historique declare"]];
+      ? history.slice(0, 4).map((h) => [String(h.year), `${h.label ?? h.code_cultu ?? "-"}${h.code_cultu ? ` (${h.code_cultu})` : ""}`])
+      : [["Rotation PAC", "Aucun historique déclaré"]];
   drawKvList(doc, histRows, COL2_X, yHist, COL_W);
 }
 
@@ -447,7 +460,7 @@ function drawInformationPage(
 ): void {
   drawHeader(
     ctx.doc,
-    `1/4 Informations & Diagnostic pedoclimatique | ${ctx.dateStr} | Objectif : ${ctx.objLabel}`,
+    `1/4 Informations & Diagnostic pédoclimatique | ${ctx.dateStr} | Objectif : ${ctx.objLabel}`,
     1,
     TOTAL_PAGES,
   );
@@ -472,7 +485,7 @@ function drawAssociationCard(doc: jsPDF, assoc: Association, idx: number, y: num
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10.5);
   doc.setTextColor(...C_DARK);
-  doc.text(safe(`#${idx + 1}  ${assoc.name}`), 18, y + 6.5);
+  doc.text(uneLigne(doc, `#${idx + 1}  ${assoc.name}`, 150), 18, y + 6.5);
 
   doc.setFillColor(...C_GREEN);
   doc.roundedRect(172, y + 2.5, 20, 6.2, 1.5, 1.5, "F");
@@ -485,7 +498,7 @@ function drawAssociationCard(doc: jsPDF, assoc: Association, idx: number, y: num
   doc.setTextColor(...C_GREEN);
   const waterStr = associationWaterLabel(assoc.irrigation_needed_mm);
   doc.text(
-    safe(`LER estime : ${assoc.estimated_ler.min.toFixed(2)} - ${assoc.estimated_ler.max.toFixed(2)}${waterStr} | Sources : ${assoc.sources.join(", ")}`),
+    safe(`LER estimé : ${num(assoc.estimated_ler.min, 2)} - ${num(assoc.estimated_ler.max, 2)}${waterStr} | Sources : ${assoc.sources.join(", ")}`),
     18,
     y + 12,
   );
@@ -494,27 +507,25 @@ function drawAssociationCard(doc: jsPDF, assoc: Association, idx: number, y: num
   doc.setFontSize(7.8);
   doc.setTextColor(...C_TEXT);
   const spText = assoc.species.map((s) => `${s.common_name} (${s.individual_score}/100 : ${s.role})`).join("  +  ");
-  const spLines = doc.splitTextToSize(safe(spText), 174);
-  doc.text(spLines.slice(0, 2), 18, y + 17);
+  doc.text(clampLines(doc, spText, 174, 2), 18, y + 17);
 
   doc.setTextColor(...C_MUTED);
   doc.setFontSize(7.5);
-  const reasonLines = doc.splitTextToSize(safe(`Agencement : ${assoc.layout_suggestion}. ${assoc.reasons[0] ?? ""}`), 174);
-  doc.text(reasonLines.slice(0, 2), 18, y + 25.5);
+  doc.text(clampLines(doc, `Agencement : ${assoc.layout_suggestion}. ${assoc.reasons[0] ?? ""}`, 174, 2), 18, y + 25.5);
 
   const barY = y + 36;
   const synergy = assoc.synergy_breakdown;
   drawBar(doc, `Niches (${synergy.niche_complementarity})`, synergy.niche_complementarity, 18, barY, 39);
   drawBar(doc, `Azote (${synergy.nitrogen_facilitation})`, synergy.nitrogen_facilitation, 62, barY, 39);
   drawBar(doc, `Push-Pull (${synergy.pest_protection})`, synergy.pest_protection, 106, barY, 39);
-  drawBar(doc, `Resilience (${synergy.resilience})`, synergy.resilience, 150, barY, 42);
+  drawBar(doc, `Résilience (${synergy.resilience})`, synergy.resilience, 150, barY, 42);
 
   return y + cardH + 4;
 }
 
 /** Calendrier semis/récolte des 3 premières associations (une case par mois). */
 function drawCalendar(doc: jsPDF, associations: Association[], startY: number): number {
-  let y = drawSectionTitle(doc, "Calendrier cultural indicatif (Semis en vert / Recolte en dore)", 14, startY);
+  let y = drawSectionTitle(doc, "Calendrier cultural indicatif (semis en vert / récolte en doré)", 14, startY);
   const nameColW = 74;
   const monthW = (182 - nameColW) / 12;
 
@@ -530,7 +541,7 @@ function drawCalendar(doc: jsPDF, associations: Association[], startY: number): 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.6);
     doc.setTextColor(...C_TEXT);
-    doc.text(safe(assoc.name.slice(0, 40)), 14, y + 4);
+    doc.text(uneLigne(doc, assoc.name, nameColW - 2), 14, y + 4);
 
     for (let m = 1; m <= 12; m++) {
       const cx = 14 + nameColW + (m - 1) * monthW + 0.6;
@@ -547,7 +558,7 @@ function drawCalendar(doc: jsPDF, associations: Association[], startY: number): 
 
 /** Tableau des 6 meilleures cultures individuelles. */
 function drawTopCrops(doc: jsPDF, crops: Crop[], startY: number): void {
-  let y = drawSectionTitle(doc, "Top 6 cultures individuelles adaptees", 14, startY);
+  let y = drawSectionTitle(doc, "Top 6 cultures individuelles adaptées", 14, startY);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
@@ -567,11 +578,11 @@ function drawTopCrops(doc: jsPDF, crops: Crop[], startY: number): void {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.setTextColor(...C_TEXT);
-    doc.text(safe(c.common_name), 14, y);
+    doc.text(uneLigne(doc, c.common_name, 50), 14, y);
 
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...C_MUTED);
-    doc.text(safe(c.botanical_family), 66, y);
+    doc.text(uneLigne(doc, c.botanical_family, 30), 66, y);
 
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...C_GREEN);
@@ -595,12 +606,12 @@ function drawPredictionsPage(ctx: ReportContext): void {
   doc.addPage();
   drawHeader(
     doc,
-    `2/4 Predictions de cultures mixtes | Parcelle ${ctx.parcelId.slice(0, 28)} | ${ctx.objLabel}`,
+    `2/4 Prédictions de cultures mixtes | Parcelle ${ctx.parcelId.slice(0, 28)} | ${ctx.objLabel}`,
     2,
     TOTAL_PAGES,
   );
 
-  let y = drawSectionTitle(doc, "Top 3 des associations recommandees", 14, PAGE_TOP_Y);
+  let y = drawSectionTitle(doc, "Top 3 des associations recommandées", 14, PAGE_TOP_Y);
   const top3 = recommendations.top_associations.slice(0, 3);
   top3.forEach((assoc, idx) => {
     y = drawAssociationCard(doc, assoc, idx, y);
@@ -625,7 +636,10 @@ function drawBcaeBanner(doc: jsPDF, plan: RotationPlan, y: number): number {
   const bcaeBorder = compliant ? C_GREEN : C_WARN_BORDER;
   const bcaeText = compliant ? C_GREEN : C_WARN_TEXT;
 
-  const summaryLines = doc.splitTextToSize(safe(plan.bcae7Summary), 174);
+  // Police du résumé posée avant la coupe, pour que la largeur des lignes soit la bonne
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.4);
+  const summaryLines = clampLines(doc, plan.bcae7Summary, 174, 4);
   const boxH = Math.max(15, 9 + summaryLines.length * 3.8);
   doc.setFillColor(...bcaeBg);
   doc.setDrawColor(...bcaeBorder);
@@ -634,7 +648,7 @@ function drawBcaeBanner(doc: jsPDF, plan: RotationPlan, y: number): number {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(...bcaeText);
-  doc.text(safe(compliant ? "Rotation conforme BCAE 7" : "Attention conformite BCAE 7"), 18, y + 5.2);
+  doc.text(safe(compliant ? "Rotation conforme BCAE 7" : "Attention conformité BCAE 7"), 18, y + 5.2);
   doc.setFontSize(7.6);
   doc.text(
     safe(`Coupure maladies : ${plan.sanitaryBreakScore}/100  |  Coupure adventices : ${plan.weedBreakScore}/100`),
@@ -646,7 +660,7 @@ function drawBcaeBanner(doc: jsPDF, plan: RotationPlan, y: number): number {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.4);
   doc.setTextColor(...C_TEXT);
-  doc.text(summaryLines.slice(0, 2), 18, y + 10.2);
+  doc.text(summaryLines, 18, y + 10.2);
   return y + boxH + 4;
 }
 
@@ -658,22 +672,22 @@ function drawRotationStep(doc: jsPDF, step: RotationPlan["steps"][number], y: nu
   doc.roundedRect(14, y, 182, stepH, 2, 2, "FD");
 
   doc.setFillColor(...C_GREEN);
-  doc.roundedRect(17, y + 3, 21, 6, 1.2, 1.2, "F");
+  doc.roundedRect(17, y + 3, 25, 6, 1.2, 1.2, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
-  doc.text(safe(`An ${step.yearIndex} (${step.campaignLabel})`), 27.5, y + 7, { align: "center" });
+  doc.text(safe(`An ${step.yearIndex} (${step.campaignLabel})`), 29.5, y + 7, { align: "center" });
 
   doc.setTextColor(...C_DARK);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.8);
-  doc.text(safe(step.association.name), 42, y + 6.8);
+  doc.text(uneLigne(doc, step.association.name, 82), 45, y + 6.8);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.6);
   doc.setTextColor(...C_GREEN);
   doc.text(
-    safe(`${step.seasonType} | LER ${step.association.estimated_ler.min}-${step.association.estimated_ler.max} | ${step.association.score}/100`),
+    safe(`${step.seasonType} | LER ${num(step.association.estimated_ler.min, 2)}-${num(step.association.estimated_ler.max, 2)} | ${step.association.score}/100`),
     192,
     y + 6.8,
     { align: "right" },
@@ -685,8 +699,7 @@ function drawRotationStep(doc: jsPDF, step: RotationPlan["steps"][number], y: nu
   const noteLine = safe(
     `Familles : ${step.families.join(" + ")} | Sanitaire : ${step.diseaseBreakNote} | Adventices : ${step.weedBreakNote}`,
   );
-  const wrapped = doc.splitTextToSize(noteLine, 174);
-  doc.text(wrapped.slice(0, 2), 18, y + 12.2);
+  doc.text(clampLines(doc, noteLine, 174, 2), 18, y + 12.2);
 
   return y + stepH + 2.5;
 }
@@ -817,7 +830,7 @@ function drawRotationPage(ctx: ReportContext): void {
   doc.addPage();
   drawHeader(
     doc,
-    `3/4 Rotation pluriannuelle & Itineraire technique | Parcelle ${ctx.parcelId.slice(0, 28)}`,
+    `3/4 Rotation pluriannuelle & Itinéraire technique | Parcelle ${ctx.parcelId.slice(0, 28)}`,
     3,
     TOTAL_PAGES,
   );
@@ -847,28 +860,31 @@ function drawRotationPage(ctx: ReportContext): void {
 
 type ClimateComparison = ReturnType<typeof compareClimateHorizons>;
 
-/** Quatre tuiles d'écart climatique aujourd'hui / 2050 : [libellé, valeurs, badge]. */
+/**
+ * Quatre tuiles d'écart climatique aujourd'hui / 2050 : [libellé, valeurs, badge]. Arrondis et signes
+ * identiques à l'onglet Climat 2050.
+ */
 function climateTiles(cd: ClimateComparison["climateDeltas"]): [string, string, string][] {
   return [
     [
-      "Temp. moyenne",
-      `${cd.todayMeanTempC.toFixed(1)} -> ${cd.futureMeanTempC.toFixed(1)} C`,
-      `+${(cd.futureMeanTempC - cd.todayMeanTempC).toFixed(1)} C`,
+      "Température moyenne",
+      `${num(cd.todayMeanTempC, 1)} -> ${num(cd.futureMeanTempC, 1)} °C`,
+      `+${num(cd.futureMeanTempC - cd.todayMeanTempC, 1)} °C`,
     ],
     [
-      "Pluies d'ete",
-      `${Math.round(cd.todaySummerRainMm)} -> ${Math.round(cd.futureSummerRainMm)} mm`,
-      `${Math.round(cd.futureSummerRainMm - cd.todaySummerRainMm)} mm`,
+      "Pluies d'été (juin-août)",
+      `${num(cd.todaySummerRainMm)} -> ${num(cd.futureSummerRainMm)} mm`,
+      `${num(cd.futureSummerRainMm - cd.todaySummerRainMm)} mm`,
     ],
     [
-      "Deficit estival",
-      `${Math.round(cd.todaySummerDeficitMm)} -> ${Math.round(cd.futureSummerDeficitMm)} mm`,
-      `+${Math.round(cd.futureSummerDeficitMm - cd.todaySummerDeficitMm)} mm`,
+      "Déficit hydrique estival",
+      `${num(cd.todaySummerDeficitMm)} -> ${num(cd.futureSummerDeficitMm)} mm`,
+      `+${num(cd.futureSummerDeficitMm - cd.todaySummerDeficitMm)} mm`,
     ],
     [
-      "Chaleur / Gel",
+      "Chaleur (> 32 °C) / Gel",
       `${cd.todayHeatDays}->${cd.futureHeatDays} j | ${cd.todayFrostDays}->${cd.futureFrostDays} j`,
-      `Sec max ${cd.todayDryDaysMax}->${cd.futureDryDaysMax} j`,
+      `Sécheresse max ${cd.todayDryDaysMax}->${cd.futureDryDaysMax} j`,
     ],
   ];
 }
@@ -884,22 +900,22 @@ function drawClimateTiles(doc: jsPDF, proj: ClimateComparison, y: number): numbe
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.8);
     doc.setTextColor(...C_MUTED);
-    doc.text(safe(label), tx + 2.5, y + 4.5);
+    doc.text(uneLigne(doc, label, tileW - 5), tx + 2.5, y + 4.5);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.8);
     doc.setTextColor(...C_DARK);
-    doc.text(safe(val), tx + 2.5, y + 10);
+    doc.text(uneLigne(doc, val, tileW - 5), tx + 2.5, y + 10);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     doc.setTextColor(...C_WARN_TEXT);
-    doc.text(safe(badge), tx + 2.5, y + 14.8);
+    doc.text(uneLigne(doc, badge, tileW - 5), tx + 2.5, y + 14.8);
   });
   return y + 20;
 }
 
-/** Classements comparés : top 3 actuel et son évolution, top 3 recommandé en 2050. */
+/** Classements comparés : top 3 actuel et son évolution, top 3 recommandé en 2050 (comme à l'écran). */
 function drawClimateRankings(doc: jsPDF, proj: ClimateComparison, y: number): number {
   doc.setFillColor(...C_BG_CARD);
   doc.setDrawColor(...C_BORDER);
@@ -908,23 +924,26 @@ function drawClimateRankings(doc: jsPDF, proj: ClimateComparison, y: number): nu
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...C_DARK);
-  doc.text("Top 3 aujourd'hui -> evolution 2050", 18, y + 5);
-  doc.text("Top 3 recommande en 2050", 109, y + 5);
+  doc.text("Top 3 aujourd'hui -> note en 2050", 18, y + 5);
+  doc.text("Top 3 en 2050", 109, y + 5);
 
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.2);
   proj.todayTop3.slice(0, 3).forEach((item, idx) => {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.2);
     doc.setTextColor(...C_TEXT);
-    const label = `#${idx + 1} ${item.name.slice(0, 30)} (${item.todayScore} -> ${item.futureScore}, ${signedPoints(item.scoreDelta)})`;
-    doc.text(safe(label), 18, y + 10 + idx * 4.5);
+    const suffix = ` (${item.todayScore} -> ${item.futureScore}/100, ${signedPoints(item.scoreDelta)})`;
+    const name = uneLigne(doc, `#${idx + 1} ${item.name}`, 87 - doc.getTextWidth(safe(suffix)));
+    doc.text(name + safe(suffix), 18, y + 10 + idx * 4.5);
   });
 
   proj.futureTop3.slice(0, 3).forEach((item, idx) => {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.2);
     doc.setTextColor(...C_GREEN);
-    const label = `#${idx + 1} ${item.name.slice(0, 30)} (${item.futureScore}/100, ${signedPoints(item.scoreDelta)})`;
-    doc.text(safe(label), 109, y + 10 + idx * 4.5);
+    const rang = item.todayRank ? `était #${item.todayRank}` : "nouveau";
+    // « +0 pts » n'apporte rien à côté de « nouveau » (même règle qu'à l'écran)
+    const delta = item.todayRank || item.scoreDelta !== 0 ? `, ${signedPoints(item.scoreDelta)}` : "";
+    const suffix = ` (${item.futureScore}/100, ${rang}${delta})`;
+    const name = uneLigne(doc, `#${idx + 1} ${item.name}`, 83 - doc.getTextWidth(safe(suffix)));
+    doc.text(name + safe(suffix), 109, y + 10 + idx * 4.5);
   });
   return y + 26.5;
 }
@@ -933,136 +952,214 @@ function drawClimateRankings(doc: jsPDF, proj: ClimateComparison, y: number): nu
 function drawClimateProjection(ctx: ReportContext, startY: number): number {
   const { doc } = ctx;
   const proj = compareClimateHorizons(ctx.profile, "2050");
-  let y = drawSectionTitle(doc, `1. Projections climatiques (${proj.scenarioLabel})`, 14, startY);
+  let y = drawSectionTitle(doc, "1. Projections climatiques 2050 (DRIAS, indicatif)", 14, startY);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.2);
+  doc.setTextColor(...C_MUTED);
+  const scenario = clampLines(doc, `Scénario : ${proj.scenarioLabel}. Écarts projetés appliqués au climat actuel de la parcelle.`, 182, 2);
+  doc.text(scenario, 14, y);
+  y += scenario.length * 3.4 + 1;
   y = drawClimateTiles(doc, proj, y);
   y = drawClimateRankings(doc, proj, y);
 
   doc.setFont("helvetica", "italic");
   doc.setFontSize(7.2);
   doc.setTextColor(...C_MUTED);
-  const adaptLines = doc.splitTextToSize(safe(proj.adaptationSummary), 182).slice(0, 2);
+  const adaptLines = clampLines(doc, proj.adaptationSummary, 182, 3);
   doc.text(adaptLines, 14, y + 2);
   return y + adaptLines.length * 3.8 + 4;
 }
 
-/** Section 2 : comparatif économique Agreste du mélange n° 1. */
-function drawEconomics(ctx: ReportContext, top1: Association, startY: number): number {
+/**
+ * Section 2 : comparatif économique de l'association retenue, face à la même référence que l'onglet
+ * Comparatif (culture principale seule chiffrée sur ce champ, à défaut un repère de marge).
+ */
+function drawEconomics(ctx: ReportContext, assoc: Association, startY: number): number {
   const { doc, effectiveHa } = ctx;
-  const econ = estimateAssociationEconomics(top1, ctx.profile, effectiveHa);
-  const y = drawSectionTitle(doc, `2. Comparatif economique (${econ.agresteZone} | #1 ${top1.name})`, 14, startY);
+  const econ = estimateAssociationEconomics(assoc, ctx.profile, effectiveHa);
+  const seule = cultureSeule(assoc, ctx.profile);
+  const refHa = seule ? seule.margeHa : HYPOTHESES_DEFAUT.profitHa;
+  const nomRef = seule ? `${seule.espece} ${seul(seule.espece)}` : "Culture seule";
+  const deltaHa = econ.grossMarginEurHa - refHa;
+  const totalRef = Math.round(refHa * effectiveHa);
+  const totalDelta = econ.grossMarginTotalEur - totalRef;
 
-  const econBoxH = 42;
+  const zone = econ.agresteZone.replace(/^Agreste\s*·\s*/, "");
+  let y = drawSectionTitle(doc, "2. Comparatif économique (estimations)", 14, startY);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.2);
+  doc.setTextColor(...C_MUTED);
+  doc.text(uneLigne(doc, `${assoc.name} | Agreste ${zone} | ${num(effectiveHa, 2)} ha`, 182), 14, y);
+  y += 2.5;
+
+  const econBoxH = 52;
   doc.setFillColor(...C_BG_CARD);
   doc.setDrawColor(...C_BORDER);
   doc.roundedRect(14, y, 182, econBoxH, 2, 2, "FD");
 
-  // Colonne gauche : rendements et produit brut
+  // Colonne gauche : rendement, produit, marge et référence
   drawKvList(
     doc,
     [
-      ["Rendement combine estime", `${fmt(econ.totalYieldQha, " q/ha")} (LER ${econ.lerMid.toFixed(2)})`],
-      ["Produit brut estime", fmt(econ.grossRevenueEurHa, EUR_HA)],
-      ["Charges operationnelles", fmt(econ.costs.totalOperationalEurHa, EUR_HA)],
-      ["Marge brute estimee / ha", fmt(econ.grossMarginEurHa, EUR_HA)],
-      [`Marge brute estimee (${fmt(effectiveHa, " ha")}, par an)`, fmt(econ.grossMarginTotalEur, " EUR")],
+      ["Rendement combiné estimé", `${num(econ.totalYieldQha, 1)} q/ha (LER ${num(econ.lerMid, 2)})`],
+      ["Produit brut estimé", `${num(econ.grossRevenueEurHa)}${EUR_HA}`],
+      ["Charges opérationnelles estimées", `${num(econ.costs.totalOperationalEurHa)}${EUR_HA}`],
+      ["Marge brute estimée / ha", `${num(econ.grossMarginEurHa)}${EUR_HA}`],
+      [`Marge ${nomRef.toLowerCase()} (référence)`, `${num(refHa)}${EUR_HA}`],
+      ["Écart / ha vs référence", `${deltaHa >= 0 ? "+" : ""}${num(deltaHa)}${EUR_HA}`],
     ],
     18,
-    y + 6.5,
+    y + 6,
     83,
     6.4,
   );
 
-  // Colonne droite : détail des charges et économies d'intrants
+  // Colonne droite : détail des charges, comme la bande de l'onglet Comparatif
   drawKvList(
     doc,
     [
-      ["Semences (melange)", fmt(econ.costs.seedsEurHa, EUR_HA)],
-      ["Engrais & azote", `${fmt(econ.costs.fertilizerEurHa, EUR_HA)} (-${econ.nSavingRatePct}% estime)`],
-      ["Produits phytosanitaires", `${fmt(econ.costs.phytoEurHa, EUR_HA)} (-${econ.pSavingRatePct}% estime)`],
-      [SORTING_LABEL, fmt(econ.costs.sortingEurHa, EUR_HA)],
-      ["Semis en deux passages", fmt(econ.costs.mechanizationEurHa, EUR_HA)],
+      ["Semences (mélange)", `${num(econ.costs.seedsEurHa)}${EUR_HA}`],
+      ["Engrais & azote", `${num(econ.costs.fertilizerEurHa)}${EUR_HA}${econ.nSavingRatePct > 0 ? ` (-${econ.nSavingRatePct} % estimé)` : ""}`],
+      ["Produits phytosanitaires", `${num(econ.costs.phytoEurHa)}${EUR_HA}${econ.pSavingRatePct > 0 ? ` (-${econ.pSavingRatePct} % estimé)` : ""}`],
+      ["Triage & séparation", `${num(econ.costs.sortingEurHa)}${EUR_HA}`],
+      ["Semis en deux passages", `${num(econ.costs.mechanizationEurHa)}${EUR_HA}`],
+      ["Total charges", `${num(econ.costs.totalOperationalEurHa)}${EUR_HA}`],
     ],
     109,
-    y + 6.5,
+    y + 6,
     83,
     6.4,
   );
 
-  return y + econBoxH + 6;
+  // Bandeau : marge sur la parcelle et écart annuel avec la référence
+  const by = y + econBoxH - 4.5;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(...C_DARK);
+  doc.text(
+    uneLigne(
+      doc,
+      `Marge brute estimée sur ${num(effectiveHa, 2)} ha, par an : ${num(econ.grossMarginTotalEur)} EUR contre ${num(totalRef)} EUR pour ${nomRef.toLowerCase()} (référence)`,
+      140,
+    ),
+    18,
+    by,
+  );
+  doc.setTextColor(...(totalDelta >= 0 ? C_GREEN : ([160, 50, 50] as [number, number, number])));
+  doc.text(`${totalDelta >= 0 ? "+" : ""}${safe(num(totalDelta))} EUR / an`, 192, by, { align: "right" });
+
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(6.8);
+  doc.setTextColor(...C_MUTED);
+  const note = clampLines(
+    doc,
+    `Estimations indicatives en année normale : bilan hydrique FAO-33, facteur régional Agreste x${num(econ.agresteFactor, 2)}, prix moyens indicatifs 2024-2026 (sources : Agreste, FAO). ` +
+      (seule
+        ? `Référence : ${nomRef.toLowerCase()}, chiffré sur ce champ avec les mêmes données (pas forcément la culture en place).`
+        : `Référence : repère de ${HYPOTHESES_DEFAUT.profitHa} EUR/ha (pas de culture seule chiffrable pour ce mélange).`),
+    182,
+    2,
+  );
+  doc.text(note, 14, y + econBoxH + 3.5);
+  let yRef = y + econBoxH + 3.5 + note.length * 3.2 + 1.5;
+
+  // Repères de l'onglet Comparatif : culture en place (RPG) si elle est chiffrée, puis principale seule
+  for (const c of comparaisonsMarge(econ, effectiveHa)) {
+    const ecart = `${c.ecartHa >= 0 ? "+" : ""}${num(c.ecartHa)} EUR/ha (${c.ecartTotalEur >= 0 ? "+" : ""}${num(c.ecartTotalEur)} EUR/an)`;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...(c.ecartHa >= 0 ? C_GREEN : ([160, 50, 50] as [number, number, number])));
+    doc.text(safe(ecart), 196, yRef, { align: "right" });
+    const ecartW = doc.getTextWidth(safe(ecart)) + 4;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...C_TEXT);
+    const detail = `${c.titre} : ${c.libelle}, ${num(c.margeRefHa)} EUR/ha de marge brute${c.rendementNonAjuste ? ", rendement moyen national non ajusté" : ""}`;
+    doc.text(uneLigne(doc, detail, 182 - ecartW), 14, yRef);
+    yRef += 3.8;
+  }
+  return yRef + 3;
 }
 
-type Subsidy = (typeof EUROPEAN_SUBSIDIES)[number];
+const ELIGIBILITE_LABEL: Record<Eligibilite, string> = {
+  oui: "Éligible",
+  possible: "Possible",
+  non: "Non éligible",
+};
 
-/** Estimation annuelle d'une aide pour la surface de la parcelle (vide si l'aide n'est pas à l'hectare). */
-function subsidyEstimate(sub: Subsidy, effectiveHa: number): string {
-  if (!sub.perHaEur || effectiveHa <= 0) return "";
-  const low = Math.round(sub.perHaEur[0] * effectiveHa).toLocaleString("fr-FR");
-  const high = Math.round(sub.perHaEur[1] * effectiveHa).toLocaleString("fr-FR");
-  return ` (~${low}-${high} EUR/an)`;
-}
-
-/** Section 3 : aides européennes, nationales et, si la région est connue, régionales. */
-function drawSubsidies(ctx: ReportContext, detectedRegion: DetectedRegion | null | undefined, startY: number): void {
+/**
+ * Section 3 : aides publiques de l'association retenue, calculées comme l'onglet Aides avec ses réglages
+ * par défaut (surface de l'exploitation non saisie, ni bio ni montagne) : les points d'écorégime et son
+ * estimation supposent que la parcelle est toute la surface de l'exploitation, et le PDF le dit.
+ */
+function drawSubsidies(ctx: ReportContext, assoc: Association, detectedRegion: DetectedRegion | null | undefined, startY: number): void {
   const { doc, effectiveHa } = ctx;
+  const res = computeAides(assoc, effectiveHa, {
+    terresArablesHa: effectiveHa,
+    surfaceExploitationConnue: false,
+    bio: false,
+    montagne: false,
+  });
   const regTitleSuffix = detectedRegion ? ` - ${detectedRegion.regionName}` : "";
-  let y = drawSectionTitle(doc, `3. Aides publiques a la culture mixte${regTitleSuffix}`, 14, startY);
+  let y = drawSectionTitle(doc, `3. Aides publiques ${AIDES_CAMPAGNE} (indicatif)${regTitleSuffix}`, 14, startY);
 
-  const regionalMatch = detectedRegion?.regionCode
-    ? REGIONAL_SUBSIDIES.find((r) => r.regionCode === detectedRegion.regionCode)
-    : undefined;
+  const eco = res.ecoRegime;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.4);
+  doc.setTextColor(...C_DARK);
+  const code = res.codeTelepac ? `${res.codeTelepac.code} (${res.codeTelepac.libelle})` : `Culture principale (${res.sansCode})`;
+  doc.text(uneLigne(doc, `${res.typeMelange} | Code de déclaration proposé : ${code}`, 182), 14, y);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...C_TEXT);
+  const ecoLine = `Écorégime (${eco.categorie}) : ${eco.points} point${eco.points > 1 ? "s" : ""}, ${
+    eco.surfaceConnue
+      ? `${num(eco.partTerresArables * 100, 1)} % des terres arables`
+      : "si cette parcelle était toute votre surface (terres arables de l'exploitation à saisir dans l'onglet Aides)"
+  } | 4 points pour le niveau de base, 5 pour le supérieur`;
+  const ecoLines = clampLines(doc, ecoLine, 182, 2);
+  doc.text(ecoLines, 14, y + 3.8);
+  y += 3.8 + ecoLines.length * 3.4 + 3;
 
-  const summarySubsidies: Subsidy[] = [
-    EUROPEAN_SUBSIDIES[0], // Aide couplée légumineuses à graines & mélanges
-    EUROPEAN_SUBSIDIES[1], // Aide couplée fourragères & méteils
-    EUROPEAN_SUBSIDIES[2], // Écorégime
-    EUROPEAN_SUBSIDIES[3], // MAEC
-    NATIONAL_SUBSIDIES[0], // Plan Protéines FranceAgriMer matériel
-    NATIONAL_SUBSIDIES[2], // Crédits d'impôt Bio / HVE
-    ...(regionalMatch ? [regionalMatch] : []),
-  ];
-
-  const scopeBadge: Record<string, string> = {
-    europe: "PAC / UE",
-    france: "France",
-    region: regionalMatch?.regionName ?? "Region",
-  };
-
-  for (const sub of summarySubsidies) {
+  for (const a of res.aides) {
     // Bas de page atteint : les aides restantes sont omises plutôt que de déborder sur le pied de page.
-    if (y > 270) continue;
-    const estStr = subsidyEstimate(sub, effectiveHa);
+    if (y > 268) break;
+    const est = a.estimationEur != null ? `~ ${Math.round(a.estimationEur).toLocaleString("fr-FR")} EUR/an` : "";
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.4);
-    doc.setTextColor(...C_GREEN);
-    doc.text(safe(`[${scopeBadge[sub.scope]}]`), 14, y);
+    doc.setTextColor(...(a.eligibilite === "non" ? C_MUTED : C_GREEN));
+    const badge = `[${ELIGIBILITE_LABEL[a.eligibilite]}]`;
+    doc.text(badge, 14, y);
 
     doc.setTextColor(...C_DARK);
-    doc.text(safe(sub.title.slice(0, 62)), 36, y);
-
-    doc.setTextColor(...C_GREEN);
-    doc.text(safe(`${sub.amountLabel.slice(0, 32)}${estStr}`), 196, y, { align: "right" });
+    const estW = est ? doc.getTextWidth(safe(est)) + 4 : 0;
+    doc.text(uneLigne(doc, a.titre, 182 - 22 - estW), 36, y);
+    if (est) {
+      doc.setTextColor(...C_GREEN);
+      doc.text(safe(est), 196, y, { align: "right" });
+    }
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.9);
     doc.setTextColor(...C_MUTED);
-    const condLine = doc.splitTextToSize(safe(sub.conditions), 182)[0] ?? "";
-    doc.text(condLine, 14, y + 3.6);
+    const detail = est && a.estimationLabel ? `Estimation ${a.estimationLabel}. ${a.montant ?? ""}` : (a.montant ?? a.pourquoi);
+    doc.text(uneLigne(doc, detail, 182), 14, y + 3.6);
 
     doc.setDrawColor(238, 241, 239);
     doc.line(14, y + 5.2, 196, y + 5.2);
     y += 8.6;
   }
 
-  if (!regionalMatch && y <= 272) {
+  if (y <= 274) {
     doc.setFont("helvetica", "italic");
-    doc.setFontSize(7.1);
+    doc.setFontSize(6.9);
     doc.setTextColor(...C_MUTED);
-    doc.text(
-      safe("Aides regionales (FEADER / PCAE) : consultez le portail de votre Conseil regional ou l'onglet Aides de l'application."),
-      14,
-      y + 1,
+    const note = clampLines(
+      doc,
+      `Montants indicatifs : ${AIDES_ANNEE_MONTANTS} ; fixés chaque année par arrêté, à confirmer sur telepac ou auprès de votre DDT(M) avant toute décision. Sources : notices telepac, arrêtés publiés sur Légifrance, instruction DGPE sur l'écorégime.`,
+      182,
+      2,
     );
+    doc.text(note, 14, y);
   }
 }
 
@@ -1071,15 +1168,17 @@ function drawOutlookPage(ctx: ReportContext, detectedRegion: DetectedRegion | nu
   doc.addPage();
   drawHeader(
     doc,
-    `4/4 Climat 2050, Comparatif economique & Aides publiques | Parcelle ${ctx.parcelId.slice(0, 22)}`,
+    `4/4 Climat 2050, Comparatif économique & Aides publiques | Parcelle ${ctx.parcelId.slice(0, 22)}`,
     4,
     TOTAL_PAGES,
   );
 
   let y = drawClimateProjection(ctx, PAGE_TOP_Y);
-  const top1 = ctx.recommendations.top_associations[0];
-  if (top1) y = drawEconomics(ctx, top1, y);
-  drawSubsidies(ctx, detectedRegion, y);
+  const assoc = ctx.association;
+  if (assoc) {
+    y = drawEconomics(ctx, assoc, y);
+    drawSubsidies(ctx, assoc, detectedRegion, y);
+  }
   drawFooter(doc);
 }
 
@@ -1096,6 +1195,7 @@ export function buildReportPdf({
   geometry,
   surfaceHa,
   detectedRegion,
+  association,
 }: ReportPdfInput): jsPDF {
   const hasValidSurface = surfaceHa != null && Number.isFinite(surfaceHa) && surfaceHa > 0;
   const ctx: ReportContext = {
@@ -1106,6 +1206,7 @@ export function buildReportPdf({
     objLabel: OBJECTIVE_LABELS[recommendations.objective] ?? recommendations.objective,
     effectiveHa: hasValidSurface ? surfaceHa : (profile.parcel.surface_ha ?? 1),
     dateStr: new Date().toLocaleDateString("fr-FR"),
+    association: association ?? recommendations.top_associations[0],
   };
 
   drawInformationPage(ctx, geometry, detectedRegion);

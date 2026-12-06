@@ -130,4 +130,13 @@ describe("ReportPdf generator", () => {
     });
     expect(doc.getNumberOfPages()).toBe(4);
   });
+
+  it("reprend les chiffres de l'écran : référence du comparatif, réserve des aides, climat à la française", () => {
+    const recs = recommendCrops(sampleProfile, "rendement");
+    const txt = buildReportPdf({ profile: sampleProfile, recommendations: recs, surfaceHa: 4.54 }).output();
+    expect(txt).toContain("Marge blé dur seul \\(référence\\)");
+    expect(txt).toContain("Écart / ha vs référence");
+    expect(txt).toContain("si cette parcelle était toute votre surface");
+    expect(txt).toContain("13,8 -> 14,8");
+  });
 });
