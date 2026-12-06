@@ -226,7 +226,7 @@ export default function ParcelCard({
     setExpandedHelp((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const startEdit = () => {
-    if (!profile) return;
+    if (!profile || profileLoading) return;
     setDraft(makeDraft(profile));
     setEditing(true);
   };
@@ -354,10 +354,13 @@ export default function ParcelCard({
                     <span>Réinitialiser</span>
                   </button>
                 )}
+                {/* Pendant le chargement, chaque source arrivée remplace le profil : une saisie serait perdue */}
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
                   onClick={startEdit}
+                  disabled={profileLoading}
+                  title={profileLoading ? "Modifiable une fois toutes les données chargées" : undefined}
                 >
                   <Pencil size={13} />
                   <span>Modifier</span>

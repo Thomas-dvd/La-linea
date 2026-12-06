@@ -460,6 +460,11 @@ body {
   color: var(--accent);
 }
 
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-primary {
   border: 1px solid var(--accent);
   background: var(--accent);

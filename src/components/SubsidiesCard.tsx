@@ -45,9 +45,8 @@ export default function SubsidiesCard({
       .then((res) => {
         if (cancelled) return;
         setDetected(res);
-        if (res?.regionCode) {
-          setSelectedRegionCode(res.regionCode);
-        }
+        // Sans région (parcelle hors France), ne pas garder le filtre de la parcelle précédente
+        setSelectedRegionCode(res?.regionCode ?? "");
       })
       // Région introuvable : la liste nationale reste affichée, sans plantage
       .catch(() => {
