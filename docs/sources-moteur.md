@@ -57,7 +57,7 @@ audits complets, avec chaque source.
 ## Limites connues
 
 - Les références légumes datent de 2018 et ne sont pas actualisées en euros 2026.
-- Douze associations du catalogue n'ont pas de mesure de LER publiée ; leur fourchette reste une estimation.
+- Chaque association porte un champ `ler_source` (statut publié, analogie ou estimation, avec référence et URL). Au 2026-12-06 : 2 publiées, 6 par analogie, 20 estimations dont la fourchette reste à confirmer.
 - Le blé dur associé au pois chiche peut encore remonter en Bretagne ou en Alsace : aucun critère
   d'humidité printanière n'est modélisé. La charge d'engrais du blé dur (205 €/ha) n'est pas vérifiée.
 - Une seule rétention type (80 %) sert pour toutes les cultures : les cultures de printemps et d'été sont
