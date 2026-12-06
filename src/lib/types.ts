@@ -13,11 +13,11 @@ export interface SoilProfile {
   sandPct: number;
   siltPct: number;
   /** Carbone organique g/kg */
-  socGkg: number;
+  socGkg: number | null;
   /** Azote total g/kg */
-  nitrogenGkg: number;
+  nitrogenGkg: number | null;
   /** Densité apparente kg/dm³ */
-  bulkDensity: number;
+  bulkDensity: number | null;
   /** Capacité d'échange cationique cmol(c)/kg */
   cec?: number;
   textureClass: string;
@@ -59,6 +59,10 @@ export interface ClimateSummary {
   windDominantDirDeg?: number | null;
   monthly: { month: number; rainMm: number; et0Mm: number; tMean: number }[];
   source: string;
+  /** Service réellement utilisé pour la série journalière. */
+  provider?: "open-meteo-era5" | "nasa-power";
+  /** Méthode de l'ETP de référence (ET0). */
+  et0Method?: string;
 }
 
 export interface ReliefSummary {

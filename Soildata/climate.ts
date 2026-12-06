@@ -245,13 +245,18 @@ async function fromOpenMeteo(lon: number, lat: number): Promise<ClimateSummary> 
       windGustKmh: d.daily.wind_gusts_10m_max,
       windDirDeg: d.daily.wind_direction_10m_dominant,
     },
-    `Open-Meteo Historical API (réanalyse ERA5 / ERA5-Land, Copernicus), ${START_YEAR}–${END_YEAR}`,
+    `Open-Meteo Historical API (réanalyse ERA5 / ERA5-Land, Copernicus), ${START_YEAR}–${END_YEAR}, ETP Penman-Monteith FAO-56`,
   );
   if (!resume) throw new Error("Open-Meteo (ERA5) : aucune année complète");
-  return resume;
+  // et0_fao_evapotranspiration : ET0 Penman-Monteith FAO-56 calculée par Open-Meteo (documentation Historical Weather API)
+  return { ...resume, provider: "open-meteo-era5", et0Method: "Penman-Monteith FAO-56 (fournie par Open-Meteo)" };
 }
 
-/** ET0 Hargreaves-Samani (mm/j) — utilisée seulement en repli NASA POWER. */
+/**
+ * ET0 Hargreaves-Samani (mm/j), utilisée seulement en repli NASA POWER (pas de vent ni d'humidité demandés).
+ * FAO-56 (Allen et al., 1998) : éq. 52 (0,0023 × (Tmoy + 17,8) × √(Tmax − Tmin) × Ra), Ra éq. 21 en MJ/m²/j
+ * converti en mm/j par 0,408 (éq. 20), dr éq. 23, déclinaison éq. 24, angle horaire au coucher éq. 25.
+ */
 export function hargreavesEt0(tmax: number, tmin: number, lat: number, doy: number): number {
   const phi = (lat * Math.PI) / 180;
   const dr = 1 + 0.033 * Math.cos((2 * Math.PI * doy) / 365);
@@ -289,10 +294,10 @@ async function fromNasaPower(lon: number, lat: number): Promise<ClimateSummary> 
   const resume = summarizeClimate(
     { dates, tmax, tmin, tmean: keys.map((k) => clean(p.T2M[k])), rain: keys.map((k) => Math.max(0, clean(p.PRECTOTCORR[k]) || 0)),
       et0: dates.map((dt, i) => hargreavesEt0(tmax[i], tmin[i], lat, doyOf(dt))) },
-    `NASA POWER (MERRA-2), ${START_YEAR}–${END_YEAR}, ET0 Hargreaves`,
+    `NASA POWER (MERRA-2), ${START_YEAR}–${END_YEAR}, ETP Hargreaves-Samani (FAO-56 éq. 52)`,
   );
   if (!resume) throw new Error("NASA POWER : aucune année complète");
-  return resume;
+  return { ...resume, provider: "nasa-power", et0Method: "Hargreaves-Samani (FAO-56 éq. 52), calculée par TERRA à partir des températures" };
 }
 
 /**
@@ -327,17 +332,68 @@ export function reinitialiserBlocageOpenMeteo() {
   }
 }
 
-/** Climat des 10 dernières années : Open-Meteo, avec repli NASA POWER immédiat (aucune relance d'Open-Meteo). */
+/**
+ * Cache local du résumé climatique, par coordonnées arrondies à 0,01° (environ 1 km, plus fin que la maille
+ * ERA5-Land de 0,1° indiquée par Open-Meteo) : une même parcelle garde les mêmes chiffres d'une session à
+ * l'autre, même si Open-Meteo répond 429 un jour et pas le lendemain. L'entrée est datée ; elle est
+ * ignorée si la période de référence a changé ou au bout de `CLIMAT_CACHE_TTL_MS`.
+ */
+const CLIMAT_CACHE_PREFIXE = "terra:climat:v1:";
+export const CLIMAT_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 30;
+
+interface EntreeCacheClimat { date: string; periode: string; resume: ClimateSummary }
+
+function stockageLocal(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function cleCacheClimat(lon: number, lat: number): string {
+  return `${CLIMAT_CACHE_PREFIXE}${lat.toFixed(2)},${lon.toFixed(2)}`;
+}
+
+/** Résumé mis en cache pour ces coordonnées, s'il est encore valable (même période, moins de 30 jours). */
+export function lireCacheClimat(lon: number, lat: number, maintenant = Date.now()): ClimateSummary | null {
+  try {
+    const brut = stockageLocal()?.getItem(cleCacheClimat(lon, lat));
+    if (!brut) return null;
+    const e = JSON.parse(brut) as EntreeCacheClimat;
+    if (e.periode !== `${START_YEAR}–${END_YEAR}`) return null;
+    if (!(maintenant - Date.parse(e.date) < CLIMAT_CACHE_TTL_MS)) return null;
+    return e.resume?.monthly?.length === 12 ? e.resume : null;
+  } catch {
+    return null;
+  }
+}
+
+function ecrireCacheClimat(lon: number, lat: number, resume: ClimateSummary): void {
+  try {
+    const e: EntreeCacheClimat = { date: new Date().toISOString(), periode: `${START_YEAR}–${END_YEAR}`, resume };
+    stockageLocal()?.setItem(cleCacheClimat(lon, lat), JSON.stringify(e));
+  } catch {
+    /* quota plein ou stockage indisponible : pas de cache */
+  }
+}
+
+/** Climat des 10 dernières années : cache local, sinon Open-Meteo, avec repli NASA POWER immédiat. */
 export async function fetchClimate(lon: number, lat: number): Promise<ClimateSummary> {
+  const enCache = lireCacheClimat(lon, lat);
+  if (enCache) return enCache;
+  let resume: ClimateSummary | null = null;
   if (!openMeteoBloque()) {
     try {
-      return await fromOpenMeteo(lon, lat);
+      resume = await fromOpenMeteo(lon, lat);
     } catch (e) {
       if ((e as { status?: number }).status === 429) bloquerOpenMeteo();
       console.warn("Open-Meteo indisponible, repli NASA POWER", e);
     }
   }
-  return fromNasaPower(lon, lat);
+  resume ??= await fromNasaPower(lon, lat);
+  ecrireCacheClimat(lon, lat, resume);
+  return resume;
 }
 
 export interface ForecastDay { date: string; tmin: number; tmax: number; rain: number; et0: number; frost: boolean }

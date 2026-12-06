@@ -5,7 +5,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import type { ParcelProfile } from "../../Recommendation";
-import { aspectLabel, avertissementSecours, textureClass } from "../../Soildata";
+import { aspectLabel, avertissementSecours, estValeurType, libelleDrainage, MENTION_VALEUR_TYPE, textureClass } from "../../Soildata";
 import { fmt, surfaceParcelleHa } from "../lib/geo";
 import { cropLabel, RPG_LATEST, type RpgFeature } from "../lib/data/rpg";
 import type { ParcelGeometry } from "../lib/types";
@@ -227,11 +227,27 @@ function texteTexture(soil: ParcelProfile["soil"] | undefined): string {
   return `${fmt(t.clay_pct, 0)} % · ${fmt(t.silt_pct, 0)} % · ${fmt(t.sand_pct, 0)} %`;
 }
 
-/** ETP annuelle suivie du bilan hydrique entre parenthèses, ou « n.d. ». */
+/** ETP annuelle suivie du bilan annuel pluie moins ETP, nommé explicitement, ou « n.d. ». */
 function texteEtp(climate: ParcelProfile["climate"] | undefined): string {
   const evapo = climate?.evapotranspiration;
   if (evapo?.annual_etp_mm == null) return ND;
-  return `${fmt(evapo.annual_etp_mm, 0)} mm (${fmt(evapo.water_balance_mm, 0)} mm)`;
+  const etp = `${fmt(evapo.annual_etp_mm, 0)} mm`;
+  if (evapo.water_balance_mm == null) return etp;
+  const bilan = evapo.water_balance_mm;
+  const signe = bilan > 0 ? "+" : "";
+  return `${etp} · bilan pluie − ETP : ${signe}${fmt(bilan, 0)} mm`;
+}
+
+/** Mention placée à côté d'une valeur issue du profil de repli : jamais présentée comme propre à la parcelle. */
+function MentionValeurType({ actif }: Readonly<{ actif: boolean }>) {
+  if (!actif) return null;
+  return <small className="note-approche"> ({MENTION_VALEUR_TYPE})</small>;
+}
+
+/** Ligne « Source » sous un groupe : service réellement utilisé, ou mention de valeur type. */
+function LigneSource({ texte }: Readonly<{ texte: string | null | undefined }>) {
+  if (!texte) return null;
+  return <small className="note-approche" style={{ display: "block", marginTop: 6 }}>Source : {texte}</small>;
 }
 
 function makeDraft(profile: ParcelProfile): EditDraft {
@@ -419,6 +435,9 @@ export default function ParcelCard({
   const history = profile?.history?.rotation_history ?? [];
   // Une source n'a pas répondu : ses valeurs viennent d'une autre parcelle (données de démonstration)
   const secours = avertissementSecours(profile?.metadata);
+  const valeurTypeSol = estValeurType(profile?.metadata, "soil");
+  const valeurTypeClimat = estValeurType(profile?.metadata, "climate");
+  const valeurTypeRelief = estValeurType(profile?.metadata, "relief");
 
   return (
     <section className="parcel-info-panel" aria-label="Informations Soildata">
@@ -492,7 +511,7 @@ export default function ParcelCard({
             <dl className="kv-list">
               <div>
                 <dt>Texture</dt>
-                <dd>{soil?.texture.texture_class ?? ND}</dd>
+                <dd>{soil?.texture.texture_class ?? ND}<MentionValeurType actif={valeurTypeSol} /></dd>
               </div>
               <div>
                 <dt>Argile / Limon / Sable (%)</dt>
@@ -536,6 +555,7 @@ export default function ParcelCard({
                   ) : (
                     texteTexture(soil)
                   )}
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
               <div>
@@ -544,6 +564,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="ph" step="0.1" min={3.5} max={9.5} aria-label="pH">
                     {fmt(soil?.ph, 2)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
               <div>
@@ -552,6 +573,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="organicMatterPct" step="0.1" min={0} max={40} aria-label="Matière organique (%)">
                     {siDefini(soil?.fertility.organic_matter_pct, (v) => `${fmt(v, 1)} %`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
               <div>
@@ -560,6 +582,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="cec" step="0.5" min={0} aria-label="CEC">
                     {siDefini(soil?.fertility.cec_cmol_kg, (v) => `${fmt(v, 1)} cmol/kg`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
               <div>
@@ -578,20 +601,26 @@ export default function ParcelCard({
                       aria-label="Drainage"
                     >
                       <option value="filtrant">filtrant</option>
-                      <option value="modere">modere</option>
+                      <option value="modere">modéré</option>
                       <option value="hydromorphe">hydromorphe</option>
                     </select>
                   ) : (
-                    soil?.drainage.class ?? ND
+                    libelleDrainage(soil?.drainage.class) ?? ND
                   )}
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
               <div>
                 <dt>Réserve utile (mm)</dt>
                 <dd>
                   <ChampNombre edition={edition} champ="awcMm" step="5" min={10} max={350} aria-label="Réserve utile (mm)">
-                    {siDefini(soil?.drainage.available_water_capacity_mm, (v) => `${fmt(v, 0)} mm`)}
+                    {siDefini(soil?.drainage.available_water_capacity_mm, (v) =>
+                      soil?.drainage.available_water_capacity_depth_cm
+                        ? `${fmt(v, 0)} mm sur ${fmt(soil.drainage.available_water_capacity_depth_cm, 0)} cm`
+                        : `${fmt(v, 0)} mm`,
+                    )}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
               <div>
@@ -600,9 +629,16 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="coarsePct" step="1" min={0} max={100} aria-label="Cailloux (%)">
                     {siDefini(soil?.depth_and_stoniness.coarse_fragments_pct, (v) => `${fmt(v, 0)} %`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeSol} />
                 </dd>
               </div>
             </dl>
+            <LigneSource texte={profile.metadata.sources.soil} />
+            {!valeurTypeSol && soil?.drainage.available_water_capacity_method && (
+              <small className="note-approche" style={{ display: "block" }}>
+                Réserve utile : {soil.drainage.available_water_capacity_method}. Drainage : {soil.drainage.class_method ?? "présumé d'après la texture"}.
+              </small>
+            )}
             <AideDepliable ouvert={Boolean(expandedHelp.soil)} onBasculer={() => toggleHelp("soil")}>
               La texture, le pH et la matière organique conditionnent la vie microbienne et la disponibilité des nutriments. Une réserve utile (RU) élevée et un bon drainage sécurisent la résilience face aux sécheresses ou aux excès d'eau.
             </AideDepliable>
@@ -617,6 +653,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="meanTempC" step="0.1" aria-label="Température moyenne">
                     {siDefini(climate?.temperatures.annual_mean_c, (v) => `${fmt(v, 1)} °C`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -625,6 +662,7 @@ export default function ParcelCard({
                   {climate?.temperatures.min_extreme_c != null
                     ? `${fmt(climate.temperatures.min_extreme_c, 1)} °C / ${fmt(climate.temperatures.max_extreme_c, 1)} °C`
                     : ND}
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -633,6 +671,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="annualRainMm" step="10" min={0} aria-label="Précipitations annuelles">
                     {siDefini(climate?.precipitation.annual_mm, (v) => `${fmt(v, 0)} mm`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -641,6 +680,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="annualEtpMm" step="10" min={0} aria-label="ETP annuelle">
                     {texteEtp(climate)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -649,6 +689,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="summerDeficitMm" step="5" min={0} aria-label="Déficit estival">
                     {siDefini(climate?.evapotranspiration.summer_deficit_mm, (v) => `${fmt(v, 0)} mm`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -657,6 +698,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="frostDays" step="1" min={0} max={365} aria-label="Jours de gel">
                     {fmt(climate?.frost.frost_days_per_year, 0)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -665,6 +707,7 @@ export default function ParcelCard({
                   {climate?.evapotranspiration.max_consecutive_dry_days != null
                     ? `${fmt(climate.evapotranspiration.max_consecutive_dry_days, 0)} j`
                     : ND}
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
               <div>
@@ -673,9 +716,17 @@ export default function ParcelCard({
                   {climate?.wind.mean_speed_kmh != null
                     ? `${fmt(climate.wind.mean_speed_kmh, 0)} km/h`
                     : ND}
+                  <MentionValeurType actif={valeurTypeClimat} />
                 </dd>
               </div>
             </dl>
+            <LigneSource texte={profile.metadata.sources.climate} />
+            {!valeurTypeClimat && climate?.evapotranspiration.et0_method && (
+              <small className="note-approche" style={{ display: "block" }}>
+                ETP de référence : {climate.evapotranspiration.et0_method}
+                {climate.reference_period ? `, moyenne ${climate.reference_period}` : ""}.
+              </small>
+            )}
             <AideDepliable ouvert={Boolean(expandedHelp.climate)} onBasculer={() => toggleHelp("climate")}>
               L'ETP (évapotranspiration potentielle) et le déficit estival mesurent la demande en eau des cultures. Associer plusieurs espèces permet de mieux couvrir le sol, de limiter l'évaporation directe et de répartir le risque climatique.
             </AideDepliable>
@@ -690,6 +741,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="altitudeM" step="1" aria-label="Altitude">
                     {siDefini(relief?.altitude_m, (v) => `${fmt(v, 0)} m`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeRelief} />
                 </dd>
               </div>
               <div>
@@ -698,6 +750,7 @@ export default function ParcelCard({
                   <ChampNombre edition={edition} champ="slopePct" step="0.5" min={0} aria-label="Pente">
                     {siDefini(relief?.slope_pct, (v) => `${fmt(v, 1)} %`)}
                   </ChampNombre>
+                  <MentionValeurType actif={valeurTypeRelief} />
                 </dd>
               </div>
               <div>
@@ -706,6 +759,7 @@ export default function ParcelCard({
                   {relief?.aspect_deg != null
                     ? `${aspectLabel(relief.aspect_deg)} (${relief.aspect_deg}°)`
                     : ND}
+                  <MentionValeurType actif={valeurTypeRelief} />
                 </dd>
               </div>
               <div>
@@ -715,10 +769,14 @@ export default function ParcelCard({
                 </dd>
               </div>
             </dl>
+            <LigneSource texte={profile.metadata.sources.relief} />
 
             {history.length > 0 && (
               <div className="history-strip">
-                <span className="history-label">Historique RPG</span>
+                <span className="history-label">
+                  Historique RPG
+                  <MentionValeurType actif={estValeurType(profile.metadata, "history")} />
+                </span>
                 <div className="history-tags">
                   {history.map((h) => (
                     <span key={h.year} className="tag">
