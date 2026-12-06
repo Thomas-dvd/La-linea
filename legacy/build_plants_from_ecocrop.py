@@ -20,11 +20,18 @@ from typing import Any
 ECOCROP_URL = "https://raw.githubusercontent.com/OpenCLIM/ecocrop/main/EcoCrop_DB.csv"
 
 
+# Seul hôte que ce script a le droit d'interroger
+HOTES_AUTORISES = {"raw.githubusercontent.com"}
+
+
 def _exiger_https(url: str) -> str:
-    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
-    if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    """N'ouvre que des adresses https vers un hôte connu : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    adresse = urllib.parse.urlparse(url)
+    if adresse.scheme != "https" or adresse.hostname not in HOTES_AUTORISES:
+        raise ValueError(f"Adresse refusée (https vers {', '.join(sorted(HOTES_AUTORISES))} attendu) : {url}")
     return url
+
+
 OUT_PATH = Path(__file__).resolve().parents[1] / "Recommendation" / "data" / "plants.json"
 
 ECOCROP_SYNONYMS: dict[str, str] = {

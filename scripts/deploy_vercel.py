@@ -24,11 +24,18 @@ import urllib.request
 API = "https://api.vercel.com"
 
 
+# Seul hôte que ce script a le droit d'interroger
+HOTES_AUTORISES = {"api.vercel.com"}
+
+
 def _exiger_https(url: str) -> str:
-    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
-    if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    """N'ouvre que des adresses https vers un hôte connu : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    adresse = urllib.parse.urlparse(url)
+    if adresse.scheme != "https" or adresse.hostname not in HOTES_AUTORISES:
+        raise ValueError(f"Adresse refusée (https vers {', '.join(sorted(HOTES_AUTORISES))} attendu) : {url}")
     return url
+
+
 SKIP_DIRS = {"node_modules", "dist"}  # plus tout dossier caché (.git, .vercel…) ; docs/ part : le code importe sa documentation
 SKIP_ROOT_DIRS = {"data"}
 

@@ -21,11 +21,18 @@ from pathlib import Path
 BASE_URL = "https://entrepot.recherche.data.gouv.fr"
 
 
+# Seul hôte que ce script a le droit d'interroger
+HOTES_AUTORISES = {"entrepot.recherche.data.gouv.fr"}
+
+
 def _exiger_https(url: str) -> str:
-    """N'ouvre que des adresses https : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
-    if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError(f"Adresse refusée (https attendu) : {url}")
+    """N'ouvre que des adresses https vers un hôte connu : urllib accepte aussi file:// ou ftp://, qu'on refuse ici."""
+    adresse = urllib.parse.urlparse(url)
+    if adresse.scheme != "https" or adresse.hostname not in HOTES_AUTORISES:
+        raise ValueError(f"Adresse refusée (https vers {', '.join(sorted(HOTES_AUTORISES))} attendu) : {url}")
     return url
+
+
 DEFAULT_DATAVERSE = "rpg_complete_2023"
 CHUNK_SIZE = 1024 * 1024  # 1 MiB
 
