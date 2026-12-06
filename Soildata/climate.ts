@@ -37,6 +37,127 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+/** Valeur numérique exploitable (présente et finie). */
+const estFini = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+/** Arrondi au dixième. */
+const arrondi1 = (v: number) => Math.round(v * 10) / 10;
+
+/** Cumuls sur toutes les années complètes, alimentés jour par jour. */
+interface Cumuls {
+  rain: number; et0: number; tsum: number; tcount: number;
+  frost: number; heat: number; heavy: number; sun: number; sunCount: number;
+  gddW: number; gddS: number; deficit: number;
+  minExt: number; maxExt: number;
+  radSum: number; radCount: number;
+  windSum: number; windCount: number; windMaxGust: number;
+  sinDir: number; cosDir: number; dirCount: number;
+  droughtEvents: number;
+  monthly: { month: number; rainMm: number; et0Mm: number; tMean: number; c: number }[];
+}
+
+/** État propre à l'année en cours : pluie de saison, gels de printemps et d'automne, séquences sèches. */
+interface AnneeEnCours { gr: number; lf: number | null; ff: number | null; curDry: number; maxDry: number }
+
+function nouveauxCumuls(): Cumuls {
+  return {
+    rain: 0, et0: 0, tsum: 0, tcount: 0, frost: 0, heat: 0, heavy: 0, sun: 0, sunCount: 0,
+    gddW: 0, gddS: 0, deficit: 0, minExt: Infinity, maxExt: -Infinity,
+    radSum: 0, radCount: 0, windSum: 0, windCount: 0, windMaxGust: -Infinity,
+    sinDir: 0, cosDir: 0, dirCount: 0, droughtEvents: 0,
+    monthly: Array.from({ length: 12 }, (_, m) => ({ month: m + 1, rainMm: 0, et0Mm: 0, tMean: 0, c: 0 })),
+  };
+}
+
+/** Températures du jour : moyenne annuelle et mensuelle, extrêmes absolus. */
+function cumulerTemperatures(c: Cumuls, m: number, tm: number, tn: number, tx: number) {
+  if (Number.isFinite(tm)) { c.tsum += tm; c.tcount++; c.monthly[m - 1].tMean += tm; c.monthly[m - 1].c++; }
+  if (Number.isFinite(tn) && tn < c.minExt) c.minExt = tn;
+  if (Number.isFinite(tx) && tx > c.maxExt) c.maxExt = tx;
+}
+
+/** Séquence sèche (pluie < 1 mm) : longueur courante, maximum de l'année, épisode compté au 14e jour. */
+function cumulerSecheresse(c: Cumuls, a: AnneeEnCours, r: number) {
+  if (r < 1.0) {
+    a.curDry++;
+    if (a.curDry > a.maxDry) a.maxDry = a.curDry;
+    if (a.curDry === 14) c.droughtEvents++;
+  } else {
+    a.curDry = 0;
+  }
+}
+
+/** Jour de gel : dernier gel de printemps (avant le 182e jour), premier gel d'automne ensuite. */
+function cumulerGel(c: Cumuls, a: AnneeEnCours, tn: number, doy: number) {
+  if (!(Number.isFinite(tn) && tn < 0)) return;
+  c.frost++;
+  if (doy < 182) a.lf = doy;
+  else if (a.ff == null) a.ff = doy;
+}
+
+/** Indices saisonniers : chaleur estivale, fortes pluies, pluie de saison, déficit d'été, degrés-jours. */
+function cumulerIndicesSaisonniers(c: Cumuls, a: AnneeEnCours, m: number, r: number, e: number, tm: number, tx: number) {
+  if (Number.isFinite(tx) && tx > 32 && m >= 5 && m <= 7) c.heat++;
+  if (r > 30) c.heavy++;
+  if (m >= 4 && m <= 9) a.gr += r;
+  if (m >= 6 && m <= 8) c.deficit += e - r;
+  if (Number.isFinite(tm) && (m >= 10 || m <= 7)) c.gddW += Math.max(0, tm);
+  if (Number.isFinite(tm) && m >= 4 && m <= 9) c.gddS += Math.max(0, tm - 6);
+}
+
+/** Séries facultatives : ensoleillement, rayonnement, vent moyen, rafale maximale et direction (moyenne vectorielle). */
+function cumulerSeriesOptionnelles(c: Cumuls, s: DailySeries, i: number) {
+  const ss = s.sunshineS?.[i];
+  if (estFini(ss)) { c.sun += ss / 3600; c.sunCount++; }
+  const rad = s.radiationMj?.[i];
+  if (estFini(rad)) { c.radSum += rad; c.radCount++; }
+  const ws = s.windSpeedKmh?.[i];
+  if (estFini(ws)) { c.windSum += ws; c.windCount++; }
+  const wg = s.windGustKmh?.[i];
+  if (estFini(wg) && wg > c.windMaxGust) c.windMaxGust = wg;
+  const wd = s.windDirDeg?.[i];
+  if (estFini(wd)) {
+    const radDeg = (wd * Math.PI) / 180;
+    c.sinDir += Math.sin(radDeg);
+    c.cosDir += Math.cos(radDeg);
+    c.dirCount++;
+  }
+}
+
+/** Intègre un jour de la série dans les cumuls globaux et ceux de l'année en cours. */
+function cumulerJour(c: Cumuls, a: AnneeEnCours, s: DailySeries, i: number) {
+  const d = s.dates[i];
+  const m = +d.slice(5, 7);
+  const r = Number.isFinite(s.rain[i]) ? s.rain[i] : 0;
+  const e = Number.isFinite(s.et0[i]) ? s.et0[i] : 0;
+  const tm = s.tmean[i], tn = s.tmin[i], tx = s.tmax[i];
+  c.rain += r; c.et0 += e;
+  cumulerTemperatures(c, m, tm, tn, tx);
+  c.monthly[m - 1].rainMm += r; c.monthly[m - 1].et0Mm += e;
+  cumulerSecheresse(c, a, r);
+  cumulerGel(c, a, tn, doyOf(d));
+  cumulerIndicesSaisonniers(c, a, m, r, e, tm, tx);
+  cumulerSeriesOptionnelles(c, s, i);
+}
+
+/** Moyenne d'une série facultative, seulement si elle couvre plus de 300 jours par an en moyenne. */
+const moyenneSiCouverte = (somme: number, nb: number, n: number) => (nb > 300 * n ? arrondi1(somme / nb) : null);
+/** Arrondi au dixième d'un extrême, null s'il n'a jamais été observé. */
+const extremeOuNull = (v: number) => (Number.isFinite(v) ? arrondi1(v) : null);
+
+/** Indicateurs dérivés des valeurs annuelles : variabilité de la pluie de saison, sécheresse, vent dominant. */
+function indicateursAnnuels(c: Cumuls, maxDryByYear: number[], growingRainByYear: number[]) {
+  const meanGr = growingRainByYear.reduce((a, b) => a + b, 0) / (growingRainByYear.length || 1);
+  const sdGr = Math.sqrt(growingRainByYear.reduce((a, b) => a + (b - meanGr) ** 2, 0) / (growingRainByYear.length || 1));
+  const meanMaxDry = maxDryByYear.length ? maxDryByYear.reduce((a, b) => a + b, 0) / maxDryByYear.length : null;
+  const dominantDir = c.dirCount > 0 ? Math.round(((Math.atan2(c.sinDir, c.cosDir) * 180) / Math.PI + 360) % 360) : null;
+  return {
+    meanGr,
+    rainVariability: meanGr ? sdGr / meanGr : 0,
+    maxConsecutiveDryDays: meanMaxDry != null ? Math.round(meanMaxDry) : null,
+    dominantDir,
+  };
+}
+
 /**
  * Agrège une série journalière en indicateurs agroclimatiques (fonction pure, testée).
  * Renvoie null s'il n'y a aucune année complète (au moins 360 jours) : des moyennes calculées sur rien
@@ -52,104 +173,48 @@ export function summarizeClimate(s: DailySeries, source: string): ClimateSummary
   const fullYears = [...years.entries()].filter(([, idx]) => idx.length >= 360);
   if (!fullYears.length) return null;
   const n = fullYears.length;
-  let rain = 0, et0 = 0, tsum = 0, tcount = 0, frost = 0, heat = 0, heavy = 0, sun = 0, sunCount = 0;
-  let gddW = 0, gddS = 0, deficit = 0;
-  let minExt = Infinity, maxExt = -Infinity;
-  let radSum = 0, radCount = 0;
-  let windSum = 0, windCount = 0, windMaxGust = -Infinity;
-  let sinDir = 0, cosDir = 0, dirCount = 0;
-  let droughtEvents = 0;
+  const c = nouveauxCumuls();
   const maxDryByYear: number[] = [];
   const growingRainByYear: number[] = [];
   const lastFrost: number[] = [];
   const firstFrost: number[] = [];
-  const monthly = Array.from({ length: 12 }, (_, m) => ({ month: m + 1, rainMm: 0, et0Mm: 0, tMean: 0, c: 0 }));
 
   for (const [, idx] of fullYears) {
-    let gr = 0, lf: number | null = null, ff: number | null = null;
-    let curDry = 0, maxDry = 0;
-    for (const i of idx) {
-      const d = s.dates[i];
-      const m = +d.slice(5, 7);
-      const doy = doyOf(d);
-      const r = Number.isFinite(s.rain[i]) ? s.rain[i] : 0;
-      const e = Number.isFinite(s.et0[i]) ? s.et0[i] : 0;
-      const tm = s.tmean[i], tn = s.tmin[i], tx = s.tmax[i];
-      rain += r; et0 += e;
-      if (Number.isFinite(tm)) { tsum += tm; tcount++; monthly[m - 1].tMean += tm; monthly[m - 1].c++; }
-      if (Number.isFinite(tn) && tn < minExt) minExt = tn;
-      if (Number.isFinite(tx) && tx > maxExt) maxExt = tx;
-      monthly[m - 1].rainMm += r; monthly[m - 1].et0Mm += e;
-      if (r < 1.0) {
-        curDry++;
-        if (curDry > maxDry) maxDry = curDry;
-        if (curDry === 14) droughtEvents++;
-      } else {
-        curDry = 0;
-      }
-      if (Number.isFinite(tn) && tn < 0) {
-        frost++;
-        if (doy < 182) lf = doy;
-        else if (ff == null) ff = doy;
-      }
-      if (Number.isFinite(tx) && tx > 32 && m >= 5 && m <= 7) heat++;
-      if (r > 30) heavy++;
-      if (m >= 4 && m <= 9) gr += r;
-      if (m >= 6 && m <= 8) deficit += e - r;
-      if (Number.isFinite(tm) && (m >= 10 || m <= 7)) gddW += Math.max(0, tm);
-      if (Number.isFinite(tm) && m >= 4 && m <= 9) gddS += Math.max(0, tm - 6);
-      const ss = s.sunshineS?.[i];
-      if (ss != null && Number.isFinite(ss)) { sun += ss / 3600; sunCount++; }
-      const rad = s.radiationMj?.[i];
-      if (rad != null && Number.isFinite(rad)) { radSum += rad; radCount++; }
-      const ws = s.windSpeedKmh?.[i];
-      if (ws != null && Number.isFinite(ws)) { windSum += ws; windCount++; }
-      const wg = s.windGustKmh?.[i];
-      if (wg != null && Number.isFinite(wg) && wg > windMaxGust) windMaxGust = wg;
-      const wd = s.windDirDeg?.[i];
-      if (wd != null && Number.isFinite(wd)) {
-        const radDeg = (wd * Math.PI) / 180;
-        sinDir += Math.sin(radDeg);
-        cosDir += Math.cos(radDeg);
-        dirCount++;
-      }
-    }
-    maxDryByYear.push(maxDry);
-    growingRainByYear.push(gr);
-    if (lf != null) lastFrost.push(lf);
-    if (ff != null) firstFrost.push(ff);
+    const a: AnneeEnCours = { gr: 0, lf: null, ff: null, curDry: 0, maxDry: 0 };
+    for (const i of idx) cumulerJour(c, a, s, i);
+    maxDryByYear.push(a.maxDry);
+    growingRainByYear.push(a.gr);
+    if (a.lf != null) lastFrost.push(a.lf);
+    if (a.ff != null) firstFrost.push(a.ff);
   }
-  const meanGr = growingRainByYear.reduce((a, b) => a + b, 0) / (growingRainByYear.length || 1);
-  const sdGr = Math.sqrt(growingRainByYear.reduce((a, b) => a + (b - meanGr) ** 2, 0) / (growingRainByYear.length || 1));
-  const meanMaxDry = maxDryByYear.length ? maxDryByYear.reduce((a, b) => a + b, 0) / maxDryByYear.length : null;
-  const dominantDir = dirCount > 0 ? Math.round(((Math.atan2(sinDir, cosDir) * 180) / Math.PI + 360) % 360) : null;
+  const annuels = indicateursAnnuels(c, maxDryByYear, growingRainByYear);
   const yrs = fullYears.map(([y]) => y);
   return {
     years: fullYears.length,
     periodLabel: `${Math.min(...yrs)}–${Math.max(...yrs)}`,
-    annualRainMm: rain / n,
-    growingRainMm: meanGr,
-    annualEt0Mm: et0 / n,
-    summerDeficitMm: Math.max(0, deficit / n),
-    meanTempC: tcount ? tsum / tcount : Number.NaN,
-    gddWinterCrops: gddW / n,
-    gddSummerCrops: gddS / n,
-    frostDaysPerYear: frost / n,
+    annualRainMm: c.rain / n,
+    growingRainMm: annuels.meanGr,
+    annualEt0Mm: c.et0 / n,
+    summerDeficitMm: Math.max(0, c.deficit / n),
+    meanTempC: c.tcount ? c.tsum / c.tcount : Number.NaN,
+    gddWinterCrops: c.gddW / n,
+    gddSummerCrops: c.gddS / n,
+    frostDaysPerYear: c.frost / n,
     lastSpringFrostDoy: median(lastFrost),
     firstAutumnFrostDoy: median(firstFrost),
-    heatDaysPerYear: heat / n,
-    heavyRainDaysPerYear: heavy / n,
-    sunshineHoursPerYear: sunCount > 300 * n ? sun / n : null,
-    rainVariability: meanGr ? sdGr / meanGr : 0,
-    minExtremeC: Number.isFinite(minExt) ? Math.round(minExt * 10) / 10 : null,
-    maxExtremeC: Number.isFinite(maxExt) ? Math.round(maxExt * 10) / 10 : null,
-    droughtEventsPerYear: Math.round((droughtEvents / n) * 10) / 10,
-    maxConsecutiveDryDays: meanMaxDry != null ? Math.round(meanMaxDry) : null,
-    solarRadiationMjM2Day: radCount > 300 * n ? Math.round((radSum / radCount) * 10) / 10 : null,
-    windMeanSpeedKmh: windCount > 300 * n ? Math.round((windSum / windCount) * 10) / 10 : null,
-    windMaxGustKmh: Number.isFinite(windMaxGust) ? Math.round(windMaxGust * 10) / 10 : null,
-    windDominantDirDeg: dominantDir,
-    monthly: monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : Number.NaN })),
+    heatDaysPerYear: c.heat / n,
+    heavyRainDaysPerYear: c.heavy / n,
+    sunshineHoursPerYear: c.sunCount > 300 * n ? c.sun / n : null,
+    rainVariability: annuels.rainVariability,
+    minExtremeC: extremeOuNull(c.minExt),
+    maxExtremeC: extremeOuNull(c.maxExt),
+    droughtEventsPerYear: arrondi1(c.droughtEvents / n),
+    maxConsecutiveDryDays: annuels.maxConsecutiveDryDays,
+    solarRadiationMjM2Day: moyenneSiCouverte(c.radSum, c.radCount, n),
+    windMeanSpeedKmh: moyenneSiCouverte(c.windSum, c.windCount, n),
+    windMaxGustKmh: extremeOuNull(c.windMaxGust),
+    windDominantDirDeg: annuels.dominantDir,
+    monthly: c.monthly.map((m) => ({ month: m.month, rainMm: m.rainMm / n, et0Mm: m.et0Mm / n, tMean: m.c ? m.tMean / m.c : Number.NaN })),
     source,
   };
 }
@@ -197,6 +262,13 @@ export function hargreavesEt0(tmax: number, tmin: number, lat: number, doy: numb
   return Math.max(0, 0.0023 * 0.408 * ra * (tmean + 17.8) * Math.sqrt(Math.max(0, tmax - tmin)));
 }
 
+/** Tri lexicographique de clés textuelles (AAAAMMJJ), indépendant de la langue. */
+function comparerCles(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 async function fromNasaPower(lon: number, lat: number): Promise<ClimateSummary> {
   const url =
     `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX,T2M_MIN,T2M,PRECTOTCORR&community=AG` +
@@ -209,7 +281,7 @@ async function fromNasaPower(lon: number, lat: number): Promise<ClimateSummary> 
     },
   });
   const p = d.properties.parameter;
-  const keys = Object.keys(p.T2M).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); // clés AAAAMMJJ : ordre chronologique
+  const keys = Object.keys(p.T2M).sort(comparerCles); // clés AAAAMMJJ : ordre chronologique
   const clean = (v: number) => (v === -999 ? Number.NaN : v);
   const dates = keys.map((k) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`);
   const tmax = keys.map((k) => clean(p.T2M_MAX[k]));

@@ -225,60 +225,105 @@ export function parseBody(raw: unknown): { messages: Message[]; dossier: unknown
   return { messages, dossier: b.dossier ?? {} };
 }
 
-export default async function handler(req: Requete, res: Reponse) {
-  res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Content-Type-Options", "nosniff");
+/** Refus avec un statut HTTP et un message d'erreur JSON. */
+function refuser(res: Reponse, statut: number, message: string) {
+  res.status(statut).json({ error: message });
+}
+
+/** Taille du corps déjà lu (envoi par morceaux, sans Content-Length) ; Infinity s'il n'est pas sérialisable. */
+function tailleCorps(body: unknown): number {
+  try {
+    return typeof body === "string" ? body.length : (JSON.stringify(body) ?? "").length;
+  } catch {
+    return Infinity;
+  }
+}
+
+/**
+ * Contrôles préalables, dans l'ordre : méthode, origine, type JSON, taille annoncée, configuration,
+ * limite de débit, taille réelle, puis validation du corps. Répond et renvoie null au premier refus ;
+ * sinon renvoie la clé, le modèle et les messages validés (le dernier est une question).
+ */
+function controlerRequete(req: Requete, res: Reponse): { apiKey: string; model: string; parsed: { messages: Message[]; dossier: unknown } } | null {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-    res.status(405).json({ error: "Méthode non autorisée." });
-    return;
+    refuser(res, 405, "Méthode non autorisée.");
+    return null;
   }
   if (!allowedOrigin(req.headers.origin, req.headers.host)) {
-    res.status(403).json({ error: "Origine non autorisée." });
-    return;
+    refuser(res, 403, "Origine non autorisée.");
+    return null;
   }
   // JSON uniquement : impose une requête « préparée » (preflight) aux navigateurs tiers
   if (!estJson(req.headers["content-type"])) {
-    res.status(415).json({ error: "Requête invalide." });
-    return;
+    refuser(res, 415, "Requête invalide.");
+    return null;
   }
   const longueur = Number(req.headers["content-length"] ?? 0);
   if (!Number.isFinite(longueur) || longueur > MAX_BODY_BYTES) {
-    res.status(413).json({ error: "Requête trop volumineuse." });
-    return;
+    refuser(res, 413, "Requête trop volumineuse.");
+    return null;
   }
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
   if (!apiKey || !model) {
-    res.status(503).json({ error: "L'assistant n'est pas encore activé sur ce serveur." });
-    return;
+    refuser(res, 503, "L'assistant n'est pas encore activé sur ce serveur.");
+    return null;
   }
   if (rateLimited(rateKey(clientIp(req)))) {
-    res.status(429).json({ error: "Trop de questions d'affilée, réessayez dans une minute." });
-    return;
+    refuser(res, 429, "Trop de questions d'affilée, réessayez dans une minute.");
+    return null;
   }
   // Corps sans Content-Length (envoi par morceaux) : la taille est contrôlée après lecture
-  let taille: number;
-  try {
-    taille = typeof req.body === "string" ? req.body.length : (JSON.stringify(req.body) ?? "").length;
-  } catch {
-    taille = Infinity;
-  }
-  if (taille > MAX_BODY_BYTES) {
-    res.status(413).json({ error: "Requête trop volumineuse." });
-    return;
+  if (tailleCorps(req.body) > MAX_BODY_BYTES) {
+    refuser(res, 413, "Requête trop volumineuse.");
+    return null;
   }
   const parsed = parseBody(req.body);
   if (!parsed || !parsed.messages.length || parsed.messages[parsed.messages.length - 1].role !== "user") {
-    res.status(400).json({ error: "Requête invalide." });
-    return;
+    refuser(res, 400, "Requête invalide.");
+    return null;
   }
+  return { apiKey, model, parsed };
+}
+
+/** Conversation envoyée au modèle : l'historique commence par une question, à laquelle le dossier est accroché. */
+function construireMessages(parsed: { messages: Message[]; dossier: unknown }): Message[] {
   // L'historique tronqué doit commencer par une question : le dossier s'y accroche
   const firstUser = parsed.messages.findIndex((m) => m.role === "user");
   const messages = parsed.messages.slice(firstUser);
   // Bloc de données pour le modèle (texte brut, jamais rendu comme HTML)
   const blocDossier = ["<dossier>", serialiserDossier(parsed.dossier), "</dossier>", "", messages[0].content].join("\n");
   messages[0] = { role: "user", content: blocDossier };
+  return messages;
+}
+
+/**
+ * Échec du flux : message de délai dépassé, rien si le client a fermé l'onglet, sinon journal serveur
+ * (statut et code du fournisseur, sans le message qui peut citer la requête) et message générique.
+ */
+function terminerSurErreur(res: Reponse, err: unknown, horsDelai: boolean, annule: boolean) {
+  if (horsDelai) {
+    console.error("assistant_error", "timeout");
+    if (!res.writableEnded) res.end("\n\n(Réponse interrompue : délai dépassé.)");
+    return;
+  }
+  if (annule) return;
+  if (err instanceof OpenAI.APIError) console.error("assistant_error", err.status, err.code ?? "", err.param ?? "", err.type ?? "");
+  else console.error("assistant_error", "network", err instanceof Error ? err.name : "");
+  if (err instanceof OpenAI.RateLimitError) res.write("\n\n(Service saturé, réessayez dans un instant.)");
+  else if (err instanceof OpenAI.APIError) res.write("\n\n(L'assistant est momentanément indisponible.)");
+  else res.write("\n\n(Connexion à l'assistant impossible.)");
+  res.end();
+}
+
+export default async function handler(req: Requete, res: Reponse) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  const controle = controlerRequete(req, res);
+  if (!controle) return;
+  const { apiKey, model, parsed } = controle;
+  const messages = construireMessages(parsed);
 
   const client = new OpenAI({ apiKey, maxRetries: 1, timeout: PROVIDER_TIMEOUT_MS });
   // Onglet fermé : on arrête la génération (et la consommation) en cours
@@ -305,19 +350,7 @@ export default async function handler(req: Requete, res: Reponse) {
     }
     res.end();
   } catch (err) {
-    if (horsDelai) {
-      console.error("assistant_error", "timeout");
-      if (!res.writableEnded) res.end("\n\n(Réponse interrompue : délai dépassé.)");
-      return;
-    }
-    if (abort.signal.aborted) return;
-    // Journal serveur : statut et code d'erreur du fournisseur, sans le message (qui peut citer la requête)
-    if (err instanceof OpenAI.APIError) console.error("assistant_error", err.status, err.code ?? "", err.param ?? "", err.type ?? "");
-    else console.error("assistant_error", "network", err instanceof Error ? err.name : "");
-    if (err instanceof OpenAI.RateLimitError) res.write("\n\n(Service saturé, réessayez dans un instant.)");
-    else if (err instanceof OpenAI.APIError) res.write("\n\n(L'assistant est momentanément indisponible.)");
-    else res.write("\n\n(Connexion à l'assistant impossible.)");
-    res.end();
+    terminerSurErreur(res, err, horsDelai, abort.signal.aborted);
   } finally {
     clearTimeout(delai);
   }
