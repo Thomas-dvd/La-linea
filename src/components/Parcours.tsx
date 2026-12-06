@@ -14,12 +14,12 @@ import {
   type Verdict,
 } from "../lib/decision";
 import { estCouvert, ficheAssociation } from "../lib/implantation";
-import { moisLabel } from "../lib/suivi";
 import { profilApproche } from "../lib/profilStable";
 import "./Parcours.css";
 import Duel from "./parcours/Duel";
 import FicheA4 from "./parcours/FicheA4";
-import { Compteur, euros, nf } from "./parcours/outils";
+import { Compteur, nf } from "./parcours/outils";
+import { BlocAlternatives, BlocAvant, BlocDebouche, BlocGain, BlocPour, titreDuVerdict, type Debouche } from "./parcours/blocsVerdict";
 
 /** V5 : un seul parcours, une question à la fois. Verdict, puis le champ, le duel, la fiche et la saison. */
 export type EtapeParcours = "verdict" | "champ" | "duel" | "fiche" | "saison";
@@ -96,6 +96,25 @@ const REPONSES: Record<Exclude<EtapeParcours, "verdict">, (ref: string) => strin
   saison: () => "Je me lance : on fait comment ?",
 };
 
+/** Remonte en haut du parcours après un changement d'étape. */
+function remonterAuParcours() {
+  const page = document.querySelector<HTMLElement>(".s2-page");
+  // Sur téléphone, c'est la fenêtre qui défile et non le panneau
+  if (page && page.scrollHeight > page.clientHeight + 1 && getComputedStyle(page).overflowY !== "visible") {
+    page.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    const pc = document.querySelector<HTMLElement>(".pc");
+    if (pc) window.scrollTo({ top: Math.max(0, pc.getBoundingClientRect().top + window.scrollY - 70), behavior: "smooth" });
+  }
+}
+
+/** Pastille d'une étape du fil : icône en mode v6, sinon coche si franchie, sinon numéro. */
+function pastilleEtape(mode: ModeParcours, Icone: typeof Gauge, i: number, idx: number): ReactNode {
+  if (mode === "v6") return <Icone size={14} />;
+  if (i < idx) return <Check size={12} />;
+  return i + 1;
+}
+
 interface ParcoursProps {
   mode?: ModeParcours;
   etape: EtapeParcours;
@@ -143,7 +162,7 @@ export default function Parcours({
   const refBas = reference.toLowerCase();
   const niveau = NIVEAU[dec.verdict];
   const lienDebouche = dec.questions.some((q) => q.question.includes("débouché"));
-  const [debouche, setDebouche] = useState<"oui" | "nsp" | "non" | null>(null);
+  const [debouche, setDebouche] = useState<Debouche | null>(null);
   const vigilance = useMemo(() => enClair(dec.vigilance), [dec.vigilance]);
 
   // Quand décider : un mois avant le premier semis
@@ -156,116 +175,21 @@ export default function Parcours({
   const precedente = ETAPES[idx - 1];
   const aller = (e: EtapeParcours) => {
     onEtape(e);
-    requestAnimationFrame(() => {
-      const page = document.querySelector<HTMLElement>(".s2-page");
-      // Sur téléphone, c'est la fenêtre qui défile et non le panneau
-      if (page && page.scrollHeight > page.clientHeight + 1 && getComputedStyle(page).overflowY !== "visible") {
-        page.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        const pc = document.querySelector<HTMLElement>(".pc");
-        if (pc) window.scrollTo({ top: Math.max(0, pc.getBoundingClientRect().top + window.scrollY - 70), behavior: "smooth" });
-      }
-    });
+    requestAnimationFrame(remonterAuParcours);
   };
 
   /* ---------------- Les blocs, communs à toutes les interfaces ---------------- */
 
-  const titreVerdict = couvert
-    ? "Semez un couvert :"
-    : dec.verdict === "recommande"
-      ? "Semez"
-      : dec.verdict === "tester"
-        ? "Essayez sur une bande :"
-        : "Plutôt pas ici :";
+  const titreVerdict = titreDuVerdict(couvert, dec.verdict);
 
-  const blocGain = !couvert && eco.nonChiffre ? (
-    <div className="pc-gain">
-      <span>Marge non chiffrée : aucune référence économique fiable pour ces légumes en plein champ.</span>
-    </div>
-  ) : !couvert && (
-    <div className="pc-gain">
-      <strong className={eco.gainHa >= 0 ? "" : "is-neg"}>{euros(eco.gainHa)}</strong>
-      <span>
-        par hectare et par an, par rapport à {refBas} seul.
-        <br />
-        Soit <b>{euros(eco.gainHa * parcelHa)}</b> sur ce champ, tri des graines compris.
-        {profilApproche(profile) && (
-          <small className="note-approche">Estimation sur données approchées : un service de données n'a pas répondu.</small>
-        )}
-      </span>
-    </div>
+  const blocGain = couvert ? false : (
+    <BlocGain nonChiffre={eco.nonChiffre} gainHa={eco.gainHa} parcelHa={parcelHa} refBas={refBas} approche={profilApproche(profile)} />
   );
-
-  const blocPour = (
-    <div className="pc-card">
-      <h3>{dec.verdict === "recommande" ? "Pourquoi ça marche ici" : "Ce qui joue en sa faveur"}</h3>
-      <ul className="pc-list">
-        {dec.pour.slice(0, 3).map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-        {eco.lerMoyen > 1.02 && (
-          <li>1 ha en mélange produit autant que {nf(eco.lerMoyen, 2)} ha des mêmes cultures semées séparément.</li>
-        )}
-      </ul>
-    </div>
-  );
-
-  const blocAvant = (
-    <div className="pc-card">
-      <h3>À savoir avant</h3>
-      <ul className="pc-list pc-list-warn">
-        {vigilance.slice(0, 2).map((v) => (
-          <li key={v}>{v}</li>
-        ))}
-        {moisDecision && (
-          <li>
-            Semis en {moisLabel([premierSemis])} : décidez et commandez les semences d'ici{" "}
-            <b>{moisLabel([moisDecision])}</b>.
-          </li>
-        )}
-      </ul>
-    </div>
-  );
-
-  const blocDebouche = lienDebouche && (
-    <div className="pc-card pc-ask">
-      <h3>Votre coopérative collecte-t-elle ce mélange&nbsp;?</h3>
-      <div className="pc-choice" role="group" aria-label="Débouché du mélange">
-        {(
-          [
-            ["oui", "Oui"],
-            ["nsp", "Je ne sais pas"],
-            ["non", "Non"],
-          ] as const
-        ).map(([v, l]) => (
-          <button key={v} type="button" aria-pressed={debouche === v} onClick={() => setDebouche(v)}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {debouche && (
-        <p className="pc-answer" role="status">
-          {debouche === "oui"
-            ? "Parfait : demandez-lui le prix du mélange trié et la date de livraison, puis lancez-vous."
-            : debouche === "nsp"
-              ? "Posez la question avant de commander les semences : c'est le premier frein des cultures mixtes. La question est sur votre fiche."
-              : "Sans collecte, gardez le mélange pour vos animaux, faites-le trier à façon, ou choisissez un mélange en bandes que l'on récolte séparément."}
-        </p>
-      )}
-    </div>
-  );
-
+  const blocPour = <BlocPour verdict={dec.verdict} pour={dec.pour} lerMoyen={eco.lerMoyen} />;
+  const blocAvant = <BlocAvant vigilance={vigilance} premierSemis={premierSemis} moisDecision={moisDecision} />;
+  const blocDebouche = lienDebouche && <BlocDebouche debouche={debouche} onDebouche={setDebouche} />;
   const blocAlternatives = alternatives.length > 1 && (
-    <p className="pc-alts">
-      Autres mélanges possibles :{" "}
-      {alternatives
-        .filter((a) => a.id !== assoc.id)
-        .map((a) => (
-          <button key={a.id} type="button" onClick={() => onChoose(a)}>
-            {a.name}
-          </button>
-        ))}
-    </p>
+    <BlocAlternatives alternatives={alternatives} assocId={assoc.id} onChoose={onChoose} />
   );
 
   const badge = (
@@ -571,10 +495,7 @@ export default function Parcours({
         <ol>
           {ETAPES.map((e, i) => {
             const Icone = ICONES[e.id];
-            // Pastille de l'étape : icône en mode v6, sinon coche si franchie, sinon numéro
-            let pastille: ReactNode = i + 1;
-            if (mode === "v6") pastille = <Icone size={14} />;
-            else if (i < idx) pastille = <Check size={12} />;
+            const pastille = pastilleEtape(mode, Icone, i, idx);
             return (
               <li key={e.id}>
                 <button
