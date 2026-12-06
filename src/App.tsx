@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Droplets,
@@ -38,7 +38,9 @@ import { geocode, type GeocodeResult } from "./lib/data/geocode";
 import { detectParcelRegion } from "./lib/data/subsidies";
 import type { RpgFeature } from "./lib/data/rpg";
 import type { ParcelGeometry } from "./lib/types";
-import SearchMap, { type MapTarget } from "./components/SearchMap";
+import type { MapTarget } from "./components/SearchMap";
+// Feuille de style de la carte gardée ici, à sa place d'origine : l'ordre de la cascade CSS ne change pas
+import "maplibre-gl/dist/maplibre-gl.css";
 import ParcelCard, { ParcelSummaryCard } from "./components/ParcelCard";
 import RecommendationCard from "./components/RecommendationCard";
 import AidesCard from "./components/AidesCard";
@@ -67,6 +69,15 @@ import { estCouvert } from "./lib/implantation";
 import { buildPlan, planSpec, type UnifiedRecommendation } from "./lib/plan3d";
 import terraLogo from "./assets/logos/terra-logo-horizontal.svg";
 import byLaLineaLogo from "./assets/logos/by-la-linea-logo.svg";
+
+/**
+ * Carte (MapLibre, la plus grosse dépendance) dans un fichier à part : l'interface s'affiche sans l'attendre.
+ * Le téléchargement part dès l'évaluation de ce module (et dès le HTML grâce au modulepreload ajouté au build),
+ * en parallèle du reste ; en attendant, un emplacement vide de même classe garde la mise en page.
+ */
+const moduleCarte = import("./components/SearchMap");
+const SearchMap = lazy(() => moduleCarte);
+const attenteCarte = <div className="map-slot" />;
 
 /**
  * Générateur PDF (jsPDF et ses dépendances, environ 200 ko compressés) chargé à la demande :
@@ -1316,15 +1327,17 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
           <div className="s2-body">
             <section className="s2-map app-map" aria-label="Carte">
               <section className="map-section" aria-label="Carte des parcelles">
-                  <SearchMap
-                    target={target}
-                    selectedParcels={selectedParcels}
-                    savedParcels={savedParcelFeatures}
-                    onSelectParcel={handleSelectParcel}
-                    onCreateCustomParcel={handleCreateCustomParcel}
-                    masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
-                    drawRequest={drawRequest}
-                  />
+                  <Suspense fallback={attenteCarte}>
+                    <SearchMap
+                      target={target}
+                      selectedParcels={selectedParcels}
+                      savedParcels={savedParcelFeatures}
+                      onSelectParcel={handleSelectParcel}
+                      onCreateCustomParcel={handleCreateCustomParcel}
+                      masqueDroite={modeParcours === "v6" && v5 && typeof window !== "undefined" && window.innerWidth > 900 ? 490 : 0}
+                      drawRequest={drawRequest}
+                    />
+                  </Suspense>
                 </section>
             </section>
 
@@ -1937,14 +1950,16 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                 </div>
 
           <section className="map-section" aria-label="Carte des parcelles">
-                  <SearchMap
-                    target={target}
-                    selectedParcels={selectedParcels}
-                    savedParcels={savedParcelFeatures}
-                    onSelectParcel={handleSelectParcel}
-                    onCreateCustomParcel={handleCreateCustomParcel}
-                    drawRequest={drawRequest}
-                  />
+                  <Suspense fallback={attenteCarte}>
+                    <SearchMap
+                      target={target}
+                      selectedParcels={selectedParcels}
+                      savedParcels={savedParcelFeatures}
+                      onSelectParcel={handleSelectParcel}
+                      onCreateCustomParcel={handleCreateCustomParcel}
+                      drawRequest={drawRequest}
+                    />
+                  </Suspense>
                 </section>
 
           <div className="map-below">
