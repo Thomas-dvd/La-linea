@@ -92,9 +92,8 @@ export function plages(mois: number[]): number[][] {
   if (!set.size) return [];
   if (set.size === 12) return [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]];
   const debuts = [...set].filter((m) => !set.has(mod(m - 1)));
-  return debuts
-    .sort((a, b) => a - b)
-    .map((d) => {
+  debuts.sort((a, b) => a - b);
+  return debuts.map((d) => {
       const run = [d];
       while (set.has(mod(run[run.length - 1] + 1))) run.push(mod(run[run.length - 1] + 1));
       return run;
