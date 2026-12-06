@@ -831,6 +831,7 @@
   .app-shell {
     height: auto;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     padding: 8px;
@@ -873,6 +874,7 @@
 
   .app-map {
     height: 60vh;
+    height: 60svh;
   }
 
   .main-head {
@@ -1575,5 +1577,161 @@
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+  }
+}
+
+/* Téléphone : finitions tactiles (cibles de 44 px, pas de zoom iOS, contrôles sans objet masqués) */
+@media (max-width: 760px) {
+  /* Replier le menu ou la carte n'a pas de sens quand tout s'empile en une colonne */
+  .sb-toggle,
+  .sb-edge-trigger,
+  .app-map .map-collapse-btn,
+  .map-reopen-btn {
+    display: none;
+  }
+
+  .app-shell {
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  /* Onglets : fondu à droite pour signaler qu'on peut faire défiler */
+  .sb-nav {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    padding-right: 24px;
+  }
+
+  .sb-item,
+  .is-v1 .sb-item,
+  .sb-assistant {
+    min-height: 44px;
+  }
+
+  .sb-logo-linea-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* 16 px minimum : iOS ne zoome plus à la saisie */
+  .app-map .search-input,
+  .search-input {
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
+
+  /* Carte assez haute pour que les commandes ne passent pas sous l'attribution (320 px) */
+  .app-map {
+    min-height: 420px;
+  }
+
+  .app-map .search-bar {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Plus de grand vide sous le contenu : la page défile avec la fenêtre */
+  .app-main .left-content {
+    padding-bottom: 28px;
+  }
+
+  .main-title {
+    text-wrap: balance;
+  }
+
+  /* Commandes de la carte : 44 px au doigt */
+  .is-v1 .app-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .is-v1 .app-map .map-float-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .is-v1 .app-map .map-float-seg {
+    height: 44px;
+  }
+
+  .is-v1 .app-map .map-float-seg button {
+    min-width: 44px;
+  }
+
+  .is-v1 .gs-btn {
+    height: 44px;
+  }
+}
+
+/* Paysage sur téléphone (peu de hauteur) : une seule colonne qui défile, comme en portrait */
+@media (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    overflow: visible;
+  }
+
+  .app-sidebar {
+    padding: 4px;
+  }
+
+  .sb-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+  }
+
+  .sb-group {
+    flex-direction: row;
+    flex-shrink: 0;
+  }
+
+  .sb-group-label,
+  .sb-sub,
+  .sb-toggle,
+  .sb-edge-trigger,
+  .app-map .map-collapse-btn,
+  .map-reopen-btn {
+    display: none;
+  }
+
+  .sb-item,
+  .is-v1 .sb-item {
+    width: auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .sb-foot {
+    flex-direction: row;
+  }
+
+  .sb-assistant {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+  }
+
+  .search-input {
+    font-size: 16px;
+  }
+
+  .is-v1 .gs-btn {
+    height: 44px;
+  }
+
+  .app-main .left-content {
+    overflow: visible;
+    padding-bottom: 28px;
+  }
+
+  .app-map {
+    height: 85svh;
   }
 }
