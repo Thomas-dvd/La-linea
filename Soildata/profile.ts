@@ -1,6 +1,6 @@
-import { fetchClimate } from "./climate";
-import { fetchRelief } from "./relief";
-import { fetchSoil, type ExtendedSoilProfile } from "./soil";
+import { CLIMAT_DELAI_MS, fetchClimate } from "./climate";
+import { RELIEF_DELAI_MS, fetchRelief } from "./relief";
+import { SOILGRIDS_DELAI_MS, fetchSoil, type ExtendedSoilProfile } from "./soil";
 import fallbackData from "./fallbackProfile.json";
 import { fetchRpgHistory, cropLabel } from "../src/lib/data/rpg";
 import { sampleInside } from "../src/lib/geo";
@@ -41,6 +41,73 @@ function photoperiodBounds(latDeg: number): { minWinter: number; maxSummer: numb
   };
 }
 
+/** Sources interrogées pour construire un profil. */
+export type ProfileSource = "soil" | "climate" | "relief" | "history";
+
+/**
+ * Délai maximal accordé à chaque source avant de passer aux données de secours. Sol, climat et relief
+ * reprennent le budget de leur module (marge de 500 ms) ; l'historique RPG répond en moins d'une seconde
+ * d'habitude, mais son module prévoit jusqu'à 40 s par millésime.
+ */
+const DELAIS_MS: Record<ProfileSource, number> = {
+  soil: SOILGRIDS_DELAI_MS + 500,
+  climate: CLIMAT_DELAI_MS + 500,
+  relief: RELIEF_DELAI_MS + 500,
+  history: 15000,
+};
+
+/** Libellé lisible de chaque source, pour les messages d'erreur. */
+const NOMS: Record<ProfileSource, string> = {
+  soil: "API sol",
+  climate: "API climat",
+  relief: "API relief",
+  history: "API RPG",
+};
+
+type Donnees = {
+  soil: ExtendedSoilProfile;
+  climate: ClimateSummary;
+  relief: ReliefSummary;
+  history: Awaited<ReturnType<typeof fetchRpgHistory>>;
+};
+
+/**
+ * Cache mémoire des données brutes par parcelle (coordonnées arrondies à 1 m près et points de relief).
+ * Seuls les profils obtenus sans aucune donnée de secours y entrent : un échec est retenté au clic suivant.
+ */
+const cacheProfils = new Map<string, Donnees>();
+const CACHE_MAX = 50;
+
+function cleProfil(lat: number, lon: number, reliefSamples: [number, number][]): string {
+  // Empreinte courte des points de relief (hachage djb2), qui dépendent de la géométrie de la parcelle
+  let h = 5381;
+  for (const [x, y] of reliefSamples) {
+    for (const c of `${x.toFixed(5)},${y.toFixed(5)};`) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  }
+  return `${lat.toFixed(5)},${lon.toFixed(5)}|${reliefSamples.length}|${h.toString(36)}`;
+}
+
+/** Vide le cache mémoire des profils (tests). */
+export function viderCacheProfils() {
+  cacheProfils.clear();
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} : délai dépassé (${Math.round(ms / 1000)} s)`)), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
 function fallbackReliefGrid(lon: number, lat: number): [number, number][] {
   const dLat = 35 / 110540;
   const dLon = 35 / (111320 * Math.cos((lat * Math.PI) / 180));
@@ -57,6 +124,9 @@ function fallbackReliefGrid(lon: number, lat: number): [number, number][] {
  * Programme 1 (Soildata) : prend les coordonnées/infos de la parcelle en entrée
  * et génère le JSON complet `parcel_profile` pour le Programme 2.
  * Si `onProgress` est fourni, émet le profil progressivement à mesure que chaque source répond.
+ * Toute source en échec est remplacée par les données de démonstration de `fallbackProfile.json`
+ * (une autre parcelle) : elle est alors listée dans `metadata.fallback_sources` et son message
+ * d'erreur dans `metadata.errors`, pour que l'interface puisse le signaler.
  */
 export async function buildParcelProfile(
   input: ParcelInput,
@@ -65,7 +135,8 @@ export async function buildParcelProfile(
   const { lat, lon } = input;
   const reliefSamples = input.geometry ? sampleInside(input.geometry, 36) : fallbackReliefGrid(lon, lat);
   const photo = photoperiodBounds(lat);
-  const pending = new Set(["soil", "climate", "relief", "history"]);
+  const pending = new Set<ProfileSource>(["soil", "climate", "relief", "history"]);
+  const secours = new Set<ProfileSource>();
 
   let soil: Awaited<ReturnType<typeof fetchSoil>> | null = null;
   let climate: Awaited<ReturnType<typeof fetchClimate>> | null = null;
@@ -219,61 +290,87 @@ export async function buildParcelProfile(
           soil: soil?.source ?? null,
           climate: climate?.source ?? null,
           relief: relief?.source ?? null,
-          history: history.length ? "IGN API Carto RPG v2" : null,
+          history: secours.has("history")
+            ? "Fallback local (historique de démonstration)"
+            : history.length
+              ? "IGN API Carto RPG v2"
+              : null,
         },
         ...(Object.keys(errors).length ? { errors: { ...errors } } : {}),
+        // Sources remplacées par les données de démonstration (absent si toutes les sources ont répondu)
+        ...(secours.size ? { fallback_sources: [...secours] as ProfileSource[] } : {}),
       },
     };
   };
 
   const emit = () => onProgress?.(assemble(), [...pending]);
+
+  // Parcelle déjà construite pendant cette session : aucune requête
+  const cle = cleProfil(lat, lon, reliefSamples);
+  const enCache = cacheProfils.get(cle);
+  if (enCache) {
+    ({ soil, climate, relief, history } = enCache);
+    pending.clear();
+    emit();
+    return assemble();
+  }
+
   emit();
 
-  const withTimeout = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${label} : délai dépassé (${ms / 1000}s)`)), ms);
-      promise.then(
-        (v) => {
-          clearTimeout(timer);
-          resolve(v);
-        },
-        (e) => {
-          clearTimeout(timer);
-          reject(e);
-        },
-      );
-    });
+  /** Interroge une source avec son délai ; en cas d'échec, données de secours marquées comme telles. */
+  const charger = <K extends ProfileSource>(
+    cle: K,
+    appel: () => Promise<Donnees[K]>,
+    affecter: (v: Donnees[K]) => void,
+  ) =>
+    withTimeout(appel(), DELAIS_MS[cle], NOMS[cle])
+      .then(affecter)
+      .catch((e: unknown) => {
+        affecter(fallbackData[cle] as Donnees[K]);
+        secours.add(cle);
+        errors[cle] = `${(e as Error)?.message ?? `${NOMS[cle]} indisponible`} (données de secours utilisées)`;
+      })
+      .finally(() => {
+        pending.delete(cle);
+        emit();
+      });
 
+  // Les quatre sources sont indépendantes : interrogées en parallèle
   await Promise.all([
-    withTimeout(fetchSoil(lon, lat), 10000, "SoilGrids")
-      .then((v) => { soil = v; })
-      .catch((e) => {
-        soil = fallbackData.soil as ExtendedSoilProfile;
-        errors.soil = `${(e as Error)?.message ?? "API sol indisponible"} — données de secours utilisées`;
-      })
-      .finally(() => { pending.delete("soil"); emit(); }),
-    fetchClimate(lon, lat)
-      .then((v) => { climate = v; })
-      .catch((e) => {
-        climate = fallbackData.climate as ClimateSummary;
-        errors.climate = `${(e as Error)?.message ?? "API climat indisponible"} — données de secours utilisées`;
-      })
-      .finally(() => { pending.delete("climate"); emit(); }),
-    fetchRelief(reliefSamples)
-      .then((v) => { relief = v; })
-      .catch((e) => {
-        relief = fallbackData.relief as ReliefSummary;
-        errors.relief = `${(e as Error)?.message ?? "API relief indisponible"} — données de secours utilisées`;
-      })
-      .finally(() => { pending.delete("relief"); emit(); }),
-    fetchRpgHistory(lon, lat)
-      .then((v) => { history = v; })
-      .catch((e) => {
-        history = fallbackData.history;
-        errors.history = `${(e as Error)?.message ?? "API RPG indisponible"} — données de secours utilisées`;
-      })
-      .finally(() => { pending.delete("history"); emit(); }),
+    charger("soil", () => fetchSoil(lon, lat), (v) => { soil = v; }),
+    charger("climate", () => fetchClimate(lon, lat), (v) => { climate = v; }),
+    charger("relief", () => fetchRelief(reliefSamples), (v) => { relief = v; }),
+    charger("history", () => fetchRpgHistory(lon, lat), (v) => { history = v; }),
   ]);
 
+  if (!secours.size && soil && climate && relief) {
+    if (cacheProfils.size >= CACHE_MAX) cacheProfils.delete(cacheProfils.keys().next().value!);
+    cacheProfils.set(cle, { soil, climate, relief, history });
+  }
+
   return assemble();
+}
+
+const LIBELLES_SOURCES: Record<ProfileSource, string> = {
+  soil: "sol",
+  climate: "climat",
+  relief: "relief",
+  history: "historique des cultures",
+};
+
+/**
+ * Phrase d'avertissement à afficher quand une partie du profil vient des données de démonstration,
+ * ou null si toutes les sources ont répondu. Les profils mémorisés avant l'ajout de `fallback_sources`
+ * sont reconnus à leurs messages d'erreur (une erreur signifie toujours un repli sur les données de secours).
+ */
+export function avertissementSecours(metadata: {
+  fallback_sources?: readonly string[];
+  errors?: Record<string, string>;
+} | null | undefined): string | null {
+  const sources = (metadata?.fallback_sources ?? Object.keys(metadata?.errors ?? {})).filter(
+    (s): s is ProfileSource => s in LIBELLES_SOURCES,
+  );
+  if (!sources.length) return null;
+  const liste = sources.map((s) => LIBELLES_SOURCES[s]).join(", ");
+  return `Données de démonstration pour : ${liste}. Le service n'a pas répondu ; ces valeurs ne décrivent pas cette parcelle.`;
 }
