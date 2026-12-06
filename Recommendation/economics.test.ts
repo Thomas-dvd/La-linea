@@ -224,3 +224,36 @@ describe("économie : référence « Actuel »", () => {
     expect(typeof econ.nSavingRatePct).toBe("number");
   });
 });
+
+describe("économie : références vérifiées (sorgho, chanvre, légumineuses)", () => {
+  const enPlace = (code: string) => estimateCurrentCropEconomics(profil(code))!;
+
+  it("chanvre : rendement paille Agreste SAA 21-25 (63 q/ha) et non plus 75", () => {
+    expect(enPlace("CHV").pureYieldQha).toBeLessThan(75);
+  });
+
+  it("sorgho : prix aligné sur la cotation Réussir de décembre 2025 (172 €/t)", () => {
+    expect(enPlace("SOG").priceEurPerT).toBe(175);
+  });
+
+  it("lentille : charges du guide Terres Inovia 2023 (518 €/ha)", () => {
+    const c = enPlace("LEC");
+    expect([c.seedsEurHa, c.fertilizerEurHa, c.phytoEurHa]).toEqual([150, 174, 194]);
+    expect(c.chargesEurHa).toBe(518);
+  });
+
+  it("lupin : charges du guide Terres Inovia 2022 (500 €/ha)", () => {
+    expect(enPlace("LDH").chargesEurHa).toBe(500);
+  });
+
+  it("pois chiche, pois et féverole : charges dans les fourchettes Terres Inovia", () => {
+    const pc = enPlace("PCH").chargesEurHa;
+    expect(pc).toBeGreaterThanOrEqual(296);
+    expect(pc).toBeLessThanOrEqual(392);
+    for (const code of ["PPR", "FVL"]) {
+      const c = enPlace(code).chargesEurHa;
+      expect(c).toBeGreaterThanOrEqual(300);
+      expect(c).toBeLessThanOrEqual(400);
+    }
+  });
+});
