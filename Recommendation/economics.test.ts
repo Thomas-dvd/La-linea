@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  agresteRegionalFactor,
   AZOTE_BAISSE_MAX,
   estimateAssociationEconomics,
   estimateCurrentCropEconomics,
   PART_AZOTE_POSTE_ENGRAIS,
   PHYTOS_BAISSE_MAX,
+  regionNuts2Parcelle,
   specPourBilanHydrique,
 } from "./economics";
 import { PLANTS } from "./matcher";
@@ -255,5 +257,72 @@ describe("économie : références vérifiées (sorgho, chanvre, légumineuses)"
       expect(c).toBeGreaterThanOrEqual(300);
       expect(c).toBeLessThanOrEqual(400);
     }
+  });
+});
+
+describe("zones économiques Agreste : une ville par région", () => {
+  // centre de la commune (geo.api.gouv.fr), code INSEE, ancienne région NUTS 2, libellé attendu, ratio blé
+  const VILLES: [string, number, number, string, string, RegExp, number][] = [
+    ["Lille", 50.631, 3.047, "59350", "FRE1", /Hauts-de-France/, 1.25],
+    ["Amiens", 49.899, 2.285, "80021", "FRE2", /Hauts-de-France/, 1.18],
+    ["Rouen", 49.441, 1.091, "76540", "FRD2", /Normandie/, 1.2],
+    ["Caen", 49.185, -0.372, "14118", "FRD1", /Normandie/, 1.08],
+    ["Rennes", 48.116, -1.688, "35238", "FRH0", /Bretagne/, 1.03],
+    ["Nantes", 47.238, -1.56, "44109", "FRG0", /Pays de la Loire/, 0.96],
+    ["La Roche-sur-Yon", 46.666, -1.416, "85191", "FRG0", /Pays de la Loire/, 0.96],
+    ["Poitiers", 46.585, 0.371, "86194", "FRI3", /Nouvelle-Aquitaine/, 0.87],
+    ["Bordeaux", 44.862, -0.585, "33063", "FRI1", /Nouvelle-Aquitaine/, 0.79],
+    ["Toulouse", 43.601, 1.433, "31555", "FRJ2", /Occitanie/, 0.71],
+    ["Montpellier", 43.61, 3.874, "34172", "FRJ1", /Occitanie/, 0.6],
+    ["Marseille", 43.28, 5.381, "13055", "FRL0", /Provence-Alpes-Côte d'Azur/, 0.49],
+    ["Lyon", 45.758, 4.835, "69123", "FRK2", /Auvergne-Rhône-Alpes/, 0.85],
+    ["Clermont-Ferrand", 45.787, 3.113, "63113", "FRK1", /Auvergne-Rhône-Alpes/, 0.79],
+    ["Dijon", 47.332, 5.032, "21231", "FRC1", /Bourgogne-Franche-Comté/, 0.86],
+    ["Strasbourg", 48.569, 7.762, "67482", "FRF1", /Grand Est/, 1.05],
+    ["Metz", 49.105, 6.196, "57463", "FRF3", /Grand Est/, 0.9],
+    ["Reims", 49.254, 4.055, "51454", "FRF2", /Grand Est/, 1.08],
+    ["Orléans", 47.873, 1.912, "45234", "FRB0", /Centre-Val de Loire/, 0.97],
+    ["Paris", 48.859, 2.347, "75056", "FR10", /Île-de-France/, 1.12],
+    ["Limoges", 45.857, 1.226, "87085", "FRI2", /Nouvelle-Aquitaine/, 0.69],
+    ["Besançon", 47.26, 6.012, "25056", "FRC2", /Bourgogne-Franche-Comté/, 0.9],
+    ["Ajaccio", 41.923, 8.706, "2A004", "FRM0", /Corse/, 0.78],
+  ];
+  const base = profil(null);
+  const parcelle = (lat: number, lon: number, commune_insee: string | null): ParcelProfile => ({
+    ...base,
+    parcel: { ...base.parcel, lat, lon, commune_insee },
+    relief_and_environment: { ...base.relief_and_environment, altitude_m: 100 },
+  });
+
+  it.each(VILLES)("%s : bonne région par les coordonnées et par le code INSEE", (_n, lat, lon, insee, nuts, label, ble) => {
+    for (const p of [parcelle(lat, lon, null), parcelle(lat, lon, insee)]) {
+      expect(regionNuts2Parcelle(p)).toBe(nuts);
+      const z = agresteRegionalFactor(p);
+      expect(z.zoneLabel).toMatch(label);
+      expect(z.factor).toBe(ble);
+    }
+  });
+
+  it("le code INSEE prime sur les coordonnées", () => {
+    // coordonnées de Lille, commune de La Roche-sur-Yon
+    expect(regionNuts2Parcelle(parcelle(50.631, 3.047, "85191"))).toBe("FRG0");
+  });
+
+  it("parcelle de Vendée (46,6 N ; 1,3 W) : Pays de la Loire et non plus Centre-Est", () => {
+    const z = agresteRegionalFactor(parcelle(46.6, -1.3, null));
+    expect(z.zoneLabel).toBe("Agreste · Pays de la Loire");
+    expect(z.factor).toBe(0.96);
+  });
+
+  it("hors de la métropole : moyenne nationale", () => {
+    expect(regionNuts2Parcelle(parcelle(16.25, -61.55, "97105"))).toBeNull();
+    expect(regionNuts2Parcelle(parcelle(16.25, -61.55, null))).toBeNull();
+    expect(agresteRegionalFactor(parcelle(16.25, -61.55, null))).toEqual({ factor: 1, zoneLabel: "Agreste · Moyenne nationale" });
+  });
+
+  it("au-dessus de 500 m, la zone de montagne prime sur la région", () => {
+    const p = parcelle(45.787, 3.113, "63113");
+    const montagne = { ...p, relief_and_environment: { ...p.relief_and_environment, altitude_m: 900 } };
+    expect(agresteRegionalFactor(montagne).zoneLabel).toMatch(/montagne/);
   });
 });

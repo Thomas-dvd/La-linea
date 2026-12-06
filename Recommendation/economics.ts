@@ -8,6 +8,7 @@ import { PLANTS } from "./matcher";
 import { historiqueDeSecours } from "./rotation";
 import { scorePlant } from "./suitability";
 import type { AssociationRecommendation, ParcelProfile, PlantSpec } from "./types";
+import { GRILLE_LAT0, GRILLE_LON0, GRILLE_NUTS2, GRILLE_PAS_DEG, NUTS2_GRILLE } from "./data/grilleNuts2";
 import { computeWaterBalance } from "./waterBalance";
 
 const PLANT_BY_ID = new Map<string, PlantSpec>(PLANTS.map((p) => [p.id, p]));
@@ -285,54 +286,149 @@ export function partsSemees(assoc: AssociationRecommendation): number[] {
 }
 
 /**
- * Facteurs régionaux : rendement régional / rendement national, Agreste SAA 2020-2024. Les céréales à paille
- * et les cultures d'hiver suivent le ratio du blé ; maïs, soja, tournesol et sorgho varient beaucoup moins
- * entre régions. Le bilan hydrique de la parcelle s'applique ensuite par rapport à une année « type »
- * (RETENTION_TYPE_PCT), pour ne pas compter deux fois la sécheresse déjà incluse dans les moyennes.
+ * Facteurs régionaux : rendement régional / rendement national. Les céréales à paille et les cultures d'hiver
+ * suivent le ratio du blé tendre. Le bilan hydrique de la parcelle s'applique ensuite par rapport à une année
+ * « type » (RETENTION_TYPE_PCT), pour ne pas compter deux fois la sécheresse déjà incluse dans les moyennes.
  */
 interface ZoneAgreste {
   label: string;
   /** céréales à paille et cultures d'hiver : ratio du blé tendre */
   hiver: number;
-  /** soja, tournesol, sorgho (1 quand le ratio régional n'est pas connu) */
+  /** soja, tournesol, sorgho : ratio tournesol + soja pondéré par les surfaces */
   ete: number;
   mais: number;
   colza: number;
   bleDur: number;
 }
 
+type FacteursZone = Omit<ZoneAgreste, "label">;
+
 /**
- * Ratios rendement régional / national, Agreste SAA 2020-2024 (Eurostat apro_cpshr). Quand le ratio d'une
- * culture n'est pas publié pour la zone, on prend celui du blé (hiver) ou 1 (été), et le dit.
+ * Ratios rendement régional / national par ancienne région (NUTS 2), moyenne 2021-2025 pondérée par les
+ * surfaces (production totale / surface totale). Source : statistique agricole annuelle Agreste transmise à
+ * Eurostat, tableau apro_cpnhr (blé tendre C1110, blé dur C1120, maïs grain C1500, colza I1110, tournesol
+ * I1120, soja I1130). Rendements nationaux de référence : blé tendre 70,5 q/ha, blé dur 54,5, maïs 90,8,
+ * colza 33,7, tournesol 22,6, soja 25,0. Quand une culture couvre moins de 5 000 ha par an dans la région,
+ * son ratio n'est pas significatif : on prend celui du blé (blé dur, colza) ou 1 (maïs). Le ratio « été »
+ * (tournesol + soja) s'applique aussi au chanvre, au sorgho et aux autres cultures d'été : il n'est retenu
+ * qu'au-delà de 20 000 ha de tournesol + soja par an, sinon 1.
+ */
+const FACTEURS_NUTS2: Record<string, { region: string; f: FacteursZone }> = {
+  FR10: { region: "Île-de-France", f: { hiver: 1.12, ete: 1, mais: 1.1, colza: 1.09, bleDur: 1.12 } },
+  FRB0: { region: "Centre-Val de Loire", f: { hiver: 0.97, ete: 1.01, mais: 1.05, colza: 0.97, bleDur: 1.17 } },
+  FRC1: { region: "Bourgogne-Franche-Comté (Bourgogne)", f: { hiver: 0.86, ete: 1.04, mais: 0.97, colza: 0.95, bleDur: 0.86 } },
+  FRC2: { region: "Bourgogne-Franche-Comté (Franche-Comté)", f: { hiver: 0.9, ete: 1, mais: 0.97, colza: 1.01, bleDur: 0.9 } },
+  FRD1: { region: "Normandie (Basse-Normandie)", f: { hiver: 1.08, ete: 1, mais: 0.98, colza: 1.08, bleDur: 1.08 } },
+  FRD2: { region: "Normandie (Haute-Normandie)", f: { hiver: 1.2, ete: 1, mais: 0.96, colza: 1.11, bleDur: 1.2 } },
+  FRE1: { region: "Hauts-de-France (Nord-Pas-de-Calais)", f: { hiver: 1.25, ete: 1, mais: 1.1, colza: 1.19, bleDur: 1.25 } },
+  FRE2: { region: "Hauts-de-France (Picardie)", f: { hiver: 1.18, ete: 1, mais: 1.02, colza: 1.13, bleDur: 1.18 } },
+  FRF1: { region: "Grand Est (Alsace)", f: { hiver: 1.05, ete: 1, mais: 1.29, colza: 1.08, bleDur: 1.05 } },
+  FRF2: { region: "Grand Est (Champagne-Ardenne)", f: { hiver: 1.08, ete: 1.16, mais: 0.99, colza: 1.04, bleDur: 1.08 } },
+  FRF3: { region: "Grand Est (Lorraine)", f: { hiver: 0.9, ete: 1.04, mais: 0.89, colza: 0.93, bleDur: 0.9 } },
+  FRG0: { region: "Pays de la Loire", f: { hiver: 0.96, ete: 1.06, mais: 0.92, colza: 0.91, bleDur: 1.22 } },
+  FRH0: { region: "Bretagne", f: { hiver: 1.03, ete: 1, mais: 1.0, colza: 1.03, bleDur: 1.03 } },
+  FRI1: { region: "Nouvelle-Aquitaine (Aquitaine)", f: { hiver: 0.79, ete: 1.0, mais: 0.99, colza: 0.78, bleDur: 0.79 } },
+  FRI2: { region: "Nouvelle-Aquitaine (Limousin)", f: { hiver: 0.69, ete: 0.8, mais: 0.74, colza: 0.69, bleDur: 0.69 } },
+  FRI3: { region: "Nouvelle-Aquitaine (Poitou-Charentes)", f: { hiver: 0.87, ete: 0.98, mais: 0.87, colza: 0.94, bleDur: 1.04 } },
+  FRJ1: { region: "Occitanie (Languedoc-Roussillon)", f: { hiver: 0.6, ete: 0.83, mais: 1, colza: 0.6, bleDur: 0.73 } },
+  FRJ2: { region: "Occitanie (Midi-Pyrénées)", f: { hiver: 0.71, ete: 0.9, mais: 0.94, colza: 0.83, bleDur: 0.91 } },
+  FRK1: { region: "Auvergne-Rhône-Alpes (Auvergne)", f: { hiver: 0.79, ete: 1, mais: 0.96, colza: 0.83, bleDur: 0.79 } },
+  FRK2: { region: "Auvergne-Rhône-Alpes (Rhône-Alpes)", f: { hiver: 0.85, ete: 1.06, mais: 1.04, colza: 0.98, bleDur: 1.07 } },
+  FRL0: { region: "Provence-Alpes-Côte d'Azur", f: { hiver: 0.49, ete: 1, mais: 1, colza: 0.49, bleDur: 0.74 } },
+  // blé : moins de 1 000 ha en Corse, ratio peu robuste
+  FRM0: { region: "Corse", f: { hiver: 0.78, ete: 1, mais: 1, colza: 0.78, bleDur: 0.78 } },
+};
+
+/** Département (2 caractères du code commune INSEE) → ancienne région NUTS 2. */
+const NUTS2_PAR_DEPARTEMENT: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    FR10: "75 77 78 91 92 93 94 95",
+    FRB0: "18 28 36 37 41 45",
+    FRC1: "21 58 71 89",
+    FRC2: "25 39 70 90",
+    FRD1: "14 50 61",
+    FRD2: "27 76",
+    FRE1: "59 62",
+    FRE2: "02 60 80",
+    FRF1: "67 68",
+    FRF2: "08 10 51 52",
+    FRF3: "54 55 57 88",
+    FRG0: "44 49 53 72 85",
+    FRH0: "22 29 35 56",
+    FRI1: "24 33 40 47 64",
+    FRI2: "19 23 87",
+    FRI3: "16 17 79 86",
+    FRJ1: "11 30 34 48 66",
+    FRJ2: "09 12 31 32 46 65 81 82",
+    FRK1: "03 15 43 63",
+    FRK2: "01 07 26 38 42 69 73 74",
+    FRL0: "04 05 06 13 83 84",
+    FRM0: "2A 2B",
+  }).flatMap(([nuts, deps]) => deps.split(" ").map((d) => [d, nuts])),
+);
+
+/** Case de la grille (lettre de région) ou undefined hors grille / case vide. */
+function caseGrille(ligne: number, colonne: number): string | undefined {
+  const rle = GRILLE_NUTS2[ligne];
+  if (rle === undefined || colonne < 0) return undefined;
+  let position = 0;
+  for (const m of rle.matchAll(/(\d*)(\D)/g)) {
+    position += m[1] ? Number(m[1]) : 1;
+    if (colonne < position) return m[2] === "." ? undefined : m[2];
+  }
+  return undefined;
+}
+
+/**
+ * Région NUTS 2 d'un point par la grille : case du point, sinon région la plus fréquente dans l'anneau de
+ * cases voisin le plus proche (jusqu'à 0,5°, pour les parcelles du littoral). Hors de la métropole : null.
+ */
+function nuts2ParCoordonnees(lat: number, lon: number): string | null {
+  const ligne = Math.floor((lat - GRILLE_LAT0) / GRILLE_PAS_DEG);
+  const colonne = Math.floor((lon - GRILLE_LON0) / GRILLE_PAS_DEG);
+  for (let rayon = 0; rayon <= 5; rayon++) {
+    const compte = new Map<string, number>();
+    for (let dl = -rayon; dl <= rayon; dl++) {
+      for (let dc = -rayon; dc <= rayon; dc++) {
+        if (Math.max(Math.abs(dl), Math.abs(dc)) !== rayon) continue;
+        const lettre = caseGrille(ligne + dl, colonne + dc);
+        if (lettre) compte.set(lettre, (compte.get(lettre) ?? 0) + 1);
+      }
+    }
+    if (compte.size > 0) {
+      const lettre = [...compte.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+      return NUTS2_GRILLE[lettre.charCodeAt(0) - 65] ?? null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Région NUTS 2 de la parcelle : par le code commune INSEE quand le profil le porte (exact), sinon par les
+ * coordonnées (grille). Outre-mer et points hors de France : null.
+ */
+export function regionNuts2Parcelle(profile: ParcelProfile): string | null {
+  const insee = profile.parcel.commune_insee?.trim().toUpperCase();
+  if (insee && insee.length === 5) {
+    const nuts = NUTS2_PAR_DEPARTEMENT[insee.slice(0, 2)];
+    if (nuts) return nuts;
+    if (insee.startsWith("97") || insee.startsWith("98")) return null;
+  }
+  return nuts2ParCoordonnees(profile.parcel.lat, profile.parcel.lon);
+}
+
+/**
+ * Zone économique de la parcelle. Au-dessus de 500 m, la zone de montagne prime (rendements proches de
+ * l'Auvergne et du Limousin). Sans région connue : moyenne nationale.
  */
 function zoneAgreste(profile: ParcelProfile): ZoneAgreste {
-  const lat = profile.parcel.lat;
-  const lon = profile.parcel.lon;
   const alt = profile.relief_and_environment.altitude_m ?? 120;
   // approximation par l'Auvergne et le Limousin ; maïs 0,93
   if (alt >= 500) return { label: "Agreste · Zone de montagne (> 500 m)", hiver: 0.78, ete: 1, mais: 0.93, colza: 0.78, bleDur: 0.78 };
-  if ((lat < 44.5 && lon >= 3.2) || (lat < 43.5 && lon >= 2.6)) {
-    // Languedoc-Roussillon et PACA : blé 0,55, blé dur 0,73, tournesol 0,79, maïs 0,69
-    return { label: "Agreste · Arc méditerranéen", hiver: 0.55, ete: 0.79, mais: 0.69, colza: 0.55, bleDur: 0.73 };
-  }
-  if (lat >= 48.0 && lon >= 0.5 && lon <= 4.5) {
-    // blé 1,17, colza 1,08, maïs 0,99 ; blé dur : Champagne 0,79 mais Centre non publié, on garde 1
-    return { label: "Agreste · Bassin parisien & Hauts-de-France", hiver: 1.17, ete: 1, mais: 0.99, colza: 1.08, bleDur: 1 };
-  }
-  if (lat >= 47.4 && lat <= 49.1 && lon >= 7.0) {
-    // blé 1,07, maïs 1,27
-    return { label: "Agreste · Alsace", hiver: 1.07, ete: 1, mais: 1.27, colza: 1.07, bleDur: 1.07 };
-  }
-  if (lat >= 47.0 && lon < 0.5) {
-    // blé 1,01, maïs 0,98, colza 0,98, blé dur 0,81
-    return { label: "Agreste · Grand Ouest & Bretagne", hiver: 1.0, ete: 1, mais: 0.98, colza: 0.98, bleDur: 0.81 };
-  }
-  if (lat < 45.8 && lon < 3.2) {
-    // céréales à paille 0,76, maïs 0,98, tournesol 0,94, soja 0,97, colza 0,88, blé dur 0,94
-    return { label: "Agreste · Sud-Ouest & Aquitaine", hiver: 0.76, ete: 0.95, mais: 0.98, colza: 0.88, bleDur: 0.94 };
-  }
-  // blé 0,91, maïs 1,05, colza 0,97
-  return { label: "Agreste · Centre, Centre-Est & Grand Est", hiver: 0.92, ete: 1, mais: 1.05, colza: 0.97, bleDur: 0.92 };
+  const nuts = regionNuts2Parcelle(profile);
+  const zone = nuts ? FACTEURS_NUTS2[nuts] : undefined;
+  if (!zone) return { label: "Agreste · Moyenne nationale", hiver: 1, ete: 1, mais: 1, colza: 1, bleDur: 1 };
+  return { label: `Agreste · ${zone.region}`, ...zone.f };
 }
 
 /** Facteur régional Agreste de la zone (céréales à paille), et libellé de la zone. */
