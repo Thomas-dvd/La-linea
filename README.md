@@ -15,6 +15,7 @@
   <img alt="React 19 · TypeScript · Vite" src="https://img.shields.io/badge/stack-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-1f7a55" />
   <img alt="MapLibre 3D" src="https://img.shields.io/badge/carte-MapLibre%203D-0f2c20" />
   <img alt="Vitest" src="https://img.shields.io/badge/tests-Vitest-6E9F18" />
+<a href="https://www.bettercallregis.com/"><img alt="Qualité Regis 100/100" src="https://img.shields.io/badge/qualit%C3%A9%20Regis-100%2F100-1f7a55" /></a>
   <img alt="Données publiques" src="https://img.shields.io/badge/donn%C3%A9es-RPG%20%C2%B7%20SoilGrids%20%C2%B7%20Open--Meteo-106846" />
   <img alt="Interface en français" src="https://img.shields.io/badge/interface-fran%C3%A7ais-lightgrey" />
 </p>
@@ -186,6 +187,22 @@ supabase/               schéma SQL des comptes (non utilisé par le code actuel
 Les scripts de déploiement et d'enregistrement des démos sont gardés hors du dépôt. Rôle de chaque hook et
 de chaque composant d'app : [docs/architecture.md](docs/architecture.md#organisation-du-code-front).
 Sécurité : [SECURITY.md](SECURITY.md) et [docs/securite.md](docs/securite.md).
+
+## Qualité du code
+
+Le code est audité par [Regis](https://www.bettercallregis.com/) (Better Call Regis), responsable qualité qui
+analyse les failles de code, les failles des librairies, les bugs et les mauvaises pratiques.
+
+| Indicateur | Note |
+|---|---|
+| Failles de code | 100/100 |
+| Failles de librairies | 100/100 |
+| Bugs | 100/100 |
+| Mauvaises pratiques | 100/100 |
+| **Note globale** | **100/100** |
+
+Audit du 6 décembre 2026 sur ce dépôt. Chaque problème relevé a été corrigé dans l'ordre de la feuille de
+route Regis, avec tests, puis confirmé par un nouvel audit.
 
 ## Documentation
 
