@@ -9,6 +9,9 @@ interface Props {
   onPick: (r: GeocodeResult) => void;
   onExplore: () => void;
   onDraw: () => void;
+  /** Titre et phrase d'accroche, si la version de l'interface les change */
+  titre?: string;
+  sousTitre?: string;
 }
 
 const STEPS = [
@@ -18,7 +21,7 @@ const STEPS = [
 ];
 
 /** Écran d'accueil plein écran : recherche du champ puis entrée dans l'application. */
-export default function Onboarding({ onPick, onExplore, onDraw }: Props) {
+export default function Onboarding({ onPick, onExplore, onDraw, titre, sousTitre }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [active, setActive] = useState(-1);
@@ -110,10 +113,11 @@ export default function Onboarding({ onPick, onExplore, onDraw }: Props) {
 
         <main className="onb-main">
           <h1 id="onb-title" className="onb-title onb-in" style={{ "--d": 1 } as React.CSSProperties}>
-            Où se trouve votre champ&nbsp;?
+            {titre ?? "Où se trouve votre champ\u00a0?"}
           </h1>
           <p className="onb-sub onb-in" style={{ "--d": 2 } as React.CSSProperties}>
-            Trouvez votre parcelle : TERRA vous dit quelles cultures associer, ce que vous y gagnez et comment les semer.
+            {sousTitre ??
+              "Trouvez votre parcelle : TERRA vous dit quelles cultures associer, ce que vous y gagnez et comment les semer."}
           </p>
 
           <form

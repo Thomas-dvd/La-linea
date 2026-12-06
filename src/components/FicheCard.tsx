@@ -42,6 +42,8 @@ interface FicheCardProps {
   exportReady: boolean;
   /** Masque la grille « Voir le détail » (le second site l'affiche en volets) */
   hideMore?: boolean;
+  /** Surtitre au-dessus de l'association (par défaut « Votre champ ») */
+  kicker?: string;
 }
 
 const NIVEAUX: { id: Verdict; label: string; phrase: string }[] = [
@@ -77,6 +79,7 @@ export default function FicheCard({
   exporting,
   exportReady,
   hideMore = false,
+  kicker = "Votre champ",
 }: FicheCardProps) {
   const eco = useMemo(() => economie(assoc, undefined, profile), [assoc, profile]);
   const res = useMemo(() => (profile ? resilience(profile, assoc) : null), [profile, assoc]);
@@ -106,7 +109,7 @@ export default function FicheCard({
       {/* 1. La phrase qui dit tout */}
       <header className="fp-lead">
         <span className="fp-kicker">
-          Votre champ · {nf(parcelHa, 2)} ha{commune ? ` · ${commune}` : ""}
+          {kicker} · {nf(parcelHa, 2)} ha{commune ? ` · ${commune}` : ""}
         </span>
         <h2 className="fp-headline">
           {assoc.name}{" "}

@@ -20,6 +20,8 @@ import {
   Wrench,
   X,
   MessageSquareText,
+  ArrowRight,
+  ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -51,6 +53,8 @@ import Onboarding from "./components/Onboarding";
 import GettingStarted from "./components/GettingStarted";
 import DecisionCard from "./components/DecisionCard";
 import FicheCard from "./components/FicheCard";
+import SuiviSaison from "./components/SuiviSaison";
+import { chargerSuivis, enregistrerSuivis, type Suivi } from "./lib/suivi";
 import { cropLabel } from "./lib/data/rpg";
 import ClimateProjectionCard from "./components/ClimateProjectionCard";
 import DocumentationCard from "./components/DocumentationCard";
@@ -218,9 +222,15 @@ const DEFAULT_TARGET: MapTarget = {
   hideMarker: true,
 };
 
-export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" }) {
+export default function App({ variant = "complet" }: { variant?: "complet" | "agriculteur" | "fiche" | "v4" }) {
   const agri = variant === "agriculteur";
-  const ficheMode = variant === "fiche";
+  const v4 = variant === "v4";
+  const ficheMode = variant === "fiche" || v4;
+  // V4 : onglet Diagnostic ou Suivi, onglet de détail, et champs suivis (stockés dans le navigateur)
+  const [v4Tab, setV4Tab] = useState<"diagnostic" | "suivi">("diagnostic");
+  const [detailTab, setDetailTab] = useState<"sol" | "cultures" | "semis" | "argent" | "sources" | null>(null);
+  const [suivis, setSuivis] = useState<Record<string, Suivi>>(chargerSuivis);
+  useEffect(() => enregistrerSuivis(suivis), [suivis]);
   const panelDepart: LeftPanel = agri ? "decision" : ficheMode ? "fiche" : "info";
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
@@ -271,19 +281,23 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
     if (!top.length) return;
     setPlanChoice((prev) => {
       const kept = prev?.kind === "mixte" ? top.find((a) => a.id === prev.item.id) : undefined;
-      const item = kept ?? top[0];
+      // Champ suivi : on garde l'association choisie au départ du suivi
+      const suivie = activeParcel ? suivis[String(activeParcel.properties.id_parcel)] : undefined;
+      const item = (suivie ? top.find((a) => a.id === suivie.assocId) : undefined) ?? kept ?? top[0];
       return { kind: "mixte", score: item.score, item };
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recommendation]);
   const [activePanel, setActivePanel] = useState<LeftPanel>(panelDepart);
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Les associations se calculent dès que le profil de la parcelle est prêt (fiche et recommandation)
   useEffect(() => {
-    if (!profile || recommendation) return;
-    if (!agri && activePanel !== "fiche") return;
+    // Profil complet seulement : un calcul sur un profil partiel donnerait une autre réponse
+    if (!profile || profileLoading || recommendation) return;
+    if (!agri && !ficheMode && activePanel !== "fiche") return;
     setRecommendation(recommendCrops(profile));
-  }, [agri, profile, recommendation, activePanel]);
+  }, [agri, ficheMode, profile, profileLoading, recommendation, activePanel]);
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return !sessionStorage.getItem(ONBOARDING_KEY);
@@ -772,10 +786,242 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
       );
     };
 
+    // V4 : le diagnostic de la culture mixte, puis le suivi de la saison sur ce champ
+    const parcelId = activeParcel ? String(activeParcel.properties.id_parcel) : null;
+    const suiviCourant = parcelId ? (suivis[parcelId] ?? null) : null;
+    const suiviAssoc =
+      suiviCourant && recommendation
+        ? (recommendation.top_associations.find((a) => a.id === suiviCourant.assocId) ?? null)
+        : null;
+    const champsSuivis = Object.values(suivis);
+    const ouvrirSuivi = (sv: Suivi) => {
+      setV4Tab("suivi");
+      handleSelectSaved(sv.parcel);
+    };
+    const seLancer = () => {
+      if (!activeParcel || !chosenAssoc) return;
+      handleSaveCurrent();
+      setSuivis((prev) => ({
+        ...prev,
+        [String(activeParcel.properties.id_parcel)]: {
+          parcel: toSavedParcel(activeParcel),
+          assocId: chosenAssoc.id,
+          assocName: chosenAssoc.name,
+          depuis: new Date().toISOString(),
+          faites: {},
+          rendementQha: null,
+        },
+      }));
+      setV4Tab("suivi");
+      requestAnimationFrame(() => document.querySelector(".s2-page")?.scrollTo({ top: 0, behavior: "smooth" }));
+    };
+    const DETAIL_TABS: { id: NonNullable<typeof detailTab>; label: string; panels: LeftPanel[] }[] = [
+      { id: "sol", label: "Sol et climat", panels: ["info", "climate"] },
+      { id: "cultures", label: "Autres associations", panels: ["reco"] },
+      { id: "semis", label: "Semis et conduite", panels: ["itinerary", "rotation"] },
+      { id: "argent", label: "Argent et PAC", panels: ["compare", "subsidies", "exploitation"] },
+      { id: "sources", label: "Sources", panels: ["doc"] },
+    ];
+    const pageToTab = (page: LeftPanel): NonNullable<typeof detailTab> =>
+      DETAIL_TABS.find((t) => t.panels.includes(page))?.id ?? "sol";
+    const ouvrirDetail = (tab: NonNullable<typeof detailTab>) => {
+      setDetailTab(tab);
+      requestAnimationFrame(() =>
+        document.getElementById("v4-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    };
+    const v4Page = !activeParcel ? (
+      <div className="s2-empty v4-empty">
+        <span className="s2-kicker">Diagnostic culture mixte</span>
+        <h1>Quelle culture mixte pour votre champ&nbsp;?</h1>
+        <p>
+          Cliquez sur votre champ : TERRA lit le sol et le climat, vous dit quelles cultures associer, ce que vous y
+          gagnez, puis vous accompagne toute la saison.
+        </p>
+        {champsSuivis.length > 0 && (
+          <div className="v4-followed">
+            <h2>Vos champs suivis</h2>
+            {champsSuivis.map((sv) => (
+              <button key={sv.parcel.id} type="button" className="v4-followed-item" onClick={() => ouvrirSuivi(sv)}>
+                <span>
+                  <strong>{sv.assocName}</strong>
+                  <small>
+                    {sv.parcel.surfaceHa.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha ·{" "}
+                    {Object.keys(sv.faites).length} étape{Object.keys(sv.faites).length > 1 ? "s" : ""} faite
+                    {Object.keys(sv.faites).length > 1 ? "s" : ""}
+                  </small>
+                </span>
+                <ChevronRight size={18} />
+              </button>
+            ))}
+          </div>
+        )}
+        <ol className="s2-steps">
+          <li>
+            <span>
+              <strong>Cherchez votre commune</strong> dans la barre du haut.
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>Cliquez sur votre champ</strong> sur la carte, ou tracez-le avec le crayon.
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>Lisez votre diagnostic</strong>, puis lancez le suivi de la saison.
+            </span>
+          </li>
+        </ol>
+      </div>
+    ) : !recommendation || !chosenAssoc ? (
+      <div className="s2-loading">
+        <Loader2 size={22} className="spin" />
+        <h2>Analyse de votre champ…</h2>
+        <p>Sol, climat et relief de la parcelle, puis les cultures mixtes adaptées.</p>
+      </div>
+    ) : (
+      <>
+        <div className="v4-tabs" role="tablist" aria-label="Vue">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={v4Tab === "diagnostic"}
+            className={v4Tab === "diagnostic" ? "is-on" : ""}
+            onClick={() => setV4Tab("diagnostic")}
+          >
+            Diagnostic
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={v4Tab === "suivi"}
+            className={v4Tab === "suivi" ? "is-on" : ""}
+            onClick={() => setV4Tab("suivi")}
+          >
+            Suivi de saison
+            {suiviCourant && <span className="v4-dot" aria-label="en cours" />}
+          </button>
+        </div>
+
+        {v4Tab === "suivi" ? (
+          suiviCourant && parcelCoords ? (
+            <SuiviSaison
+              key={parcelId}
+              suivi={suiviCourant}
+              assoc={suiviAssoc ?? chosenAssoc}
+              profile={profile}
+              parcelHa={parcelHa}
+              lat={parcelCoords[1]}
+              lon={parcelCoords[0]}
+              onChange={(sv) => setSuivis((prev) => ({ ...prev, [sv.parcel.id]: sv }))}
+              onStop={() => {
+                setSuivis((prev) => {
+                  const next = { ...prev };
+                  if (parcelId) delete next[parcelId];
+                  return next;
+                });
+                setV4Tab("diagnostic");
+              }}
+            />
+          ) : (
+            <div className="v4-start">
+              <h2>Suivez votre culture mixte toute la saison</h2>
+              <p>
+                TERRA vous dit quoi faire et quand sur ce champ : commande des semences, semis, désherbage, récolte et
+                tri, avec la météo de la semaine. Vous cochez ce qui est fait, et à la récolte vous comparez votre
+                rendement à la prévision.
+              </p>
+              <button type="button" className="v4-cta" onClick={seLancer}>
+                Je me lance avec {chosenAssoc.name}
+                <ArrowRight size={18} />
+              </button>
+              <small>Sans compte : le suivi reste enregistré dans ce navigateur.</small>
+            </div>
+          )
+        ) : (
+          <>
+            <FicheCard
+              key={`${activeParcel.properties.id_parcel}-${chosenAssoc.id}`}
+              kicker="Votre culture mixte"
+              assoc={chosenAssoc}
+              alternatives={recommendation.top_associations.slice(0, 3)}
+              profile={profile}
+              parcelHa={parcelHa}
+              terresArablesHa={Math.max(savedHa, parcelHa)}
+              commune={parcelCommuneState}
+              cultureActuelle={parcelTitle}
+              onChoose={(a) => setPlanChoice({ kind: "mixte", score: a.score, item: a })}
+              onOpen={(page) => ouvrirDetail(pageToTab(page))}
+              onExport={() => void handleExportPdf()}
+              exporting={exportingPdf}
+              exportReady={dataReady}
+              hideMore
+            />
+
+            <div className="v4-launch">
+              {suiviCourant ? (
+                <>
+                  <div>
+                    <strong>Suivi en cours sur ce champ</strong>
+                    <span>{suiviCourant.assocName}</span>
+                  </div>
+                  <button type="button" className="v4-cta" onClick={() => setV4Tab("suivi")}>
+                    Voir ma saison <ArrowRight size={18} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <strong>Prêt à essayer&nbsp;?</strong>
+                    <span>TERRA vous dit quoi faire et quand, toute la saison.</span>
+                  </div>
+                  <button type="button" className="v4-cta" onClick={seLancer}>
+                    Je me lance sur ce champ <ArrowRight size={18} />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <section className="v4-detail" id="v4-detail" aria-label="Détail">
+              <h3>Pour aller plus loin</h3>
+              <div className="v4-detail-tabs" role="tablist">
+                {DETAIL_TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={detailTab === t.id}
+                    className={detailTab === t.id ? "is-on" : ""}
+                    onClick={() => setDetailTab(detailTab === t.id ? null : t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              {detailTab && (
+                <div className="v4-detail-body">
+                  {DETAIL_TABS.find((t) => t.id === detailTab)!.panels.map((p) => (
+                    <div key={p}>{detailContent(p)}</div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </>
+    );
+
     return (
       <>
         {showOnboarding && !activeParcel && (
           <Onboarding
+            titre={v4 ? "Quelle culture mixte pour votre champ\u00a0?" : undefined}
+            sousTitre={
+              v4
+                ? "Trouvez votre champ : TERRA vous dit quelles cultures associer, ce que vous y gagnez, puis vous accompagne toute la saison."
+                : undefined
+            }
             onPick={(r) => {
               setShowOnboarding(false);
               selectResult(r);
@@ -787,7 +1033,7 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
             }}
           />
         )}
-        <div className="s2">
+        <div className={`s2${v4 ? " v4" : ""}`}>
           <header className="s2-top">
             <div className="s2-brand">
               <img src={terraLogo} alt="Terra" className="s2-logo-terra" />
@@ -884,14 +1130,14 @@ export default function App({ variant = "complet" }: { variant?: "complet" | "ag
                     selectedParcels={selectedParcels}
                     onSelectParcel={handleSelectParcel}
                     onCreateCustomParcel={handleCreateCustomParcel}
-                    strips={mapStrips}
+                    strips={v4 && detailTab === "cultures" && strips ? strips : mapStrips}
                     drawRequest={drawRequest}
                   />
                 </section>
             </section>
 
             <main className="s2-page">
-              {!activeParcel ? (
+              {v4 ? v4Page : !activeParcel ? (
                 <div className="s2-empty">
                   <span className="s2-kicker">Culture mixte</span>
                   <h1>Cliquez sur votre champ.</h1>
