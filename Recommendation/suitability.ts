@@ -37,6 +37,23 @@ const RPG_CODE_FAMILY: Record<string, string> = {
   SGL: "Poaceae",
   TRH: "Poaceae",
   SOG: "Poaceae",
+  // Codes RPG réels absents ci-dessus (libellés : src/lib/data/rpgCodes.ts)
+  BTP: "Poaceae",
+  BDP: "Poaceae",
+  MIE: "Poaceae",
+  MID: "Poaceae",
+  SGH: "Poaceae",
+  SGP: "Poaceae",
+  TTH: "Poaceae",
+  TTP: "Poaceae",
+  EPE: "Poaceae",
+  PHI: "Fabaceae",
+  PPR: "Fabaceae",
+  PPO: "Fabaceae",
+  FVL: "Fabaceae",
+  LEC: "Fabaceae",
+  LDH: "Fabaceae",
+  LDP: "Fabaceae",
   CZH: "Brassicaceae",
   CZP: "Brassicaceae",
   MOUT: "Brassicaceae",
@@ -524,34 +541,66 @@ interface RotationAssessment {
   warning?: string;
 }
 
-/** Rotation multi-annuelle (logique programme2) : précédent, retours rapides et précédents favorables. */
-function rotationAssessment(plant: PlantSpec, profile: ParcelProfile): RotationAssessment {
+/**
+ * Événement de rotation déjà pénalisé ici par famille botanique : même famille que le précédent
+ * (`kind: "previous"`), ou famille sensible cultivée deux ou trois campagnes avant (`"older"`).
+ * `campaignsAgo` vaut 1 pour le précédent, 2 ou 3 sinon ; `factor` est le coefficient appliqué au
+ * score de l'espèce. `rotation.ts` s'en sert pour ne pas retirer une seconde fois des points pour
+ * la même culture (même espèce comptée deux fois).
+ */
+export interface FamilyRotationHit {
+  kind: "previous" | "older";
+  campaignsAgo: number;
+  factor: number;
+  label: string | null;
+  year: number | null;
+}
+
+export function familyRotationHit(plant: PlantSpec, profile: ParcelProfile): FamilyRotationHit | null {
   const prev = profile.history.previous_crop;
   const prevFamily = inferFamilyFromCrop(prev.code_cultu, prev.label, prev.botanical_family);
-
   if (prevFamily && prevFamily === plant.botanical_family) {
     // Retour sur une famille sensible (colza, légumineuses, tournesol, solanacées) : maladies
     // telluriques à forte persistance (hernie, Aphanomyces, sclérotinia, phoma…) → forte pénalité.
     // Céréale après céréale (blé après maïs, orge après blé) : succession courante, perte de
     // l'ordre de 10 % (piétin-échaudage, fusariose ; Arvalis) → pénalité modérée.
-    const sensitive = SENSITIVE_RETURN_FAMILIES.has(plant.botanical_family);
-    return {
-      factor: sensitive ? 0.55 : 0.85,
-      score: sensitive ? 55 : 85,
-      warning: `Même famille botanique que le précédent (${prev.label ?? prevFamily})`,
-    };
+    const factor = SENSITIVE_RETURN_FAMILIES.has(plant.botanical_family) ? 0.55 : 0.85;
+    return { kind: "previous", campaignsAgo: 1, factor, label: prev.label ?? prevFamily, year: prev.year ?? null };
   }
 
-  // Famille sensible déjà cultivée deux ou trois ans avant : retour trop rapide
-  const olderSameSensitive = profile.history.rotation_history.slice(1, 3).find((h) => {
+  // Campagnes N-2 et N-3. Avec les années RPG, on compte en années (un millésime absent ne doit
+  // pas rapprocher les plus anciens) ; sans années, par position (le plus récent d'abord).
+  const rows = profile.history.rotation_history ?? [];
+  const latest = rows.length > 0 && rows.every((h) => Number.isFinite(h.year))
+    ? Math.max(...rows.map((h) => h.year))
+    : null;
+  const candidates = rows
+    .map((h, i) => ({ h, ago: latest != null ? latest - h.year + 1 : i + 1 }))
+    .filter(({ ago }) => ago === 2 || ago === 3)
+    .sort((a, b) => a.ago - b.ago);
+  const older = candidates.find(({ h }) => {
     const fam = inferFamilyFromCrop(h.code_cultu, h.label, null);
     return fam === plant.botanical_family && SENSITIVE_RETURN_FAMILIES.has(fam);
   });
-  if (olderSameSensitive) {
+  if (older) {
+    // Famille sensible déjà cultivée deux ou trois ans avant : retour trop rapide
+    return { kind: "older", campaignsAgo: older.ago, factor: 0.75, label: older.h.label ?? null, year: older.h.year ?? null };
+  }
+  return null;
+}
+
+/** Rotation multi-annuelle (logique programme2) : précédent, retours rapides et précédents favorables. */
+function rotationAssessment(plant: PlantSpec, profile: ParcelProfile): RotationAssessment {
+  const prev = profile.history.previous_crop;
+  const prevFamily = inferFamilyFromCrop(prev.code_cultu, prev.label, prev.botanical_family);
+  const hit = familyRotationHit(plant, profile);
+  if (hit) {
     return {
-      factor: 0.75,
-      score: 75,
-      warning: `Retour rapide (< 3 ans) après ${olderSameSensitive.label} (${olderSameSensitive.year})`,
+      factor: hit.factor,
+      score: Math.round(hit.factor * 100),
+      warning: hit.kind === "previous"
+        ? `Même famille botanique que le précédent (${hit.label})`
+        : `Retour rapide (< 3 ans) après ${hit.label} (${hit.year})`,
     };
   }
 

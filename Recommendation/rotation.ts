@@ -3,21 +3,31 @@
  * les familles botaniques (coupure des maladies et des adventices), en respectant les délais de
  * retour des espèces sensibles et la BCAE 7.
  *
- * Sources :
- * - Terres Inovia, guide de culture féverole (2019, 2025) : délai minimum de 6 ans entre deux
- *   féveroles, en comptant la féverole cultivée en association ou en couvert d'interculture.
- * - Terres Inovia (relayé par Terre-net) : retour d'un pois ou d'une féverole tous les 5 à 6 ans,
- *   5 à 6 ans entre deux légumineuses à graines (maladies racinaires communes). Pour le pois, le
- *   pathogène principal est Aphanomyces euteiches (pourriture racinaire, très persistant au sol).
- * - Terres Inovia, colza : retour au plus une année sur trois (hernie, sclérotinia, phoma).
- * - Arvalis : blé sur blé (piétin-échaudage), céréale à paille après maïs grain (fusariose sur épi,
- *   mycotoxine DON, grille de risque DON Arvalis), fréquence des pailles dans la rotation (piétin-verse).
- * - BCAE 7 (conditionnalité PAC, fiches techniques Telepac 2025 et 2026 « BCAE 7 rotation ») :
- *   sur chaque parcelle de terre arable, au moins deux cultures principales différentes sur quatre
- *   ans, contrôlé à la parcelle depuis 2025 ; critère de 35 % de rotation à l'échelle de
- *   l'exploitation (non évaluable à la parcelle) ; option « diversification » possible depuis 2025.
+ * Sources (relues en décembre 2026) :
+ * - Pois : Terres Inovia, relayé par Terre-net, « respecter les fréquences de retour du pois (5-6 ans
+ *   minimum) », Aphanomyces euteiches attaque les racines de nombreuses légumineuses
+ *   (https://www.terre-net.fr/terres-inovia/article/142131/pois-d-hiver-en-cas-de-doute-realisez-un-test-aphanomyces).
+ * - Légumineuses à graines entre elles : Terres Inovia, fiche pois et féverole (Agriculture drômoise
+ *   2025), délai de retour de 5 à 6 ans entre deux légumineuses de rente (Aphanomyces)
+ *   (https://www.agriculture-dromoise.fr/media/ad/AD_2025/482025/poisetfeverole.pdf).
+ * - Féverole, 6 ans : guides de culture féverole bio Terres Inovia (2019, 2025), y compris féverole
+ *   en association ou en couvert. Hypothèse : chiffre repris des guides, non relu ici (le site
+ *   terresinovia.fr refuse la lecture automatique).
+ * - Colza, au plus une année sur trois : hypothèse. Aucune page de Terres Inovia lue ne le chiffre ;
+ *   un résumé de recherche attribue au guide colza 2026 « au minimum tous les 3 ans » (non relu).
+ * - Céréales à paille : BSV Nouvelle-Aquitaine, hors-série prophylaxie céréales à paille (octobre
+ *   2025) : blé sur blé et rotations courtes favorisent le piétin-verse, la monoculture de blé le
+ *   piétin-échaudage, la fusariose se conserve sur les résidus non enfouis, notamment de maïs
+ *   (https://draaf.nouvelle-aquitaine.agriculture.gouv.fr/IMG/pdf/bsv_gc_na_aqui_hors-serie_prophylaxie_cereales_a_paille_20251009.pdf).
+ *   Grille de risque DON Arvalis citée de seconde main (non relue).
+ * - BCAE 7, fiche technique conditionnalité 2026 (Telepac) : critère pluriannuel vérifié à la
+ *   parcelle, au moins deux cultures principales de catégories différentes entre 2023 et 2026, OU une
+ *   culture secondaire chaque année ; critère annuel de 35 % à l'échelle de l'exploitation (non
+ *   évaluable à la parcelle) ; choix possible du critère de diversification depuis 2025
+ *   (https://www2.telepac.agriculture.gouv.fr/telepac/pdf/conditionnalite/2026/technique/Conditionnalite-2026_fiche-technique_BCAE7_rotation.pdf).
  */
 import plantsData from "./data/plants.json";
+import { familyRotationHit } from "./suitability";
 import type {
   AssociationRecommendation,
   ParcelProfile,
@@ -54,8 +64,11 @@ const MIN_RETURN_GAP_YEARS: Record<string, { years: number; reason: string }> = 
 /**
  * Points retirés au score d'association (sur 100). Ce sont des paramètres de calibrage du moteur,
  * pas des données agronomiques : ils traduisent les délais sourcés ci-dessus en ordre de classement.
- * Ils s'ajoutent au facteur de rotation de `suitability.ts`, qui ne regarde que la famille du
- * précédent et les familles sensibles à N-2 et N-3.
+ * Le facteur de rotation de `suitability.ts` pénalise déjà, espèce par espèce, la même famille que
+ * le précédent et les familles sensibles à N-2 et N-3. Dans le classement (`rotationReturnPenalty`),
+ * les règles « même espèce », « délai de retour » et « autre légumineuse à graines » ne retirent,
+ * pour une campagne déjà comptée par cette règle de famille, que leur excédent sur les points déjà
+ * perdus : l'alerte reste affichée, mais la même culture n'est pas pénalisée deux fois.
  */
 const PENALTY = {
   sameSpeciesAsPrevious: 15,
@@ -66,14 +79,22 @@ const PENALTY = {
   cap: 35,
 } as const;
 
+/**
+ * Codes cultures RPG (libellés : src/lib/data/rpgCodes.ts, table EuroCrops fr_2018). Attention :
+ * PPH est la prairie permanente et PPP une plante à parfum pérenne, pas du pois ; le pois se déclare
+ * en PHI (hiver), PPR (printemps), PPO (petits pois) ou en pois fourrager (libellé « pois »).
+ */
 const CODE_TO_SPECIES: Record<string, string> = {
   BTH: "ble_tendre", BTP: "ble_tendre", BDH: "ble_dur", BDP: "ble_dur", ORH: "orge", ORP: "orge",
-  AVH: "avoine", AVP: "avoine", SGH: "seigle", SGP: "seigle", SGL: "seigle", TRH: "triticale",
-  EPE: "epeautre", MIS: "mais", MIE: "mais", SOG: "sorgho", CZH: "colza", CZP: "colza",
-  TRN: "tournesol", PPH: "pois", PPP: "pois", POI: "pois", FVL: "feverole", FEV: "feverole",
-  FVP: "feverole", SOJ: "soja", LUZ: "luzerne", LEC: "lentille", LEN: "lentille", PCH: "pois_chiche",
+  AVH: "avoine", AVP: "avoine", SGH: "seigle", SGP: "seigle", TTH: "triticale", TTP: "triticale",
+  EPE: "epeautre", MIS: "mais", MIE: "mais", MID: "mais", SOG: "sorgho", CZH: "colza", CZP: "colza",
+  TRN: "tournesol", PHI: "pois", PPR: "pois", PPO: "pois", FVL: "feverole", FEV: "feverole",
+  SOJ: "soja", LUZ: "luzerne", LUD: "luzerne", LEC: "lentille", LEF: "lentille", PCH: "pois_chiche",
   HAR: "haricot",
 };
+
+/** Libellés de mélanges ou de prairies : plusieurs espèces possibles, pas d'espèce unique déduite. */
+const MIXED_LABEL = /m[ée]lange|prairie/i;
 
 /** Ordre important : « blé dur » avant « blé », « pois chiche » avant « pois ». */
 const LABEL_TO_SPECIES: [string, string][] = [
@@ -89,20 +110,34 @@ export function speciesIdFromCrop(code?: string | null, label?: string | null): 
   const c = (code ?? "").trim().toUpperCase();
   if (c && CODE_TO_SPECIES[c]) return CODE_TO_SPECIES[c];
   const l = (label ?? "").toLowerCase();
-  if (!l) return null;
+  if (!l || MIXED_LABEL.test(l)) return null;
   return LABEL_TO_SPECIES.find(([k]) => l.includes(k))?.[1] ?? null;
 }
 
-/** Historique de la parcelle (le plus récent d'abord) en listes d'espèces par campagne. */
+/**
+ * Historique de la parcelle en listes d'espèces par campagne, la plus récente d'abord : l'indice 0
+ * est le précédent, l'indice i la campagne N-(i+1). Avec les années RPG, l'historique est trié par
+ * année décroissante et un millésime absent laisse une campagne vide (sans cela, une culture de
+ * 2022 suivie d'un trou en 2023 passerait pour N-2 au lieu de N-3).
+ */
 export function speciesHistoryFromProfile(profile: ParcelProfile): string[][] {
-  const out = (profile.history.rotation_history ?? []).map((h) => {
+  const rows = profile.history.rotation_history ?? [];
+  const toYear = (h: { code_cultu?: string | null; label?: string | null }) => {
     const id = speciesIdFromCrop(h.code_cultu, h.label);
     return id ? [id] : [];
-  });
-  if (out.length === 0) {
+  };
+  if (rows.length === 0) {
     const prev = profile.history.previous_crop;
     const id = speciesIdFromCrop(prev.code_cultu, prev.label);
-    if (id) out.push([id]);
+    return id ? [[id]] : [];
+  }
+  if (!rows.every((h) => Number.isFinite(h.year))) return rows.map(toYear);
+  const latest = Math.max(...rows.map((h) => h.year));
+  const oldest = Math.min(...rows.map((h) => h.year));
+  const out: string[][] = Array.from({ length: latest - oldest + 1 }, () => []);
+  for (const h of rows) {
+    const year = out[latest - h.year];
+    for (const id of toYear(h)) if (!year.includes(id)) year.push(id);
   }
   return out;
 }
@@ -110,15 +145,30 @@ export function speciesHistoryFromProfile(profile: ParcelProfile): string[][] {
 export interface RotationPenalty {
   /** Points à retirer au score de l'association (0 à 35). */
   penalty: number;
+  /**
+   * Points des règles d'espèce portant sur une campagne déjà pénalisée par la règle de famille de
+   * `suitability.ts` (non inclus dans `penalty`), par espèce.
+   */
+  overlap: Record<string, number>;
   warnings: string[];
 }
 
 /**
  * Pénalité de retour pour un ensemble d'espèces semé après `history` (campagnes, la plus récente
  * d'abord). Fonction pure, utilisée par le plan pluriannuel et exposée pour le matcher.
+ *
+ * `alreadyPenalized(id)` donne, pour une espèce, le nombre de campagnes (1 = précédent) que la règle
+ * de famille de `suitability.ts` a déjà pénalisé dans le score de cette espèce : les règles même
+ * espèce, délai de retour et légumineuses à graines ne retirent alors pas de points pour cette
+ * campagne (alerte conservée).
  */
-export function rotationPenaltyFromHistory(speciesIds: string[], history: string[][]): RotationPenalty {
+export function rotationPenaltyFromHistory(
+  speciesIds: string[],
+  history: string[][],
+  alreadyPenalized: (id: string) => number | null = () => null,
+): RotationPenalty {
   let penalty = 0;
+  const overlap: Record<string, number> = {};
   const warnings: string[] = [];
   const prev = history[0] ?? [];
   const name = (id: string) => PLANT_BY_ID.get(id)?.common_name ?? id;
@@ -129,17 +179,23 @@ export function rotationPenaltyFromHistory(speciesIds: string[], history: string
   };
 
   for (const id of new Set(speciesIds)) {
+    const covered = alreadyPenalized(id);
+    const points = (n: number, since: number | null) => {
+      if (since == null || since !== covered) return n;
+      overlap[id] = (overlap[id] ?? 0) + n;
+      return 0;
+    };
     const gapRule = MIN_RETURN_GAP_YEARS[id];
     const since = yearsSince((h) => h === id);
     const returnsTooSoon = gapRule != null && since != null && since < gapRule.years;
 
     if (returnsTooSoon) {
-      penalty += PENALTY.returnTooSoon;
+      penalty += points(PENALTY.returnTooSoon, since);
       warnings.push(
         `${name(id)} revient ${since} an(s) après la précédente : délai minimal ${gapRule.years} ans (${gapRule.reason}).`,
       );
     } else if (prev.includes(id)) {
-      penalty += PENALTY.sameSpeciesAsPrevious;
+      penalty += points(PENALTY.sameSpeciesAsPrevious, 1);
       warnings.push(
         STRAW_CEREALS.has(id)
           ? `${name(id)} sur ${name(id)} : risque de piétin-échaudage et de perte de rendement (Arvalis).`
@@ -151,7 +207,7 @@ export function rotationPenaltyFromHistory(speciesIds: string[], history: string
     if (GRAIN_LEGUMES.has(id) && !returnsTooSoon) {
       const other = yearsSince((h) => GRAIN_LEGUMES.has(h) && h !== id);
       if (other != null && other < GRAIN_LEGUME_MIN_GAP_YEARS) {
-        penalty += PENALTY.grainLegumeTooSoon;
+        penalty += points(PENALTY.grainLegumeTooSoon, other);
         warnings.push(
           `${name(id)} : légumineuse à graines ${other} an(s) après une autre ; Terres Inovia conseille 5 à 6 ans (maladies racinaires communes).`,
         );
@@ -174,12 +230,56 @@ export function rotationPenaltyFromHistory(speciesIds: string[], history: string
       }
     }
   }
-  return { penalty: Math.min(PENALTY.cap, penalty), warnings: [...new Set(warnings)] };
+  return { penalty: Math.min(PENALTY.cap, penalty), overlap, warnings: [...new Set(warnings)] };
 }
 
-/** Pénalité de retour d'une association sur la parcelle, d'après l'historique RPG du profil. */
-export function rotationReturnPenalty(speciesIds: string[], profile: ParcelProfile): RotationPenalty {
-  return rotationPenaltyFromHistory(speciesIds, speciesHistoryFromProfile(profile));
+/**
+ * Points que la règle de famille de `suitability.ts` a retirés au score d'association, estimés en
+ * rendant à chaque espèce touchée son score avant coefficient de rotation. Reprend la pondération
+ * du matcher (0,74 × (0,65 × moyenne + 0,35 × minimum)) ; approximation (arrondis et plafonds).
+ */
+function familyRulePoints(scores: number[], factors: (number | null)[]): number {
+  if (scores.length === 0) return 0;
+  const suit = (xs: number[]) => 0.65 * (xs.reduce((a, b) => a + b, 0) / xs.length) + 0.35 * Math.min(...xs);
+  const before = scores.map((s, i) => (factors[i] ? Math.min(100, s / factors[i]!) : s));
+  return Math.max(0, 0.74 * (suit(before) - suit(scores)));
+}
+
+/**
+ * Pénalité de retour d'une association sur la parcelle, d'après l'historique RPG du profil.
+ *
+ * Quand la règle de famille de `suitability.ts` a déjà pénalisé la même campagne pour une espèce
+ * (ex. blé sur blé : coefficient 0,85 sur le blé ; pois sur pois : 0,55 sur le pois), les deux
+ * règles ne s'additionnent pas : on ne retire que l'excédent des règles d'espèce sur les points déjà
+ * perdus par la règle de famille, soit en pratique la plus sévère des deux. Sans `memberScores`
+ * (scores individuels alignés sur `speciesIds`), cet excédent ne peut pas être estimé et les règles
+ * d'espèce s'appliquent en entier.
+ */
+export function rotationReturnPenalty(
+  speciesIds: string[],
+  profile: ParcelProfile,
+  memberScores?: number[],
+): RotationPenalty {
+  const hits = new Map(
+    speciesIds.map((id) => {
+      const plant = PLANT_BY_ID.get(id);
+      return [id, plant ? familyRotationHit(plant, profile) : null] as const;
+    }),
+  );
+  const res = rotationPenaltyFromHistory(
+    speciesIds,
+    speciesHistoryFromProfile(profile),
+    (id) => hits.get(id)?.campaignsAgo ?? null,
+  );
+  // Excédent espèce par espèce : les points perdus par une espèce ne compensent pas ceux d'une autre
+  const excess = Object.entries(res.overlap).reduce((sum, [id, pts]) => {
+    const factor = hits.get(id)?.factor ?? null;
+    const already = memberScores
+      ? familyRulePoints(memberScores, speciesIds.map((other) => (other === id ? factor : null)))
+      : 0;
+    return sum + Math.max(0, pts - already);
+  }, 0);
+  return { ...res, penalty: Math.min(PENALTY.cap, res.penalty + excess) };
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -247,6 +347,10 @@ interface RotationState {
   history: string[][];
   /** Culture principale par campagne, la plus récente d'abord (BCAE 7). */
   mainCrops: (string | null)[];
+  /** Pénalité de retour déjà retirée par le matcher au score de chaque association (historique RPG). */
+  rankedPenalty: (assoc: AssociationRecommendation) => number;
+  /** Première campagne du plan : l'historique est encore celui que le matcher a noté. */
+  firstYear: boolean;
 }
 
 /**
@@ -263,8 +367,13 @@ function scoreRotationCandidate(assoc: AssociationRecommendation, state: Rotatio
   // Ne jamais répéter la même association deux ans de suite
   if (assoc.id === state.prevAssocId) score -= 50;
 
-  // Délais de retour par espèce (pois, féverole, colza, céréales à paille)
-  score -= rotationPenaltyFromHistory(assoc.species.map((s) => s.id), state.history).penalty;
+  // Délais de retour par espèce (pois, féverole, colza, céréales à paille). `assoc.score` contient
+  // déjà la pénalité calculée sur l'historique RPG : la première année on n'y touche pas (sinon elle
+  // compterait deux fois), ensuite on la remplace par celle de l'historique prolongé par le plan.
+  if (!state.firstYear) {
+    score += state.rankedPenalty(assoc);
+    score -= rotationPenaltyFromHistory(assoc.species.map((s) => s.id), state.history).penalty;
+  }
 
   // Coupure sanitaire : pénalise la répétition de la famille principale
   if (state.prevFamilies.has(dominantFamily(specs))) {
@@ -419,6 +528,13 @@ export function buildMultiYearRotation(
     prevAssocId: null,
     history,
     mainCrops: history.map((year) => year[0] ?? null),
+    rankedPenalty: (assoc) =>
+      rotationReturnPenalty(
+        assoc.species.map((s) => s.id),
+        profile,
+        assoc.species.map((s) => s.individual_score),
+      ).penalty,
+    firstYear: true,
   };
   const steps: RotationStep[] = [];
 
@@ -434,6 +550,7 @@ export function buildMultiYearRotation(
     state.prevAssocId = chosen.id;
     state.prevSeason = step.seasonType;
     state.prevFamilies = new Set(step.families);
+    state.firstYear = false;
   }
 
   return summarizeRotation(steps, horizonYears);
