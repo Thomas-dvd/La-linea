@@ -133,7 +133,7 @@ describe("Recommendation engine (Programme 2)", () => {
     });
     const res = recommendCrops(sparse);
     expect(res.top_crops.length).toBeGreaterThan(0);
-    expect(res.top_associations.length).toBe(9);
+    expect(res.top_associations).toHaveLength(9);
     for (const c of res.top_crops) expect(Number.isNaN(c.score)).toBe(false);
     for (const a of res.top_associations) expect(Number.isNaN(a.score)).toBe(false);
   });
@@ -392,7 +392,7 @@ describe("Recommendation engine (Programme 2)", () => {
     const assoc = recs.top_associations[0];
     const itinerary = buildTechnicalItinerary(assoc, profile);
 
-    expect(itinerary.seedingDensities.length).toBe(assoc.species.length);
+    expect(itinerary.seedingDensities).toHaveLength(assoc.species.length);
     expect(itinerary.seedingDensities.every((d) => d.pureDosePct.includes("%"))).toBe(true);
     expect(itinerary.harvestCompatibility.status).toBeTruthy();
     expect(itinerary.sortingAndSeparation.method.length).toBeGreaterThan(5);
