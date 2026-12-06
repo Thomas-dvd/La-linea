@@ -1,15 +1,55 @@
 /**
  * Dossier de la parcelle affichée pour l'assistant (voir assistantDossier).
  */
-import { estimateAssociationEconomics, type ParcelProfile, type RecommendationResult } from "../../Recommendation";
+import {
+  estimateAssociationEconomics,
+  rotationReturnPenalty,
+  type ParcelProfile,
+  type RecommendationResult,
+} from "../../Recommendation";
+import { avertissementSecours, estValeurType, libelleDrainage, MENTION_VALEUR_TYPE } from "../../Soildata";
 import type { RpgFeature } from "./data/rpg";
 import { cropLabel } from "./data/rpg";
-import { computeAides } from "./aides";
-import { ANNEES, decision, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
+import { AIDES_ANNEE_MONTANTS, AIDES_CAMPAGNE, computeAides } from "./aides";
+import { ANNEES, decision, type Economie, economie, exploitation, HYPOTHESES_DEFAUT, resilience } from "./decision";
 import { estCouvert, implantation, monthsLabel } from "./implantation";
 import { planSpec, type UnifiedRecommendation } from "./plan3d";
 
 const r1 = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
+
+type Section = "soil" | "climate" | "relief" | "history";
+
+/**
+ * Origine des valeurs d'une section : « service » (estimation du service interrogé pour ces coordonnées),
+ * « valeur type, donnée indisponible » (profil de repli, jamais mesuré sur la parcelle) ou « en attente ».
+ */
+function origineSection(meta: ParcelProfile["metadata"], section: Section): string {
+  if (estValeurType(meta, section)) return MENTION_VALEUR_TYPE;
+  const o = meta.origins?.[section];
+  if (o === "en_attente") return "en attente";
+  if (o === "service" || meta.sources[section]) return "service";
+  return "inconnue";
+}
+
+const LIBELLES_SERVICE_CLIMAT: Record<string, string> = {
+  "open-meteo-era5": "Open-Meteo, réanalyse ERA5",
+  "nasa-power": "NASA POWER (repli quand Open-Meteo ne répond pas)",
+};
+
+/** Base de comparaison de la marge : culture principale seule chiffrée sur ce champ, ou repère par défaut. */
+function referenceComparaison(eco: Economie) {
+  if (eco.nonChiffre) return null;
+  if (eco.cultureSeule)
+    return {
+      base: `${eco.cultureSeule.espece} seul(e) sur ce champ, chiffré par le même moteur (mêmes rendements, bilan hydrique et prix)`,
+      rendement_q_ha: r1(eco.cultureSeule.rendementQha),
+      marge_eur_ha: Math.round(eco.cultureSeule.margeHa),
+    };
+  return {
+    base: `Repère de marge par défaut de ${HYPOTHESES_DEFAUT.profitHa} €/ha : culture principale seule non calculable sur ce champ`,
+    marge_eur_ha: HYPOTHESES_DEFAUT.profitHa,
+  };
+}
 
 /**
  * Dossier envoyé à l'assistant : tous les chiffres que TERRA a calculés pour la parcelle affichée.
@@ -25,6 +65,7 @@ export function assistantDossier(opts: {
 }) {
   const { parcel, parcelHa, profile, recommendation, chosenId, terresArablesHa } = opts;
   const p = profile;
+  const meta = p?.metadata;
 
   const parcelle = {
     surface_ha: r1(parcelHa),
@@ -35,8 +76,13 @@ export function assistantDossier(opts: {
       argile_limon_sable_pct: [p.soil.texture.clay_pct, p.soil.texture.silt_pct, p.soil.texture.sand_pct],
       ph: p.soil.ph,
       matiere_organique_pct: p.soil.fertility.organic_matter_pct,
-      drainage: p.soil.drainage.class,
+      drainage: libelleDrainage(p.soil.drainage.class),
+      drainage_methode: p.soil.drainage.class_method ?? "présumé d'après la texture de surface, non observé sur la parcelle",
       reserve_utile_mm: p.soil.drainage.available_water_capacity_mm,
+      reserve_utile_profondeur_cm: p.soil.drainage.available_water_capacity_depth_cm ?? null,
+      reserve_utile_methode:
+        p.soil.drainage.available_water_capacity_method ??
+        "estimée d'après la texture SoilGrids ; profondeur de sol réelle non mesurée",
     },
     climat: p && {
       temperature_moyenne_c: p.climate.temperatures.annual_mean_c,
@@ -44,12 +90,24 @@ export function assistantDossier(opts: {
       etp_annuelle_mm: p.climate.evapotranspiration.annual_etp_mm,
       deficit_estival_mm: p.climate.evapotranspiration.summer_deficit_mm,
       jours_de_gel: p.climate.frost.frost_days_per_year,
+      source: p.metadata.sources.climate,
+      service: p.climate.provider ? (LIBELLES_SERVICE_CLIMAT[p.climate.provider] ?? p.climate.provider) : null,
+      periode_reference: p.climate.reference_period ?? null,
+      methode_etp: p.climate.evapotranspiration.et0_method ?? null,
     },
     relief: p && {
       altitude_m: p.relief_and_environment.altitude_m,
       pente_pct: p.relief_and_environment.slope_pct,
     },
     historique: p?.history.rotation_history ?? [],
+    origine_des_valeurs: meta && {
+      sol: origineSection(meta, "soil"),
+      climat: origineSection(meta, "climate"),
+      relief: origineSection(meta, "relief"),
+      historique: origineSection(meta, "history"),
+      sources: meta.sources,
+      avertissement: avertissementSecours(meta),
+    },
   };
 
   if (!recommendation || !p) {
@@ -82,8 +140,11 @@ export function assistantDossier(opts: {
       especes: a.species.map((s) => ({ nom: s.common_name, role: s.role, score: s.individual_score })),
       raisons: a.reasons,
       points_attention: a.warnings,
+      // Délais de retour lus dans l'historique RPG (même espèce, légumineuses, pailles après maïs)
+      alertes_rotation: rotationReturnPenalty(a.species.map((s) => s.id), p).warnings,
       economie: {
         zone_agreste: econ.agresteZone,
+        reference_de_comparaison: referenceComparaison(eco),
         marge_actuelle_eur_ha: eco.nonChiffre ? null : eco.margeActuelleHa,
         marge_mixte_eur_ha: eco.nonChiffre ? null : eco.margeMixteHa,
         marge_non_chiffree: eco.nonChiffre === true,
@@ -108,13 +169,24 @@ export function assistantDossier(opts: {
       aides: {
         type_melange: aides.typeMelange,
         code_telepac: aides.codeTelepac,
-        ecoregime: aides.ecoRegime,
+        campagne: AIDES_CAMPAGNE,
+        annees_des_montants: AIDES_ANNEE_MONTANTS,
+        ecoregime: {
+          ...aides.ecoRegime,
+          ...(aides.ecoRegime.surfaceConnue
+            ? {}
+            : {
+                reserve:
+                  "Terres arables de l'exploitation non renseignées : points et montants calculés comme si cette parcelle était toute votre surface. Les points se cumulent sur tout l'assolement.",
+              }),
+        },
         liste: aides.aides.map((x) => ({
           titre: x.titre,
           eligibilite: x.eligibilite,
           pourquoi: x.pourquoi,
           montant: x.montant,
           estimation_eur_an: x.estimationEur != null ? Math.round(x.estimationEur) : undefined,
+          estimation_hypothese: x.estimationEur != null ? x.estimationLabel : undefined,
           demarche: x.demarche,
         })),
       },
@@ -162,6 +234,6 @@ export function assistantDossier(opts: {
     parcelle,
     contraintes_du_site: recommendation.site_constraints,
     associations,
-    hypotheses: `Gain mesuré contre la culture principale seule sur ce champ, chiffrée par le même moteur (mêmes rendements, bilan hydrique et prix) ; à défaut, contre une marge de référence de ${HYPOTHESES_DEFAUT.profitHa} €/ha. Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
+    hypotheses: `Montants d'aides indicatifs (${AIDES_ANNEE_MONTANTS}), fixés chaque année par arrêté. Gain mesuré contre la culture principale seule sur ce champ, chiffrée par le même moteur (mêmes rendements, bilan hydrique et prix) ; à défaut, contre une marge de référence de ${HYPOTHESES_DEFAUT.profitHa} €/ha. Estimations à valider avec un conseiller ; la déclaration telepac fait foi.`,
   };
 }
